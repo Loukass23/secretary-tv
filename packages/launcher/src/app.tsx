@@ -45,7 +45,7 @@ import {
   type Weather,
 } from "./assistant.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
-import { cloud, cloudEnabled, signInSkipped, skipSignIn } from "./cloud.ts";
+import { cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
 import { GEMINI_KEY, GROQ_KEY, HIDE, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_API_KEY, YOUTUBE_APP_ID } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "./card-order.ts";
@@ -147,10 +147,13 @@ import { lightCount, lightsOnLabel } from "./light-count.ts";
 import { MoodPanel } from "./mood.tsx";
 import { activeMood, allMoods, mainMoods, type Mood, setActiveMood } from "./moods.ts";
 import { readTvPicture } from "./picture-mode.ts";
-import { accountsTab, startTrackers } from "./accounts-settings.tsx";
+import { ACCOUNTS_TAB, accountsTab, simkl, startTrackers } from "./accounts-settings.tsx";
 import { settled, SMARTTHINGS_TAB, smartThingsTab } from "./smartthings-settings.tsx";
 import type { PanelHeader } from "./panel-header.tsx";
 import { WatchTogether } from "./party.tsx";
+import { ProfilePage } from "./profile.tsx";
+import { startFriends } from "./friends.ts";
+import { contentApp, partyErrorText } from "@secretary/party/src/client.ts";
 import { SearchScreen } from "./search.tsx";
 import { getAudioRouteState, play, record, refreshAudioDevices, stopPlayback, watchAudioDevices, type AudioRouteState, type Recording } from "./voice.ts";
 import { cachedWeather, refreshWeather } from "./weather.ts";
@@ -327,6 +330,7 @@ export function App() {
   useMemo(() => applyLook(loadSettings().general), []);
   // The watch trackers the viewer connected (Settings › Accounts: Simkl), told what plays from the first frame.
   useMemo(() => startTrackers(), []);
+  useEffect(() => startFriends((text) => flash(text, 6000)), []);
   useEffect(
     () =>
       onSettings((s) => {
@@ -343,7 +347,7 @@ export function App() {
   const [summary, setSummary] = useState<string | undefined>();
   const [serverOnline, setServerOnline] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<"home" | "search" | "signin" | "profiles" | "party" | "lights" | "catalog">(() =>
+  const [view, setView] = useState<"home" | "search" | "signin" | "profiles" | "party" | "profile" | "lights" | "catalog">(() =>
     cloudEnabled && !cloud.session.signedIn() && !signInSkipped() ? "signin" : "home",
   );
   // The catalog browsed inside Secretary (catalog-host.tsx): what it opened on.
@@ -621,7 +625,7 @@ export function App() {
   // When leaving the catalog or changing top-level screens, close any floating non-Home assistant bar.
   useEffect(() => {
     if (view !== "catalog") setCatalogCtx(null);
-    if (view === "search" || view === "signin" || view === "profiles" || view === "party") {
+    if (view === "search" || view === "signin" || view === "profiles" || view === "party" || view === "profile") {
       recording.current?.cancel();
       stopPlayback();
       setExtAssistant(null);
@@ -2142,10 +2146,8 @@ export function App() {
 
   /** OK on a header button (nest-nav's numbers), from home or from a catalog title page. */
   const pressHeader = (i: number) => {
-    if (i === HEADER_PROFILE) {
-      setMenuOpen(true);
-      return setFocus({ area: "menu", i: 0 });
-    }
+    // The avatar opens the Profile page (profile.tsx); the old menu's items are its left column.
+    if (i === HEADER_PROFILE) return void setView("profile");
     if (i === HEADER_PARTY) return void setView("party");
     if (i === HEADER_SEARCH) return openSearch();
     if (i === HEADER_LIGHTS) return homeConfigured() ? openStrip() : nextScene();
@@ -2562,6 +2564,36 @@ export function App() {
         />
       ) : view === "catalog" && catalog ? (
         <CatalogHost entry={catalog} host={embeddedHost} serverUrl={SERVER_URL} />
+      ) : view === "profile" ? (
+        <ProfilePage
+          header={panelHeader}
+          person={headerPerson}
+          menu={menuItems}
+          onMenu={(i) => {
+            if (i === 0 || i === 1) setView("home");
+            runMenu(i);
+          }}
+          accounts={[
+            { label: "Nuvio", value: me ? `Watching as ${me.name}` : "Not signed in", run: () => runMenu(0) },
+            { label: "Simkl", value: simkl()?.signedIn() ? "Connected" : "Not connected", run: () => browse({ type: "movie", hub: { tab: "settings", category: ACCOUNTS_TAB } }) },
+            { label: "SmartThings", value: homeConfigured() ? "Connected" : "Not set up", run: () => browse({ type: "movie", hub: { tab: "settings", category: SMARTTHINGS_TAB } }) },
+          ]}
+          recent={continueItems.slice(0, 12).map((e) => ({ poster: posterUrl(e.title), title: e.title.name, open: () => playTitle(e.type, e.title, false) }))}
+          onJoinRoom={(code) =>
+            void partyApi.summary(code).then(
+              (room) => {
+                const { type: kind, titleId } = contentApp(room.contentId);
+                browse({ type: kind, open: { type: kind, title: { id: titleId, name: room.title, year: "", rating: "" }, autoPlay: false, room: room.code } });
+              },
+              (e) => flash(partyErrorText(e)),
+            )
+          }
+          flash={flash}
+          onClose={() => {
+            setView("home");
+            setFocus({ area: "header", i: HEADER_PROFILE });
+          }}
+        />
       ) : view === "party" ? (
         <WatchTogether
           header={panelHeader}

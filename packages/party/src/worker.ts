@@ -4,6 +4,7 @@ import { createHandler, type Env } from "./service.ts";
 
 export { PartyRoom } from "./do.ts";
 export { PasteBox } from "./paste.ts";
+export { FriendBox } from "./friends.ts";
 
 const handler = createHandler({ fetch: (input, init) => fetch(input, init), now: () => Date.now() });
 

@@ -18,6 +18,11 @@ class_name = "PartyRoom"
 name = "PASTES"
 class_name = "PasteBox"
 
+# Friends (src/friends.ts): one box per friend code.
+[[durable_objects.bindings]]
+name = "FRIENDS"
+class_name = "FriendBox"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PartyRoom"]
@@ -25,6 +30,10 @@ new_sqlite_classes = ["PartyRoom"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["PasteBox"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["FriendBox"]
 
 # Room creation per account: 5 a minute.
 [[ratelimits]]
