@@ -4,6 +4,7 @@ import {
   type Kind,
   type Played,
   pullWatched,
+  removeHistory,
   scrobble,
   type ScrobbleState,
   type SimklClient,
@@ -65,10 +66,16 @@ export function simklTracker(c: SimklClient, { now = Date.now }: { now?: () => n
       writeJson(LAST_SYNC, now());
     },
     async watched(id, watched, type) {
-      if (!c.signedIn() || !watched) return;
+      if (!c.signedIn()) return;
       // Without the kind, an IMDb id may be a film or a show: Simkl ignores the list it is not on.
       const kinds: Kind[] = type ? [kindOf(type)] : id.startsWith("kitsu:") ? ["anime"] : ["movie", "show"];
-      await addHistory(c, kinds.map((kind) => ({ id, kind })));
+      await (watched ? addHistory : removeHistory)(c, kinds.map((kind) => ({ id, kind })));
+      writeJson(LAST_SYNC, now());
+    },
+    async episodes(type, titleId, episodes, watched) {
+      if (!c.signedIn() || type === "movie" || !episodes.length) return;
+      const items: Played[] = episodes.map((v) => ({ id: titleId, kind: kindOf(type), season: v.season, episode: v.episode }));
+      await (watched ? addHistory : removeHistory)(c, items);
       writeJson(LAST_SYNC, now());
     },
     async pullWatched() {

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSimkl, type KV } from "@secretary/simkl";
 import { simklPullSoon, simklTracker } from "../src/lib/simkl.ts";
-import { loadWatchedIds, reportPlayback, saveProgress, setResumeTrackers, syncAllResume, watchedEpisodes } from "../src/lib/resume.ts";
+import { isCaughtUp, loadWatchedIds, markEpisodesWatched, markTitleWatched, reportPlayback, saveProgress, setResumeTrackers, syncAllResume, tickedIds, watchedEpisodes } from "../src/lib/resume.ts";
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -75,7 +75,11 @@ test("finished while scrobbling stops at 100 %; otherwise it goes to the history
 test("sync pulls the history into this TV's watched lists, at most every 15 minutes", async () => {
   const { c, sent } = setup((path) =>
     path.startsWith("/sync/all-items")
-      ? { movies: [{ status: "completed", movie: { ids: { imdb: "tt7" } } }], shows: [{ status: "watching", show: { ids: { imdb: "tt8" } }, seasons: [{ number: 2, episodes: [{ number: 4 }] }] }] }
+      ? { movies: [{ status: "completed", movie: { ids: { imdb: "tt7" } } }], shows: [
+              { status: "watching", show: { ids: { imdb: "tt8" } }, seasons: [{ number: 2, episodes: [{ number: 4 }] }] },
+              { status: "watching", show: { ids: { imdb: "tt9" } }, total_episodes_count: 8, not_aired_episodes_count: 1, watched_episodes_count: 7 },
+            ],
+          }
       : {},
   );
   simklPullSoon();
@@ -83,7 +87,36 @@ test("sync pulls the history into this TV's watched lists, at most every 15 minu
   await syncAllResume("");
   assert.ok(loadWatchedIds().includes("tt7"));
   assert.ok(watchedEpisodes("tt8").has("2:4"));
+  assert.ok(tickedIds().has("tt9") && !tickedIds().has("tt8"));
   await syncAllResume("");
   assert.equal(sent.filter((s) => s.path.startsWith("/sync/all-items")).length, 1);
   setResumeTrackers([]);
+});
+
+test("a season marked by hand goes to the history, and cleared comes off it; a show cleared whole comes off too", async () => {
+  const { c, sent } = setup();
+  setResumeTrackers([simklTracker(c)]);
+  markEpisodesWatched("tt3", [{ season: 2, episode: 1 }, { season: 2, episode: 2 }], true, "series");
+  markEpisodesWatched("tt3", [{ season: 2, episode: 2 }], false, "series");
+  markEpisodesWatched("tt3", [{ season: 1, episode: 1 }], true);
+  markTitleWatched("tt3", false, "series");
+  await flush();
+  assert.deepEqual(sent.map((s) => s.path), ["/sync/history", "/sync/history/remove", "/sync/history/remove"]);
+  const seasons = (sent[0].body?.shows as { seasons: { number: number; episodes: { number: number }[] }[] }[])[0].seasons;
+  assert.deepEqual(seasons.map((x) => [x.number, x.episodes.map((e) => e.number)]), [[2, [1, 2]]]);
+  assert.deepEqual([...watchedEpisodes("tt3")].sort(), ["1:1", "2:1"]);
+  setResumeTrackers([]);
+});
+
+test("caught up: every aired episode watched, specials and unaired ones aside", () => {
+  const now = Date.parse("2026-11-28");
+  const eps = [
+    { season: 1, episode: 1 },
+    { season: 1, episode: 2 },
+    { season: 0, episode: 1 },
+    { season: 2, episode: 1, released: "2027-01-10" },
+  ];
+  assert.equal(isCaughtUp(eps, new Set(["1:1", "1:2"]), now), true);
+  assert.equal(isCaughtUp(eps, new Set(["1:1"]), now), false);
+  assert.equal(isCaughtUp([], new Set(), now), false);
 });

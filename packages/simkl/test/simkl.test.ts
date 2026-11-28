@@ -153,6 +153,18 @@ test("watched history: completed titles and episode keys", () => {
   });
   assert.deepEqual(w.titles.sort(), ["kitsu:7", "tt1"]);
   assert.deepEqual(w.episodes, { tt2: ["1:1", "1:2"], "kitsu:7": ["1:5"] });
+  assert.deepEqual([w.caughtUp, w.behind], [[], []]);
+});
+
+test("a running show is caught up once every aired episode is watched, and behind when one airs", () => {
+  const w = watchedFrom({
+    shows: [
+      { status: "watching", show: { ids: { imdb: "tt4" } }, total_episodes_count: 20, not_aired_episodes_count: 2, watched_episodes_count: 18 },
+      { status: "watching", show: { ids: { imdb: "tt5" } }, total_episodes_count: 20, not_aired_episodes_count: 0, watched_episodes_count: 18 },
+      { status: "watching", show: { ids: { imdb: "tt6" } }, total_episodes_count: 0, watched_episodes_count: 0 },
+    ],
+  });
+  assert.deepEqual([w.caughtUp, w.behind], [["tt4"], ["tt5"]]);
 });
 
 test("stats: summed over kinds, zeros for what is missing", () => {

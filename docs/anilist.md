@@ -1,5 +1,9 @@
 # AniList
 
+**Status (28 Nov 2026): hidden.** Settings › Accounts no longer offers AniList (`ANILIST_OFFERED` in
+`launcher/src/accounts-settings.tsx`): copying the token from the pin page and pasting it on a phone proved awkward. The
+client, the tracker and the paste box stay; an account already signed in keeps its rows and keeps tracking.
+
 AniList keeps anime lists. Secretary treats it as a second watch tracker beside Simkl (`docs/simkl.md`), for anime
 only. AniList has no scrobbling, so playing does nothing there. When an episode plays to the end, the list's progress
 moves forward. Marking a title watched completes it, and the lists come back as watched marks on each sync.

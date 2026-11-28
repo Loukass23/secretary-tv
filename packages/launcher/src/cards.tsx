@@ -46,6 +46,8 @@ export interface MediaItem {
   badge?: string;
   /** Watched fraction, 0..1. */
   progress?: number;
+  /** Watched whole, or a show caught up: the tile carries the tick. */
+  watched?: boolean;
   /** A few lines about it, shown under the title while it is focused in the opened card. */
   about?: string;
   /** Its rating out of ten ("7.4"), shown as "★ 7.4" in the opened card's caption. */
@@ -448,6 +450,7 @@ function MediaSmall({ col, out }: { col: MediaColumn; out: boolean }) {
               sub={still ? (it.episode ?? it.sub) : undefined}
               badge={badgeOf(it, small)}
               progress={it.progress}
+              watched={it.watched}
             />
           );
         })}
@@ -484,6 +487,7 @@ function Tiles({ items, box: b, scroll, at }: { items: MediaItem[]; box: TileBox
                 {...(it.named ? { title: it.title, class: "nest-named" } : {})}
                 badge={badgeOf(it, false)}
                 progress={it.progress}
+                watched={it.watched}
                 focused={at === i}
               />
             )}

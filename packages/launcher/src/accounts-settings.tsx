@@ -162,12 +162,18 @@ function rows(c: SimklClient | null): HostSettingRow[] {
   return list;
 }
 
+/**
+ * AniList stays out of the tab for now: pasting its token needs a phone and a copy that is awkward from the pin page.
+ * An account already signed in keeps its rows (to sign out) and keeps tracking.
+ */
+const ANILIST_OFFERED = false;
+
 export function accountsTab(): HostSettingsTab {
   const on = [simkl()?.signedIn() && "Simkl", anilist()?.signedIn() && "AniList"].filter(Boolean);
   return {
     name: ACCOUNTS_TAB,
     blurb: on.length ? `${on.join(" and ")} connected: what you watch is tracked there too.` : "Connect a watch tracker to keep history in step.",
-    rows: () => [...rows(simkl()), ...anilistRows(changed)],
+    rows: () => [...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : [])],
     subscribe(redraw) {
       listeners.add(redraw);
       return () => void listeners.delete(redraw);

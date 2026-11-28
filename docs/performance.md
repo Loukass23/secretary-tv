@@ -921,6 +921,11 @@ spoiler-safe title Q&A, taste recommendations, routines, due reminders and weath
 `ConversationOverlay` with inline recommendation tiles, page-tailored `AssistantDock`, Bluetooth hot-plug detection and
 SmartThings TV sound routing (plus PRs #44-#49 merged from `main`), the deploy build is 206.8 KB gzip (`dist` 747.4 KB); `budget.json` was raised to 208 KB (`212992` bytes).
 
+Budget, 28 Nov watched marks: the merge of that rework left `budget.json` at 205 KB (`209920`), under the 208 KB its note
+gives, so `main` fails its own check. With caught-up ticks and season marking (well under 1 KB) the deploy build is
+207.7 KB. The limit is now 215 KB (`220160`), which also leaves room for wave 2's profile page and friends; French
+strings are to load only when French is chosen.
+
 
 ### Assistant dock and full-screen conversation (28 Nov 2026, GU43DU7199UXZG)
 

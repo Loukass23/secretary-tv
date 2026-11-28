@@ -32,11 +32,14 @@ import { defaultEpisode, episodeLabel, episodesOf, fileHintFor, hasAired, season
 import { inLibrary, toggleLibrary } from "../lib/library.ts";
 import {
   episodeKey,
+  isCaughtUp,
   isTitleWatched,
   markEpisodesWatched,
   type ResumeEntry,
   resumeLabel,
   resumeStart,
+  setCaughtUp,
+  setTitleWatchedHere,
   toggleTitleWatched,
   watchedEpisodes,
 } from "../lib/resume.ts";
@@ -435,6 +438,21 @@ export function Detail({
     return Math.max(0, eps.findIndex((v) => hasAired(v) && !epWatched.has(episodeKey(v))));
   };
   const target: Video | undefined = series ? (focused ?? start ?? undefined) : undefined;
+  /** The season in view's aired episodes, and whether all of them are watched (its "Mark season" line). */
+  const seasonAired = useMemo(() => episodes.filter((v) => hasAired(v)), [episodes]);
+  const seasonWatched = seasonAired.length > 0 && seasonAired.every((v) => epWatched.has(episodeKey(v)));
+
+  // A show with every aired episode watched carries the tick on its poster; a new episode takes it away again. A show
+  // marked watched whole (a tracker's "completed", or by hand elsewhere) with no episode marks gets its aired episodes
+  // marked here, so its tiles carry ticks and Play does not start again at S1E1. Only this TV changes.
+  useEffect(() => {
+    if (!series || !videos.length) return;
+    if (watched && epWatched.size === 0) {
+      markEpisodesWatched(meta.id, videos.filter((v) => v.season > 0 && hasAired(v)), true);
+      return void setEpWatched(watchedEpisodes(meta.id));
+    }
+    if (setCaughtUp(meta.id, isCaughtUp(videos, epWatched))) onWatchedChange();
+  }, [videos, epWatched, watched]);
   const targetId = series ? target?.id : title.id;
   const resumeHere = !!resume && (series ? resume.episode?.id === target?.id : true);
   const startSec = resumeHere && resume ? resumeStart(resume.posSec, resume.durSec) : 0;
@@ -801,6 +819,17 @@ export function Detail({
       setSourcesOpen(true);
     } else if (id === "timeline") {
       if (sagaCol) onOpenTimeline(sagaCol, meta.id);
+    } else if (id === "episode" || id === "season") {
+      const eps = id === "episode" ? (focused ? [focused] : []) : seasonAired;
+      const on = id === "episode" ? !(focused && epWatched.has(episodeKey(focused))) : !seasonWatched;
+      markEpisodesWatched(meta.id, eps, on, type);
+      // Clearing part of a show watched whole: it is no longer watched whole here (the tracker hears only the episodes).
+      if (!on && watched) {
+        setTitleWatchedHere(meta.id, false);
+        setWatched(false);
+      }
+      setEpWatched(watchedEpisodes(meta.id));
+      onWatchedChange();
     } else if (id === "watched") {
       const now = toggleTitleWatched(meta.id, type);
       setWatched(now);
@@ -1011,8 +1040,8 @@ export function Detail({
       };
       if (holdTimer.current || ctxHolding.current) return;
       pickRef.current = enter;
-      // Seasons just act; actions and episodes wait for the release: held for 600 ms they open their menu.
-      if (focus.row === 1 || (focus.row === 0 && actionSpecs[focus.col]?.id === "together")) return void enter();
+      // Actions, seasons and episodes wait for the release: held for 600 ms they open their menu.
+      if ((focus.row === 0 && actionSpecs[focus.col]?.id === "together")) return void enter();
       holdTimer.current = setTimeout(() => {
         holdTimer.current = null;
         ctxHolding.current = true;
@@ -1020,7 +1049,9 @@ export function Detail({
           at: 0,
           lines: titleMenu({
             series,
-            episode: series && focus.row === 2 && target ? episodeLabel(target) : undefined,
+            episode: focused ? episodeLabel(focused) : undefined,
+            episodeWatched: !!focused && epWatched.has(episodeKey(focused)),
+            season: series && focus.row > 0 && seasonAired.length ? { label: seasonLabel(shownSeason), watched: seasonWatched } : undefined,
             hasProgress: startSec > 0,
             watched,
             saved,

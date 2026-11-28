@@ -32,7 +32,7 @@ import { loadHome, saveHome } from "./lib/home-cache.ts";
 import {
   continueFor,
   loadAllResume,
-  loadWatchedIds,
+  tickedIds,
   setResumeServer,
   syncAllResume,
   clearLocalResume,
@@ -338,8 +338,9 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
     }
     topRows.push(...nuvioRows.filter((r) => pinnedNuvio.has(r.id)));
     topRows.push(...nuvioRows.filter((r) => !pinnedNuvio.has(r.id)));
-    // Titles watched whole carry a tick on their poster (Continue watching is, by its nature, not watched yet).
-    const seen = new Set(loadWatchedIds());
+    // Titles watched whole, and shows caught up with every aired episode, carry a tick on their poster (Continue
+    // watching is, by its nature, not watched yet).
+    const seen = tickedIds();
     const ticked = (r: HomeRow): HomeRow =>
       r.id === "continue" || !r.items.some((m) => seen.has(m.id)) ? r : { ...r, items: r.items.map((m) => (seen.has(m.id) ? { ...m, watched: true } : m)) };
     return [...topRows, ...catalog].map(ticked);
