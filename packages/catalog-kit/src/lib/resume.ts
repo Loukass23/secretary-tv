@@ -96,6 +96,12 @@ export function setCaughtUp(id: string, yes: boolean): boolean {
   return true;
 }
 
+/** How much this TV has marked watched, for the profile page when no tracker gives numbers. */
+export function watchedCounts(): { titles: number; episodes: number; caughtUp: number } {
+  const eps = Object.values(loadEpisodeMap()).reduce((n, keys) => n + keys.length, 0);
+  return { titles: loadWatchedIds().length, episodes: eps, caughtUp: loadCaughtUp().length };
+}
+
 /** The titles whose posters carry the tick: watched whole, or a show caught up with every aired episode. */
 export function tickedIds(): Set<string> {
   return new Set([...loadWatchedIds(), ...loadCaughtUp()]);

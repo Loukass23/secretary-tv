@@ -8,6 +8,7 @@ import { simklLastSync, simklPullSoon, simklSignOut, simklTracker } from "@secre
 import { createSimkl, type PinCode, type SimklClient, startPin, waitForPin } from "@secretary/simkl";
 import { readJson, writeJson } from "@secretary/tv-kit";
 import { anilist, anilistRows } from "./anilist-account.tsx";
+import { presenceTracker } from "./friends.ts";
 import { QrCode } from "./qr.tsx";
 
 declare const __SIMKL_CLIENT_ID__: string | undefined;
@@ -31,7 +32,7 @@ export function simkl(): SimklClient | null {
 export function startTrackers(): void {
   const s = simkl();
   const a = anilist();
-  setResumeTrackers([...(s ? [simklTracker(s)] : []), ...(a ? [anilistTracker(a)] : [])]);
+  setResumeTrackers([presenceTracker, ...(s ? [simklTracker(s)] : []), ...(a ? [anilistTracker(a)] : [])]);
 }
 
 type Pin = { phase: "idle" } | { phase: "asking" } | { phase: "waiting"; code: PinCode } | { phase: "failed"; why: string };

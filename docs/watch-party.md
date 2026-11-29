@@ -22,6 +22,7 @@ runs before the first party.
 | `src/worker.ts` | The entry: exports only the handler and the Durable Object classes, as Workers requires. |
 | `src/service.ts` | HTTP routes, Nuvio token and profile checks, room codes, join tickets, paste boxes. |
 | `src/paste.ts` | `PasteBox`: the phone keyboard's paste boxes (below). |
+| `src/friends.ts` | `FriendBox`: friend codes, cards and invites (below). |
 | `src/auth.ts`, `src/ticket.ts` | JWT verification against Nuvio's JWKS; HMAC join tickets. |
 | `src/sync.ts` | Client helpers for the TV: server clock estimate and the drift rule. |
 | `src/client.ts` | The HTTP routes as the TV calls them (create, ticket, summary), and which app opens a room's content. |
@@ -340,6 +341,30 @@ Secretary looks a code up on its home screen, and its catalog joins the room.
 
 The client adds about 12 KB gzip to each catalog app (64.7 to 76.5 KB, half of it the QR encoder) and 1.4 KB to Nest,
 inside the 300 KB and 100 KB budgets.
+
+## Friends
+
+`src/friends.ts`, one `FriendBox` Durable Object per friend code (binding `FRIENDS`, migration `v3`). The TV side is
+`launcher/src/friends.ts` and the Profile page (`launcher/src/profile.tsx`), which the header's avatar opens.
+
+- **Friend code.** 8 characters from the room-code alphabet, shown as `ABCD-EFGH`. It is HMAC-SHA256 of
+  `friend:<account>:<profile>` with `TICKET_SECRET`, so a profile always has the same code and no account id is ever
+  shown to friends. Rotating `TICKET_SECRET` gives everyone new codes and empties their lists.
+- **Card.** What friends see: the profile's name and colour (from Nuvio, as for rooms), what plays, and the party it is
+  in. "Watching" and the room show only while the card was synced in the last 3 minutes.
+- **Adding** by code links both boxes at once: friends are mutual. At most 50.
+- **Invites.** A friend in a party can invite a friend; the invite names the room and the title, keeps the 5 newest,
+  and is dropped once the TV marks it seen or after 6 hours. Only friends can invite.
+
+| Route (POST, Nuvio bearer, `{ profile }`) | Does |
+|---|---|
+| `/friends/sync` `{ watching?, room?, seenInvites? }` | Writes the caller's card; answers `{ code, friends, invites }` |
+| `/friends/add` `{ code }` | Links both sides; 404 for a code nobody has, 400 for your own |
+| `/friends/remove` `{ code }` | Unlinks both sides |
+| `/friends/invite` `{ code, room, title }` | Adds an invite to a friend's box; 403 when not friends |
+
+On the TV, friends stay off until the Profile page is first opened. From then on Secretary syncs every two minutes and
+3 s after what plays changes (the player tells a presence tracker beside Simkl), and a new invite shows as a toast.
 
 ## Paste boxes (the phone keyboard)
 

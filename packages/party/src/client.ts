@@ -2,9 +2,11 @@
 // a Tizen app like sync.ts. docs/watch-party.md has the routes.
 import type { Control, Release } from "./protocol.ts";
 import type { RoomSummary } from "./room.ts";
+import type { Card, FriendsAnswer, FriendView, Invite, Watching } from "./friends.ts";
 
 export { normalizeCode } from "./protocol.ts";
-export type { RoomSummary };
+export { normalizeFriendCode, showFriendCode } from "./friends.ts";
+export type { Card, FriendsAnswer, FriendView, Invite, RoomSummary, Watching };
 
 /** Where a socket goes, and when its one-use ticket stops working. */
 export interface JoinBundle {
@@ -69,6 +71,12 @@ export function createPartyApi({ url, token, fetch: f = fetch }: PartyApiDeps) {
     ticket: (code: string, profile: number) =>
       call<JoinBundle & { room: RoomSummary }>("POST", `/rooms/${code}/ticket`, { profile }),
     summary: (code: string) => call<RoomSummary>("GET", `/rooms/${code}`),
+    /** This profile's card in (what it watches, the party it is in), its friends and invites out. */
+    friends: (profile: number, now: { watching?: Watching; room?: string; seenInvites?: number } = {}) =>
+      call<FriendsAnswer>("POST", "/friends/sync", { profile, ...now }),
+    addFriend: (profile: number, code: string) => call<Card & { code: string }>("POST", "/friends/add", { profile, code }),
+    removeFriend: (profile: number, code: string) => call<{ ok: true }>("POST", "/friends/remove", { profile, code }),
+    invite: (profile: number, code: string, room: string, title: string) => call<{ ok: true }>("POST", "/friends/invite", { profile, code, room, title }),
   };
 }
 
@@ -90,4 +98,13 @@ export function contentApp(contentId: string): { type: "movie" | "series" | "ani
   const parts = contentId.split(":");
   if (parts[0] === "kitsu") return { type: "anime", titleId: parts.slice(0, 2).join(":") };
   return parts.length >= 3 ? { type: "series", titleId: parts[0] } : { type: "movie", titleId: parts[0] };
+}
+
+/** What to tell the person when a friends call fails. */
+export function friendErrorText(e: unknown): string {
+  const status = e instanceof PartyHttpError ? e.status : 0;
+  if (status === 400) return "That is not a friend code: eight letters and digits, like ABCD-EFGH.";
+  if (status === 404) return "Nobody has that friend code yet. They open their profile once to get one.";
+  if (status === 409) return "Your friends list is full (50).";
+  return partyErrorText(e);
 }

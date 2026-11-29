@@ -8,6 +8,7 @@ import {
 } from "./lib/sagas.ts";
 import { contentApp, normalizeCode, partyErrorText } from "@secretary/party/src/client.ts";
 import { targetPos, type Timeline } from "@secretary/party/src/protocol.ts";
+import { setPartyRoom } from "./lib/presence.ts";
 import { checkOwner, cloud, cloudEnabled, nuvioCollections, nuvioLibrary, nuvioRemote, partyApi, shareCloud, startListSync } from "./lib/cloud.ts";
 import { playbackLights, playerRoom, runMovieScene } from "./lib/home.ts";
 import { createPartySession, LEAVE_TEXT, type PartySession, releaseOf, type SocketLike, streamFor } from "./lib/party.ts";
@@ -489,6 +490,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
     partyNow.current?.leave();
     partyNow.current = s;
     setParty(s);
+    setPartyRoom(code);
     s.connect();
     return s;
   };
@@ -552,7 +554,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
 
   // The party's timeline decides the content: the first one after joining, and every `next`, open it here.
   useEffect(() => {
-    if (!party) return;
+    if (!party) return void setPartyRoom(null);
     let opening = false;
     const check = () => {
       const v = party.get();

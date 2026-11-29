@@ -18,6 +18,9 @@ import type { Identity, RoomInit, RoomSummary } from "./room.ts";
 import { signTicket, TICKET_TTL_MS, verifyTicket } from "./ticket.ts";
 
 import { PASTE_CODE, pastePage } from "./paste.ts";
+import { type Card, friendCode, type FriendsAnswer, type FriendView, type Invite, normalizeFriendCode } from "./friends.ts";
+
+export type { FriendsAnswer, FriendView };
 
 export { CODE_ALPHABET, CODE_LENGTH, normalizeCode };
 
@@ -35,7 +38,10 @@ export interface Env {
   CREATE_LIMIT?: RateLimiterLike;
   /** The phone keyboard's paste boxes (paste.ts), one per code. Absent: /type answers 404. */
   PASTES?: DurableObjectNamespaceLike;
+  /** Friends (friends.ts), one box per friend code. Absent: /friends answers 404. */
+  FRIENDS?: DurableObjectNamespaceLike;
 }
+
 
 export interface Deps {
   fetch: typeof fetch;
@@ -157,6 +163,55 @@ export function createHandler(deps: Deps) {
     return json(200, { ...(await joinBundle(req, env, code, who)), room: summary });
   }
 
+  const box = (env: Env, code: string) => env.FRIENDS!.get(env.FRIENDS!.idFromName(code));
+  const post = (env: Env, code: string, path: string, body: unknown) =>
+    box(env, code).fetch(new Request(`https://friends${path}`, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }));
+
+  /** The caller's profile and its friend code. */
+  async function me(req: Request, env: Env, body: Record<string, unknown>) {
+    const { who } = await caller(req, env, body.profile);
+    return { who, code: await friendCode(env.TICKET_SECRET, who.id) };
+  }
+
+  async function friends(req: Request, env: Env, action: string): Promise<Response> {
+    const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    const { who, code } = await me(req, env, body);
+    const other = normalizeFriendCode(body.code);
+    if (action === "sync") {
+      const res = await post(env, code, "/me", { name: who.name, color: who.color, watching: body.watching, room: body.room, seenInvites: body.seenInvites });
+      const own = (await res.json()) as { friends: string[]; invites: Invite[] };
+      const cards = await Promise.all(
+        own.friends.map(async (c) => {
+          const r = await box(env, c).fetch("https://friends/card");
+          return r.ok ? ({ code: c, ...((await r.json()) as Card & { online: boolean }) } as FriendView) : null;
+        }),
+      );
+      const answer: FriendsAnswer = { code, friends: cards.filter((c): c is FriendView => !!c), invites: own.invites };
+      return json(200, answer);
+    }
+    if (!other) return json(400, { error: "code" });
+    if (action === "add") {
+      if (other === code) return json(400, { error: "that is your own code" });
+      const card = await box(env, other).fetch("https://friends/card");
+      if (!card.ok) return json(404, { error: "no such friend" });
+      for (const [a, b] of [[code, other], [other, code]]) {
+        const r = await post(env, a, "/link", { code: b });
+        if (!r.ok) return json(r.status, await r.json());
+      }
+      return json(200, { code: other, ...((await card.json()) as Card) });
+    }
+    if (action === "remove") {
+      await post(env, code, "/unlink", { code: other });
+      await post(env, other, "/unlink", { code });
+      return json(200, { ok: true });
+    }
+    if (action === "invite") {
+      const r = await post(env, other, "/invite", { from: code, name: who.name, room: body.room, title: body.title });
+      return json(r.status, await r.json());
+    }
+    return json(404, { error: "not found" });
+  }
+
   async function socket(req: Request, env: Env, code: string): Promise<Response> {
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json(426, { error: "expected a WebSocket" });
     const raw = new URL(req.url).searchParams.get("ticket") ?? "";
@@ -181,6 +236,10 @@ export function createHandler(deps: Deps) {
         }
         if (parts[2] === "ticket" && req.method === "POST") return await ticketFor(req, env, code);
         if (parts[2] === "ws" && req.method === "GET") return await socket(req, env, code);
+      }
+      if (parts[0] === "friends" && parts.length === 2 && req.method === "POST") {
+        if (!env.FRIENDS) return json(404, { error: "not found" });
+        return await friends(req, env, parts[1]);
       }
       // The phone keyboard (paste.ts): the page, and the text the phone sends and the TV reads.
       if (parts[0] === "type" && parts[1] && env.PASTES && PASTE_CODE.test(parts[1]) && parts.length <= 3) {

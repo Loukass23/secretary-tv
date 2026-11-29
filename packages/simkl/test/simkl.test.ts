@@ -172,7 +172,7 @@ test("stats: summed over kinds, zeros for what is missing", () => {
     {
       total_mins: 6000,
       movies: { completed: { count: 40 } },
-      tv: { completed: { count: 3 }, watching: { count: 2, watched_episodes_count: 120 } },
+      tv: { completed: { count: 3 }, watching: { count: 2, watched_episodes_count: 100 }, dropped: { count: 1, watched_episodes_count: 20 } },
       anime: { watching: { watched_episodes_count: 30 } },
     },
     { name: "Viewer" },

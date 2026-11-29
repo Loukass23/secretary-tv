@@ -138,12 +138,17 @@ export interface SimklStats {
   shows: number;
 }
 
+type Status = "watching" | "completed" | "hold" | "dropped" | "plantowatch";
+type Lists = { total_mins?: number } & Partial<Record<Status, { count?: number; watched_episodes_count?: number }>>;
+
 interface StatsAnswer {
   total_mins?: number;
-  movies?: { total_mins?: number; completed?: { count?: number } };
-  tv?: { total_mins?: number; completed?: { count?: number }; watching?: { count?: number; watched_episodes_count?: number } };
-  anime?: { total_mins?: number; completed?: { count?: number }; watching?: { count?: number; watched_episodes_count?: number } };
+  movies?: Lists;
+  tv?: Lists;
+  anime?: Lists;
 }
+
+const STATUSES: readonly Status[] = ["watching", "completed", "hold", "dropped", "plantowatch"];
 
 /** Pure: Simkl's stats answer summed into the numbers the profile page shows. */
 export function statsFrom(a: StatsAnswer, user?: { name?: string; avatar?: string }): SimklStats {
@@ -153,14 +158,16 @@ export function statsFrom(a: StatsAnswer, user?: { name?: string; avatar?: strin
     avatar: user?.avatar,
     minutes: n(a.total_mins) || n(a.movies?.total_mins) + n(a.tv?.total_mins) + n(a.anime?.total_mins),
     movies: n(a.movies?.completed?.count),
-    episodes: n(a.tv?.watching?.watched_episodes_count) + n(a.anime?.watching?.watched_episodes_count),
-    shows: n(a.tv?.completed?.count) + n(a.tv?.watching?.count) + n(a.anime?.completed?.count) + n(a.anime?.watching?.count),
+    // Episodes watched on every list (a show on hold or dropped still had episodes watched); shows started or done.
+    episodes: [a.tv, a.anime].reduce((sum, l) => sum + STATUSES.reduce((k, st) => k + n(l?.[st]?.watched_episodes_count), 0), 0),
+    shows: [a.tv, a.anime].reduce((sum, l) => sum + n(l?.completed?.count) + n(l?.watching?.count) + n(l?.hold?.count), 0),
   };
 }
 
 export async function stats(c: SimklClient): Promise<SimklStats> {
-  const me = await c.call<{ user?: { name?: string; avatar?: string }; account?: { id?: number } }>("/users/settings", { method: "POST" });
+  // Both are GETs: a POST to either is refused (settings with 403, stats as out of the token's scope).
+  const me = await c.call<{ user?: { name?: string; avatar?: string }; account?: { id?: number } }>("/users/settings");
   const id = me?.account?.id;
   if (!id) return statsFrom({}, me?.user);
-  return statsFrom((await c.call<StatsAnswer>(`/users/${id}/stats`, { method: "POST" })) ?? {}, me?.user);
+  return statsFrom((await c.call<StatsAnswer>(`/users/${id}/stats`)) ?? {}, me?.user);
 }
