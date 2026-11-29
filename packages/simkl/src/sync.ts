@@ -85,17 +85,26 @@ interface AllItemsEntry {
   movie?: { ids?: SimklIds };
   show?: { ids?: SimklIds };
   seasons?: { number?: number; episodes?: { number?: number }[] }[];
+  total_episodes_count?: number;
+  watched_episodes_count?: number;
+  not_aired_episodes_count?: number;
 }
 
 export interface WatchedPull {
   titles: string[];
   episodes: Record<string, string[]>;
+  /** Shows with every aired episode watched (a running show can be caught up without being "completed"). */
+  caughtUp: string[];
+  /** Shows with aired episodes still to watch: a tick kept from before goes. */
+  behind: string[];
 }
 
 /** Titles watched whole and episodes watched (`season:episode` by title), from Simkl's all-items lists. Pure. */
 export function watchedFrom(lists: Partial<Record<"movies" | "shows" | "anime", AllItemsEntry[]>>): WatchedPull {
   const titles = new Set<string>();
   const episodes: Record<string, string[]> = {};
+  const caughtUp = new Set<string>();
+  const behind = new Set<string>();
   for (const e of lists.movies ?? []) {
     const id = fromIds(e.movie?.ids, "movie");
     if (id && e.status === "completed") titles.add(id);
@@ -105,11 +114,13 @@ export function watchedFrom(lists: Partial<Record<"movies" | "shows" | "anime", 
       const id = fromIds(e.show?.ids, kind);
       if (!id) continue;
       if (e.status === "completed") titles.add(id);
+      const aired = (e.total_episodes_count ?? 0) - (e.not_aired_episodes_count ?? 0);
+      if (aired > 0 && e.watched_episodes_count != null) (e.watched_episodes_count >= aired ? caughtUp : behind).add(id);
       const keys = (e.seasons ?? []).flatMap((s) => (s.episodes ?? []).filter((x) => x.number != null).map((x) => `${s.number ?? 1}:${x.number}`));
       if (keys.length) episodes[id] = [...new Set([...(episodes[id] ?? []), ...keys])];
     }
   }
-  return { titles: [...titles], episodes };
+  return { titles: [...titles], episodes, caughtUp: [...caughtUp], behind: [...behind] };
 }
 
 export async function pullWatched(c: SimklClient): Promise<WatchedPull> {

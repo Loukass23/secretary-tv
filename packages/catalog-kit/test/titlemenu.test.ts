@@ -10,7 +10,7 @@ test("a film with nothing saved offers play, sources, watched and My List", () =
 
 test("progress adds Resume and Start over, an episode names itself", () => {
   const lines = titleMenu({ ...base, series: true, episode: "S1 · E3", hasProgress: true });
-  assert.deepEqual(lines.map((l) => l.id), ["play", "restart", "sources", "watched", "mylist"]);
+  assert.deepEqual(lines.map((l) => l.id), ["play", "restart", "sources", "episode", "watched", "mylist"]);
   assert.equal(lines[0].label, "▶ Resume S1 · E3");
   assert.equal(lines[1].label, "↺ Start over S1 · E3");
 });
@@ -33,4 +33,10 @@ test("the menu walks with Up and Down, OK runs and Back closes", () => {
 
 test("Nest's tile menu leads with the title's page", () => {
   assert.deepEqual(titleMenu({ ...base, details: true }).map((l) => l.id), ["details", "play", "sources", "watched", "mylist"]);
+});
+
+test("on a show, the episode, its season and the whole show each get their own watched line", () => {
+  const lines = titleMenu({ ...base, series: true, episode: "S2 · E4", episodeWatched: true, season: { label: "Season 2", watched: false } });
+  assert.deepEqual(lines.map((l) => l.id), ["play", "sources", "episode", "season", "watched", "mylist"]);
+  assert.deepEqual(lines.slice(2, 5).map((l) => l.label), ["☐ Mark S2 · E4 not watched", "✓ Mark Season 2 watched", "✓ Mark the show watched"]);
 });

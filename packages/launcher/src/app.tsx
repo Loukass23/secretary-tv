@@ -137,7 +137,7 @@ import {
 import { saveHomeGrant } from "@secretary/catalog-kit/src/lib/home.ts";
 import { inLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
 import { animeImdbIds, knownAnime, noteAnime, onlyKind } from "@secretary/catalog-kit/src/lib/animeguard.ts";
-import { isTitleWatched, loadWatchedIds, removeResume, toggleTitleWatched, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
+import { isTitleWatched, loadWatchedIds, removeResume, tickedIds, toggleTitleWatched, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { fetchMeta } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { defaultEpisode, episodesOf, nextEpisode, seasonsOf } from "@secretary/catalog-kit/src/lib/episodes.ts";
 import { episodeTag, isSpoiler } from "@secretary/catalog-kit/src/lib/titlepage.ts";
@@ -1499,6 +1499,8 @@ export function App() {
   }
   // Cinema, Shows and Anime: what is in progress first, then tonight's picks. The card shows as many as its style
   // holds; OK opens it into its rows, Continue watching first, then the picks (card-rows.ts, cards.tsx).
+  // Titles watched whole and shows caught up carry the tick on their tiles (not on Continue watching).
+  const ticked = tickedIds();
   for (const m of MEDIA) {
     // What the assistant just recommended takes the card's place until it is left.
     const mine = found?.kind === m.kind ? found : null;
@@ -1517,6 +1519,7 @@ export function App() {
       sub: r.title.year || undefined,
       rating: r.title.rating || undefined,
       about: r.title.description,
+      watched: ticked.has(r.title.id) || undefined,
     });
     // On the folded card and Continue watching: the lookup's landscape thumb and logo (Fanart.tv, else the catalog's).
     const styled = (it: MediaItem, kind: CatalogKind, t: SlimTitle): MediaItem => {
@@ -1670,6 +1673,7 @@ export function App() {
       sub: t.year || undefined,
       rating: t.rating || undefined,
       about: t.description,
+      watched: ticked.has(t.id) || undefined,
     });
     const slim = (t: FolderTitle): SlimTitle => ({ id: t.id, name: t.name, year: t.year ?? "", rating: t.rating ?? "", poster: t.poster, background: t.background, description: t.description });
     const more: MoreRow[] = rowsHere.map(({ folder, titles }) => ({

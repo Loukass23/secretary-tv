@@ -1,7 +1,7 @@
 // The context menu on the detail page (a long OK on an action or an episode): what it offers for what has focus. Pure,
 // so it is unit tested; ui/Detail.tsx runs the chosen line through the same code the buttons use.
 
-export type TitleAction = "details" | "play" | "restart" | "sources" | "timeline" | "watched" | "mylist";
+export type TitleAction = "details" | "play" | "restart" | "sources" | "timeline" | "episode" | "season" | "watched" | "mylist";
 
 export interface MenuLine {
   id: TitleAction;
@@ -13,6 +13,10 @@ export interface TitleMenuState {
   series: boolean;
   /** The focused episode's label ("S1 · E3"), when an episode has focus. */
   episode?: string;
+  /** That episode is watched. */
+  episodeWatched?: boolean;
+  /** The season in view ("Season 2"), and whether every aired episode of it is watched. */
+  season?: { label: string; watched: boolean };
   /** There is saved progress for what Play would start. */
   hasProgress: boolean;
   watched: boolean;
@@ -30,7 +34,10 @@ export function titleMenu(s: TitleMenuState): MenuLine[] {
   if (s.hasProgress) lines.push({ id: "restart", label: `↺ Start over${what}` });
   lines.push({ id: "sources", label: `☰ Choose a source${what}` });
   if (s.saga) lines.push({ id: "timeline", label: "❖ Open the timeline" });
-  lines.push({ id: "watched", label: s.watched ? "☐ Mark not watched" : "✓ Mark watched" });
+  if (s.episode) lines.push({ id: "episode", label: s.episodeWatched ? `☐ Mark ${s.episode} not watched` : `✓ Mark ${s.episode} watched` });
+  if (s.season) lines.push({ id: "season", label: s.season.watched ? `☐ Mark ${s.season.label} not watched` : `✓ Mark ${s.season.label} watched` });
+  const whole = s.series && (s.episode || s.season) ? " the show" : "";
+  lines.push({ id: "watched", label: s.watched ? `☐ Mark${whole} not watched` : `✓ Mark${whole} watched` });
   lines.push({ id: "mylist", label: s.saved ? "− Remove from My List" : "＋ Add to My List" });
   return lines;
 }

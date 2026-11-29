@@ -26,11 +26,17 @@ to "Not connected".
 | --- | --- | --- |
 | Playback starts, pauses or the player closes | `/scrobble/start`, `/scrobble/pause`, `/scrobble/stop` with the percentage watched. Simkl marks it watched at 80 % or more. | `PlayerView` `persist()` → `reportPlayback` (`catalog-kit/src/lib/resume.ts`) |
 | A film or episode plays to the end | The scrobble stops at 100 %, or `/sync/history` when nothing was scrobbling | `saveProgress` → `ResumeTracker.finished` |
-| A title is marked watched by hand | `/sync/history` | `markTitleWatched` → `ResumeTracker.watched` |
+| A title is marked watched or not watched by hand | `/sync/history` or `/sync/history/remove` | `markTitleWatched` → `ResumeTracker.watched` |
+| An episode or a season is marked by hand (long OK on an episode or a season on the title page) | `/sync/history` or `/sync/history/remove` with those episodes | `markEpisodesWatched(…, type)` → `ResumeTracker.episodes` |
 | A sync (each return to the home) | `/sync/all-items`, at most every 15 minutes; Sync now clears the wait | `syncAllResume` → `pullTrackers` |
 
 Ids are the catalog's own: IMDb `tt…` ids go as `imdb`, and `tmdb:`, `kitsu:` and `mal:` ids go as their number.
-Titles with any other id are skipped. Unmarking a title as watched stays local: Simkl keeps its history.
+Titles with any other id are skipped. Unmarking a title or episodes removes them from the Simkl history too.
+
+A show's poster carries the tick once it is **caught up**: every aired episode watched, even while it is still running
+(Simkl calls only ended shows "completed"). The sync reads it from all-items' `watched_episodes_count` against
+`total_episodes_count` minus `not_aired_episodes_count`; without Simkl the title page works it out from the episodes
+marked on this TV (`isCaughtUp`). A new episode airing takes the tick away on the next sync or visit.
 
 ## Code
 

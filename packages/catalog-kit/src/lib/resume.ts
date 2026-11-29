@@ -1,5 +1,6 @@
 import { readJson, writeJson } from "@secretary/tv-kit";
 import { kindFor } from "./animeguard.ts";
+import { hasAired } from "./episodes.ts";
 import { stripSeasonSuffix } from "./cinemeta.ts";
 import type { CatalogType, Title, Video } from "./types.ts";
 
@@ -11,6 +12,8 @@ const ALL_TYPES: readonly CatalogType[] = ["movie", "series", "anime"];
 const WATCHED_KEY = "sectv.watched.v1";
 /** Watched episodes by title id, as `season:episode` keys, so they match across catalogs and devices. */
 const EPISODES_KEY = "sectv.watched.episodes.v1";
+/** Shows with every aired episode watched: their posters carry the tick, like a title watched whole. */
+const CAUGHT_UP_KEY = "sectv.watched.caughtUp.v1";
 
 const keyFor = (type: CatalogType) => `sectv.${type}.resume.v2`;
 
@@ -43,6 +46,11 @@ function setWatchedLocal(id: string, watched: boolean): void {
   writeJson(WATCHED_KEY, [...current]);
 }
 
+/** Changes only this TV's mark (an episode cleared on a show watched whole: the show is no longer watched here). */
+export function setTitleWatchedHere(id: string, watched: boolean): void {
+  if (id) setWatchedLocal(id, watched);
+}
+
 export function markTitleWatched(id: string, watched = true, type?: CatalogType): boolean {
   if (!id) return false;
   setWatchedLocal(id, watched);
@@ -73,9 +81,39 @@ export function watchedEpisodes(titleId: string): ReadonlySet<string> {
   return new Set(loadEpisodeMap()[titleId] ?? []);
 }
 
-/** Marks or clears episodes of a title on this TV. */
-export function markEpisodesWatched(titleId: string, episodes: readonly Pick<Video, "season" | "episode">[], watched = true): void {
+function loadCaughtUp(): string[] {
+  const list = readJson<string[]>(CAUGHT_UP_KEY);
+  return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string" && id.length > 0) : [];
+}
+
+/** Records whether a show is caught up; true when that changed what its poster shows. */
+export function setCaughtUp(id: string, yes: boolean): boolean {
+  const all = new Set(loadCaughtUp());
+  if (all.has(id) === yes) return false;
+  if (yes) all.add(id);
+  else all.delete(id);
+  writeJson(CAUGHT_UP_KEY, [...all]);
+  return true;
+}
+
+/** The titles whose posters carry the tick: watched whole, or a show caught up with every aired episode. */
+export function tickedIds(): Set<string> {
+  return new Set([...loadWatchedIds(), ...loadCaughtUp()]);
+}
+
+/** Every aired episode (specials aside) is in `watched`, and there is at least one. Pure, so it is unit tested. */
+export function isCaughtUp(videos: readonly Pick<Video, "season" | "episode" | "released">[], watched: ReadonlySet<string>, now = Date.now()): boolean {
+  const aired = videos.filter((v) => v.season > 0 && hasAired(v as Video, now));
+  return aired.length > 0 && aired.every((v) => watched.has(episodeKey(v)));
+}
+
+/**
+ * Marks or clears episodes of a title on this TV. With `type`, trackers (Simkl) are told too; without it only this
+ * TV changes (a sync bringing marks back, or the whole show marked, which trackers hear as one title).
+ */
+export function markEpisodesWatched(titleId: string, episodes: readonly Pick<Video, "season" | "episode">[], watched = true, type?: CatalogType): void {
   if (!titleId || !episodes.length) return;
+  if (type) for (const t of trackers) void t.episodes?.(type, titleId, episodes, watched).catch(() => {});
   const all = loadEpisodeMap();
   const keys = new Set(all[titleId] ?? []);
   for (const v of episodes) {
@@ -226,6 +264,9 @@ export interface ResumeRemote {
 export interface WatchedPull {
   titles: string[];
   episodes: Record<string, string[]>;
+  /** Shows with every aired episode watched, and ones with aired episodes still to watch. */
+  caughtUp?: string[];
+  behind?: string[];
 }
 
 /**
@@ -237,6 +278,8 @@ export interface ResumeTracker {
   progress(type: CatalogType, title: Title, episode: Pick<Video, "season" | "episode"> | undefined, posSec: number, durSec: number, state: "playing" | "paused" | "stopped"): void;
   finished(type: CatalogType, title: Title, episode?: Pick<Video, "season" | "episode">): Promise<void>;
   watched(id: string, watched: boolean, type?: CatalogType): Promise<void>;
+  /** Episodes marked or cleared by hand (one, or a season). */
+  episodes?(type: CatalogType, titleId: string, episodes: readonly Pick<Video, "season" | "episode">[], watched: boolean): Promise<void>;
   pullWatched(): Promise<WatchedPull | null>;
 }
 
@@ -271,6 +314,8 @@ async function pullTrackers(): Promise<void> {
     if (!w) continue;
     writeJson(WATCHED_KEY, [...new Set([...loadWatchedIds(), ...w.titles])]);
     writeJson(EPISODES_KEY, mergeEpisodeMaps(loadEpisodeMap(), w.episodes));
+    for (const id of w.caughtUp ?? []) setCaughtUp(id, true);
+    for (const id of w.behind ?? []) setCaughtUp(id, false);
   }
 }
 
@@ -286,6 +331,7 @@ export function clearLocalResume(): void {
   for (const type of ALL_TYPES) writeJson(keyFor(type), []);
   writeJson(WATCHED_KEY, []);
   writeJson(EPISODES_KEY, {});
+  writeJson(CAUGHT_UP_KEY, []);
   writeJson(LAST_SYNC, 0);
 }
 
