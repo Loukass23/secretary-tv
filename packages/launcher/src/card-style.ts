@@ -1,8 +1,10 @@
 // How a media card on Nest's home row looks (Cinema, Shows, Anime), and the long-OK menu that changes it
 // (docs/launcher.md, "Card styles"). Pure, so the shapes and the menu are unit tested; cards.tsx draws them.
 
+/** The layouts the long-OK menu offers. */
 export const LAYOUTS = ["poster", "stills", "grid", "row"] as const;
-export type CardLayout = (typeof LAYOUTS)[number];
+/** `thumbs` is the YouTube card's own look (three wide thumbnails stacked); the menu does not offer it. */
+export type CardLayout = (typeof LAYOUTS)[number] | "thumbs";
 export const SIZES = ["s", "m", "l"] as const;
 export type CardSize = (typeof SIZES)[number];
 
@@ -11,7 +13,7 @@ export interface CardStyle {
   size: CardSize;
 }
 
-export const LAYOUT_LABEL: Record<CardLayout, string> = { poster: "Poster", stills: "Stills", grid: "Grid", row: "Row" };
+export const LAYOUT_LABEL: Record<CardLayout, string> = { poster: "Poster", stills: "Stills", grid: "Grid", row: "Row", thumbs: "Thumbnails" };
 export const SIZE_LABEL: Record<CardSize, string> = { s: "Small", m: "Medium", l: "Large" };
 
 /** Today's look: one poster for Cinema, two stills for Shows, a grid for Anime. */
@@ -20,6 +22,10 @@ export const DEFAULT_STYLES: Record<string, CardStyle> = {
   shows: { layout: "stills", size: "l" },
   anime: { layout: "grid", size: "l" },
 };
+/** The YouTube card, folded: three wide video thumbnails, one over the other. */
+export const THUMBS_STYLE: CardStyle = { layout: "thumbs", size: "l" };
+/** Whether the long-OK menu can restyle a card in this style (a fixed look, like the YouTube card's, cannot). */
+export const styleable = (style: CardStyle): boolean => (LAYOUTS as readonly string[]).includes(style.layout);
 const FALLBACK: CardStyle = { layout: "poster", size: "l" };
 
 export const styleFor = (styles: Record<string, CardStyle>, key: string): CardStyle =>
@@ -63,6 +69,12 @@ export function collapsedShape(style: CardStyle): CardShape {
       const gap = H - 2 * h;
       const w = Math.round(436 * k);
       return { w, h: H, count: 2, across: 1, boxes: [0, 1].map((i) => ({ x: 0, y: i * (h + gap), w, h, art: "still" as const })) };
+    }
+    case "thumbs": {
+      const gap = Math.round(18 * k);
+      const h = Math.floor((H - 2 * gap) / 3);
+      const w = Math.round(420 * k);
+      return { w, h: H, count: 3, across: 1, boxes: [0, 1, 2].map((i) => ({ x: 0, y: i * (h + gap), w, h, art: "still" as const })) };
     }
     case "grid": {
       const h = Math.floor((H - Math.round(16 * k)) / 2);
@@ -129,7 +141,7 @@ export const STYLES_KEY = "nest.cardStyles";
 const isStyle = (v: unknown): v is CardStyle =>
   typeof v === "object" &&
   v !== null &&
-  LAYOUTS.includes((v as CardStyle).layout) &&
+  (LAYOUTS as readonly string[]).includes((v as CardStyle).layout) &&
   SIZES.includes((v as CardStyle).size);
 
 /** The styles the TV keeps, by card key; anything unreadable is dropped. */
@@ -167,7 +179,7 @@ export interface StyleMenu {
 }
 
 export function openStyleMenu(key: string, style: CardStyle): StyleMenu {
-  return { key, orig: style, style, line: LAYOUTS.indexOf(style.layout) };
+  return { key, orig: style, style, line: Math.max(0, (LAYOUTS as readonly string[]).indexOf(style.layout)) };
 }
 
 /**

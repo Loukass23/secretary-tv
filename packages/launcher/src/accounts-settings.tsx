@@ -10,6 +10,7 @@ import { readJson, writeJson } from "@secretary/tv-kit";
 import { anilist, anilistRows } from "./anilist-account.tsx";
 import { presenceTracker } from "./friends.ts";
 import { QrCode } from "./qr.tsx";
+import { youtubeAuth, youtubeRows } from "./youtube-account.tsx";
 
 declare const __SIMKL_CLIENT_ID__: string | undefined;
 declare const __SIMKL_CLIENT_SECRET__: string | undefined;
@@ -170,11 +171,11 @@ function rows(c: SimklClient | null): HostSettingRow[] {
 const ANILIST_OFFERED = false;
 
 export function accountsTab(): HostSettingsTab {
-  const on = [simkl()?.signedIn() && "Simkl", anilist()?.signedIn() && "AniList"].filter(Boolean);
+  const on = [simkl()?.signedIn() && "Simkl", anilist()?.signedIn() && "AniList", youtubeAuth().signedIn() && "YouTube"].filter(Boolean);
   return {
     name: ACCOUNTS_TAB,
-    blurb: on.length ? `${on.join(" and ")} connected: what you watch is tracked there too.` : "Connect a watch tracker to keep history in step.",
-    rows: () => [...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : [])],
+    blurb: on.length ? `${on.join(" and ")} connected.` : "Connect a watch tracker to keep history in step, and YouTube for your own feed.",
+    rows: () => [...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
     subscribe(redraw) {
       listeners.add(redraw);
       return () => void listeners.delete(redraw);

@@ -137,15 +137,21 @@ export async function openApp(id: string): Promise<void> {
 }
 
 /**
- * Opens the TV's YouTube app, on a video when given one (a view app-control with its address); when the TV does not take
- * that, or off the TV, it is a plain launch of the app.
+ * Opens the TV's YouTube app, on a video when given its payload (youtube.ts `watchPayload`: a view app-control with the
+ * PAYLOAD datum `v=<id>`); when the TV does not take that, or off the TV, it is a plain launch of the app.
  */
-export function openYoutube(watch?: string): Promise<void> {
-  const t = (globalThis as { tizen?: { ApplicationControl?: new (op: string, uri: string | null, mime: null, cat: null, data: unknown[]) => unknown; application?: { launchAppControl(c: unknown, id: string, ok?: () => void, err?: (e: unknown) => void): void } } }).tizen;
-  if (!watch || !t?.ApplicationControl || !t.application) return launchApp(YOUTUBE_APP_ID);
-  const { ApplicationControl, application } = t;
+export function openYoutube(payload?: string): Promise<void> {
+  const t = (globalThis as {
+    tizen?: {
+      ApplicationControl?: new (op: string, uri: string | null, mime: null, cat: null, data: unknown[]) => unknown;
+      ApplicationControlData?: new (key: string, value: string[]) => unknown;
+      application?: { launchAppControl(c: unknown, id: string, ok?: () => void, err?: (e: unknown) => void): void };
+    };
+  }).tizen;
+  if (!payload || !t?.ApplicationControl || !t.ApplicationControlData || !t.application) return launchApp(YOUTUBE_APP_ID);
+  const { ApplicationControl, ApplicationControlData, application } = t;
   return new Promise((resolve) => {
-    const ctl = new ApplicationControl("http://tizen.org/appcontrol/operation/view", watch, null, null, []);
+    const ctl = new ApplicationControl("http://tizen.org/appcontrol/operation/view", null, null, null, [new ApplicationControlData("PAYLOAD", [payload])]);
     application.launchAppControl(ctl, YOUTUBE_APP_ID, () => resolve(), () => void launchApp(YOUTUBE_APP_ID).then(resolve, resolve));
   });
 }

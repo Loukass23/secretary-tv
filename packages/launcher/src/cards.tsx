@@ -148,8 +148,6 @@ export type RowColumn = { key: string; label: string; run: (i: number) => void }
   | { kind: "calendar"; date: Date }
   | { kind: "list"; items: ListItem[]; add?: string }
   | { kind: "apps"; apps: { icon?: string; label: string }[] }
-  // The YouTube card (youtube.ts): what is popular, as wide thumbnails stacked.
-  | { kind: "videos"; videos: { title: string; channel: string; thumb: string }[] }
 );
 
 /** Card height: the tallest layout fills it, the others sit at its top. */
@@ -160,7 +158,6 @@ const GAP = 48;
 const LIST = { w: 420, h: 136 };
 const ADD_H = 76;
 const APP = { w: 176, h: 160, gap: 18, across: 2 };
-const VIDEO = { w: 420, h: 166, gap: 18 };
 const HOME_W = 380;
 /** The Home card's buttons (Cinema, Warm, Off, Music): four under its title and the bulb. */
 const ACTION_H = 60;
@@ -221,8 +218,6 @@ export function columnShape(c: RowColumn, expanded = false): { w: number } & Col
       return { w: LIST.w, count: c.items.length + (c.add ? 1 : 0), across: 1 };
     case "apps":
       return { w: APP.across * APP.w + (APP.across - 1) * APP.gap, count: c.apps.length, across: APP.across };
-    case "videos":
-      return { w: VIDEO.w, count: c.videos.length, across: 1 };
   }
 }
 
@@ -254,8 +249,6 @@ export function columnHeight(c: RowColumn): number {
       return c.items.length * (LIST.h + 18) + (c.add ? ADD_H : -18);
     case "apps":
       return Math.ceil(c.apps.length / APP.across) * (APP.h + APP.gap) - APP.gap;
-    case "videos":
-      return Math.max(1, c.videos.length) * (VIDEO.h + VIDEO.gap) - VIDEO.gap;
     default:
       return CARD_H;
   }
@@ -774,10 +767,6 @@ export function RowCard({ col, x, page, picked, focus: inside, dim, away, lifted
             )}
           </>
         )}
-        {col.kind === "videos" &&
-          col.videos.map((v, i) => (
-            <MediaTile key={i} x={0} y={i * (VIDEO.h + VIDEO.gap)} w={VIDEO.w} h={VIDEO.h} src={v.thumb} title={v.title} sub={v.channel} focused={focus === i} />
-          ))}
         {col.kind === "apps" &&
           col.apps.map((a, i) => {
             const ax = (i % APP.across) * (APP.w + APP.gap);
