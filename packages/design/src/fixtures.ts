@@ -6,7 +6,7 @@ import type { HomeRow, Title } from "@secretary/catalog-kit/src/lib/types.ts";
 import type { SearchResult } from "@secretary/launcher/src/apps.ts";
 import type { Weather } from "@secretary/launcher/src/assistant.ts";
 import type { AssistantTurn } from "@secretary/launcher/src/assistant.ts";
-import { type CardStyle, collapsedShape, styleFor } from "@secretary/launcher/src/card-style.ts";
+import { type CardStyle, collapsedShape, styleFor, THUMBS_STYLE } from "@secretary/launcher/src/card-style.ts";
 import { coverPicks } from "@secretary/launcher/src/card-covers.ts";
 import type { MediaItem, RowColumn } from "@secretary/launcher/src/cards.tsx";
 import type { RecState } from "@secretary/launcher/src/recommend.ts";
@@ -124,6 +124,17 @@ function media(art: Art, from: number, n: number, going: number, sub: (i: number
   });
 }
 
+/** The YouTube card's videos, as app.tsx draws them (launcher youtube.ts): the thumbnail as poster and still, the channel under. */
+const VIDEO_TITLES = ["A long walk through Example Bay", "Ten tips for tidy shelves", "Live: the evening news", "How bread rises", "Fixing a squeaky door", "Night trains of the north", "One-pan dinners", "The quietest place in town"];
+const CHANNELS = ["Example Channel", "Home Hacks", "News Desk", "Kitchen Lab"];
+function videos(art: Art, from: number, n: number): MediaItem[] {
+  return Array.from({ length: n }, (_, k) => {
+    const i = from + k;
+    const thumb = art.stills[i % art.stills.length];
+    return { poster: thumb, still: thumb, title: VIDEO_TITLES[i % VIDEO_TITLES.length], sub: CHANNELS[i % CHANNELS.length] };
+  });
+}
+
 /** The first `n` titles as episodes in progress, as app.tsx names them (card-rows.ts episodeLabel): one with no real name. */
 function withEpisodes(items: MediaItem[], n: number): MediaItem[] {
   const names = ["The Long Night", "Episode 5", "A Door in the Fog"];
@@ -194,12 +205,23 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
     card("cinema", "Cinema", "films", media(art, 0, 10, 2, () => "2019", "today's popular films"), 2),
     card("shows", "Shows", "shows", withEpisodes(media(art, 2, 8, 3, (k) => (k < 3 ? "" : "2022"), "today's popular shows"), 3), 3),
     card("anime", "Anime", "titles", media(art, 4, 8, 0, () => "12 episodes", "today's trending anime"), 0),
+    // The YouTube card (launcher youtube.ts): folded, three wide thumbnails stacked; opened, a row of landscape tiles,
+    // with a feed's further rows under it, and "Open YouTube" on the end bar.
     {
-      kind: "videos",
+      kind: "media",
       key: "youtube",
+      name: "YouTube",
+      unit: "videos",
       label: "YouTube",
+      items: videos(art, 0, 8),
+      style: THUMBS_STYLE,
+      heading: "Popular",
+      shape: "landscape",
+      more: [{ label: "Subscriptions", items: videos(art, 3, 8), shape: "landscape", run: noop }],
       run: noop,
-      videos: [0, 1, 2].map((k) => ({ title: ["A long walk through Example Bay", "Ten tips for tidy shelves", "Live: the evening news"][k], channel: ["Example Channel", "Home Hacks", "News Desk"][k], thumb: art.stills[k % art.stills.length] })),
+      target: () => null,
+      seeAll: noop,
+      allLabel: "Open YouTube",
     },
     // A Nuvio collection (launcher collections.ts): folded, its folders' covers; opened, the folders and then a row of
     // titles per folder, with "Open collection" on the end bar.

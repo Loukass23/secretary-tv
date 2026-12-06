@@ -46,10 +46,10 @@ import {
 } from "./assistant.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
 import { cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
-import { GEMINI_KEY, GROQ_KEY, HIDE, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_API_KEY, YOUTUBE_APP_ID } from "./config.ts";
+import { GEMINI_KEY, GROQ_KEY, HIDE, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "./card-order.ts";
-import { type CardStyle, collapsedShape, loadCardStyles, openStyleMenu, saveCardStyles, type StyleMenu, stepStyleMenu, styleFor } from "./card-style.ts";
+import { type CardStyle, collapsedShape, loadCardStyles, openStyleMenu, saveCardStyles, styleable, type StyleMenu, stepStyleMenu, styleFor, THUMBS_STYLE } from "./card-style.ts";
 import { COVER_EVERY_MS, COVER_TURN_KEY, coverPicks, oneEach } from "./card-covers.ts";
 import { CatalogHost, type CatalogEntry } from "./catalog-host.tsx";
 // Types only: the catalog itself loads as its own chunk (catalog-host.tsx).
@@ -78,7 +78,8 @@ import {
   saveFolderTitles,
   toCards,
 } from "./collections.ts";
-import { loadVideos, refreshVideos, regionOf, CARD_VIDEOS, watchUrl, type Video } from "./youtube.ts";
+import { CARD_VIDEOS, type Feed as YoutubeFeed, loadFeed, refreshFeed, watchPayload, type Video } from "./youtube.ts";
+import { onYoutubeAccount, youtubeAuth, youtubeSources } from "./youtube-account.tsx";
 import { applyLook, loadSettings, onSettings, saveHome } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
 import { loadRowLooks, ROW_SHAPE_LABEL, type RowShape, rowShape, saveRowLooks, stepShape } from "./row-look.ts";
@@ -318,8 +319,10 @@ export function App() {
   const [myList, setMyList] = useState<LibraryItem[]>(() => loadMylist(storage, collectionOwner()));
   // Genre rows after My List (discover.ts); the last pull shows at once.
   const [discover, setDiscover] = useState<DiscoverData>(() => loadDiscover(storage).data);
-  // What is popular on YouTube (youtube.ts), for its card; the last pull shows at once.
-  const [youtube, setYoutube] = useState<Video[]>(() => loadVideos(storage).videos);
+  // The YouTube card's feed (youtube.ts): the viewer's home feed or subscriptions once signed in (youtube-account.tsx),
+  // else what is popular; the last pull shows at once. Its first row is the folded card.
+  const [youtubeFeed, setYoutubeFeed] = useState<YoutubeFeed>(() => loadFeed(storage, youtubeAuth().signedIn() ?? "").feed);
+  const youtube: Video[] = youtubeFeed.rows[0]?.videos ?? [];
   // The profile's Nuvio collections, one home card each (collections.ts); the last pull shows at once.
   const [collectionCards, setCollectionCards] = useState<CollectionCard[]>(() => loadCards(storage, collectionOwner()));
   // Each folder's first titles, for its row in the opened collection card; the last load shows at once.
@@ -1154,14 +1157,17 @@ export function App() {
     void refreshDiscover(storage, (kind, genre) => discoverCatalog(kind, genre)).then((d) => Object.keys(d).length && setDiscover(d));
   }, []);
 
-  // What is popular on YouTube, once an hour (a pull is good for that long); no key, no pull.
+  // The YouTube feed, once an hour (a pull is good for that long), and at once after a sign-in or sign-out.
   useEffect(() => {
-    if (!YOUTUBE_API_KEY) return;
-    const region = regionOf(typeof navigator === "undefined" ? undefined : navigator.language);
-    const get = () => void refreshVideos(storage, YOUTUBE_API_KEY, region).then((v) => v.length && setYoutube(v));
+    const get = () =>
+      void refreshFeed(storage, youtubeSources()).then(({ feed }) => feed.rows.length && setYoutubeFeed(feed), () => undefined);
     get();
     const t = setInterval(get, 60 * 60_000);
-    return () => clearInterval(t);
+    const off = onYoutubeAccount(get);
+    return () => {
+      clearInterval(t);
+      off();
+    };
   }, []);
 
   // SmartThings straight from the TV (docs/smartthings.md): the devices' status every 15 s while Nest is on screen,
@@ -1645,15 +1651,42 @@ export function App() {
       live = false;
     };
   }, [artKey]);
-  // The YouTube card: what is popular (with a key), or one way into the app; OK opens the video there.
+  // The YouTube card: a media card of wide thumbnails (what is popular, with a key), or one way into the app. Opened,
+  // its videos are a row of landscape tiles, with rows under it once the feed has more; OK opens the video in the app,
+  // after the lights' ripple, and "Open YouTube" on the end bar opens the app itself.
+  const launchYoutube = (payload?: string) =>
+    void rippleBeforeLaunch()
+      .catch(() => undefined)
+      .then(() => openYoutube(payload))
+      .catch(failed("YouTube"));
+  const videoItem = (v: Video): MediaItem => ({ poster: v.thumb, still: v.thumb, title: v.title, sub: v.channel });
+  const videoRow = (label: string, videos: Video[]): MoreRow => ({
+    label,
+    items: videos.map(videoItem),
+    shape: "landscape",
+    run: (i) => videos[i] && launchYoutube(watchPayload(videos[i].id)),
+  });
+  // Rows under the first: the rest of the feed (YouTube's other shelves, Watch again, Liked).
+  const videoRows = youtubeFeed.rows.slice(1);
   const shownVideos = youtube.slice(0, CARD_VIDEOS);
   if (shownVideos.length) {
     push({
-      kind: "videos",
+      kind: "media",
       key: "youtube",
+      name: "YouTube",
+      unit: "videos",
       label: "YouTube",
-      videos: shownVideos.map((v) => ({ title: v.title, channel: v.channel, thumb: v.thumb })),
-      run: (i) => void openYoutube(watchUrl(shownVideos[i].id)).catch(failed("YouTube")),
+      // Folded, the first three; opened, the whole first row (the same videos first, so `run` reads either).
+      items: youtube.map(videoItem),
+      small: shownVideos.map(videoItem),
+      style: THUMBS_STYLE,
+      heading: youtubeFeed.rows[0]?.label ?? "Popular",
+      shape: "landscape",
+      more: videoRows.map((r) => videoRow(r.label, r.videos)),
+      run: (i) => youtube[i] && launchYoutube(watchPayload(youtube[i].id)),
+      target: () => null,
+      seeAll: () => launchYoutube(),
+      allLabel: "Open YouTube",
     });
   } else {
     push({
@@ -1661,7 +1694,7 @@ export function App() {
       key: "youtube",
       label: "YouTube",
       items: [{ title: "YouTube", sub: "Open the app" }],
-      run: () => void openYoutube().catch(failed("YouTube")),
+      run: () => launchYoutube(),
     });
   }
   // Each Nuvio collection is a card like Cinema's (collections.ts): folded, its folders' covers in the style picked for
@@ -2317,7 +2350,7 @@ export function App() {
   };
   const hold = useOkHold(pickedCard, openPicked, () => {
     const c = columns[focus.col ?? 0];
-    if (c?.kind === "media") setStyleMenu(openStyleMenu(c.key, c.style));
+    if (c?.kind === "media" && styleable(c.style)) setStyleMenu(openStyleMenu(c.key, c.style));
     else if (c && canRemove(c.key)) setRemoveMenu({ key: c.key, line: 0 });
     else openPicked();
   }, undefined, setHoldSince);

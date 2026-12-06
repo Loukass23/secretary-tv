@@ -167,7 +167,7 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
   const inside = focus?.area === "row" && focus.inside;
   const focusBox = inside && columns[colAt] && focus.i >= 0 ? itemBox(columns[colAt], focus.i, colAt === openCol) : null;
   const pickedCol = focus?.area === "row" && !inside && !moving && columns[colAt] ? colAt : -1;
-  const artCard = pickedCol >= 0 && ["media", "videos", "folders"].includes(columns[pickedCol].kind);
+  const artCard = pickedCol >= 0 && ["media", "folders"].includes(columns[pickedCol].kind);
   const pickedBox = artCard ? { x: 0, y: 0, w: columnShape(columns[pickedCol]).w, h: columnHeight(columns[pickedCol]) } : null;
   const box = focusBox ?? pickedBox;
   const glowAt = box ? { x: ROW.x + layout.x[colAt] - rowScroll + box.x, y: ROW.y + LABEL_H + box.y, w: box.w, h: box.h } : null;

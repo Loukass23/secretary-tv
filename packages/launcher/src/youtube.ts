@@ -76,5 +76,93 @@ export async function refreshVideos(
   }
 }
 
-/** The address a video opens at in the YouTube app. */
-export const watchUrl = (id: string): string => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+/**
+ * What the YouTube app takes to play a video: the plain `v=<id>` as its PAYLOAD app-control datum (measured on the TV,
+ * docs/youtube.md; a watch address or a JSON payload only brings the app forward).
+ */
+export const watchPayload = (id: string): string => `v=${encodeURIComponent(id)}`;
+
+// The viewer's own YouTube (docs/youtube.md). Signed in with YouTube's TV client, the card shows their real home feed;
+// signed in with their own Google Cloud client, their subscriptions and likes; signed out, what is popular. Each falls
+// back to the next when it fails, so the card always shows something.
+
+export interface FeedRow {
+  label: string;
+  videos: Video[];
+}
+export interface Feed {
+  rows: FeedRow[];
+}
+/** Where the card's videos came from. */
+export type FeedFrom = "home" | "subscriptions" | "popular";
+
+export const FEED_KEY = "nest.youtube.feed";
+export const POPULAR_ROW = "Popular on YouTube";
+
+interface CachedFeed {
+  at: number;
+  from: FeedFrom;
+  /** The sign-in it was read with ("tv", "official" or "" signed out): another sign-in reads again at once. */
+  who: string;
+  feed: Feed;
+}
+
+const isFeed = (f: unknown): f is Feed => !!f && Array.isArray((f as Feed).rows);
+
+/** The last feed; before the first one, the popular videos an older Secretary kept, as one row. */
+export function loadFeed(store: { getItem(k: string): string | null }, who: string, now = Date.now()): { feed: Feed; from: FeedFrom; fresh: boolean } {
+  try {
+    const c = JSON.parse(store.getItem(FEED_KEY) ?? "null") as CachedFeed | null;
+    if (c && isFeed(c.feed)) return { feed: c.feed, from: c.from, fresh: c.who === who && now - c.at < YOUTUBE_TTL_MS };
+  } catch {
+    // Read the old cache below.
+  }
+  const old = loadVideos(store, now);
+  return { feed: { rows: old.videos.length ? [{ label: POPULAR_ROW, videos: old.videos }] : [] }, from: "popular", fresh: false };
+}
+
+/** What the card reads with: the signed-in kind and a token for it, and the two signed-in readers (youtube package). */
+export interface FeedSources {
+  who: "tv" | "official" | "";
+  token: () => Promise<string | null>;
+  home: (token: string) => Promise<Feed>;
+  official: (token: string) => Promise<Feed>;
+  /** The Data API key and region for the popular chart (empty key: no chart). */
+  key: string;
+  region: string;
+  fetch?: typeof fetch;
+}
+
+const hasVideos = (f: Feed) => f.rows.some((r) => r.videos.length > 0);
+
+/**
+ * Reads the card's feed, falling back home → subscriptions → popular, and keeps it for an hour. A failed read keeps the
+ * last copy.
+ */
+export async function refreshFeed(
+  store: { getItem(k: string): string | null; setItem(k: string, v: string): void },
+  s: FeedSources,
+  now = Date.now(),
+): Promise<{ feed: Feed; from: FeedFrom }> {
+  const have = loadFeed(store, s.who, now);
+  if (have.fresh) return have;
+  const keep = (feed: Feed, from: FeedFrom) => {
+    store.setItem(FEED_KEY, JSON.stringify({ at: now, from, who: s.who, feed } satisfies CachedFeed));
+    return { feed, from };
+  };
+  const token = s.who ? await s.token().catch(() => null) : null;
+  if (token && s.who === "tv") {
+    const home = await s.home(token).catch(() => null);
+    if (home && hasVideos(home)) return keep(home, "home");
+  }
+  // The TV sign-in reaches the Data API too, so the home feed falls back to the subscriptions with the same token.
+  if (token) {
+    const subs = await s.official(token).catch(() => null);
+    if (subs && hasVideos(subs)) return keep(subs, "subscriptions");
+    // Offline or a hiccup: the viewer's own last feed beats the popular chart.
+    if (have.from !== "popular" && hasVideos(have.feed)) return have;
+  }
+  const popular = await refreshVideos(store, s.key, s.region, s.fetch, now);
+  if (popular.length) return keep({ rows: [{ label: POPULAR_ROW, videos: popular }] }, "popular");
+  return have;
+}
