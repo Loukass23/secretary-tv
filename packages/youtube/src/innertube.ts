@@ -88,10 +88,12 @@ export function tileVideo(tile: Obj): Video | null {
   return { id, title, channel: lines[0] ?? "", thumb };
 }
 
-/** A shelf's name, from its header or its own title. */
+/**
+ * A shelf's name: the first title in its header (on the TV, in 2026-12, under
+ * `shelfHeaderRenderer.avatarLockup.avatarLockupRenderer.title`), else its own title.
+ */
 function shelfTitle(shelf: Obj): string {
-  const header = first(shelf.headerRenderer, "shelfHeaderRenderer") ?? first(shelf.header, "shelfHeaderRenderer");
-  return textOf(header?.title) || textOf(shelf.title) || textOf(first(shelf.header, "title"));
+  return textOf(first(shelf.headerRenderer, "title")) || textOf(first(shelf.header, "title")) || textOf(shelf.title);
 }
 
 /**

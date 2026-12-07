@@ -153,20 +153,22 @@ const toTokens = (a: TokenAnswer, p: GoogleProfile, now: number, refresh?: strin
 /** One check of the code. */
 export async function checkDevice(p: GoogleProfile, code: DeviceCode, f: typeof fetch = fetch, now = Date.now()): Promise<DeviceState> {
   if (now > code.expires) return { state: "expired" };
-  const r = await post<TokenAnswer>(f, p.tokenUrl, { client_id: p.clientId, client_secret: p.clientSecret, code: code.deviceCode, device_code: code.deviceCode, grant_type: p.grant });
+  // The older grant names the device code `code`, the standard one `device_code`; Google refuses a request with both.
+  const which = p.grant === DEVICE_GRANT ? "device_code" : "code";
+  const r = await post<TokenAnswer>(f, p.tokenUrl, { client_id: p.clientId, client_secret: p.clientSecret, [which]: code.deviceCode, grant_type: p.grant });
   const t = toTokens(r.body, p, now);
   if (t) return { state: "done", tokens: t };
   switch (r.body.error) {
+    case "authorization_pending":
+      return { state: "wait" };
     case "slow_down":
       return { state: "slower" };
     case "expired_token":
       return { state: "expired" };
-    case "access_denied":
-    case "invalid_client":
-    case "unauthorized_client":
-      return { state: "denied" };
     default:
-      return { state: "wait" };
+      // A refusal or a request Google will never take (invalid_request, invalid_grant): stop rather than wait forever.
+      // A 5xx or an empty answer is a hiccup: try again.
+      return r.status >= 500 || !r.body.error ? { state: "wait" } : { state: "denied" };
   }
 }
 

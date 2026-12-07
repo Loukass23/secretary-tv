@@ -21,8 +21,9 @@ InnerTube itself, signed in the way the TV web app signs in.
 | **Subscriptions** | The viewer's own Google Cloud client, with a code at google.com/device | "From your subscriptions" (the newest uploads of the 25 most relevant channels, 3 each, newest first) and "Liked" | Official Data API v3, scope `youtube.readonly`, about 27 quota units an hour of the 10,000 a day |
 | **Popular** | none | "Popular on YouTube": `videos.list chart=mostPopular` for the TV's region | Needs `NEST_YOUTUBE_API_KEY`; without one the card is a plain way into the app |
 
-Each feed falls back to the next when it fails: home feed → subscriptions (with the same token) → popular. When a
-signed-in read fails (offline, a hiccup), the viewer's last own feed stays rather than the popular chart. A feed is kept
+When a signed-in read fails (offline, a hiccup, YouTube changed the reply), the viewer's last own feed stays; with none,
+the card shows the popular chart. The home feed does not fall back to the subscriptions: the Data API refuses the TV
+sign-in's token (403, measured on the TV). A feed is kept
 for an hour (`nest.youtube.feed`). A sign-in or sign-out reads it again at once.
 
 ## Setting it up
@@ -56,5 +57,10 @@ This was measured on a TV: a watch address only brings the app forward, and a JS
   and both device-code endpoints answer readably, and an `Authorization` header goes through. Signed out, the TV home
   feed is empty, so the home feed needs the sign-in.
 - **The deep link** is the PAYLOAD above.
-- **Still open:** whether the Data API accepts a TV-client token, which the home feed's fallback to subscriptions relies
-  on. If it doesn't, that fallback fails and the card falls back to the popular chart instead.
+- **Sign-in works end to end** (2026-12-07): the code from youtube.com's device endpoint, confirmed on a phone at
+  google.com/device, gives a token with a refresh token, and the home feed reads YouTube's shelves ("Recommended",
+  "Recently uploaded", "Top news", named in `shelfHeaderRenderer.avatarLockup.avatarLockupRenderer.title`) plus the
+  history. The older device grant takes the code as `code`, the standard one as `device_code`; Google refuses both at
+  once with `invalid_request`.
+- **The Data API refuses a TV-client token** (403: the API is not enabled for YouTube's own project), so the home feed
+  has no subscriptions fallback.
