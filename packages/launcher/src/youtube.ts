@@ -83,8 +83,8 @@ export async function refreshVideos(
 export const watchPayload = (id: string): string => `v=${encodeURIComponent(id)}`;
 
 // The viewer's own YouTube (docs/youtube.md). Signed in with YouTube's TV client, the card shows their real home feed;
-// signed in with their own Google Cloud client, their subscriptions and likes; signed out, what is popular. Each falls
-// back to the next when it fails, so the card always shows something.
+// signed in with their own Google Cloud client, their subscriptions and likes; signed out, what is popular. A failed
+// read keeps the viewer's last feed, else falls back to what is popular, so the card always shows something.
 
 export interface FeedRow {
   label: string;
@@ -136,7 +136,7 @@ export interface FeedSources {
 const hasVideos = (f: Feed) => f.rows.some((r) => r.videos.length > 0);
 
 /**
- * Reads the card's feed, falling back home → subscriptions → popular, and keeps it for an hour. A failed read keeps the
+ * Reads the card's feed (the home feed or the subscriptions, by sign-in, else popular) and keeps it for an hour. A failed read keeps the
  * last copy.
  */
 export async function refreshFeed(
@@ -155,10 +155,13 @@ export async function refreshFeed(
     const home = await s.home(token).catch(() => null);
     if (home && hasVideos(home)) return keep(home, "home");
   }
-  // The TV sign-in reaches the Data API too, so the home feed falls back to the subscriptions with the same token.
-  if (token) {
+  // Only the viewer's own client reaches the Data API: it answers a TV sign-in's token with 403 (measured on the TV,
+  // docs/youtube.md), so a failed home feed keeps the last one rather than asking for the subscriptions.
+  if (token && s.who === "official") {
     const subs = await s.official(token).catch(() => null);
     if (subs && hasVideos(subs)) return keep(subs, "subscriptions");
+  }
+  if (token) {
     // Offline or a hiccup: the viewer's own last feed beats the popular chart.
     if (have.from !== "popular" && hasVideos(have.feed)) return have;
   }

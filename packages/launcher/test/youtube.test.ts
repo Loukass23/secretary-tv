@@ -92,10 +92,12 @@ const sources = (over: Partial<FeedSources>): FeedSources => ({
   ...over,
 });
 
-test("the TV sign-in reads the home feed, then the subscriptions, then the popular chart", async () => {
+test("the TV sign-in reads the home feed, else the popular chart, never the Data API", async () => {
   assert.equal((await refreshFeed(memory().store, sources({ who: "tv" }), 1000)).from, "home");
-  assert.equal((await refreshFeed(memory().store, sources({ who: "tv", home: fails }), 1000)).from, "subscriptions");
-  const p = await refreshFeed(memory().store, sources({ who: "tv", home: fails, official: fails }), 1000);
+  let asked = 0;
+  const official = async () => (asked++, row("Subs", "s1"));
+  const p = await refreshFeed(memory().store, sources({ who: "tv", home: fails, official }), 1000);
+  assert.equal(asked, 0);
   assert.equal(p.from, "popular");
   assert.equal(p.feed.rows[0].label, POPULAR_ROW);
 });

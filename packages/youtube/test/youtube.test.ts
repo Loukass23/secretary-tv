@@ -61,6 +61,8 @@ test("checkDevice maps Google's answers", async () => {
   assert.equal((await with_({ error: "authorization_pending" })).state, "wait");
   assert.equal((await with_({ error: "slow_down" })).state, "slower");
   assert.equal((await with_({ error: "access_denied" })).state, "denied");
+  assert.equal((await with_({ error: "invalid_request" })).state, "denied", "a request Google will never take stops the wait");
+  assert.equal((await checkDevice(P, code, fakeFetch(() => ({ status: 503, body: {} })).f, 1000)).state, "wait");
   assert.equal((await checkDevice(P, code, fakeFetch(() => ({})).f, 20_000)).state, "expired");
   const done = await checkDevice(P, code, fakeFetch(() => ({ body: { access_token: "a", refresh_token: "r", expires_in: 3600 } })).f, 1000);
   assert.deepEqual(done, { state: "done", tokens: { access: "a", refresh: "r", exp: 3_601_000, kind: "official", clientId: P.clientId, clientSecret: "s1" } });
@@ -73,6 +75,16 @@ test("waitForDevice backs off on slow_down and returns the tokens", async () => 
   const t = await waitForDevice(P, { userCode: "X", url: "u", deviceCode: "dc", expires: Infinity, interval: 5 }, { fetch: f, sleep: async (ms) => void slept.push(ms), now: () => 0 });
   assert.equal(t?.access, "a");
   assert.deepEqual(slept, [5000, 10_000, 10_000]);
+});
+
+test("the device code goes in the one field its grant names", async () => {
+  const sent = async (p: ReturnType<typeof tvProfile>) => {
+    const { f, calls } = fakeFetch(() => ({ body: { error: "authorization_pending" } }));
+    await checkDevice(p, { userCode: "X", url: "u", deviceCode: "dc", expires: Infinity, interval: 5 }, f, 0);
+    return [...new URLSearchParams(calls[0].body).keys()].filter((k) => k === "code" || k === "device_code");
+  };
+  assert.deepEqual(await sent(P), ["device_code"]);
+  assert.deepEqual(await sent(tvProfile("x.apps.googleusercontent.com", "y")), ["code"]);
 });
 
 test("the TV profile signs in at youtube.com with its own grant", () => {
@@ -177,6 +189,13 @@ const homeReply = {
               contents: [
                 shelf("", [tile("aaaaaaaaaa1", "First", "One"), tile("aaaaaaaaaa1", "First again", "One"), tile("chan", "A channel", "", "TILE_CONTENT_TYPE_CHANNEL")]),
                 shelf("Music", [tile("bbbbbbbbbb1", "Song", "Band")]),
+                // The TV's header in 2026-12: the name sits in an avatar lockup.
+                {
+                  shelfRenderer: {
+                    headerRenderer: { shelfHeaderRenderer: { avatarLockup: { avatarLockupRenderer: { title: { runs: [{ text: "Top news" }] } } } } },
+                    content: { horizontalListRenderer: { items: [tile("ddddddddd11", "News", "Desk")] } },
+                  },
+                },
                 shelf("Empty", []),
               ],
             },
@@ -194,6 +213,7 @@ test("parseBrowse makes a row per shelf, skips non-videos and repeats", () => {
     [
       ["Recommended", ["aaaaaaaaaa1"]],
       ["Music", ["bbbbbbbbbb1"]],
+      ["Top news", ["ddddddddd11"]],
     ],
   );
   assert.deepEqual(rows[0].videos[0], { id: "aaaaaaaaaa1", title: "First", channel: "One", thumb: "https://i.ytimg.com/vi/aaaaaaaaaa1/hq720.jpg" });
@@ -208,7 +228,7 @@ test("homeFeed puts Watch again second and throws on an empty home", async () =>
   const history = { x: { items: [tile("hhhhhhhhhh1", "Seen", "Ch")] } };
   const { f, calls } = fakeFetch((c) => ({ body: c.body.includes("FEhistory") ? history : homeReply }));
   const feed = await homeFeed("tok", { fetch: f });
-  assert.deepEqual(feed.rows.map((r) => r.label), ["Recommended", "Watch again", "Music"]);
+  assert.deepEqual(feed.rows.map((r) => r.label), ["Recommended", "Watch again", "Music", "Top news"]);
   assert.match(calls[0].url, /\/youtubei\/v1\/browse/);
   assert.equal(JSON.parse(calls[0].body).context.client.clientName, "TVHTML5");
   const empty = fakeFetch(() => ({ body: {} }));
