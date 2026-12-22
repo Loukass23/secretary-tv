@@ -58,6 +58,12 @@ test("collections become cards, pinned first, and an empty one is left out", () 
   assert.equal(isCollectionKey("cinema"), false);
 });
 
+test("a folder without a cover shows its emoji, and a cover wins over it", () => {
+  const plain = { ...folder("1", [addon("movie")]), coverEmoji: "🎬" };
+  const [card] = toCards([col("a", [plain, { ...plain, id: "2", coverImageUrl: "https://example.com/c.jpg" }])]);
+  assert.deepEqual(card.folders.map((f) => [f.cover, f.emoji]), [[undefined, "🎬"], ["https://example.com/c.jpg", undefined]]);
+});
+
 test("the cache belongs to one account and profile", () => {
   const mem = new Map<string, string>();
   const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
