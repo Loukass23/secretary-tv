@@ -1,4 +1,5 @@
 import { canonical, type ProfileState, type Section, SECTIONS, type SourceRow } from "@secretary/nuvio";
+import { collectionIdOf } from "@secretary/presets";
 
 // What the family agreed on, worked out for one profile. Pure: nothing here reads or writes Nuvio.
 
@@ -10,7 +11,9 @@ export type Mode = "enforce" | "suggest" | "off";
 export type RuleBody =
   | { kind: "addon" | "plugin"; url: string; name: string; want: "required" | "blocked"; top: boolean }
   | { kind: "key"; provider: string; value: string }
-  | { kind: "sharing"; addons: boolean; plugins: boolean };
+  | { kind: "sharing"; addons: boolean; plugins: boolean }
+  /** One of the manager's collections, in the profile's own language. */
+  | { kind: "collection"; preset: string; want: "required" | "blocked" };
 
 export type Scope = { type: "family" } | { type: "group"; tag: Tag } | { type: "profile"; linkId: string; profile: number };
 
@@ -34,18 +37,23 @@ export const PROVIDERS: Record<string, string> = {
   "debrid:torbox": "api_key", "debrid:premiumize": "api_key", "debrid:realdebrid": "api_key",
 };
 
+/** Where the manager serves its own addon: a path no other addon has. */
+export const ADDON_PATH = "/secretary-addon";
+
 /** One address for the ways it is written: scheme, a trailing `/manifest.json` or slash, the host's case. */
 export function sourceKey(raw: string): string {
   const url = raw.trim().replace(/^stremio:\/\//i, "https://");
   try {
     const u = new URL(url.includes("://") ? url : `https://${url}`);
-    return `${u.host.toLowerCase()}${u.pathname.replace(/\/manifest\.json$/i, "").replace(/\/+$/, "")}${u.search}`;
+    const path = u.pathname.replace(/\/manifest\.json$/i, "").replace(/\/+$/, "");
+    // The manager's own addon has an address per profile, and is still one addon.
+    return `${u.host.toLowerCase()}${path.replace(/^\/secretary-addon\/[\w-]{32}$/, `${ADDON_PATH}/*`)}${u.search}`;
   } catch {
     return url;
   }
 }
 
-const subject = (b: RuleBody) => (b.kind === "key" ? `key:${b.provider}` : b.kind === "sharing" ? "sharing" : `${b.kind}:${sourceKey(b.url)}`);
+const subject = (b: RuleBody) => (b.kind === "key" ? `key:${b.provider}` : b.kind === "sharing" ? "sharing" : b.kind === "collection" ? `collection:${b.preset}` : `${b.kind}:${sourceKey(b.url)}`);
 const width = (s: Scope) => (s.type === "profile" ? 0 : s.type === "group" ? 1 : 2);
 /** Between two rules of the same width: one that acts before one that is off, a block before a requirement. */
 const weight = (r: Rule) => (r.mode === "off" ? 2 : "want" in r.body && r.body.want === "blocked" ? 0 : 1);
@@ -80,7 +88,11 @@ function applySources(rows: readonly SourceRow[], bodies: readonly SourceRule[],
   return [...top, ...out];
 }
 
-/** The profile as these rules want it. Everything they do not speak about stays as it is. */
+/** The presets these rules want on the profile. */
+export const presetsWanted = (rules: readonly Rule[]) => rules.flatMap(({ body: b }) => (b.kind === "collection" && b.want === "required" ? [b.preset] : []));
+
+/** The profile as these rules want it. Everything they do not speak about stays as it is. Collections to add are made
+ *  elsewhere (`collections.ts`), as they depend on the language. */
 export function applyRules(state: ProfileState, rules: readonly Rule[], profile: number): ProfileState {
   const next: ProfileState = { ...state, keys: { ...state.keys } };
   for (const { body: b } of rules) {
@@ -88,6 +100,8 @@ export function applyRules(state: ProfileState, rules: readonly Rule[], profile:
     if (b.kind === "sharing" && profile !== 1) next.sharing = { addons: b.addons, plugins: b.plugins };
     if (b.kind === "key") next.keys[b.provider] = { [PROVIDERS[b.provider]]: b.value };
   }
+  const unwanted = new Set(rules.flatMap(({ body: b }) => (b.kind === "collection" && b.want === "blocked" ? [collectionIdOf(b.preset)] : [])));
+  if (unwanted.size) next.collections = state.collections.filter((c) => !unwanted.has((c as { id?: string } | null)?.id ?? ""));
   const about = (kind: "addon" | "plugin") => rules.map((r) => r.body).filter((b): b is SourceRule => b.kind === kind);
   // A profile that shares follows profile 1's list; its own is unused, so it is left alone.
   if (!next.sharing.addons) next.addons = applySources(state.addons, about("addon"), false);

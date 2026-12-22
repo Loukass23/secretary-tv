@@ -3,6 +3,7 @@ import {
   avatarCatalog, avatarImage, createClient, credentialNames, type KV, listProfiles, type ListRow, memoryKv, type NuvioClient, type NuvioConfig,
   type Profile, profileCounts, type ProfileCounts, pullAddons, pullCollections, pullPlugins, type QrLogin, signOut, startQrLogin, waitForQrLogin,
 } from "@secretary/nuvio";
+import { presetOf } from "@secretary/presets";
 import type { Db } from "./db.ts";
 import { Refused } from "./members.ts";
 import { hostOf, sourceName } from "./rules.ts";
@@ -32,7 +33,8 @@ export interface ProfileView {
   /** Each of these is null when Nuvio did not answer for it, which is not the same as empty. */
   addons: SourceView[] | null;
   plugins: SourceView[] | null;
-  collections: { title: string; folders: number }[] | null;
+  /** `preset`: which of the manager's own it is. */
+  collections: { title: string; folders: number; preset?: string }[] | null;
   keys: string[] | null;
   counts: ProfileCounts | null;
 }
@@ -130,7 +132,7 @@ export function createLinks({ db, vault, nuvio, publicUrl, fetch: f = fetch, now
       sharesPlugins: p.usesPrimaryPlugins,
       addons: addons && addons.map(toSource),
       plugins: plugins && [...plugins.rows, ...plugins.foreign].map(toSource),
-      collections: collections && collections.collections.map((x) => ({ title: x.title, folders: x.folders.length })),
+      collections: collections && collections.collections.map((x) => ({ title: x.title, folders: x.folders.length, ...(presetOf(x) ? { preset: presetOf(x)! } : {}) })),
       keys,
       counts: counts && counts(p.index),
     };

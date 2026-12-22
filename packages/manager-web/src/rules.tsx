@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { type AccountView, api, type Mode, type RuleView, type Scope, type Tag } from "./api.ts";
+import { type AccountView, api, type CollectionsInfo, type Mode, type RuleView, type Scope, type Tag } from "./api.ts";
 import { profileOptions, Review } from "./plans.tsx";
 import { Check, Choice, Confirm, Dialog, Field, Problem, Select, useAction, useLoad, useWords } from "./ui.tsx";
 
@@ -15,10 +15,11 @@ interface Data {
   tags: { linkId: string; profile: number; tag: Tag }[];
 }
 
-function AddRule({ accounts, onClose, onAdded }: { accounts: readonly AccountView[]; onClose: () => void; onAdded: () => void }) {
-  const { t } = useWords();
+function AddRule({ accounts, info, onClose, onAdded }: { accounts: readonly AccountView[]; info: CollectionsInfo | null; onClose: () => void; onAdded: () => void }) {
+  const { t, lang } = useWords();
   const a = useAction();
   const profiles = profileOptions(accounts);
+  const [preset, setPreset] = useState(info?.presets[0]?.id ?? "");
   const [kind, setKind] = useState<RuleView["kind"]>("addon");
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
@@ -35,19 +36,26 @@ function AddRule({ accounts, onClose, onAdded }: { accounts: readonly AccountVie
   const save = async () => {
     const one = profiles.find((p) => p.value === profile);
     const scope: Scope = whom === "group" ? { type: "group", tag } : whom === "profile" && one ? { type: "profile", linkId: one.linkId, profile: one.profile } : { type: "family" };
-    const body = kind === "key" ? { provider, value } : kind === "sharing" ? { addons, plugins } : { url, name, want, top };
+    const body = kind === "key" ? { provider, value } : kind === "sharing" ? { addons, plugins } : kind === "collection" ? { preset, want } : { url, name, want, top };
     if (await a.run(() => api("POST", "/admin/rules", { kind, scope, mode, ...body }))) onAdded();
   };
   return (
     <Dialog title={t("add-rule")} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <Select label={t("rule-about")} value={kind} onValue={setKind} options={(["addon", "plugin", "key", "sharing"] as const).map((k) => ({ value: k, label: t(`kind-${k}`) }))} />
+        <Select label={t("rule-about")} value={kind} onValue={setKind} options={(["addon", "plugin", ...(info?.ready ? ["collection" as const] : []), "key", "sharing"] as const).map((k) => ({ value: k, label: t(`kind-${k}`) }))} />
         {(kind === "addon" || kind === "plugin") && (
           <>
             <Field label={t("address")} hint={t("address-hint")} value={url} onValue={setUrl} autocomplete="off" />
             <Field label={t("name-optional")} value={name} onValue={setName} maxLength={80} optional />
             <Choice legend={t("want")} value={want} onValue={setWant} options={[{ value: "required", label: t("want-required") }, { value: "blocked", label: t("want-blocked") }]} />
             {want === "required" && <Check label={t("at-top")} checked={top} onValue={setTop} />}
+          </>
+        )}
+        {kind === "collection" && info && (
+          <>
+            <Select label={t("kind-collection")} value={preset} onValue={setPreset} options={info.presets.map((p) => ({ value: p.id, label: p.title[lang] }))} />
+            <Choice legend={t("want")} value={want} onValue={setWant} options={[{ value: "required", label: t("want-required") }, { value: "blocked", label: t("want-blocked") }]} />
+            <p class="quiet">{t("collection-language")}</p>
           </>
         )}
         {kind === "key" && (
@@ -72,8 +80,9 @@ function AddRule({ accounts, onClose, onAdded }: { accounts: readonly AccountVie
 }
 
 export function Rules() {
-  const { t } = useWords();
+  const { t, lang } = useWords();
   const list = useLoad(() => api<Data>("GET", "/admin/rules"));
+  const info = useLoad(() => api<CollectionsInfo>("GET", "/admin/collections"));
   const accounts = useLoad(() => api<AccountView[]>("GET", "/accounts"));
   const a = useAction();
   const [open, setOpen] = useState<"add" | "check" | null>(null);
@@ -83,6 +92,7 @@ export function Rules() {
 
   const text = (r: RuleView) => {
     if (r.kind === "key") return t("rule-key", { name: SERVICES.find((s) => s.value === r.name)?.label ?? r.name });
+    if (r.kind === "collection") return t(r.want === "blocked" ? "rule-collection-blocked" : "rule-collection", { name: info.data?.presets.find((p) => p.id === r.name)?.title[lang] ?? r.name });
     if (r.kind === "sharing") return t(r.addons ? (r.plugins ? "rule-sharing-both" : "rule-sharing-addons") : r.plugins ? "rule-sharing-plugins" : "rule-sharing-none");
     return `${t(r.want === "blocked" ? "rule-blocked" : "rule-required", { name: r.name })}${r.top ? ` (${t("rule-top")})` : ""}`;
   };
@@ -138,7 +148,7 @@ export function Rules() {
           </ul>
         </>
       )}
-      {open === "add" && <AddRule accounts={accounts.data ?? []} onClose={() => setOpen(null)} onAdded={() => { setOpen(null); void list.reload(); }} />}
+      {open === "add" && <AddRule accounts={accounts.data ?? []} info={info.data} onClose={() => setOpen(null)} onAdded={() => { setOpen(null); void list.reload(); }} />}
       {open === "check" && <Review title={t("review-title")} order={{ do: "rules" }} onClose={() => setOpen(null)} onDone={accounts.reload} />}
       {doomed && <Confirm title={t("delete")} text={t("delete-rule")} action={t("delete")} onClose={() => setDoomed(null)} run={async () => { await api("DELETE", `/admin/rules/${doomed.id}`); await list.reload(); }} />}
     </main>

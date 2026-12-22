@@ -119,7 +119,8 @@ The last two rows are "Install an addon", which opens the TV keyboard for the ma
 
 ## Home rows
 
-Each enabled addon catalog that needs no search or genre becomes a home row after the built-in `rowsFor()` rows, with
+Each enabled addon catalog that needs no search or genre becomes a home row after the built-in `rowsFor()` rows (unless
+its manifest says `showInHome: false`, as the family manager's do: those are opened from collections), with
 the addon's name as the row's origin label (`addonRowDefs`). Catalogs that declare `skip` load more as focus gets
 within six cards of the row's end (`nextPage`). Each page URL is asked once, so the catalog's last page (one that
 adds nothing) stops the paging. Pages are de-duplicated by id. The rows are read again only when the set of addon

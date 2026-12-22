@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { presetById } from "@secretary/presets";
 import type { Db } from "./db.ts";
 import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
@@ -49,6 +50,10 @@ function cleanBody(raw: Record<string, unknown>): RuleBody {
     if (!value || value.length > 8192) bad("bad-key");
     return { kind: "key", provider: raw.provider as string, value };
   }
+  if (raw.kind === "collection") {
+    if (typeof raw.preset !== "string" || !presetById(raw.preset)) bad();
+    return { kind: "collection", preset: raw.preset as string, want: raw.want === "blocked" ? "blocked" : "required" };
+  }
   if (raw.kind === "sharing") return { kind: "sharing", addons: raw.addons === true, plugins: raw.plugins === true };
   return bad();
 }
@@ -77,7 +82,7 @@ export function createPolicy({ db, vault, links, now = Date.now }: { db: Db; vau
 
   const view = ({ id, scope, mode, body: b }: Rule): RuleView => ({
     id, scope, mode, kind: b.kind,
-    ...(b.kind === "key" ? { name: b.provider } : b.kind === "sharing" ? { name: "", addons: b.addons, plugins: b.plugins } : { name: sourceName(b), host: hostOf(b.url), want: b.want, top: b.top }),
+    ...(b.kind === "key" ? { name: b.provider } : b.kind === "sharing" ? { name: "", addons: b.addons, plugins: b.plugins } : b.kind === "collection" ? { name: b.preset, want: b.want } : { name: sourceName(b), host: hostOf(b.url), want: b.want, top: b.top }),
   });
 
   return {

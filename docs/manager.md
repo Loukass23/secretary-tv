@@ -1,10 +1,10 @@
 # Secretary Manager
 
 A small web app for a family with several Nuvio accounts: one dashboard for every account and profile, a login for each
-person, shared rules, profile pictures, and a nightly backup. In French and English. It runs on your own server and talks to Nuvio Cloud, or to a
+person, shared rules, collections in both languages, profile pictures, and a nightly backup. In French and English. It runs on your own server and talks to Nuvio Cloud, or to a
 self-hosted Nuvio server.
 
-Collections in both languages, Simkl and MDBList sync, and recommendations come in later phases.
+Simkl and MDBList sync, and recommendations come in later phases.
 
 **Try changes on a spare profile first.** The calls that write were taken from the self-host schema and tested against
 a fake server (`packages/manager/test/fake-nuvio.ts`), not yet against Nuvio Cloud.
@@ -23,6 +23,7 @@ docker compose logs manager                     # the link that makes the first 
 
 - **Keep a copy of `MANAGER_SECRET` elsewhere.** It encrypts the linked accounts and the backups. The manager refuses
   to start with another one.
+- `TMDB_API_KEY` is needed for collections (free, at themoviedb.org, Settings, API). `TVDB_API_KEY` is optional.
 - The setup link is new at every start until it is used once.
 - To update: `git pull`, then `docker compose up -d --build`.
 - Everything is in the `data` volume, in one SQLite file. Back up the volume with the manager stopped, and never next
@@ -81,7 +82,7 @@ Every change, from anywhere in the manager, goes the same way (`changes.ts`):
 
 A rule says that a profile has an addon or plugin (at the top of the list if wanted) or never has it, uses the family's
 key for a service, or follows profile 1's lists. It is for the whole family, a group (adults, kids, French, English) or
-one profile.
+one profile. It can also say that a profile has one of the manager's collections, or never has it.
 
 - **The narrowest rule about a thing counts:** profile, then group, then family. A rule that is off exempts its group or
   profile from a wider one. Between two groups, a block beats a requirement.
@@ -93,6 +94,48 @@ one profile.
 - An addon's address and a service key are encrypted, and are never sent back to the browser.
 - Services: MDBList, TMDB, IntroDB, Anime Skip, TorBox, Premiumize and Real-Debrid, the ones Nuvio syncs. Which apps
   read which key is up to them.
+
+## Collections
+
+Ten collections, written once for French and English (`packages/presets`): Discover, Streaming services, Genres,
+Decades, Studios, Sagas, Award winners, Kids, Anime and French cinema.
+
+- Each profile has a language and a country, chosen on the Collections page. Without a choice, the English group gets
+  English and the United States, everyone else French and France.
+- The ids are the same in both languages (`sectv:genres`), so changing language edits a collection in place.
+  Collections with other ids belong to the family and are never touched. Changes made to the manager's own in the Nuvio
+  editor are lost the next time it is applied.
+- Applying from the Collections page takes away the manager's collections that are not chosen. A rule only adds or
+  blocks the one it names.
+- They have emoji covers: no artwork ships with them.
+
+**Who answers a row.** The apps read most rows from TMDB themselves, so those work without the manager. Their titles are
+in the app's own TMDB language. Rows whose question changes come from the manager's addon: new releases, trending, prize
+winners, and everything in Kids, because the apps cannot filter by age rating.
+
+**Kids** has family and animated films rated G or PG in the United States, and series TMDB files under Kids. Films
+without a US rating are left out. It is a list, not a lock: the rest of the app is as open as before.
+
+**Numbers are checked.** Studios and sagas are asked for by TMDB number. Before writing, the manager asks TMDB for the
+name behind each one and leaves the folder out when it is not the expected one. Streaming services are looked up in the
+profile's country. The page says what is left out. When TMDB does not answer, nothing is written.
+
+Prize winners come from Wikidata (CC0), read on 2026-12-22 (`awards.ts`); they do not update by themselves.
+
+### The addon
+
+`/secretary-addon/<token>/manifest.json` is a Stremio-protocol addon with lists and, if wanted, title pages. It has no
+streams. The manager adds it to a profile with the first collection that needs it.
+
+- Each profile has its own address. Anyone who has it can read the lists; "New addon address" stops the old one.
+- Its catalogs are kept off the home screen (`showInHome: false`, which Secretary reads too).
+- A profile that follows profile 1's addons reads its rows through profile 1's copy. Profile 1 then gets the addon too,
+  and the language is part of each catalog's id.
+- **Titles and descriptions too** puts the addon first and answers title pages in the profile's language, with
+  TheTVDB's episode numbers when there is a key. Without TheTVDB, or when it is down, TMDB's are used.
+- Titles without an IMDb id are left out: streams are found by it.
+- Answers are cached in the database: lists for 6 hours, titles up to a week. When TMDB is down the old answer serves,
+  for a month at most.
 
 ## Pictures
 
@@ -119,6 +162,8 @@ account every day and kept 14 days; the ones made by hand stay. A failure is in 
 - `packages/manager`: the server (Hono, sharp, `node:sqlite`; Node 24, no build). `app.ts` has the routes, `members.ts` the
   logins, `links.ts` the accounts, `rules.ts` what rules and copies mean (pure), `policy.ts` the stored rules, `changes.ts`
   every write to a profile, `avatars.ts`, `backups.ts`, `vault.ts` the encryption, `db.ts` the migrations.
+- `packages/meta`: TMDB and TheTVDB, with their cache. `packages/presets`: the collections and their compiler.
+  `collections.ts` and `addon.ts` in the manager put them on profiles and serve their rows.
 - `packages/nuvio/src/state.ts`: reads a whole profile, and writes back the parts that differ.
 - `packages/manager-web`: the web app (Preact, Vite). `i18n.ts` holds both languages; a test keeps them complete.
 - `packages/manager/test/fake-nuvio.ts`: the Nuvio server the tests and the demo use.

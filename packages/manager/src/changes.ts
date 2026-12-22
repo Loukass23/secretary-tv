@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { canonical, changedSections, listProfiles, type ProfileState, readState, type Section, writeState } from "@secretary/nuvio";
+import { presetOf } from "@secretary/presets";
+import type { Collections } from "./collections.ts";
 import type { Db } from "./db.ts";
 import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
 import type { Policy } from "./policy.ts";
-import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, rulesFor } from "./rules.ts";
+import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, presetsWanted, type Rule, rulesFor } from "./rules.ts";
 import type { Vault } from "./vault.ts";
 
 export interface Target {
@@ -17,6 +19,8 @@ export type Order =
   | { do: "rules"; targets?: Target[] }
   | { do: "copy"; from: Target; targets: Target[]; sections: CopySection[]; how: "add" | "replace" }
   | { do: "undo"; change: string }
+  /** These of the manager's collections, and no other of its own. The family's stay. */
+  | { do: "collections"; targets: Target[]; presets: string[] }
   /** `avatarUrl` null takes the picture away. */
   | { do: "look"; target: Target; name?: string; color?: string; avatarUrl?: string | null };
 
@@ -40,7 +44,7 @@ export interface Change extends Target {
   id: string;
   at: number;
   who: string;
-  reason: "rules" | "enforced" | "copy" | "undo" | "look";
+  reason: "rules" | "enforced" | "copy" | "undo" | "look" | "collections";
   account: string;
   name: string;
   /** `failed`: Nuvio refused part-way. `not-kept`: it said yes, but the profile reads differently. */
@@ -59,8 +63,9 @@ const at = (t: Target) => `${t.linkId}/${t.profile}`;
 const codeOf = (e: unknown) => (e instanceof Refused ? e.code : "nuvio");
 
 type Edit = (now: ProfileState) => ProfileState;
+const usual: Edit = (s) => s;
 
-export function createChanges({ db, vault, links, policy, now = Date.now }: { db: Db; vault: Vault; links: Links; policy: Policy; now?: () => number }) {
+export function createChanges({ db, vault, links, policy, collections, now = Date.now }: { db: Db; vault: Vault; links: Links; policy: Policy; collections: Collections; now?: () => number }) {
   /** One change at a time per account, so two never read the same "before". */
   const queues = new Map<string, Promise<unknown>>();
   function alone<T>(linkId: string, f: () => Promise<T>): Promise<T> {
@@ -88,21 +93,78 @@ export function createChanges({ db, vault, links, policy, now = Date.now }: { db
     return { target: { linkId: row.link_id, profile: row.profile }, sections: JSON.parse(row.sections) as Section[], before: JSON.parse(vault.open(row.before, `change:${id}:before`).toString()) as ProfileState };
   }
 
+  const localeAt = (t: Target) => collections.localeOf(t.linkId, t.profile, policy.place(t.linkId, t.profile).tags);
+
+  /** Puts these presets on a profile, in its language, with the addon that fills them. */
+  async function presetEdit(t: Target, presets: readonly string[]): Promise<Edit> {
+    if (!presets.length) return usual;
+    const locale = localeAt(t);
+    const made = [...(await collections.compile(presets, locale)).values()];
+    return (s) => {
+      const next = collections.put(s, made);
+      return collections.withAddon(next, t, made.some((m) => collections.usesAddon({ ...next, collections: [m.collection] })), locale.details);
+    };
+  }
+
+  /** The profiles on these accounts that read profile 1's addons. Nothing when an account does not answer. */
+  async function followers(linkIds: Iterable<string>): Promise<Set<string>> {
+    const out = new Set<string>();
+    for (const linkId of new Set(linkIds)) {
+      const c = links.client(linkId);
+      if (!c.session.signedIn()) continue;
+      for (const p of await listProfiles(c).catch(() => [])) if (p.usesPrimaryAddons) out.add(at({ linkId, profile: p.index }));
+    }
+    return out;
+  }
+
+  /** What the rules make of a profile. Profile 1 also gets the addon for the profiles that follow it. */
+  async function rulesEdit(rules: readonly Rule[], t: Target, following: ReadonlySet<string>, only?: Rule["mode"]): Promise<{ edit: Edit; active: boolean }> {
+    const pick = (x: Target) => rulesFor(rules, policy.place(x.linkId, x.profile)).filter((r) => !only || r.mode === only);
+    const mine = pick(t);
+    const presets = await presetEdit(t, presetsWanted(mine));
+    const served = t.profile === 1 && [2, 3, 4, 5, 6].some((profile) => following.has(at({ ...t, profile })) && presetsWanted(pick({ ...t, profile })).length > 0);
+    return { active: mine.length > 0 || served, edit: (s) => collections.withAddon(presets(applyRules(s, mine, t.profile)), t, served, localeAt(t).details) };
+  }
+
   /** The edit an order makes to each profile. What it copies from is read here, once. */
   async function edits(order: Order): Promise<{ targets: Target[]; edit: (t: Target) => Edit; reason: Change["reason"]; mayEmpty: boolean }> {
     if (order.do === "rules") {
       const rules = policy.list();
       const targets = order.targets ?? (await everyProfile());
-      return { targets, reason: "rules", mayEmpty: true, edit: (t) => (s) => applyRules(s, rulesFor(rules, policy.place(t.linkId, t.profile)), t.profile) };
+      const wantsPresets = rules.some((r) => r.body.kind === "collection" && r.mode !== "off");
+      const following = wantsPresets ? await followers(targets.map((t) => t.linkId)) : new Set<string>();
+      const made = new Map<string, Edit>();
+      for (const t of targets) made.set(at(t), (await rulesEdit(rules, t, following)).edit);
+      return { targets, reason: "rules", mayEmpty: true, edit: (t) => made.get(at(t))! };
     }
     if (order.do === "copy") {
       const from = await read(order.from);
       // Not onto itself: it would be a change of nothing, shown as a target.
-      return { targets: order.targets.filter((t) => at(t) !== at(order.from)), reason: "copy", mayEmpty: false, edit: () => (s) => applyCopy(from, s, order.sections, order.how) };
+      return { targets: order.targets.filter((t) => at(t) !== at(order.from)), reason: "copy", mayEmpty: false,
+        // The other profile's copy of the manager's addon becomes this one's own.
+        edit: (t) => (s) => {
+          const next = applyCopy(from, s, order.sections, order.how);
+          return collections.withAddon(next, t, order.sections.includes("collections") && collections.usesAddon(next), localeAt(t).details);
+        },
+      };
     }
     if (order.do === "undo") {
       const { target, sections, before } = sealed(order.change);
       return { targets: [target], reason: "undo", mayEmpty: true, edit: () => (s) => ({ ...s, ...Object.fromEntries(sections.map((k) => [k, before[k]])) }) };
+    }
+    if (order.do === "collections") {
+      const made = new Map<string, Edit>();
+      for (const t of order.targets) made.set(at(t), await presetEdit(t, order.presets));
+      const following = order.presets.length ? await followers(order.targets.map((t) => t.linkId)) : new Set<string>();
+      // Followers read their rows through profile 1's addons, so it has to have the addon even when not chosen itself.
+      const serving = [...new Set(order.targets.filter((t) => following.has(at(t))).map((t) => t.linkId))].map((linkId) => ({ linkId, profile: 1 }));
+      const chosen = new Set(order.targets.map(at));
+      const targets = [...order.targets, ...serving.filter((t) => !chosen.has(at(t)))];
+      const others: Edit = (s) => ({ ...s, collections: s.collections.filter((c) => { const p = presetOf(c); return p === null || order.presets.includes(p); }) });
+      return {
+        targets, reason: "collections", mayEmpty: true,
+        edit: (t) => (s) => collections.withAddon((made.get(at(t)) ?? usual)(chosen.has(at(t)) ? others(s) : s), t, serving.some((x) => at(x) === at(t)), localeAt(t).details),
+      };
     }
     const { name, color, avatarUrl } = order;
     return {
@@ -204,13 +266,18 @@ export function createChanges({ db, vault, links, policy, now = Date.now }: { db
     async enforce(log: (action: string, detail: string) => void = () => {}): Promise<void> {
       const rules = policy.list();
       if (!rules.some((r) => r.mode === "enforce")) return;
-      for (const t of await everyProfile()) {
-        const mine = rulesFor(rules, policy.place(t.linkId, t.profile)).filter((r) => r.mode === "enforce");
-        if (!mine.length) continue;
+      // Without a TMDB key collections cannot be made; the other rules still hold.
+      const usable = rules.filter((r) => r.body.kind !== "collection" || collections.ready);
+      const targets = await everyProfile();
+      const following = usable.some((r) => r.body.kind === "collection") ? await followers(targets.map((t) => t.linkId)) : new Set<string>();
+      for (const t of targets) {
+        // TMDB not answering holds back the collections only.
+        const { edit, active } = await rulesEdit(usable, t, following, "enforce").catch(() => rulesEdit(usable.filter((r) => r.body.kind !== "collection"), t, new Set(), "enforce"));
+        if (!active) continue;
         try {
           await alone(t.linkId, async () => {
             const before = await read(t);
-            const after = applyRules(before, mine, t.profile);
+            const after = edit(before);
             if (!changedSections(before, after).length) return;
             const recent = db.get<{ n: number }>("SELECT count(*) n FROM changes WHERE link_id = ? AND profile = ? AND reason = 'enforced' AND at > ?", t.linkId, t.profile, now() - DAY)!.n;
             const name = `${label(t.linkId)} · ${before.look.name}`;

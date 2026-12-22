@@ -286,3 +286,8 @@ test("Settings › Addons rows: each addon with its order and Remove (confirm on
   assert.equal(rows[3].meta, "Confirm");
   assert.equal(rows[1].meta, "OK");
 });
+
+test("a catalog its addon keeps off the home screen makes no home row, and stays in the manifest for collections", () => {
+  const m = parseAddonManifest({ id: "x", resources: ["catalog"], catalogs: [{ type: "movie", id: "a", showInHome: false }, { type: "movie", id: "b", showInHome: true }, { type: "movie", id: "c" }] });
+  assert.deepEqual(m.catalogs.map((c) => [c.id, c.hidden === true]), [["a", true], ["b", false], ["c", false]]);
+});

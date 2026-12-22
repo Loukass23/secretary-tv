@@ -8,6 +8,16 @@ export type { Change, Outcome, Plan, Target } from "@secretary/manager/src/chang
 export type { CopySection, Line, Mode, Scope, Tag } from "@secretary/manager/src/rules.ts";
 export type { RuleView } from "@secretary/manager/src/policy.ts";
 export type { AvatarView } from "@secretary/manager/src/avatars.ts";
+export type { ProfileLocale } from "@secretary/manager/src/collections.ts";
+import type { ProfileLocale } from "@secretary/manager/src/collections.ts";
+
+export interface CollectionsInfo {
+  /** False without a TMDB key on the server. */
+  ready: boolean;
+  regions: string[];
+  presets: { id: string; title: Record<Lang, string>; about: Record<Lang, string>; emoji: string[] }[];
+  locales: ProfileLocale[];
+}
 import type { Outcome, Plan, Target } from "@secretary/manager/src/changes.ts";
 import type { CopySection } from "@secretary/manager/src/rules.ts";
 
@@ -15,6 +25,7 @@ import type { CopySection } from "@secretary/manager/src/rules.ts";
 export type Order =
   | { do: "rules"; targets?: Target[] }
   | { do: "copy"; from: Target; targets: Target[]; sections: CopySection[]; how: "add" | "replace" }
+  | { do: "collections"; targets: Target[]; presets: string[] }
   | { do: "undo"; change: string }
   | { do: "look"; target: Target; name?: string; color?: string; avatar?: string | null };
 

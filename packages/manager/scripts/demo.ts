@@ -8,6 +8,7 @@ import { createApp, createServices, IP_HEADER } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
 import { createVault } from "../src/vault.ts";
 import { fakeNuvio } from "../test/fake-nuvio.ts";
+import { fakeTmdb } from "../test/fake-tmdb.ts";
 
 const port = Number(process.env.PORT || 7101);
 const publicUrl = `http://localhost:${port}`;
@@ -25,8 +26,8 @@ const nuvio = fakeNuvio(publicUrl, [
 ]);
 const vault = createVault("demo-only-demo-only-demo-only-demo-only");
 const db = openDb(":memory:", vault);
-const config = { nuvio: nuvioConfig(publicUrl, "demo"), publicUrl, webDir: resolve(dirname(fileURLToPath(import.meta.url)), "../../manager-web/dist") };
-const services = createServices({ db, vault, config, fetch: nuvio.fetch });
+const config = { nuvio: nuvioConfig(publicUrl, "demo"), publicUrl, tmdbKey: "demo", tvdbKey: "", tvdbPin: "", webDir: resolve(dirname(fileURLToPath(import.meta.url)), "../../manager-web/dist") };
+const services = createServices({ db, vault, config, fetch: nuvio.fetch, metaFetch: fakeTmdb().fetch });
 const app = createApp({ db, config, services });
 
 let turn = 0;
