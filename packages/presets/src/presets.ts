@@ -130,7 +130,7 @@ export const PRESETS: readonly Preset[] = [
       service("apple", "Apple TV+", [350], /^apple tv/i),
       service("max", "HBO Max", [1899], /max/i),
       service("canal", "Canal+", [381], /^canal/i),
-      service("paramount", "Paramount+", [531], /^paramount/i),
+      service("paramount", "Paramount+", [531, 2303], /^paramount/i),
       service("arte", "ARTE", [234], /^arte$/i),
       service("francetv", "France TV", [236], /^france/i),
       service("crunchyroll", "Crunchyroll", [283], /^crunchyroll$/i),

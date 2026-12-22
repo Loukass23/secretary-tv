@@ -51,6 +51,15 @@ test("a service the country lacks, or a number TMDB gives another name, is left 
   assert.deepEqual(wrong.leftOut, ["Pixar"]);
 });
 
+test("Paramount+ is found under either of the numbers TMDB gives it", () => {
+  const p = PRESETS.find((x) => x.id === "streaming")!;
+  for (const [id, name] of [[531, "Paramount Plus"], [2303, "Paramount Plus Premium"]] as const) {
+    const made = compile(p, en, { ...facts, services: new Map([[id, name]]) });
+    const [folder] = made.collection.folders as { title: string; sources: { filters: Record<string, unknown> }[] }[];
+    assert.deepEqual([folder.title, folder.sources[0].filters.withWatchProviders], ["Paramount+", String(id)]);
+  }
+});
+
 test("putting collections: replaced where they stand, added at the end, the family's untouched", () => {
   const mine = { id: "sectv:kids", title: "old" };
   const own = { id: "x", title: "Ours" };
