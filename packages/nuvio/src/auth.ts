@@ -14,13 +14,16 @@ export async function signInPassword(c: NuvioClient, email: string, password: st
   c.session.set(session);
 }
 
-/** Ends the session on the server when it can, and always on the TV. */
+/**
+ * Ends this session on the server when it can, and always here. Only this one: without the scope, Supabase ends every
+ * session of the account, on the phone and the other TVs too.
+ */
 export async function signOut(c: NuvioClient): Promise<void> {
   const token = c.session.get()?.access;
   c.session.set(null);
   if (!token) return;
   try {
-    await c.fetch(`${c.config.url}/auth/v1/logout`, {
+    await c.fetch(`${c.config.url}/auth/v1/logout?scope=local`, {
       method: "POST",
       headers: { apikey: c.config.key, authorization: `Bearer ${token}` },
     });

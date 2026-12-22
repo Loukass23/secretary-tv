@@ -1,3 +1,4 @@
+export * from "./account.ts";
 export * from "./auth.ts";
 export * from "./collections.ts";
 export * from "./config.ts";

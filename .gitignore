@@ -3,6 +3,8 @@ dist/
 .env*
 !.env.example
 !.env.tizen.example
+!.env.manager.example
+.manager-data/
 .vscode/
 .secretary-state.json
 .dev.vars

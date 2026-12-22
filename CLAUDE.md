@@ -44,6 +44,8 @@ pnpm workspace, one package per folder in `packages/`. Packages import each othe
 | `anilist` | AniList client for anime: pasted-token sign-in, list progress, lists and stats (`docs/anilist.md`) |
 | `smartthings` | SmartThings client used from the TV: devices, scenes, OAuth refresh, home alerts and by-name commands |
 | `party` | Watch-party Cloudflare Worker and Durable Object |
+| `manager` | Secretary Manager: the family's Nuvio accounts, logins and backups on a small server (`docs/manager.md`) |
+| `manager-web` | The manager's web app, French and English |
 | `tv-kit` | Focus grid, keys, glass components and tokens, row looks, perf marks, Vite plugin, deploy and inspector scripts |
 | `design` | Desktop design workbench (`pnpm design`): tokens, components and Secretary's screens with a TV-rules linter |
 

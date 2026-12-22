@@ -1,0 +1,111 @@
+import { DatabaseSync } from "node:sqlite";
+import type { Vault } from "./vault.ts";
+
+/** Each entry runs once, in order; `user_version` says how many have. Never edit one that has shipped: add another. */
+const MIGRATIONS = [
+  `
+  CREATE TABLE meta (key TEXT PRIMARY KEY, value BLOB NOT NULL) STRICT;
+  CREATE TABLE members (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+    lang TEXT NOT NULL CHECK (lang IN ('en', 'fr')),
+    password TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE sessions (
+    token_hash TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX sessions_member ON sessions (member_id);
+  -- member_id is set on a password reset for someone who already has a login.
+  CREATE TABLE invites (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    member_id TEXT REFERENCES members (id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+    lang TEXT NOT NULL CHECK (lang IN ('en', 'fr')),
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE links (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    backend TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    session BLOB,
+    created_at INTEGER NOT NULL,
+    UNIQUE (backend, user_id)
+  ) STRICT;
+  CREATE TABLE grants (
+    member_id TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL CHECK (profile BETWEEN 1 AND 6),
+    PRIMARY KEY (member_id, link_id, profile)
+  ) STRICT;
+  CREATE TABLE backups (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('manual', 'nightly')),
+    counts TEXT NOT NULL,
+    data BLOB NOT NULL
+  ) STRICT;
+  CREATE INDEX backups_link ON backups (link_id, created_at);
+  CREATE TABLE events (
+    id INTEGER PRIMARY KEY,
+    at INTEGER NOT NULL,
+    who TEXT NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL
+  ) STRICT;
+  `,
+];
+
+export type Row = Record<string, unknown>;
+
+/** Opens the database and brings it up to date. Throws when it was written with another MANAGER_SECRET. */
+export function openDb(path: string, vault: Vault) {
+  const raw = new DatabaseSync(path);
+  raw.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+
+  const db = {
+    get: <T = Row>(sql: string, ...args: (string | number | null | Uint8Array)[]) => raw.prepare(sql).get(...args) as T | undefined,
+    all: <T = Row>(sql: string, ...args: (string | number | null | Uint8Array)[]) => raw.prepare(sql).all(...args) as T[],
+    /** How many rows changed. */
+    run: (sql: string, ...args: (string | number | null | Uint8Array)[]) => Number(raw.prepare(sql).run(...args).changes),
+    /** All or nothing. `fn` must not await. */
+    tx<T>(fn: () => T): T {
+      raw.exec("BEGIN IMMEDIATE");
+      try {
+        const out = fn();
+        raw.exec("COMMIT");
+        return out;
+      } catch (e) {
+        raw.exec("ROLLBACK");
+        throw e;
+      }
+    },
+    close: () => raw.close(),
+  };
+
+  const version = Number(db.get<{ user_version: number }>("PRAGMA user_version")?.user_version ?? 0);
+  if (version > MIGRATIONS.length) throw new Error("This database was written by a newer version of the manager");
+  MIGRATIONS.slice(version).forEach((sql, i) => db.tx(() => raw.exec(`${sql}; PRAGMA user_version = ${version + i + 1};`)));
+
+  const check = db.get<{ value: Uint8Array }>("SELECT value FROM meta WHERE key = 'secret-check'");
+  if (!check) db.run("INSERT INTO meta (key, value) VALUES ('secret-check', ?)", vault.seal("ok", "secret-check"));
+  else {
+    try {
+      vault.open(check.value, "secret-check");
+    } catch {
+      db.close();
+      throw new Error("MANAGER_SECRET is not the one this database was made with: put the old one back");
+    }
+  }
+  return db;
+}
+
+export type Db = ReturnType<typeof openDb>;

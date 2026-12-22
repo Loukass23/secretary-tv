@@ -12,6 +12,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@secretary/design", "dev"],
       "port": 5180
+    },
+    {
+      "name": "manager-demo",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@secretary/manager", "demo"],
+      "port": 7101
     }
   ]
 }
