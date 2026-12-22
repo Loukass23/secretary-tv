@@ -10,6 +10,8 @@ export interface Profile {
   avatarUrl?: string;
   /** Shares profile 1's addons instead of keeping its own. */
   usesPrimaryAddons: boolean;
+  /** Shares profile 1's plugin repositories instead of keeping its own. */
+  usesPrimaryPlugins: boolean;
   /** Has a PIN: ask for it before switching. */
   locked: boolean;
 }
@@ -21,6 +23,7 @@ interface ProfileRow {
   avatar_id?: string | null;
   avatar_url?: string | null;
   uses_primary_addons?: boolean;
+  uses_primary_plugins?: boolean;
   pin_enabled?: boolean;
 }
 
@@ -34,6 +37,7 @@ const toProfile = (r: ProfileRow): Profile | null => {
     avatarId: r.avatar_id || undefined,
     avatarUrl: r.avatar_url || undefined,
     usesPrimaryAddons: r.uses_primary_addons === true,
+    usesPrimaryPlugins: r.uses_primary_plugins === true,
     locked: r.pin_enabled === true,
   };
 };
@@ -47,7 +51,36 @@ export async function listProfiles(c: NuvioClient): Promise<Profile[]> {
     .sort((a, b) => a.index - b.index);
   return list.length
     ? list
-    : [{ index: 1, name: "Main", color: "#1E88E5", usesPrimaryAddons: false, locked: false }];
+    : [{ index: 1, name: "Main", color: "#1E88E5", usesPrimaryAddons: false, usesPrimaryPlugins: false, locked: false }];
+}
+
+/** What of a profile to change; fields left out stay as they are, and null clears an avatar. */
+export interface ProfilePatch {
+  name?: string;
+  color?: string;
+  avatarId?: string | null;
+  avatarUrl?: string | null;
+  usesPrimaryAddons?: boolean;
+  usesPrimaryPlugins?: boolean;
+}
+
+/**
+ * Changes one profile and no other (`sync_patch_profile`, the account dashboard's call; not in the public docs).
+ * `sync_push_profiles` would replace the whole list instead.
+ */
+export async function patchProfile(c: NuvioClient, index: number, p: ProfilePatch): Promise<void> {
+  if (!Number.isInteger(index) || index < 1 || index > MAX_PROFILES) throw new RangeError(`no profile ${index}`);
+  if (index === 1 && (p.usesPrimaryAddons || p.usesPrimaryPlugins)) throw new RangeError("profile 1 is the one the others share");
+  const args: Record<string, unknown> = { p_profile_id: index };
+  if (p.name !== undefined) args.p_name = p.name;
+  if (p.color !== undefined) args.p_avatar_color_hex = p.color;
+  if (p.usesPrimaryAddons !== undefined) args.p_uses_primary_addons = p.usesPrimaryAddons;
+  if (p.usesPrimaryPlugins !== undefined) args.p_uses_primary_plugins = p.usesPrimaryPlugins;
+  // The server clears an avatar only when told the field was given.
+  if (p.avatarId !== undefined) Object.assign(args, { p_avatar_id: p.avatarId, p_avatar_id_provided: true });
+  if (p.avatarUrl !== undefined) Object.assign(args, { p_avatar_url: p.avatarUrl, p_avatar_url_provided: true });
+  if (Object.keys(args).length === 1) return;
+  await c.rpc("sync_patch_profile", args);
 }
 
 export type PinResult = { unlocked: true } | { unlocked: false; retryAfterSec: number };

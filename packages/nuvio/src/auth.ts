@@ -75,10 +75,10 @@ const uuid = () =>
     return (ch === "x" ? r : (r & 3) | 8).toString(16);
   });
 
-/** Opens a TV login: the phone scans the QR, signs in on nuvio.tv and approves this TV. */
+/** Opens a TV login: the phone scans the QR, signs in on the backend's login page and approves this TV. */
 export async function startQrLogin(
   c: NuvioClient,
-  { deviceName = "Secretary TV", redirectBase = TV_LOGIN_BASE }: { deviceName?: string; redirectBase?: string } = {},
+  { deviceName = "Secretary TV", redirectBase = c.config.loginUrl ?? TV_LOGIN_BASE }: { deviceName?: string; redirectBase?: string } = {},
 ): Promise<QrLogin> {
   await ensureSession(c);
   const nonce = uuid();

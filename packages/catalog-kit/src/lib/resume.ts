@@ -2,6 +2,7 @@ import { readJson, writeJson } from "@secretary/tv-kit";
 import { kindFor } from "./animeguard.ts";
 import { hasAired } from "./episodes.ts";
 import { stripSeasonSuffix } from "./cinemeta.ts";
+import { simklStartOver } from "./simkl.ts";
 import type { CatalogType, Title, Video } from "./types.ts";
 
 const EDGE_SEC = 5;
@@ -339,6 +340,8 @@ export function clearLocalResume(): void {
   writeJson(EPISODES_KEY, {});
   writeJson(CAUGHT_UP_KEY, []);
   writeJson(LAST_SYNC, 0);
+  // Simkl only sends changes: without this, the history just cleared would never come back.
+  simklStartOver();
 }
 
 /**

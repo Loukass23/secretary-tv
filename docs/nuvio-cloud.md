@@ -31,6 +31,11 @@ The official TV apps also use calls the docs do not list. Each of them is called
 | `functions/v1/tv-logins-exchange {code, device_nonce}` | Trades an approved code for the account's tokens | `exchangeQrLogin` |
 | `rpc/verify_profile_pin {p_profile_id, p_pin}` | Profile PIN | `verifyPin` |
 | `GET rest/v1/plugins`, `rpc/sync_push_plugins` | Plugin repositories (phase 5) | — |
+| `rpc/sync_patch_profile` | Changes one profile's name, colour, avatar or sharing flags. Taken from the self-host schema; not yet tried on Nuvio Cloud | `patchProfile` |
+
+## Another backend
+`NUVIO_URL` and `NUVIO_KEY` (`.env.tizen`) point a build at a self-hosted Nuvio server. Its QR code then opens that
+server's own `/tv-login` page (`loginUrl` in `nuvioConfig`), because nuvio.tv only approves Nuvio Cloud's codes.
 
 ## Session rules
 - The session (`sectv.nuvio.session`) and the chosen profile (`sectv.nuvio.profile`) persist, so the TV stays signed in.

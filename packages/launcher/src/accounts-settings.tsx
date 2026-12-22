@@ -4,7 +4,7 @@
 import type { HostSettingRow, HostSettingsTab } from "@secretary/catalog-kit/src/host.ts";
 import { setResumeTrackers, syncAllResume } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { anilistTracker } from "@secretary/catalog-kit/src/lib/anilist.ts";
-import { simklLastSync, simklPullSoon, simklSignOut, simklTracker } from "@secretary/catalog-kit/src/lib/simkl.ts";
+import { simklLastSync, simklPullSoon, simklSignOut, simklStartOver, simklTracker } from "@secretary/catalog-kit/src/lib/simkl.ts";
 import { createSimkl, type PinCode, type SimklClient, startPin, waitForPin } from "@secretary/simkl";
 import { readJson, writeJson } from "@secretary/tv-kit";
 import { anilist, anilistRows } from "./anilist-account.tsx";
@@ -57,7 +57,7 @@ function connect(c: SimklClient): void {
       const ok = await waitForPin(c, code, { signal });
       if (signal.aborted) return;
       pin = ok ? { phase: "idle" } : { phase: "failed", why: "The code ran out or was refused. OK gives a new one." };
-      if (ok) simklPullSoon();
+      if (ok) simklStartOver();
       changed();
     },
     () => {

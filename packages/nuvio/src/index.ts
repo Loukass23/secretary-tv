@@ -8,3 +8,4 @@ export * from "./library.ts";
 export * from "./profiles.ts";
 export * from "./progress.ts";
 export * from "./session.ts";
+export * from "./transfer.ts";
