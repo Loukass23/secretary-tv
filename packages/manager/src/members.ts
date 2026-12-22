@@ -61,7 +61,7 @@ const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
 
 const COLUMNS = "id, username, name, role, lang";
-const cleanName = (raw: unknown) => {
+export const cleanName = (raw: unknown) => {
   const name = typeof raw === "string" ? raw.trim() : "";
   if (!name || name.length > 40) throw new Refused(400, "bad-name");
   return name;

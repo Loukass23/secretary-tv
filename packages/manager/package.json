@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@secretary/nuvio": "workspace:*",
-    "hono": "4.13.23"
+    "hono": "4.13.23",
+    "sharp": "0.35.6"
   }
 }

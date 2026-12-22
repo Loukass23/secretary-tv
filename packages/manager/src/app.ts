@@ -2,12 +2,16 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { AVATAR_MAX_BYTES, type Avatars, createAvatars } from "./avatars.ts";
 import { type Backups, createBackups } from "./backups.ts";
+import { type Changes, createChanges, type Order, type Target } from "./changes.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { createLimiter } from "./limits.ts";
 import { type AccountView, createLinks, type Links } from "./links.ts";
-import { createMembers, type Member, type Members, Refused, SESSION_MS } from "./members.ts";
+import { cleanName, createMembers, type Member, type Members, Refused, SESSION_MS } from "./members.ts";
+import { createPolicy, type Policy } from "./policy.ts";
+import { COPY_SECTIONS, type CopySection } from "./rules.ts";
 import type { Vault } from "./vault.ts";
 
 /** Set by the server from the connection, never taken from the request (main.ts drops it there). */
@@ -30,6 +34,9 @@ export interface Services {
   members: Members;
   links: Links;
   backups: Backups;
+  policy: Policy;
+  changes: Changes;
+  avatars: Avatars;
   /** Adds a line to the activity log. `detail` is a name or a label, never a secret. */
   log(who: string, action: string, detail?: string): void;
 }
@@ -37,16 +44,20 @@ export interface Services {
 export function createServices({ db, vault, config, fetch: f, now = Date.now, sleep }: {
   db: Db;
   vault: Vault;
-  config: Pick<Config, "nuvio">;
+  config: Pick<Config, "nuvio" | "publicUrl">;
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }): Services {
-  const links = createLinks({ db, vault, nuvio: config.nuvio, fetch: f, now, sleep });
+  const links = createLinks({ db, vault, nuvio: config.nuvio, publicUrl: config.publicUrl, fetch: f, now, sleep });
+  const policy = createPolicy({ db, vault, links, now });
   return {
     members: createMembers(db, now),
     links,
     backups: createBackups({ db, vault, links, now }),
+    policy,
+    changes: createChanges({ db, vault, links, policy, now }),
+    avatars: createAvatars({ db, publicUrl: config.publicUrl, now }),
     log: (who, action, detail = "") => void db.run("INSERT INTO events (at, who, action, detail) VALUES (?, ?, ?, ?)", now(), who, action, detail),
   };
 }
@@ -57,7 +68,7 @@ export function createApp({ db, config, services, now = Date.now }: {
   services: Services;
   now?: () => number;
 }) {
-  const { members, links, backups, log } = services;
+  const { members, links, backups, policy, changes, avatars, log } = services;
   const secure = config.publicUrl.startsWith("https:");
   // `__Host-`: a sibling subdomain (the Nuvio server's, say) can neither read nor set it.
   const COOKIE = secure ? "__Host-manager" : "manager";
@@ -73,6 +84,50 @@ export function createApp({ db, config, services, now = Date.now }: {
     if (!b || typeof b !== "object" || Array.isArray(b)) throw new Refused(400, "bad-request");
     return b as Record<string, unknown>;
   };
+
+  /** An order as sent by the web app, checked piece by piece. Who may give it is checked apart. */
+  function cleanOrder(raw: unknown): Order {
+    const o = raw as Record<string, unknown> | null;
+    const target = (t: unknown): Target => {
+      const { linkId, profile } = (t ?? {}) as Partial<Target>;
+      if (typeof linkId !== "string" || !links.get(linkId) || !Number.isInteger(profile) || profile! < 1 || profile! > 6) throw new Refused(400, "bad-request");
+      return { linkId, profile: profile! };
+    };
+    const targets = (list: unknown) => {
+      if (!Array.isArray(list) || !list.length || list.length > 100) throw new Refused(400, "bad-request");
+      const seen = new Map(list.map(target).map((t) => [`${t.linkId}/${t.profile}`, t]));
+      return [...seen.values()];
+    };
+    if (o?.do === "rules") return { do: "rules", ...(o.targets !== undefined && { targets: targets(o.targets) }) };
+    if (o?.do === "undo" && typeof o.change === "string") return { do: "undo", change: o.change };
+    if (o?.do === "copy") {
+      const sections = Array.isArray(o.sections) ? COPY_SECTIONS.filter((s) => (o.sections as CopySection[]).includes(s)) : [];
+      if (!sections.length || (o.how !== "add" && o.how !== "replace")) throw new Refused(400, "bad-request");
+      return { do: "copy", from: target(o.from), targets: targets(o.targets), sections, how: o.how };
+    }
+    if (o?.do === "look") {
+      if (o.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(o.color))) throw new Refused(400, "bad-request");
+      return {
+        do: "look",
+        target: target(o.target),
+        ...(o.name !== undefined && { name: cleanName(o.name) }),
+        ...(o.color !== undefined && { color: String(o.color) }),
+        // Only pictures from the gallery: any other address would let the family's TVs be sent anywhere.
+        ...(o.avatar !== undefined && { avatarUrl: o.avatar === null ? null : avatars.usable(String(o.avatar)) }),
+      };
+    }
+    throw new Refused(400, "bad-request");
+  }
+
+  /** Admins may do anything; members may change the look of their profiles and take the family's suggestions on them. */
+  function allowed(me: Member, order: Order): Order {
+    if (me.role === "admin") return order;
+    const grants = links.grants(me.id);
+    const own = (t: Target) => grants.get(t.linkId)?.has(t.profile) === true;
+    if (order.do === "look" && own(order.target)) return order;
+    if (order.do === "rules" && order.targets?.every(own)) return order;
+    throw new Refused(403, "not-yours");
+  }
 
   app.use(async (c, next) => {
     await next();
@@ -154,6 +209,39 @@ export function createApp({ db, config, services, now = Date.now }: {
     const seen = links.list().filter((l) => !grants || grants.has(l.id));
     const views = await Promise.all(seen.map((l) => links.view(l, fresh)));
     return c.json(views.map((v): AccountView => (grants ? { ...v, profiles: v.profiles.filter((p) => grants.get(v.id)!.has(p.index)) } : v)));
+  });
+
+  signedIn.post("/plan", async (c) => c.json(await changes.plan(allowed(c.get("me"), cleanOrder((await body(c)).order)))));
+  signedIn.post("/apply", async (c) => {
+    const b = await body(c);
+    const order = allowed(c.get("me"), cleanOrder(b.order));
+    const tokens = b.tokens as Record<string, string> | null;
+    if (!tokens || typeof tokens !== "object") throw new Refused(400, "bad-request");
+    return c.json(await changes.apply(order, tokens, c.get("me").name));
+  });
+
+  signedIn.get("/avatars", (c) => c.json(avatars.list(c.get("me"))));
+  signedIn.post("/avatars", async (c) => {
+    const me = c.get("me");
+    if (!perName.take(`avatar|${me.id}`)) throw new Refused(429, "too-many");
+    const file = new Uint8Array(await c.req.arrayBuffer());
+    if (!file.length || file.length > AVATAR_MAX_BYTES) throw new Refused(400, "bad-image");
+    const part = (k: string, or: number) => {
+      const n = Number(c.req.query(k) ?? or);
+      return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : or;
+    };
+    const child = [...links.grants(me.id)].some(([link, set]) => [...set].some((p) => policy.place(link, p).tags.has("kids")));
+    return c.json(await avatars.add(me, file, { x: part("x", 0), y: part("y", 0), size: Math.max(0.05, part("size", 1)) }, c.req.query("name") ?? "", child));
+  });
+  signedIn.get("/avatars/:id", (c) => {
+    const image = avatars.preview(c.get("me"), c.req.param("id"));
+    if (!image) throw new Refused(404, "not-found");
+    c.header("Content-Type", "image/webp");
+    return c.body(new Uint8Array(image));
+  });
+  signedIn.delete("/avatars/:id", (c) => {
+    avatars.remove(c.get("me"), c.req.param("id"));
+    return c.json({ ok: true });
   });
 
   // Admins, from here on.
@@ -247,12 +335,51 @@ export function createApp({ db, config, services, now = Date.now }: {
     log(c.get("me").name, "removed-member", m.name);
     return c.json({ ok: true });
   });
+  admin.get("/rules", (c) => c.json({ rules: policy.views(), tags: policy.tags() }));
+  admin.post("/rules", async (c) => {
+    const r = policy.add(await body(c));
+    log(c.get("me").name, "added-rule", r.name || r.kind);
+    return c.json(r);
+  });
+  admin.patch("/rules/:id", async (c) => {
+    const r = policy.setMode(c.req.param("id"), (await body(c)).mode);
+    log(c.get("me").name, `rule-${r.mode}`, r.name || r.kind);
+    return c.json(r);
+  });
+  admin.delete("/rules/:id", (c) => {
+    const r = policy.remove(c.req.param("id"));
+    log(c.get("me").name, "removed-rule", r.name || r.kind);
+    return c.json({ ok: true });
+  });
+  admin.put("/tags/:link/:profile", async (c) => {
+    policy.setTags(c.req.param("link"), Number(c.req.param("profile")), (await body(c)).tags);
+    return c.json({ ok: true });
+  });
+  admin.get("/changes", (c) => c.json(changes.list()));
+  admin.post("/avatars/:id/approve", (c) => {
+    log(c.get("me").name, "approved-avatar", avatars.approve(c.req.param("id")));
+    return c.json({ ok: true });
+  });
+
   admin.get("/events", (c) => c.json(db.all("SELECT id, at, who, action, detail FROM events ORDER BY id DESC LIMIT 200")));
 
   signedIn.route("/admin", admin);
   app.route("/api", signedIn);
   app.all("/api/*", () => {
     throw new Refused(404, "not-found");
+  });
+
+  /** Avatars, for the TVs and phones: no sign-in, only an address nobody can guess. */
+  app.get("/avatars/:file", (c) => {
+    const id = /^([0-9a-f]{32})\.webp$/.exec(c.req.param("file"))?.[1];
+    const image = id && avatars.image(id);
+    if (!image) return c.text("Not found", 404);
+    c.header("Content-Type", "image/webp");
+    c.header("Cache-Control", "public, max-age=604800, immutable");
+    // The web versions of the Nuvio apps are other sites.
+    c.header("Cross-Origin-Resource-Policy", "cross-origin");
+    c.header("Access-Control-Allow-Origin", "*");
+    return c.body(new Uint8Array(image));
   });
 
   /** The web app: built files as they are, and its page for the root. */

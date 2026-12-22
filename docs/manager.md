@@ -1,11 +1,13 @@
 # Secretary Manager
 
 A small web app for a family with several Nuvio accounts: one dashboard for every account and profile, a login for each
-person, and a nightly backup. In French and English. It runs on your own server and talks to Nuvio Cloud, or to a
+person, shared rules, profile pictures, and a nightly backup. In French and English. It runs on your own server and talks to Nuvio Cloud, or to a
 self-hosted Nuvio server.
 
-**What it does today is read and back up.** It changes nothing on Nuvio. Shared rules, avatars, collections, Simkl and
-MDBList sync, and recommendations come in later phases.
+Collections in both languages, Simkl and MDBList sync, and recommendations come in later phases.
+
+**Try changes on a spare profile first.** The calls that write were taken from the self-host schema and tested against
+a fake server (`packages/manager/test/fake-nuvio.ts`), not yet against Nuvio Cloud.
 
 ## Hosting it
 
@@ -36,7 +38,8 @@ pnpm --filter @secretary/manager demo
 ## People
 
 - **Admins** see every account, link and unlink them, make backups and invite people.
-- **Members** see only the profiles an admin gave them. The server checks this on every request.
+- **Members** see only the profiles an admin gave them. On those they can change the name, colour and picture, and
+  accept the family's suggestions. The server checks this on every request.
 - An invite is a link that works once, for 7 days. A forgotten password is replaced with the same kind of link, which
   also signs the person out everywhere.
 - Passwords are hashed with scrypt. Eight wrong tries for a name from one address stop that address for 15 minutes.
@@ -55,6 +58,51 @@ pnpm --filter @secretary/manager demo
   service keys it shows which exist.
 - The dashboard is read again when it is over a minute old, or with Refresh.
 
+## Changing profiles
+
+Every change, from anywhere in the manager, goes the same way (`changes.ts`):
+
+1. **Plan.** The profile is read and the change worked out. The browser gets the lines to show and a token that names
+   exactly this change from exactly this state.
+2. **Apply.** The profile is read again. If the token no longer fits, because someone changed the profile meanwhile,
+   nothing is written.
+3. **Keep.** The state before and after is stored encrypted, then only the parts that differ are written.
+4. **Check.** The profile is read back. When Nuvio refused part-way or kept something else, Activity says so.
+
+- A read that may be wrong stops the change: Nuvio's lists are replaced whole, so an empty answer is believed only when
+  the server's own count is zero too.
+- A copy never empties a list. Plugins of kinds the manager does not know, and unknown fields of collections, are kept.
+- Two devices can still cross in the moment between the second read and the write: Nuvio has no way to say "only if
+  unchanged".
+- **Undo** (Activity) puts back the parts a change touched, and leaves what was changed since in other parts. It is
+  planned and shown like any change. Changes can be undone for 90 days.
+
+## Rules
+
+A rule says that a profile has an addon or plugin (at the top of the list if wanted) or never has it, uses the family's
+key for a service, or follows profile 1's lists. It is for the whole family, a group (adults, kids, French, English) or
+one profile.
+
+- **The narrowest rule about a thing counts:** profile, then group, then family. A rule that is off exempts its group or
+  profile from a wider one. Between two groups, a block beats a requirement.
+- **Suggest** waits for someone to accept it. **Enforce** is put back every hour. New rules start as suggestions.
+- A rule put back three times in a day on one profile is paused there for the day, and the activity log says so:
+  something else keeps changing it.
+- A profile that follows profile 1's addons or plugins is not given its own by a rule.
+- Deleting a rule leaves what it did. Undo does not stop an enforced rule from doing it again.
+- An addon's address and a service key are encrypted, and are never sent back to the browser.
+- Services: MDBList, TMDB, IntroDB, Anime Skip, TorBox, Premiumize and Real-Debrid, the ones Nuvio syncs. Which apps
+  read which key is up to them.
+
+## Pictures
+
+- JPEG, PNG or WebP up to 5 MB, cut to a square and redrawn at 512 px: nothing of the original file is kept, so no
+  place or date.
+- They are served at `/avatars/<id>.webp` without a sign-in, because TVs cannot sign in. The address cannot be guessed,
+  but anyone who has it can open it.
+- A member with a profile in the Kids group needs an admin to approve their uploads.
+- A profile takes pictures from the gallery only. Keep the manager's domain: the profiles point at it.
+
 ## Backups
 
 Nuvio's own backup document (`sync_export_account_backup`), compressed and encrypted. One is made for each linked
@@ -68,7 +116,9 @@ account every day and kept 14 days; the ones made by hand stay. A failure is in 
 
 ## Code
 
-- `packages/manager`: the server (Hono, `node:sqlite`; Node 24, no build). `app.ts` has the routes, `members.ts` the
-  logins, `links.ts` the accounts, `backups.ts`, `vault.ts` the encryption, `db.ts` the migrations.
+- `packages/manager`: the server (Hono, sharp, `node:sqlite`; Node 24, no build). `app.ts` has the routes, `members.ts` the
+  logins, `links.ts` the accounts, `rules.ts` what rules and copies mean (pure), `policy.ts` the stored rules, `changes.ts`
+  every write to a profile, `avatars.ts`, `backups.ts`, `vault.ts` the encryption, `db.ts` the migrations.
+- `packages/nuvio/src/state.ts`: reads a whole profile, and writes back the parts that differ.
 - `packages/manager-web`: the web app (Preact, Vite). `i18n.ts` holds both languages; a test keeps them complete.
 - `packages/manager/test/fake-nuvio.ts`: the Nuvio server the tests and the demo use.

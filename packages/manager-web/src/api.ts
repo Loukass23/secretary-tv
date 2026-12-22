@@ -4,6 +4,19 @@ import type { Invite, Lang, Member, Role } from "@secretary/manager/src/members.
 
 export type { AccountView, Backup, Invite, Lang, Member, PendingState, Role };
 export type { ProfileView, SourceView } from "@secretary/manager/src/links.ts";
+export type { Change, Outcome, Plan, Target } from "@secretary/manager/src/changes.ts";
+export type { CopySection, Line, Mode, Scope, Tag } from "@secretary/manager/src/rules.ts";
+export type { RuleView } from "@secretary/manager/src/policy.ts";
+export type { AvatarView } from "@secretary/manager/src/avatars.ts";
+import type { Outcome, Plan, Target } from "@secretary/manager/src/changes.ts";
+import type { CopySection } from "@secretary/manager/src/rules.ts";
+
+/** What can be asked of the profiles. The server plans it, and applies it as planned or not at all. */
+export type Order =
+  | { do: "rules"; targets?: Target[] }
+  | { do: "copy"; from: Target; targets: Target[]; sections: CopySection[]; how: "add" | "replace" }
+  | { do: "undo"; change: string }
+  | { do: "look"; target: Target; name?: string; color?: string; avatar?: string | null };
 
 export interface Grant {
   linkId: string;
@@ -50,4 +63,20 @@ export async function api<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   const code = (data as { error?: string } | null)?.error ?? "server";
   if (res.status === 401 && code === "signed-out") onSignedOut();
   throw new ApiError(code);
+}
+
+export const plan = (order: Order) => api<Plan[]>("POST", "/plan", { order });
+export const apply = (order: Order, plans: readonly Plan[]) =>
+  api<Outcome[]>("POST", "/apply", { order, tokens: Object.fromEntries(plans.flatMap((p) => (p.token ? [[`${p.linkId}/${p.profile}`, p.token]] : []))) });
+
+export async function upload<T>(path: string, file: Blob): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { method: "POST", body: file });
+  } catch {
+    throw new ApiError("offline");
+  }
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError((data as { error?: string } | null)?.error ?? (res.status === 413 ? "bad-image" : "server"));
+  return data as T;
 }

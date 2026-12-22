@@ -5,6 +5,7 @@ import {
 } from "@secretary/nuvio";
 import type { Db } from "./db.ts";
 import { Refused } from "./members.ts";
+import { hostOf, sourceName } from "./rules.ts";
 import type { Vault } from "./vault.ts";
 
 export interface Link {
@@ -56,20 +57,9 @@ const VIEW_MS = 60_000;
 const PENDING_MAX = 10;
 const DEVICE = "Secretary Manager";
 
-const hostOf = (url: string) => {
-  try {
-    return new URL(url.includes("://") ? url : `https://${url}`).hostname;
-  } catch {
-    return "";
-  }
-};
-
-function toSource(r: Partial<ListRow>): SourceView {
-  const host = hostOf(r.url ?? "");
-  const name = r.name?.trim() ?? "";
-  // Some apps save the address as the name.
-  return { name: !name || /:\/\/|\//.test(name) ? host : name, host, enabled: r.enabled !== false };
-}
+const toSource = (r: ListRow | (Partial<ListRow> & { url: string })): SourceView => ({
+  name: sourceName({ url: r.url, name: r.name ?? null }), host: hostOf(r.url), enabled: r.enabled !== false,
+});
 
 const orNull = <T>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
 
@@ -80,10 +70,12 @@ export const cleanLabel = (raw: unknown): string => {
 };
 
 /** The linked Nuvio accounts. Each has a session of its own, kept encrypted and renewed by one client only. */
-export function createLinks({ db, vault, nuvio, fetch: f = fetch, now = Date.now, sleep }: {
+export function createLinks({ db, vault, nuvio, publicUrl, fetch: f = fetch, now = Date.now, sleep }: {
   db: Db;
   vault: Vault;
   nuvio: NuvioConfig;
+  /** The manager's own address: its avatars are shown even when it is a local one. */
+  publicUrl: string;
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -132,7 +124,7 @@ export function createLinks({ db, vault, nuvio, fetch: f = fetch, now = Date.now
       index: p.index,
       name: p.name,
       color: /^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : "#1E88E5",
-      avatar: avatar && /^https:\/\//i.test(avatar) ? avatar : null,
+      avatar: avatar && (/^https:\/\//i.test(avatar) || avatar.startsWith(`${publicUrl}/avatars/`)) ? avatar : null,
       locked: p.locked,
       sharesAddons: p.usesPrimaryAddons,
       sharesPlugins: p.usesPrimaryPlugins,
@@ -234,6 +226,9 @@ export function createLinks({ db, vault, nuvio, fetch: f = fetch, now = Date.now
       void view.then((v) => v.state !== "ok" && views.get(link.id)?.view === view && views.delete(link.id), () => views.delete(link.id));
       return view;
     },
+
+    /** The profile changed: the next look reads it again. */
+    forget: (id: string) => void views.delete(id),
 
     rename(id: string, raw: unknown): void {
       must(id);

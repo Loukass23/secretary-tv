@@ -1,0 +1,240 @@
+import { createHash, randomUUID } from "node:crypto";
+import { canonical, changedSections, listProfiles, type ProfileState, readState, type Section, writeState } from "@secretary/nuvio";
+import type { Db } from "./db.ts";
+import type { Links } from "./links.ts";
+import { Refused } from "./members.ts";
+import type { Policy } from "./policy.ts";
+import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, rulesFor } from "./rules.ts";
+import type { Vault } from "./vault.ts";
+
+export interface Target {
+  linkId: string;
+  profile: number;
+}
+
+/** What someone asks for. The same order is planned first, shown, then applied. */
+export type Order =
+  | { do: "rules"; targets?: Target[] }
+  | { do: "copy"; from: Target; targets: Target[]; sections: CopySection[]; how: "add" | "replace" }
+  | { do: "undo"; change: string }
+  /** `avatarUrl` null takes the picture away. */
+  | { do: "look"; target: Target; name?: string; color?: string; avatarUrl?: string | null };
+
+export interface Plan extends Target {
+  account: string;
+  name: string;
+  lines: Line[];
+  /** Names exactly this change from exactly this state: applying with it does this or nothing. */
+  token?: string;
+  error?: string;
+}
+
+export interface Outcome extends Target {
+  account: string;
+  name: string;
+  status: "done" | "nothing" | "error";
+  error?: string;
+}
+
+export interface Change extends Target {
+  id: string;
+  at: number;
+  who: string;
+  reason: "rules" | "enforced" | "copy" | "undo" | "look";
+  account: string;
+  name: string;
+  /** `failed`: Nuvio refused part-way. `not-kept`: it said yes, but the profile reads differently. */
+  status: "started" | "done" | "failed" | "not-kept";
+  lines: Line[];
+  undoneAt: number | null;
+}
+
+const ORIGIN = "secretary-manager";
+const KEEP_MS = 90 * 86_400_000;
+const DAY = 86_400_000;
+/** An enforced rule that has to be put back this often in a day is fighting something: stop, and say so. */
+const ENFORCE_MAX = 3;
+
+const at = (t: Target) => `${t.linkId}/${t.profile}`;
+const codeOf = (e: unknown) => (e instanceof Refused ? e.code : "nuvio");
+
+type Edit = (now: ProfileState) => ProfileState;
+
+export function createChanges({ db, vault, links, policy, now = Date.now }: { db: Db; vault: Vault; links: Links; policy: Policy; now?: () => number }) {
+  /** One change at a time per account, so two never read the same "before". */
+  const queues = new Map<string, Promise<unknown>>();
+  function alone<T>(linkId: string, f: () => Promise<T>): Promise<T> {
+    const run = (queues.get(linkId) ?? Promise.resolve()).then(f, f);
+    queues.set(linkId, run.catch(() => {}));
+    return run;
+  }
+
+  async function read(t: Target): Promise<ProfileState> {
+    const c = links.client(t.linkId);
+    if (!c.session.signedIn()) throw new Refused(409, "account-signed-out");
+    try {
+      return await readState(c, t.profile);
+    } catch {
+      throw c.session.signedIn() ? new Refused(502, "nuvio") : new Refused(409, "account-signed-out");
+    }
+  }
+
+  const tokenOf = (t: Target, before: ProfileState, after: ProfileState) =>
+    createHash("sha256").update(canonical([at(t), before, after])).digest("base64url");
+
+  function sealed(id: string) {
+    const row = db.get<{ link_id: string; profile: number; sections: string; before: Uint8Array; after: Uint8Array }>("SELECT link_id, profile, sections, before, after FROM changes WHERE id = ?", id);
+    if (!row) throw new Refused(404, "not-found");
+    return { target: { linkId: row.link_id, profile: row.profile }, sections: JSON.parse(row.sections) as Section[], before: JSON.parse(vault.open(row.before, `change:${id}:before`).toString()) as ProfileState };
+  }
+
+  /** The edit an order makes to each profile. What it copies from is read here, once. */
+  async function edits(order: Order): Promise<{ targets: Target[]; edit: (t: Target) => Edit; reason: Change["reason"]; mayEmpty: boolean }> {
+    if (order.do === "rules") {
+      const rules = policy.list();
+      const targets = order.targets ?? (await everyProfile());
+      return { targets, reason: "rules", mayEmpty: true, edit: (t) => (s) => applyRules(s, rulesFor(rules, policy.place(t.linkId, t.profile)), t.profile) };
+    }
+    if (order.do === "copy") {
+      const from = await read(order.from);
+      // Not onto itself: it would be a change of nothing, shown as a target.
+      return { targets: order.targets.filter((t) => at(t) !== at(order.from)), reason: "copy", mayEmpty: false, edit: () => (s) => applyCopy(from, s, order.sections, order.how) };
+    }
+    if (order.do === "undo") {
+      const { target, sections, before } = sealed(order.change);
+      return { targets: [target], reason: "undo", mayEmpty: true, edit: () => (s) => ({ ...s, ...Object.fromEntries(sections.map((k) => [k, before[k]])) }) };
+    }
+    const { name, color, avatarUrl } = order;
+    return {
+      targets: [order.target], reason: "look", mayEmpty: true,
+      edit: () => (s) => ({ ...s, look: { ...s.look, ...(name !== undefined && { name }), ...(color !== undefined && { color }), ...(avatarUrl !== undefined && { avatarUrl, avatarId: null }) } }),
+    };
+  }
+
+  async function everyProfile(): Promise<Target[]> {
+    const out: Target[] = [];
+    for (const l of links.list()) {
+      const c = links.client(l.id);
+      if (!c.session.signedIn()) continue;
+      try {
+        for (const p of await listProfiles(c)) out.push({ linkId: l.id, profile: p.index });
+      } catch {
+        // Shown as one line for the account: which profiles it has is not known.
+        out.push({ linkId: l.id, profile: 1 });
+      }
+    }
+    return out;
+  }
+
+  /** Writes one change: keeps what was there, writes, and reads it back. */
+  async function commit(t: Target, before: ProfileState, after: ProfileState, who: string, reason: Change["reason"]): Promise<string> {
+    const id = randomUUID();
+    db.run("DELETE FROM changes WHERE at < ?", now() - KEEP_MS);
+    db.run(
+      "INSERT INTO changes (id, link_id, profile, profile_name, at, who, reason, status, sections, lines, before, after) VALUES (?, ?, ?, ?, ?, ?, ?, 'started', ?, ?, ?, ?)",
+      id, t.linkId, t.profile, after.look.name, now(), who, reason, JSON.stringify(changedSections(before, after)), JSON.stringify(linesOf(before, after)),
+      vault.seal(JSON.stringify(before), `change:${id}:before`), vault.seal(JSON.stringify(after), `change:${id}:after`),
+    );
+    const status = (s: Change["status"]) => db.run("UPDATE changes SET status = ? WHERE id = ?", s, id);
+    try {
+      await writeState(links.client(t.linkId), t.profile, before, after, ORIGIN);
+    } catch {
+      status("failed");
+      throw new Refused(502, "write-failed");
+    } finally {
+      links.forget(t.linkId);
+    }
+    const kept = await read(t).catch(() => null);
+    if (!kept || changedSections(before, after).some((s) => canonical(kept[s]) !== canonical(after[s]))) {
+      status("not-kept");
+      throw new Refused(502, "not-kept");
+    }
+    status("done");
+    return id;
+  }
+
+  const label = (linkId: string) => links.get(linkId)?.label ?? "";
+
+  return {
+    async plan(order: Order): Promise<Plan[]> {
+      const { targets, edit, mayEmpty } = await edits(order);
+      const out: Plan[] = [];
+      for (const t of targets) {
+        const base = { ...t, account: label(t.linkId), name: "", lines: [] };
+        try {
+          const before = await read(t);
+          const after = edit(t)(before);
+          const plan = { ...base, name: before.look.name, lines: linesOf(before, after) };
+          if (!mayEmpty && empties(before, after)) out.push({ ...plan, error: "would-empty" });
+          else out.push(changedSections(before, after).length ? { ...plan, token: tokenOf(t, before, after) } : plan);
+        } catch (e) {
+          out.push({ ...base, error: codeOf(e) });
+        }
+      }
+      return out;
+    },
+
+    /** Applies the profiles that come with a token, each only if it would change exactly as it was shown. */
+    async apply(order: Order, tokens: Readonly<Record<string, string>>, who: string): Promise<Outcome[]> {
+      const { targets, edit, reason, mayEmpty } = await edits(order);
+      const out: Outcome[] = [];
+      for (const t of targets) {
+        const token = Object.hasOwn(tokens, at(t)) ? tokens[at(t)] : undefined;
+        if (!token) continue;
+        const base = { ...t, account: label(t.linkId), name: "" };
+        try {
+          await alone(t.linkId, async () => {
+            const before = await read(t);
+            base.name = before.look.name;
+            const after = edit(t)(before);
+            if (tokenOf(t, before, after) !== token) throw new Refused(409, "changed-meanwhile");
+            if (!mayEmpty && empties(before, after)) throw new Refused(409, "would-empty");
+            await commit(t, before, after, who, reason);
+            if (order.do === "undo") db.run("UPDATE changes SET undone_at = ? WHERE id = ?", now(), order.change);
+          });
+          out.push({ ...base, status: "done" });
+        } catch (e) {
+          out.push({ ...base, status: "error", error: codeOf(e) });
+        }
+      }
+      return out;
+    },
+
+    /** Puts enforced rules back where a profile has drifted from them. Called every hour. */
+    async enforce(log: (action: string, detail: string) => void = () => {}): Promise<void> {
+      const rules = policy.list();
+      if (!rules.some((r) => r.mode === "enforce")) return;
+      for (const t of await everyProfile()) {
+        const mine = rulesFor(rules, policy.place(t.linkId, t.profile)).filter((r) => r.mode === "enforce");
+        if (!mine.length) continue;
+        try {
+          await alone(t.linkId, async () => {
+            const before = await read(t);
+            const after = applyRules(before, mine, t.profile);
+            if (!changedSections(before, after).length) return;
+            const recent = db.get<{ n: number }>("SELECT count(*) n FROM changes WHERE link_id = ? AND profile = ? AND reason = 'enforced' AND at > ?", t.linkId, t.profile, now() - DAY)!.n;
+            const name = `${label(t.linkId)} · ${before.look.name}`;
+            if (Number(recent) >= ENFORCE_MAX) {
+              const told = db.get("SELECT 1 FROM events WHERE action = 'rule-paused' AND detail = ? AND at > ?", name, now() - DAY);
+              if (!told) log("rule-paused", name);
+              return;
+            }
+            await commit(t, before, after, "Secretary Manager", "enforced");
+          });
+        } catch {
+          // The change says what went wrong; an account that did not answer is tried again next hour.
+        }
+      }
+    },
+
+    list: (): Change[] =>
+      db
+        .all<Omit<Change, "lines" | "account"> & { lines: string }>(
+          "SELECT id, link_id linkId, profile, profile_name name, at, who, reason, status, lines, undone_at undoneAt FROM changes ORDER BY at DESC, rowid DESC LIMIT 100",
+        )
+        .map((c) => ({ ...c, account: label(c.linkId), lines: JSON.parse(c.lines) as Line[] })),
+  };
+}
+
+export type Changes = ReturnType<typeof createChanges>;
+

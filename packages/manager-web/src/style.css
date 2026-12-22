@@ -80,11 +80,11 @@ dialog .rows li { padding-inline: 0; }
 
 .field { display: grid; gap: 6px; }
 .field label, legend { font-weight: 600; padding: 0; }
-input:not([type="radio"], [type="checkbox"]) { font: inherit; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--dim); border-radius: var(--r); background: var(--card); color: var(--ink); }
+input:not([type="radio"], [type="checkbox"], [type="range"], [type="color"], [type="file"]), select { font: inherit; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--dim); border-radius: var(--r); background: var(--card); color: var(--ink); }
 input[readonly] { background: var(--page); }
 input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.choice label, .checks label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; cursor: pointer; }
+.choice label, .checks label, .check { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; cursor: pointer; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .copy { display: flex; flex-wrap: wrap; gap: 8px; }
 .copy input { flex: 1 1 200px; width: auto; }
@@ -94,6 +94,27 @@ dialog { width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px); 
 dialog[open] { display: grid; gap: 16px; }
 dialog::backdrop { background: rgb(15 12 10 / 0.6); }
 .qr { width: min(220px, 60vw); border-radius: 8px; justify-self: center; margin-inline: auto; }
+
+.rows select { width: auto; }
+.lines { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
+.rows .lines li { display: block; padding: 0; border: 0; }
+.problem.line { display: block; font-size: 0.9375rem; }
+.rows li.is-off { background: var(--page); }
+.profile-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.tags { display: flex; flex-wrap: wrap; gap: 0 18px; }
+input[type="color"] { width: 64px; height: 44px; padding: 4px; border: 1px solid var(--dim); border-radius: var(--r); background: var(--card); }
+.picks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.pick { position: relative; display: grid; cursor: pointer; border-radius: 50%; }
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pick .avatar { width: 64px; height: 64px; }
+.pick:has(:checked) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pick:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.crop { justify-self: center; width: 200px; height: 200px; border-radius: 50%; background: var(--page); }
+.slider { display: grid; gap: 4px; font-weight: 600; }
+.slider input { width: 100%; min-height: 32px; accent-color: var(--accent); }
+.gallery { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 24px 16px; }
+.gallery li { display: grid; gap: 6px; justify-items: center; align-content: start; text-align: center; overflow-wrap: anywhere; }
+.gallery img { border-radius: 50%; }
 
 @media (max-width: 760px) {
   .profile summary { position: relative; padding-right: 44px; }

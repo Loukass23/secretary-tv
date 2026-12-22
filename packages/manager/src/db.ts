@@ -62,6 +62,51 @@ const MIGRATIONS = [
     detail TEXT NOT NULL
   ) STRICT;
   `,
+  `
+  -- Who a profile is for: rules can be given to a group.
+  CREATE TABLE tags (
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL CHECK (profile BETWEEN 1 AND 6),
+    tag TEXT NOT NULL CHECK (tag IN ('adults', 'kids', 'fr', 'en')),
+    PRIMARY KEY (link_id, profile, tag)
+  ) STRICT;
+  -- One of: a profile (link_id and profile), a group (tag), or the whole family (neither). The body is sealed: it can
+  -- hold an addon's address or a service key.
+  CREATE TABLE rules (
+    id TEXT PRIMARY KEY,
+    link_id TEXT REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER CHECK (profile BETWEEN 1 AND 6),
+    tag TEXT CHECK (tag IN ('adults', 'kids', 'fr', 'en')),
+    mode TEXT NOT NULL CHECK (mode IN ('enforce', 'suggest', 'off')),
+    body BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  -- Every write to a profile, with what it was before. \`lines\` is what people read; \`before\` and \`after\` are sealed.
+  CREATE TABLE changes (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL,
+    profile_name TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    who TEXT NOT NULL,
+    reason TEXT NOT NULL CHECK (reason IN ('rules', 'enforced', 'copy', 'undo', 'look')),
+    status TEXT NOT NULL CHECK (status IN ('started', 'done', 'failed', 'not-kept')),
+    sections TEXT NOT NULL,
+    lines TEXT NOT NULL,
+    before BLOB NOT NULL,
+    after BLOB NOT NULL,
+    undone_at INTEGER
+  ) STRICT;
+  CREATE INDEX changes_at ON changes (at);
+  CREATE TABLE avatars (
+    id TEXT PRIMARY KEY,
+    member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('ready', 'waiting')),
+    image BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  `,
 ];
 
 export type Row = Record<string, unknown>;

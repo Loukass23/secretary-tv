@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp, createServices, IP_HEADER } from "./app.ts";
+import { AVATAR_MAX_BYTES } from "./avatars.ts";
 import { readConfig } from "./config.ts";
 import { openDb } from "./db.ts";
 import { createVault } from "./vault.ts";
@@ -35,9 +36,11 @@ function start() {
     try {
       const chunks: Buffer[] = [];
       let size = 0;
+      // Pictures are the only large thing sent here.
+      const max = req.method === "POST" && req.url?.split("?")[0] === "/api/avatars" ? AVATAR_MAX_BYTES : MAX_BODY;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > MAX_BODY) {
+        if (size > max) {
           res.writeHead(413, { connection: "close" }).end();
           return;
         }
@@ -61,9 +64,13 @@ function start() {
     if (setup) console.log(`No admin yet. Open this once to make yours:\n  ${config.publicUrl}/#/invite/${setup}`);
   });
 
-  const nightly = () => void services.backups.nightly((label) => services.log("Secretary Manager", "backup-failed", label)).catch((e) => console.error("nightly backups:", e));
-  setTimeout(nightly, 60_000).unref();
-  setInterval(nightly, 3600_000).unref();
+  // Backups first: a rule put back an hour later can then be compared with the account as it was.
+  const hourly = async () => {
+    await services.backups.nightly((label) => services.log("Secretary Manager", "backup-failed", label)).catch((e) => console.error("nightly backups:", e));
+    await services.changes.enforce((action, detail) => services.log("Secretary Manager", action, detail)).catch((e) => console.error("rules:", e));
+  };
+  setTimeout(hourly, 60_000).unref();
+  setInterval(hourly, 3600_000).unref();
 
   const stop = () => {
     services.links.stop();

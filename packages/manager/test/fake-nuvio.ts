@@ -5,11 +5,13 @@ export interface FakeProfile {
   index: number;
   name: string;
   color?: string;
-  avatar_url?: string;
+  avatar_url?: string | null;
+  avatar_id?: string | null;
   pin?: boolean;
   sharesAddons?: boolean;
-  addons?: { url: string; name?: string; enabled?: boolean }[];
-  plugins?: { url: string; name?: string; enabled?: boolean }[];
+  sharesPlugins?: boolean;
+  addons?: { url: string; name?: string | null; enabled?: boolean }[];
+  plugins?: { url: string; name?: string | null; enabled?: boolean; repo_type?: string | null }[];
   collections?: unknown[];
   keys?: Record<string, string>;
   counts?: { library: number; inProgress: number; watched: number };
@@ -29,7 +31,9 @@ export function fakeNuvio(url: string, accounts: FakeAccount[], now: () => numbe
   const refresh = new Map<string, string>();
   const logins = new Map<string, string | null>();
   const calls: { path: string; bearer: string }[] = [];
-  const state = { down: false };
+  /** `fail`: calls whose path has this in it are refused. `onWrite`: runs after a write, as another device might act. */
+  const state: { down: boolean; fail: string; lying: boolean; onWrite: () => void } = { down: false, fail: "", lying: false, onWrite: () => {} };
+  const writes: { rpc: string; body: Record<string, unknown> }[] = [];
 
   const session = (user: string) => {
     const a = `${b64({ alg: "none" })}.${b64({ sub: user, n: ++n })}.sig`;
@@ -46,6 +50,7 @@ export function fakeNuvio(url: string, accounts: FakeAccount[], now: () => numbe
     const body = init.body ? JSON.parse(String(init.body)) : {};
     calls.push({ path, bearer });
     if (state.down) throw new TypeError("fetch failed");
+    if (state.fail && path.includes(state.fail)) return json({ message: "refused" }, 500);
     if (u.origin !== new URL(url).origin) return json({ message: "elsewhere" }, 404);
 
     if (path === "/auth/v1/signup") return json(session("anon"));
@@ -79,16 +84,49 @@ export function fakeNuvio(url: string, accounts: FakeAccount[], now: () => numbe
     const rows = (list: FakeProfile["addons"]) => (list ?? []).map((r, i) => ({ name: "", enabled: true, ...r, sort_order: i }));
     if (rpc === "sync_pull_profiles") {
       return json(account.profiles.map((x) => ({
-        profile_index: x.index, name: x.name, avatar_color_hex: x.color ?? "#1E88E5", avatar_url: x.avatar_url ?? null, pin_enabled: x.pin === true, uses_primary_addons: x.sharesAddons === true,
+        profile_index: x.index, name: x.name, avatar_color_hex: x.color ?? "#1E88E5", avatar_url: x.avatar_url ?? null, avatar_id: x.avatar_id ?? null, pin_enabled: x.pin === true,
+        uses_primary_addons: x.sharesAddons === true, uses_primary_plugins: x.sharesPlugins === true,
       })));
     }
-    if (path === "/rest/v1/addons") return json(rows(p?.addons));
-    if (path === "/rest/v1/plugins") return json(rows(p?.plugins).map((r) => ({ ...r, repo_type: "NUVIO_JS" })));
+    // `lying`: a hiccup that answers with an empty list.
+    if (path === "/rest/v1/addons") return json(state.lying ? [] : rows(p?.addons));
+    if (path === "/rest/v1/plugins") return json(rows(p?.plugins).map((r) => ({ repo_type: "NUVIO_JS", ...r })));
     if (rpc === "sync_pull_collections") return json(p?.collections ? [{ profile_id: p.index, collections_json: p.collections }] : []);
-    if (rpc === "sync_pull_provider_credentials") return json(Object.entries(p?.keys ?? {}).map(([provider, api_key]) => ({ provider, credential_json: { api_key } })));
+    if (rpc === "sync_pull_provider_credentials") return json(Object.entries(p?.keys ?? {}).map(([provider, api_key]) => ({ provider, credential_json: { [provider === "animeskip" ? "client_id" : "api_key"]: api_key } })));
+    if (rpc.startsWith("sync_push_") || rpc.startsWith("sync_delete_") || rpc === "sync_patch_profile") {
+      if (!p) return json({ message: "Profile not found" }, 400);
+      writes.push({ rpc, body });
+      const list = (sent: NonNullable<FakeProfile["plugins"]>) => {
+        // As the real one: the same address twice in a list fails the whole call.
+        if (new Set(sent.map((r) => r.url)).size !== sent.length) throw new RangeError();
+        return [...sent].map(({ url, name, enabled, repo_type }) => ({ url, name, enabled, ...(repo_type !== undefined && { repo_type }) }));
+      };
+      try {
+        if (rpc === "sync_push_addons") p.addons = list(body.p_addons);
+        if (rpc === "sync_push_plugins") p.plugins = list(body.p_plugins);
+      } catch {
+        return json({ message: "ON CONFLICT DO UPDATE command cannot affect row a second time" }, 500);
+      }
+      // jsonb gives keys back in its own order.
+      const shuffle = (v: unknown): unknown => (Array.isArray(v) ? v.map(shuffle) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, shuffle(x)])) : v);
+      if (rpc === "sync_push_collections") p.collections = shuffle(body.p_collections_json) as unknown[];
+      if (rpc === "sync_push_provider_credentials") for (const k of body.p_credentials) p.keys = { ...p.keys, [k.provider]: String(Object.values(k.credential_json)[0]) };
+      if (rpc === "sync_delete_provider_credentials") delete p.keys?.[body.p_provider];
+      if (rpc === "sync_patch_profile") {
+        if (body.p_name !== undefined) p.name = body.p_name;
+        if (body.p_avatar_color_hex !== undefined) p.color = body.p_avatar_color_hex;
+        if (body.p_avatar_id_provided) [p.avatar_id, p.avatar_url] = [body.p_avatar_id, null];
+        if (body.p_avatar_url_provided) [p.avatar_url, p.avatar_id] = [body.p_avatar_url, null];
+        if (body.p_uses_primary_addons !== undefined) p.sharesAddons = body.p_uses_primary_addons;
+        if (body.p_uses_primary_plugins !== undefined) p.sharesPlugins = body.p_uses_primary_plugins;
+      }
+      state.onWrite();
+      return json(undefined, 204);
+    }
     if (rpc === "get_sync_overview") {
       const by = (k: "library" | "inProgress" | "watched") => Object.fromEntries(account.profiles.map((x) => [x.index, x.counts?.[k] ?? 0]));
-      return json({ library_items: by("library"), watch_progress: by("inProgress"), watched_items: by("watched") });
+      const count = (k: "addons" | "plugins") => Object.fromEntries(account.profiles.flatMap((x) => (x[k]?.length ? [[x.index, x[k].length]] : [])));
+      return json({ addons: count("addons"), plugins: count("plugins"), library_items: by("library"), watch_progress: by("inProgress"), watched_items: by("watched") });
     }
     if (rpc === "sync_export_account_backup") {
       return json({ version: 1, data: { profiles: account.profiles.map((x) => ({ profile_index: x.index, name: x.name })), addons: account.profiles.flatMap((x) => rows(x.addons)), collections: [] } });
@@ -99,6 +137,7 @@ export function fakeNuvio(url: string, accounts: FakeAccount[], now: () => numbe
   return {
     fetch: f,
     calls,
+    writes,
     state,
     /** The owner approves a sign-in on their phone. */
     approve: (loginUrl: string, account: string) => void logins.set(new URL(loginUrl).searchParams.get("code")!, account),
