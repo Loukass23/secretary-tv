@@ -38,7 +38,8 @@ export const tizenBuild = {
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    target: "chrome120",
+    // Tizen 8, the oldest the manifest accepts.
+    target: "chrome108",
     modulePreload: false,
     cssCodeSplit: false,
   },

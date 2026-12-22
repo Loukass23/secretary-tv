@@ -128,3 +128,10 @@ test("every accent's ink, and its text tint in both themes, holds 4.5:1", () => 
     assert.ok(contrast(mix(a.hex, DAY.ink, day), PAGE_BG.day) >= 4.5, `${name} day text`);
   }
 });
+
+test("a browser without color-mix() gets a plain colour for every mixed one", () => {
+  const plain = css.slice(css.indexOf("@supports not (color: color-mix("));
+  const mixed = new Set([...css.matchAll(/(--sg-[a-z-]+): color-mix\(/g)].map((m) => m[1]));
+  assert.ok(mixed.size > 0);
+  for (const name of mixed) assert.match(plain, new RegExp(`${name}: var\\(--sg-[a-z-]+\\)`), name);
+});

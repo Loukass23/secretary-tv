@@ -788,3 +788,9 @@ html[data-sg-motion="reduced"] :is(.sg-btn, .sg-card, .sg-chip, .sg-app, .sg-til
 html[data-sg-motion="reduced"] .sg-wave-orb,
 html[data-sg-motion="reduced"] .sg-wave-set { transition-property: opacity; animation: none !important; }
 html[data-sg-motion="reduced"] .sg-sheen > i { animation-play-state: paused; }
+
+/* Tizen 8 (Chromium 108) has no color-mix(): plain inks there, always legible, instead of whatever is inherited. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .sg-root,
+  .sg-root.sg-day { --sg-focus-ink-dim: var(--sg-focus-ink); --sg-accent-text: var(--sg-ink); }
+}
