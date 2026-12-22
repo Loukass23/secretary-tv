@@ -48,7 +48,21 @@ export function Problem({ code, retry }: { code: string | null; retry?: () => vo
   );
 }
 
-export function Field({ label, hint, ...input }: { label: string; hint?: string; value: string; onValue: (v: string) => void; type?: string; autocomplete?: string; maxLength?: number; autofocus?: boolean; readOnly?: boolean }) {
+export function Select<T extends string>({ label, value, options, onValue }: { label: string; value: T; options: { value: T; label: string }[]; onValue: (v: T) => void }) {
+  const id = useId();
+  return (
+    <div class="field">
+      <label for={id}>{label}</label>
+      <select id={id} value={value} onChange={(e) => onValue(e.currentTarget.value as T)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+    </div>
+  );
+}
+
+export function Check({ label, checked, onValue }: { label: string; checked: boolean; onValue: (v: boolean) => void }) {
+  return <label class="check"><input type="checkbox" checked={checked} onChange={(e) => onValue(e.currentTarget.checked)} /> {label}</label>;
+}
+
+export function Field({ label, hint, optional, ...input }: { label: string; hint?: string; optional?: boolean; value: string; onValue: (v: string) => void; type?: string; autocomplete?: string; maxLength?: number; autofocus?: boolean; readOnly?: boolean }) {
   const id = useId();
   const { onValue, autofocus, ...rest } = input;
   const ref = useRef<HTMLInputElement>(null);
@@ -56,7 +70,7 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string;
   return (
     <div class="field">
       <label for={id}>{label}</label>
-      <input {...rest} ref={ref} id={id} required autocapitalize="none" spellcheck={false} aria-describedby={hint ? `${id}-hint` : undefined} onInput={(e) => onValue(e.currentTarget.value)} />
+      <input {...rest} ref={ref} id={id} required={!optional} autocapitalize="none" spellcheck={false} aria-describedby={hint ? `${id}-hint` : undefined} onInput={(e) => onValue(e.currentTarget.value)} />
       {hint && <small id={`${id}-hint`}>{hint}</small>}
     </div>
   );

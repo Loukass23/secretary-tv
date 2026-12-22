@@ -4,9 +4,14 @@ FROM node:24-slim AS build
 WORKDIR /app
 RUN npm install -g pnpm@12.8.1
 COPY . .
-RUN pnpm install --frozen-lockfile --filter "@secretary/manager..." --filter "@secretary/manager-web..." \
-  && pnpm --filter @secretary/manager-web build \
-  && cp -rL packages/manager/node_modules/hono /hono
+RUN pnpm install --frozen-lockfile --filter "@secretary/manager-web..." && pnpm --filter @secretary/manager-web build
+
+# Only what the server runs with. sharp brings its own library for this system, so both stages use the same base.
+FROM node:24-slim AS deps
+WORKDIR /app
+RUN npm install -g pnpm@12.8.1
+COPY . .
+RUN pnpm install --frozen-lockfile --prod --filter "@secretary/manager..."
 
 FROM node:24-slim
 WORKDIR /app
@@ -16,11 +21,10 @@ COPY packages/nuvio/src packages/nuvio/src
 COPY packages/manager/package.json packages/manager/
 COPY packages/manager/src packages/manager/src
 COPY --from=build /app/packages/manager-web/dist packages/manager-web/dist
-COPY --from=build /hono node_modules/hono
-# A link, not a copy: Node only runs TypeScript that is outside node_modules.
-RUN mkdir -p node_modules/@secretary /data \
-  && ln -s ../../packages/nuvio node_modules/@secretary/nuvio \
-  && chown node:node /data
+# pnpm's links stay links: @secretary/nuvio is then packages/nuvio, and Node only runs TypeScript outside node_modules.
+COPY --from=deps /app/node_modules node_modules
+COPY --from=deps /app/packages/manager/node_modules packages/manager/node_modules
+RUN mkdir -p /data && chown node:node /data
 
 USER node
 ENV NODE_ENV=production PORT=7100 MANAGER_DATA=/data

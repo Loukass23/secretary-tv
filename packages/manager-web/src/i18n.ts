@@ -1,4 +1,4 @@
-import type { Lang } from "./api.ts";
+import type { Lang, Line } from "./api.ts";
 
 const en = {
   accounts: "Accounts", family: "Family", activity: "Activity", me: "My login",
@@ -42,6 +42,40 @@ const en = {
   "error-username-taken": "That username is taken.", "error-bad-password": "Use at least 10 characters.", "error-wrong-password": "The current password is not right.",
   "error-last-admin": "The last admin cannot be removed.", "error-still-linked": "Unlink the account first.", "error-not-found": "It no longer exists. Refresh the page.",
   "error-admins-only": "Only an admin can do that.", "error-bad-request": "That was not understood. Refresh the page and try again.", "error-bad-role": "Choose a role.",
+  rules: "Rules", avatars: "Avatars",
+  "review-title": "Check before applying", "review-none": "Nothing to change.", "review-nothing": "Already as wanted", apply: "Apply", applying: "Applying…", "checking": "Reading the profiles…",
+  "outcome-done": "Done", "outcome-title": "Result", "skip-note": "Profiles with a problem are left as they are.",
+  "line-add": "Add {name}", "line-remove": "Remove {name}", "line-on": "Turn on {name}", "line-off": "Turn off {name}", "line-change": "Update {name}", "line-order": "Change the order",
+  "line-key-add": "Add the {name} key", "line-key-change": "Replace the {name} key", "line-key-remove": "Remove the {name} key",
+  "line-name": "Name: {to}", "line-color": "Colour: {to}", "line-avatar": "New picture", "line-avatar-remove": "Remove the picture",
+  "line-share-addons": "Use profile 1's addons", "line-share-plugins": "Use profile 1's plugins", "line-own-addons": "Use its own addons", "line-own-plugins": "Use its own plugins",
+  "copy-profile": "Copy between profiles", "copy-from": "From", "copy-to": "To", "copy-what": "What to copy", "copy-how": "How",
+  "how-add": "Add what is missing", "how-add-text": "Keeps everything the other profile has", "how-replace": "Make it the same", "how-replace-text": "Removes what the first profile does not have",
+  "copy-keys-warning": "Service keys belong to an account: the other profile will use the same one.",
+  "edit-look": "Name and picture", color: "Colour", "no-picture": "No picture from the gallery", "keep-picture": "Keep the current picture", picture: "Picture", "gallery-hint": "Add pictures on the Avatars page.",
+  suggestions: "Family suggestions",
+  "rules-text": "What every profile should have. Suggestions wait for someone to accept them; enforced rules are put back every hour.",
+  "add-rule": "Add a rule", "check-now": "Check the profiles", "no-rules": "No rule yet", "no-rules-text": "Start with a suggestion: you see what it would change before anything happens.",
+  "rule-about": "About", "kind-addon": "Addon", "kind-plugin": "Plugin", "kind-key": "Service key", "kind-sharing": "Profile 1's lists",
+  address: "Address", "address-hint": "The link you would paste in Nuvio.", "name-optional": "Name shown in Nuvio",
+  want: "Rule", "want-required": "Every profile has it", "want-blocked": "No profile has it", "at-top": "Put it at the top of the list",
+  service: "Service", key: "Key", "key-hint": "Encrypted here, and never shown again.", "share-addons": "Use profile 1's addons", "share-plugins": "Use profile 1's plugins",
+  "for-whom": "For", "scope-family": "The whole family", "scope-group": "A group", "scope-profile": "One profile", group: "Group",
+  "tag-adults": "Adults", "tag-kids": "Kids", "tag-fr": "French", "tag-en": "English",
+  mode: "How", "mode-suggest": "Suggest", "mode-suggest-text": "Applied when someone accepts it", "mode-enforce": "Enforce", "mode-enforce-text": "Put back every hour if it changes", "mode-off": "Off", "mode-off-text": "On a group or profile, exempts it from a wider rule",
+  "rule-required": "Has {name}", "rule-blocked": "Never {name}", "rule-key": "Uses the family's {name} key", "rule-sharing-both": "Uses profile 1's addons and plugins", "rule-sharing-addons": "Uses profile 1's addons, its own plugins", "rule-sharing-plugins": "Uses its own addons, profile 1's plugins", "rule-sharing-none": "Uses its own addons and plugins", "rule-top": "at the top",
+  "delete-rule": "Delete this rule? What it already changed stays.", groups: "Groups", "groups-text": "Say who each profile is for, then give rules to a group.",
+  changes: "Changes to profiles", "no-changes": "No profile has been changed yet.", undo: "Undo", undone: "undone", "undo-title": "Undo this change", "undo-enforced": "An enforced rule would make this change again within the hour. Turn the rule off first.",
+  "reason-rules": "family rules", "reason-enforced": "enforced rule", "reason-copy": "copy", "reason-undo": "undo", "reason-look": "name and picture",
+  "status-started": "was interrupted", "status-failed": "stopped part-way", "status-not-kept": "Nuvio did not keep it", log: "Log",
+  "avatars-text": "Pictures for the family's profiles. Anyone who has a picture's address can open it, so avoid anything private.", "add-avatar": "Add a picture", "choose-file": "Choose a picture", "file-hint": "JPEG, PNG or WebP, up to 5 MB.",
+  zoom: "Zoom", horizontal: "Left and right", vertical: "Up and down", upload: "Add to the gallery", uploading: "Adding…", "picture-name": "Name of the picture",
+  "avatar-waiting": "Waits for an admin", approve: "Approve", "no-avatars": "No picture yet", "delete-avatar": "Delete this picture? Profiles that use it go back to their initial.",
+  "event-added-rule": "added a rule: {detail}", "event-removed-rule": "deleted a rule: {detail}", "event-rule-enforce": "now enforces {detail}", "event-rule-suggest": "now suggests {detail}", "event-rule-off": "turned off the rule {detail}",
+  "event-rule-paused": "stopped putting a rule back on {detail} for a day: something keeps changing it", "event-approved-avatar": "approved the picture {detail}",
+  "error-account-signed-out": "The account has to be linked again.", "error-changed-meanwhile": "It changed since you looked. Check again.", "error-would-empty": "This would empty a list, so it was not done.",
+  "error-write-failed": "Nuvio stopped part-way. See Activity to undo it.", "error-not-kept": "Nuvio did not keep the change. See Activity.", "error-not-yours": "That is not yours to change.",
+  "error-bad-url": "Enter a full address, starting with https://.", "error-bad-key": "Enter the key.", "error-bad-image": "That picture cannot be used. Try a JPEG, PNG or WebP under 5 MB.", "error-too-many-avatars": "You have 40 pictures. Delete one first.", "error-avatar-waiting": "An admin has to approve that picture first.",
 };
 export type Key = keyof typeof en;
 
@@ -87,6 +121,40 @@ const fr: Record<Key, string> = {
   "error-username-taken": "Cet identifiant est déjà pris.", "error-bad-password": "Utilisez au moins 10 caractères.", "error-wrong-password": "Le mot de passe actuel est incorrect.",
   "error-last-admin": "Le dernier admin ne peut pas être retiré.", "error-still-linked": "Déliez d'abord le compte.", "error-not-found": "Cet élément n'existe plus. Actualisez la page.",
   "error-admins-only": "Seul un admin peut faire cela.", "error-bad-request": "Demande non comprise. Actualisez la page et réessayez.", "error-bad-role": "Choisissez un rôle.",
+  rules: "Règles", avatars: "Avatars",
+  "review-title": "Vérifier avant d'appliquer", "review-none": "Rien à changer.", "review-nothing": "Déjà conforme", apply: "Appliquer", applying: "Application…", "checking": "Lecture des profils…",
+  "outcome-done": "Fait", "outcome-title": "Résultat", "skip-note": "Les profils qui posent problème restent tels quels.",
+  "line-add": "Ajouter {name}", "line-remove": "Retirer {name}", "line-on": "Activer {name}", "line-off": "Désactiver {name}", "line-change": "Mettre à jour {name}", "line-order": "Changer l'ordre",
+  "line-key-add": "Ajouter la clé {name}", "line-key-change": "Remplacer la clé {name}", "line-key-remove": "Retirer la clé {name}",
+  "line-name": "Nom : {to}", "line-color": "Couleur : {to}", "line-avatar": "Nouvelle image", "line-avatar-remove": "Retirer l'image",
+  "line-share-addons": "Utiliser les addons du profil 1", "line-share-plugins": "Utiliser les plugins du profil 1", "line-own-addons": "Utiliser ses propres addons", "line-own-plugins": "Utiliser ses propres plugins",
+  "copy-profile": "Copier entre profils", "copy-from": "De", "copy-to": "Vers", "copy-what": "Quoi copier", "copy-how": "Comment",
+  "how-add": "Ajouter ce qui manque", "how-add-text": "Garde tout ce que l'autre profil possède", "how-replace": "Rendre identique", "how-replace-text": "Retire ce que le premier profil n'a pas",
+  "copy-keys-warning": "Une clé de service appartient à un compte : l'autre profil utilisera le même.",
+  "edit-look": "Nom et image", color: "Couleur", "no-picture": "Aucune image de la galerie", "keep-picture": "Garder l'image actuelle", picture: "Image", "gallery-hint": "Ajoutez des images sur la page Avatars.",
+  suggestions: "Suggestions de la famille",
+  "rules-text": "Ce que chaque profil devrait avoir. Une suggestion attend d'être acceptée ; une règle imposée est rétablie toutes les heures.",
+  "add-rule": "Ajouter une règle", "check-now": "Vérifier les profils", "no-rules": "Aucune règle", "no-rules-text": "Commencez par une suggestion : vous voyez ce qu'elle changerait avant que rien ne se passe.",
+  "rule-about": "Concerne", "kind-addon": "Addon", "kind-plugin": "Plugin", "kind-key": "Clé de service", "kind-sharing": "Listes du profil 1",
+  address: "Adresse", "address-hint": "Le lien que vous colleriez dans Nuvio.", "name-optional": "Nom affiché dans Nuvio",
+  want: "Règle", "want-required": "Chaque profil l'a", "want-blocked": "Aucun profil ne l'a", "at-top": "Le mettre en haut de la liste",
+  service: "Service", key: "Clé", "key-hint": "Chiffrée ici, et plus jamais affichée.", "share-addons": "Utiliser les addons du profil 1", "share-plugins": "Utiliser les plugins du profil 1",
+  "for-whom": "Pour", "scope-family": "Toute la famille", "scope-group": "Un groupe", "scope-profile": "Un profil", group: "Groupe",
+  "tag-adults": "Adultes", "tag-kids": "Enfants", "tag-fr": "Français", "tag-en": "Anglais",
+  mode: "Comment", "mode-suggest": "Suggérer", "mode-suggest-text": "Appliquée quand quelqu'un l'accepte", "mode-enforce": "Imposer", "mode-enforce-text": "Rétablie toutes les heures si elle change", "mode-off": "Désactivée", "mode-off-text": "Sur un groupe ou un profil, l'exempte d'une règle plus large",
+  "rule-required": "A {name}", "rule-blocked": "Jamais {name}", "rule-key": "Utilise la clé {name} de la famille", "rule-sharing-both": "Utilise les addons et plugins du profil 1", "rule-sharing-addons": "Utilise les addons du profil 1, ses propres plugins", "rule-sharing-plugins": "Utilise ses propres addons, les plugins du profil 1", "rule-sharing-none": "Utilise ses propres addons et plugins", "rule-top": "en haut",
+  "delete-rule": "Supprimer cette règle ? Ce qu'elle a déjà changé reste.", groups: "Groupes", "groups-text": "Indiquez à qui sert chaque profil, puis donnez des règles à un groupe.",
+  changes: "Modifications des profils", "no-changes": "Aucun profil n'a encore été modifié.", undo: "Annuler la modification", undone: "annulée", "undo-title": "Annuler cette modification", "undo-enforced": "Une règle imposée referait cette modification dans l'heure. Désactivez d'abord la règle.",
+  "reason-rules": "règles de la famille", "reason-enforced": "règle imposée", "reason-copy": "copie", "reason-undo": "annulation", "reason-look": "nom et image",
+  "status-started": "a été interrompue", "status-failed": "s'est arrêtée en route", "status-not-kept": "Nuvio ne l'a pas gardée", log: "Journal",
+  "avatars-text": "Des images pour les profils de la famille. Toute personne qui a l'adresse d'une image peut l'ouvrir : évitez ce qui est privé.", "add-avatar": "Ajouter une image", "choose-file": "Choisir une image", "file-hint": "JPEG, PNG ou WebP, 5 Mo au plus.",
+  zoom: "Zoom", horizontal: "Gauche et droite", vertical: "Haut et bas", upload: "Ajouter à la galerie", uploading: "Ajout…", "picture-name": "Nom de l'image",
+  "avatar-waiting": "Attend un admin", approve: "Approuver", "no-avatars": "Aucune image", "delete-avatar": "Supprimer cette image ? Les profils qui l'utilisent reviennent à leur initiale.",
+  "event-added-rule": "a ajouté une règle : {detail}", "event-removed-rule": "a supprimé une règle : {detail}", "event-rule-enforce": "impose maintenant {detail}", "event-rule-suggest": "suggère maintenant {detail}", "event-rule-off": "a désactivé la règle {detail}",
+  "event-rule-paused": "ne rétablit plus une règle sur {detail} pendant un jour : quelque chose la change sans cesse", "event-approved-avatar": "a approuvé l'image {detail}",
+  "error-account-signed-out": "Le compte doit être lié de nouveau.", "error-changed-meanwhile": "Le profil a changé depuis la vérification. Vérifiez de nouveau.", "error-would-empty": "Cela viderait une liste, rien n'a donc été fait.",
+  "error-write-failed": "Nuvio s'est arrêté en route. Voir Activité pour annuler.", "error-not-kept": "Nuvio n'a pas gardé la modification. Voir Activité.", "error-not-yours": "Vous ne pouvez pas modifier cela.",
+  "error-bad-url": "Entrez une adresse complète, commençant par https://.", "error-bad-key": "Entrez la clé.", "error-bad-image": "Cette image ne convient pas. Essayez un JPEG, PNG ou WebP de moins de 5 Mo.", "error-too-many-avatars": "Vous avez 40 images. Supprimez-en une d'abord.", "error-avatar-waiting": "Un admin doit d'abord approuver cette image.",
 };
 
 export const TEXTS: Record<Lang, Record<Key, string>> = { en, fr };
@@ -98,6 +166,13 @@ export function translator(lang: Lang) {
   return {
     t,
     lang,
+    /** One line of a change, in words. */
+    line({ section, what, name, to = "" }: Line): string {
+      if (section === "look") return name === "avatar" ? t(what === "remove" ? "line-avatar-remove" : "line-avatar") : t(name === "color" ? "line-color" : "line-name", { to });
+      if (section === "sharing") return t(`line-${what === "on" ? "share" : "own"}-${name === "plugins" ? "plugins" : "addons"}`);
+      if (section === "keys") return t(`line-key-${what === "add" || what === "remove" ? what : "change"}`, { name });
+      return what === "order" ? `${t(section)} : ${t("line-order")}`.replace(" :", lang === "fr" ? " :" : ":") : `${t(`line-${what}`, { name })} (${t(section).toLowerCase()})`;
+    },
     /** An API error code in words. */
     error: (code: string) => t(known(`error-${code}`) ? (`error-${code}` as Key) : "error-server"),
     event: (action: string, detail: string) => (known(`event-${action}`) ? t(`event-${action}` as Key, { detail }) : action),

@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
-import { type AccountView, api, type Event, type Family as FamilyData, type Lang, type Member, type Role } from "./api.ts";
+import { type AccountView, api, type Change, type Event, type Family as FamilyData, type Lang, type Member, type Role } from "./api.ts";
+import { Review } from "./plans.tsx";
 import { Avatar, Choice, Confirm, CopyLink, Dialog, Field, Problem, useAction, useLoad, useWords } from "./ui.tsx";
 
 const LANGS: { value: Lang; label: string }[] = [{ value: "fr", label: "Français" }, { value: "en", label: "English" }];
@@ -138,9 +139,33 @@ export function Family({ me }: { me: Member }) {
 export function Activity() {
   const w = useWords();
   const list = useLoad(() => api<Event[]>("GET", "/admin/events"));
+  const changes = useLoad(() => api<Change[]>("GET", "/admin/changes"));
+  const [undoing, setUndoing] = useState<Change | null>(null);
   return (
     <main>
       <header class="page"><h1>{w.t("activity")}</h1></header>
+      <h2>{w.t("changes")}</h2>
+      <Problem code={changes.error} retry={changes.reload} />
+      {changes.data && !changes.data.length && <p class="quiet">{w.t("no-changes")}</p>}
+      {!!changes.data?.length && (
+        <ul class="rows card">
+          {changes.data.map((c) => (
+            <li key={c.id}>
+              <span>
+                <strong>{c.account} · {c.name}</strong>
+                <ul class="lines">{c.lines.map((l, i) => <li key={i}>{w.line(l)}</li>)}</ul>
+                <small>
+                  {w.date(c.at)} · {c.who} · {w.t(`reason-${c.reason}`)}{c.undoneAt && ` · ${w.t("undone")}`}
+                  {c.status !== "done" && <strong class="problem"> · {w.t(`status-${c.status}`)}</strong>}
+                </small>
+              </span>
+              {!c.undoneAt && <button type="button" onClick={() => setUndoing(c)}>{w.t("undo")}</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {undoing && <Review title={w.t("undo-title")} note={undoing.reason === "enforced" ? w.t("undo-enforced") : undefined} order={{ do: "undo", change: undoing.id }} onClose={() => setUndoing(null)} onDone={changes.reload} />}
+      <h2>{w.t("log")}</h2>
       <Problem code={list.error} retry={list.reload} />
       {!list.data && !list.error && <p role="status">{w.t("loading")}</p>}
       {list.data && (list.data.length ? (

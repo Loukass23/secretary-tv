@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { type AccountView, api, type Backup, type Member, type PendingState, type ProfileView, type SourceView } from "./api.ts";
 import type { Key } from "./i18n.ts";
+import { CopyDialog, LookDialog, Review } from "./plans.tsx";
 import { Avatar, Confirm, CopyLink, Dialog, Field, Problem, QrCode, useAction, useLoad, useWords } from "./ui.tsx";
 
 function Sources({ title, list, shared }: { title: string; list: SourceView[] | null; shared?: boolean }) {
@@ -22,7 +23,7 @@ function Sources({ title, list, shared }: { title: string; list: SourceView[] | 
   );
 }
 
-function Profile({ p }: { p: ProfileView }) {
+function Profile({ p, onLook, onSuggest }: { p: ProfileView; onLook: () => void; onSuggest: () => void }) {
   const w = useWords();
   const { t } = w;
   const facts: [Key, string][] = [
@@ -58,6 +59,10 @@ function Profile({ p }: { p: ProfileView }) {
           <h4>{t("keys")}</h4>
           <p class={p.keys?.length ? "" : "quiet"}>{!p.keys ? t("unknown") : p.keys.length ? p.keys.join(", ") : t("none")}</p>
         </section>
+        <div class="profile-actions">
+          <button type="button" onClick={onLook}>{t("edit-look")}</button>
+          <button type="button" onClick={onSuggest}>{t("suggestions")}</button>
+        </div>
       </div>
     </details>
   );
@@ -189,7 +194,7 @@ function Manage({ account, onClose, onChanged, onRelink }: { account: AccountVie
   );
 }
 
-type Open = { what: "link" | "relink" | "backups" | "manage"; account?: AccountView };
+type Open = { what: "link" | "relink" | "backups" | "manage" | "copy" | "look" | "suggest"; account?: AccountView; profile?: ProfileView };
 
 export function Accounts({ me }: { me: Member }) {
   const w = useWords();
@@ -204,6 +209,7 @@ export function Accounts({ me }: { me: Member }) {
       <header class="page">
         <h1>{t("accounts")}</h1>
         {!!list.data?.length && <button type="button" disabled={list.busy} onClick={list.reload}>{t(list.busy ? "loading" : "refresh")}</button>}
+        {admin && !!list.data?.length && <button type="button" onClick={() => setOpen({ what: "copy" })}>{t("copy-profile")}</button>}
         {admin && <button type="button" class="primary" onClick={() => setOpen({ what: "link" })}>{t("link-account")}</button>}
       </header>
       <Problem code={list.error} retry={list.reload} />
@@ -218,7 +224,7 @@ export function Accounts({ me }: { me: Member }) {
             {admin && <button type="button" onClick={() => setOpen({ what: "backups", account: x })}>{t("backups")}</button>}
             {admin && <button type="button" onClick={() => setOpen({ what: "manage", account: x })}>{t("manage")}</button>}
           </header>
-          {x.state === "ok" ? x.profiles.map((p) => <Profile key={p.index} p={p} />) : (
+          {x.state === "ok" ? x.profiles.map((p) => <Profile key={p.index} p={p} onLook={() => setOpen({ what: "look", account: x, profile: p })} onSuggest={() => setOpen({ what: "suggest", account: x, profile: p })} />) : (
             <p class="note">
               {t(x.state === "unreachable" ? "unreachable-text" : "signed-out-text")}{" "}
               {admin && x.state === "signed-out" && <button type="button" class="text" onClick={() => setOpen({ what: "relink", account: x })}>{t("link-again")}</button>}
@@ -229,6 +235,9 @@ export function Accounts({ me }: { me: Member }) {
       ))}
       {open?.what === "link" && <LinkDialog onClose={close} onLinked={list.reload} />}
       {open?.what === "relink" && a && <LinkDialog relink={a} onClose={close} onLinked={list.reload} />}
+      {open?.what === "copy" && <CopyDialog accounts={list.data ?? []} onClose={close} onDone={list.reload} />}
+      {open?.what === "look" && a && open.profile && <LookDialog target={{ linkId: a.id, profile: open.profile.index }} profile={open.profile} onClose={close} onDone={list.reload} />}
+      {open?.what === "suggest" && a && open.profile && <Review title={`${t("suggestions")} · ${open.profile.name}`} order={{ do: "rules", targets: [{ linkId: a.id, profile: open.profile.index }] }} onClose={close} onDone={list.reload} />}
       {open?.what === "backups" && a && <Backups account={a} onClose={close} />}
       {open?.what === "manage" && a && <Manage account={a} onClose={close} onChanged={list.reload} onRelink={() => setOpen({ what: "relink", account: a })} />}
     </main>
