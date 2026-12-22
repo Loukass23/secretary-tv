@@ -1,0 +1,92 @@
+# Secretary Edge
+
+A Cloudflare Worker for the TV set-up of one or more Nuvio profiles: lists whose ids match the watched history, the collections' pictures
+with a one-year cache, and a sync of the watched history between Nuvio and MDBList. It runs on the free plan.
+
+It writes only when told to (`scripts/plan.ts`, `scripts/sync.ts`): there is no automatic sync.
+
+## Why
+
+- A TV app that looks a title's tick up by its id finds none when a list gives `kitsu:` ids and the history has IMDb
+  ones. These lists give one IMDb id for each show.
+- Some apps tick a series' poster only from a whole-title row. Episode rows fill the episode list and nothing else.
+- Collection covers of 3 MB with a ten-minute cache are fetched again and again.
+
+## Setting it up
+
+```bash
+cd packages/edge
+pnpm idmap                          # public/idmap.json: TMDB and Kitsu ids to IMDb, from Fribb/anime-lists
+pnpm art <collections.json>         # public/art/, and .edge/art.json with old address -> new path
+pnpm ship
+pnpm dlx wrangler@4 secret bulk .dev.vars
+```
+
+`.dev.vars` (not in git) holds `ADMIN_KEY` and `ADDON_TOKEN` (long random strings), `TMDB_API_KEY`, and `MDBLIST_KEY` when the Nuvio profile has none stored.
+
+Then open `/setup`, type the `ADMIN_KEY`, and connect Nuvio. The Worker gets a session of its own: Nuvio's
+refresh tokens change at each use, so two users of one would sign each other out.
+
+A deploy takes a minute or so to reach the Durable Object, which answers with the old code until then.
+
+## Comparing
+
+`pnpm snapshot https://<worker> [profile]` prints the counts and keeps everything read in `.edge/` (not in git: addon
+addresses hold keys). It reads only. Everything is brought to an IMDb id with TheTVDB's episode numbers:
+
+- MDBList numbers episodes as TMDB does and also gives TheTVDB's; those are used, unless they belong to another series.
+- A `kitsu:` entry is placed only when it is a whole season by itself. The second half of a split season is not: its
+  episode 1 is not the season's.
+- What cannot be placed for certain is counted apart, never guessed.
+
+## The sync
+
+`pnpm sync https://<worker> [profile]` reads both services, prints what a sync would write, and keeps the whole plan
+in `.edge/sync-plan.json`. With `--write` it then sends it, once: a plan cannot be sent twice, every entry is written
+down before it goes (`/admin/sent`), and a service that refuses stops the run. **Nothing runs it on a schedule.** The
+rules are in `sync.ts`:
+
+- MDBList is the reference. Each service gets what it lacks, with the real date.
+- Nothing is deleted. What disappeared from one since the last sync is listed, not put back.
+- Episodes whose number may mean another one elsewhere, that have no date, or are specials are listed, not sent.
+- The TV's ticks: finished films and series have a whole-title row, dated again before 2,700 newer rows push it out.
+
+## Other profiles
+
+The profile above is the Worker's own. Others are set up from the manager (`docs/manager.md`, "TV set-up"), which reads
+their history itself and needs only lists and pictures from here:
+
+- `pnpm kit https://<worker>` makes `public/kit.json` from the Worker's own profile: its converted collections without its
+  address. Deploy after it. The manager puts that kit on the profiles it is asked to.
+- Each profile gets an address of its own (`/a/<token>/`), kept here as a hash with its language, country and MDBList
+  key. Two profiles share the cache of every list but the watchlist and what is being watched.
+- For the Worker's own profile the manager goes on from what the syncs here remember. Use one or the other from then on.
+
+## The lists
+
+`/a/<ADDON_TOKEN>/manifest.json`, Stremio's protocol, lists only. `rows.ts` has them: discover, studios, genres and
+decades from TMDB (Japanese animation), the watchlist and what is being watched from MDBList. Answers are kept 6 hours,
+the two personal ones 5 minutes, and an old answer serves when the source is down.
+
+AniList would have been closer to MyAnimeList's genres, but it refuses requests from Workers.
+
+## Pictures
+
+`public/art/` is served as static files, named after their content, so an address never changes its picture. They are
+other people's artwork: they stay out of git, and are marked `noindex`.
+
+## Changing a profile
+
+`pnpm plan https://<worker> <profile> <addon id to replace> [--drop <collection ids>]` prints what would change and
+writes the titles to tick in `.edge/titles.md`. Nothing is written without one of these:
+
+- `--apply` converts the collections in place (same folders, order and settings) and puts this Worker's addon where the
+  manager's was. It writes only over the state it looked at, keeps the old one, and reads the result back.
+- `--off` (with `--apply`) also switches the replaced addon off and takes away the folders only it could fill. Without
+  it, some apps show that addon's lists on the home screen again, since no collection uses them any more.
+- `--undo` puts the addons and collections back, unless they were changed since.
+- `--ticks` adds whole-title rows for films and finished series that Nuvio lacks, dated now, because some TV apps read
+  only the newest 2,700 rows. That date must never be copied to another service.
+
+A list page takes up to 43 requests to TMDB the first time, and the free plan allows 50 to a call: each page is a call
+of its own.

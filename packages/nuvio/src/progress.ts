@@ -116,8 +116,21 @@ export async function deleteProgress(c: NuvioClient, profile: number, keys: read
   if (keys.length) await c.rpc("sync_delete_watch_progress", { p_profile_id: profile, p_keys: keys });
 }
 
+const WATCHED_PAGE = 1000;
+
+/** One watched row is a title, or a title's episode. */
+export const watchedKeyOf = (r: Pick<WatchedRow, "content_id" | "season" | "episode">) => `${r.content_id}|${r.season ?? ""}|${r.episode ?? ""}`;
+
+/** The whole watched history, page by page; stops if the server hands the same page back. */
 export async function pullWatched(c: NuvioClient, profile: number): Promise<WatchedRow[]> {
-  return (await c.rpc<WatchedRow[] | null>("sync_pull_watched_items", { p_profile_id: profile, p_page: 1, p_page_size: 2000 })) ?? [];
+  const seen = new Map<string, WatchedRow>();
+  for (let page = 1; page <= 200; page++) {
+    const rows = (await c.rpc<WatchedRow[] | null>("sync_pull_watched_items", { p_profile_id: profile, p_page: page, p_page_size: WATCHED_PAGE })) ?? [];
+    const before = seen.size;
+    for (const r of rows) if (r?.content_id) seen.set(watchedKeyOf(r), r);
+    if (rows.length < WATCHED_PAGE || seen.size === before) break;
+  }
+  return [...seen.values()];
 }
 
 export async function pushWatched(c: NuvioClient, profile: number, rows: readonly WatchedRow[]): Promise<void> {

@@ -6,6 +6,7 @@ import type { Db } from "./db.ts";
 import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
 import type { Policy } from "./policy.ts";
+import type { Tv } from "./tv.ts";
 import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, presetsWanted, type Rule, rulesFor } from "./rules.ts";
 import type { Vault } from "./vault.ts";
 
@@ -21,6 +22,9 @@ export type Order =
   | { do: "undo"; change: string }
   /** These of the manager's collections, and no other of its own. The family's stay. */
   | { do: "collections"; targets: Target[]; presets: string[] }
+  /** The TV set-up. `off`: switch off the addons these lists take the place of. `mdblist`: a key to put on a profile, by
+   *  `link/profile`. */
+  | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string> }
   /** `avatarUrl` null takes the picture away. */
   | { do: "look"; target: Target; name?: string; color?: string; avatarUrl?: string | null };
 
@@ -65,7 +69,7 @@ const codeOf = (e: unknown) => (e instanceof Refused ? e.code : "nuvio");
 type Edit = (now: ProfileState) => ProfileState;
 const usual: Edit = (s) => s;
 
-export function createChanges({ db, vault, links, policy, collections, now = Date.now }: { db: Db; vault: Vault; links: Links; policy: Policy; collections: Collections; now?: () => number }) {
+export function createChanges({ db, vault, links, policy, collections, tv, now = Date.now }: { db: Db; vault: Vault; links: Links; policy: Policy; collections: Collections; tv: Tv; now?: () => number }) {
   /** One change at a time per account, so two never read the same "before". */
   const queues = new Map<string, Promise<unknown>>();
   function alone<T>(linkId: string, f: () => Promise<T>): Promise<T> {
@@ -166,6 +170,13 @@ export function createChanges({ db, vault, links, policy, collections, now = Dat
         edit: (t) => (s) => collections.withAddon((made.get(at(t)) ?? usual)(chosen.has(at(t)) ? others(s) : s), t, serving.some((x) => at(x) === at(t)), localeAt(t).details),
       };
     }
+    if (order.do === "tv") {
+      const firsts = new Set(order.targets.filter((t) => t.profile === 1).map((t) => t.linkId));
+      const made = new Map<string, Edit>();
+      for (const t of order.targets) made.set(at(t), await tv.edit(t, localeAt(t), { off: order.off, mdblist: order.mdblist[at(t)], first: firsts.has(t.linkId) }));
+      // Profile 1 first: others may read their lists through its addon.
+      return { targets: [...order.targets].sort((a, b) => a.profile - b.profile), reason: "collections", mayEmpty: false, edit: (t) => made.get(at(t))! };
+    }
     const { name, color, avatarUrl } = order;
     return {
       targets: [order.target], reason: "look", mayEmpty: true,
@@ -251,6 +262,7 @@ export function createChanges({ db, vault, links, policy, collections, now = Dat
             const after = edit(t)(before);
             if (tokenOf(t, before, after) !== token) throw new Refused(409, "changed-meanwhile");
             if (!mayEmpty && empties(before, after)) throw new Refused(409, "would-empty");
+            if (order.do === "tv") await tv.register(t, localeAt(t), after);
             await commit(t, before, after, who, reason);
             if (order.do === "undo") db.run("UPDATE changes SET undone_at = ? WHERE id = ?", now(), order.change);
           });

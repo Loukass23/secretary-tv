@@ -1,14 +1,13 @@
 import type { NuvioClient } from "./http.ts";
 import type { LibraryRow } from "./library.ts";
 import { listProfiles, type Profile } from "./profiles.ts";
-import { type ProgressRow, progressKey, type WatchedRow } from "./progress.ts";
+import { type ProgressRow, progressKey, pullWatched, watchedKeyOf, type WatchedRow } from "./progress.ts";
 
 // Copies one account's watch progress, watched history and library to another account, profile by profile
 // (packages/nuvio/scripts/copy-account.ts). Rows are copied as the server stores them, not through the apps' slimmer
 // types, so library descriptions, genres and art survive. Nothing is deleted: rows the target already has are left
 // alone, and progress the target has watched more recently is not overwritten.
 
-const WATCHED_PAGE = 1000;
 const LIBRARY_PAGE = 500;
 const PUSH_PROGRESS = 100;
 const PUSH_WATCHED = 500;
@@ -34,7 +33,6 @@ export interface TransferPlan {
 }
 
 const progressKeyOf = (r: ProgressRow) => r.progress_key || progressKey(r.content_id, r.season, r.episode);
-const watchedKeyOf = (r: WatchedRow) => `${r.content_id}|${r.season ?? ""}|${r.episode ?? ""}`;
 const libraryKeyOf = (r: LibraryRow) => `${r.content_type}|${r.content_id}`;
 
 /** Only the fields the push RPCs take, so server-side columns (ids, user ids, timestamps) never go back. */
@@ -81,23 +79,6 @@ function cleanLibrary(r: LibraryRow): LibraryRow {
   return out as unknown as LibraryRow;
 }
 
-/** Every watched row, page by page; stops if the server hands the same page back. */
-async function pullAllWatched(c: NuvioClient, profile: number): Promise<WatchedRow[]> {
-  const seen = new Map<string, WatchedRow>();
-  for (let page = 1; page <= 200; page++) {
-    const rows =
-      (await c.rpc<WatchedRow[] | null>("sync_pull_watched_items", {
-        p_profile_id: profile,
-        p_page: page,
-        p_page_size: WATCHED_PAGE,
-      })) ?? [];
-    const before = seen.size;
-    for (const r of rows) if (r?.content_id) seen.set(watchedKeyOf(r), r);
-    if (rows.length < WATCHED_PAGE || seen.size === before) break;
-  }
-  return [...seen.values()];
-}
-
 async function pullAllLibrary(c: NuvioClient, profile: number): Promise<LibraryRow[]> {
   const out: LibraryRow[] = [];
   for (let offset = 0; ; offset += LIBRARY_PAGE) {
@@ -112,7 +93,7 @@ export async function readProfile(c: NuvioClient, profile: number): Promise<Prof
   const progress = ((await c.rpc<ProgressRow[] | null>("sync_pull_watch_progress", { p_profile_id: profile })) ?? []).filter(
     (r) => r?.content_id,
   );
-  return { progress, watched: await pullAllWatched(c, profile), library: await pullAllLibrary(c, profile) };
+  return { progress, watched: await pullWatched(c, profile), library: await pullAllLibrary(c, profile) };
 }
 
 /** What of `source` the target lacks. Progress counts as lacking when the target's row is older. */

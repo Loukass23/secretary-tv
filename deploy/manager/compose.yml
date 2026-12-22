@@ -17,6 +17,8 @@ services:
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       TVDB_API_KEY: ${TVDB_API_KEY:-}
       TVDB_PIN: ${TVDB_PIN:-}
+      EDGE_URL: ${EDGE_URL:-}
+      EDGE_KEY: ${EDGE_KEY:-}
     volumes:
       - data:/data
     read_only: true

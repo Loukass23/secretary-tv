@@ -1,0 +1,17 @@
+# docs/edge.md. Secrets: ADMIN_KEY, ADDON_TOKEN, TMDB_API_KEY, and MDBLIST_KEY when Nuvio has none.
+name = "secretary-edge"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "HOME"
+class_name = "Home"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Home"]

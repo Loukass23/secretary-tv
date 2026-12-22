@@ -12,11 +12,13 @@ import { createDbCache } from "./cache.ts";
 import { type Collections, createCollections } from "./collections.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
+import { createHistory, type History } from "./history.ts";
 import { createLimiter } from "./limits.ts";
 import { type AccountView, createLinks, type Links } from "./links.ts";
 import { cleanName, createMembers, type Member, type Members, Refused, SESSION_MS } from "./members.ts";
 import { createPolicy, type Policy } from "./policy.ts";
 import { ADDON_PATH, COPY_SECTIONS, type CopySection } from "./rules.ts";
+import { createTv, type Tv } from "./tv.ts";
 import type { Vault } from "./vault.ts";
 
 /** Set by the server from the connection, never taken from the request (main.ts drops it there). */
@@ -43,6 +45,8 @@ export interface Services {
   changes: Changes;
   avatars: Avatars;
   collections: Collections;
+  tv: Tv;
+  history: History;
   meta: MetaSource | null;
   /** Drops film data older than a month. */
   pruneCache(): void;
@@ -50,13 +54,15 @@ export interface Services {
   log(who: string, action: string, detail?: string): void;
 }
 
-export function createServices({ db, vault, config, fetch: f, metaFetch = f, now = Date.now, sleep }: {
+export function createServices({ db, vault, config, fetch: f, metaFetch = f, edgeFetch = f, now = Date.now, sleep }: {
   db: Db;
   vault: Vault;
-  config: Pick<Config, "nuvio" | "publicUrl" | "tmdbKey" | "tvdbKey" | "tvdbPin">;
+  config: Pick<Config, "nuvio" | "publicUrl" | "tmdbKey" | "tvdbKey" | "tvdbPin"> & Partial<Pick<Config, "edge">>;
   fetch?: typeof fetch;
   /** For TMDB and TheTVDB, when it is not the same (the demo). */
   metaFetch?: typeof fetch;
+  /** For Secretary Edge and MDBList, likewise. */
+  edgeFetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }): Services {
@@ -65,12 +71,15 @@ export function createServices({ db, vault, config, fetch: f, metaFetch = f, now
   const cache = createDbCache(db, now);
   const meta = config.tmdbKey ? createMeta({ tmdbKey: config.tmdbKey, tvdbKey: config.tvdbKey, tvdbPin: config.tvdbPin, cache, fetch: metaFetch, now }) : null;
   const collections = createCollections({ db, vault, links, meta, publicUrl: config.publicUrl });
+  const tv = createTv({ db, vault, links, collections, edge: config.edge ?? { url: "", key: "" }, fetch: edgeFetch, now });
   return {
+    tv,
+    history: createHistory({ db, links, tv, fetch: edgeFetch, now }),
     members: createMembers(db, now),
     links,
     backups: createBackups({ db, vault, links, now }),
     policy,
-    changes: createChanges({ db, vault, links, policy, collections, now }),
+    changes: createChanges({ db, vault, links, policy, collections, tv, now }),
     collections,
     meta,
     pruneCache: () => cache.prune(),
@@ -85,7 +94,7 @@ export function createApp({ db, config, services, now = Date.now }: {
   services: Services;
   now?: () => number;
 }) {
-  const { members, links, backups, policy, changes, avatars, collections, log } = services;
+  const { members, links, backups, policy, changes, avatars, collections, tv, history, log } = services;
   const secure = config.publicUrl.startsWith("https:");
   // `__Host-`: a sibling subdomain (the Nuvio server's, say) can neither read nor set it.
   const COOKIE = secure ? "__Host-manager" : "manager";
@@ -125,6 +134,11 @@ export function createApp({ db, config, services, now = Date.now }: {
     if (o?.do === "collections") {
       if (!Array.isArray(o.presets) || o.presets.some((p) => typeof p !== "string" || !presetById(p))) throw new Refused(400, "bad-request");
       return { do: "collections", targets: targets(o.targets), presets: PRESETS.map((p) => p.id).filter((id) => (o.presets as string[]).includes(id)) };
+    }
+    if (o?.do === "tv") {
+      const given = (o.mdblist ?? {}) as Record<string, unknown>;
+      if (typeof given !== "object" || Object.values(given).some((k) => typeof k !== "string" || !/^[\w-]{10,100}$/.test(k))) throw new Refused(400, "bad-key");
+      return { do: "tv", targets: targets(o.targets), off: o.off === true, mdblist: { ...given } as Record<string, string> };
     }
     if (o?.do === "look") {
       if (o.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(o.color))) throw new Refused(400, "bad-request");
@@ -399,6 +413,20 @@ export function createApp({ db, config, services, now = Date.now }: {
   admin.put("/tags/:link/:profile", async (c) => {
     policy.setTags(c.req.param("link"), Number(c.req.param("profile")), (await body(c)).tags);
     return c.json({ ok: true });
+  });
+  admin.get("/tv", (c) => c.json({ ready: tv.ready, setUp: links.list().flatMap((l) => [1, 2, 3, 4, 5, 6].filter((profile) => tv.isSetUp({ linkId: l.id, profile })).map((profile) => ({ linkId: l.id, profile }))) }));
+  const historyTarget = (raw: unknown): Target => {
+    const t = (raw ?? {}) as Partial<Target>;
+    if (typeof t.linkId !== "string" || !links.get(t.linkId) || !Number.isInteger(t.profile) || t.profile! < 1 || t.profile! > 6) throw new Refused(400, "bad-request");
+    return { linkId: t.linkId, profile: t.profile! };
+  };
+  admin.post("/history/plan", async (c) => c.json(await history.plan(historyTarget((await body(c)).target))));
+  admin.post("/history/apply", async (c) => {
+    const b = await body(c);
+    const t = historyTarget(b.target);
+    const done = await history.apply(t, String(b.token ?? ""));
+    log(c.get("me").name, "history", `${links.must(t.linkId).label} · ${done.name}`);
+    return c.json(done);
   });
   admin.get("/changes", (c) => c.json(changes.list()));
   admin.post("/avatars/:id/approve", (c) => {

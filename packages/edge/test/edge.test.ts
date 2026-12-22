@@ -1,0 +1,154 @@
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createCached, memoryCache } from "@secretary/meta/src/http.ts";
+import { createTmdb } from "@secretary/meta/src/tmdb.ts";
+import { answer } from "../src/addon.ts";
+import { fromMdblist, fromNuvio, gap } from "../src/compare.ts";
+import { compact, createIds } from "../src/ids.ts";
+import { params, type Preview, readPage, titles } from "../src/lists.ts";
+import { createMdblist } from "../src/mdblist.ts";
+import { ROWS, rowById, type TmdbAsk } from "../src/rows.ts";
+import { createTenants } from "../src/tenants.ts";
+import worker from "../src/worker.ts";
+
+const ids = createIds([
+  [1, 101, "tt0000001", 1, 0], [2, 102, "tt0000001", 2, 0],
+  // Two halves of one season: episode 1 of the second is not the season's first.
+  [3, 103, "tt0000002", 3, 0], [4, 104, "tt0000002", 3, 0],
+  [5, 105, "tt0000003", -1, 1],
+]);
+
+test("the id table keeps entries with an IMDb id and tells films apart", () => {
+  assert.deepEqual(compact([
+    { type: "TV", kitsu_id: 2, imdb_id: ["tt1234567"], themoviedb_id: { tv: 5 }, season: { tvdb: 1 } },
+    { type: "MOVIE", imdb_id: "tt7654321", themoviedb_id: { movie: [3] } },
+    { type: "TV", kitsu_id: 4 },
+    { type: "MOVIE", kitsu_id: 6, imdb_id: "tt1111111", themoviedb_id: { movie: [7, 8] } },
+  ]), [[5, 2, "tt1234567", 1, 0], [3, 0, "tt7654321", -1, 1], [0, 6, "tt1111111", -1, 1]]);
+});
+
+test("row ids are unique", () => assert.equal(rowById.size, ROWS.length));
+
+test("a row's genre is added to animation, and its dates are filled in", () => {
+  const ask = (id: string) => rowById.get(id)!.ask as TmdbAsk;
+  assert.deepEqual(params(ask("genre.action"), "movie", 2, "2026-12-22"), { with_genres: "16,28", with_original_language: "ja", include_adult: "false", sort_by: "vote_count.desc", page: 2 });
+  assert.equal(params(ask("discover.upcoming"), "tv", 1, "2026-12-22")["first_air_date.gte"], "2026-12-22");
+});
+
+test("series and films come in one order, by IMDb id, asking only for the unknown ones", async () => {
+  const asked: string[] = [];
+  const f = (async (u: string) => {
+    const { pathname } = new URL(u);
+    asked.push(pathname);
+    if (pathname.endsWith("/external_ids")) return Response.json({ imdb_id: pathname.includes("/77/") ? "tt0000077" : null });
+    return Response.json(pathname.endsWith("/tv") ? { total_pages: 1, results: [{ id: 1, name: "Show", vote_count: 5 }, { id: 78, name: "No id", vote_count: 4 }] } : { total_pages: 3, results: [{ id: 5, title: "Film", vote_count: 9 }, { id: 77, title: "New", vote_count: 1 }] });
+  }) as typeof fetch;
+  const tmdb = createTmdb({ key: "k", cached: createCached(memoryCache(), Date.now), fetch: f });
+  const p = await readPage(rowById.get("genre.isekai")!.ask as TmdbAsk, 1, { tmdb, ids, language: "en-US", today: "2026-12-22" });
+  assert.deepEqual(p.items.map((x) => [x.id, x.type]), [["tt0000003", "movie"], ["tt0000001", "series"], ["tt0000077", "movie"]]);
+  assert.equal(p.end, false);
+  assert.equal(asked.filter((x) => x.endsWith("/external_ids")).length, 2);
+});
+
+test("a lookup that fails is not taken for a title without an id", async () => {
+  const f = (async (u: string) => (u.includes("/external_ids") ? new Response("", { status: 500 }) : Response.json({ total_pages: 1, results: [{ id: 999, name: "X", title: "X" }] }))) as typeof fetch;
+  const tmdb = createTmdb({ key: "k", cached: createCached(memoryCache(), Date.now), fetch: f });
+  await assert.rejects(readPage(rowById.get("top.best-films")!.ask as TmdbAsk, 1, { tmdb, ids, language: "en-US", today: "2026-12-22" }));
+});
+
+test("paging neither repeats nor skips", async () => {
+  const p = (n: number): Preview => ({ id: `tt${n}`, type: "series", name: String(n) });
+  const read = async (page: number) => ({ items: Array.from({ length: 20 }, (_, i) => p(Math.floor(((page - 1) * 20 + i) / 2))), end: page === 6 });
+  const all = [...(await titles(read, 0)), ...(await titles(read, 25)), ...(await titles(read, 50))];
+  assert.deepEqual(all.map((x) => x.id), Array.from({ length: 60 }, (_, i) => `tt${i}`));
+});
+
+test("Kitsu rows are placed only when the entry is a whole season", () => {
+  const row = (content_id: string, season: number, episode: number) => ({ content_id, content_type: "series" as const, season, episode, watched_at: 5 });
+  const n = fromNuvio([row("kitsu:102", 1, 4), row("kitsu:104", 1, 1), row("tt0000009", 1, 1), { content_id: "tt0000009", content_type: "series", watched_at: 1 }], ids);
+  assert.deepEqual([...n.keys.keys()], ["tt0000001:2:4", "tt0000009:1:1"]);
+  assert.deepEqual(n.unplaced, ["kitsu:104:1:1"]);
+  assert.deepEqual([...n.series], ["tt0000009"]);
+  assert.equal(n.kitsu, 2);
+});
+
+test("MDBList episodes take TheTVDB's numbers, but not another series'", () => {
+  const show = { title: "S", ids: { imdb: "tt0000009", tvdb: 7 } };
+  const m = fromMdblist({
+    movies: [{ last_watched_at: "2026-12-01T00:00:00Z", movie: { title: "M", ids: { imdb: "tt0000008" } } }],
+    shows: [{ show: { ...show, total_aired_episodes: 2, watched_episodes: 2 } }, { show: { ids: { imdb: "tt0000007" }, total_aired_episodes: 3, watched_episodes: 2 } }],
+    episodes: [
+      { episode: { season: 1, number: 26, show, tvdb_ids: { series: 7, season: 2, episode: 1 } } },
+      { episode: { season: 1, number: 2, show, tvdb_ids: null } },
+      { episode: { season: 2, number: 5, show, tvdb_ids: { series: 8, season: 23, episode: 5 } } },
+    ],
+  });
+  assert.deepEqual([...m.keys.keys()], ["tt0000008", "tt0000009:2:1", "tt0000009:1:2"]);
+  assert.deepEqual([...m.series], ["tt0000009"]);
+  assert.equal(m.renumbered, 1);
+  assert.equal(m.unplaced.length, 1);
+});
+
+test("a gap is counted whole and sampled", () => {
+  const g = gap(Array.from({ length: 30 }, (_, i) => String(i)), new Set(["0"]));
+  assert.equal(g.count, 29);
+  assert.equal(g.sample.length, 20);
+});
+
+test("MDBList is read to its last page, and an error does not show the key", async () => {
+  const f = (async (u: string) => {
+    const c = new URL(u).searchParams.get("cursor");
+    return Response.json({ movies: [{ movie: { title: c ?? "first" } }], pagination: { next_cursor: c ? null : "two" } });
+  }) as typeof fetch;
+  assert.equal((await createMdblist({ key: "k", fetch: f }).watched()).movies.length, 2);
+  const down = (async () => new Response("", { status: 500 })) as typeof fetch;
+  await assert.rejects(createMdblist({ key: "very-secret", fetch: down }).watched(), (e: Error) => !e.message.includes("very-secret"));
+});
+
+test("the lists answer the manifest, a page and nothing else", async () => {
+  const seen: unknown[] = [];
+  const read = async (row: { id: string }, skip: number) => { seen.push([row.id, skip]); return []; };
+  assert.equal((await answer("manifest.json", read)).status, 200);
+  assert.equal((await answer("catalog/anime/genre.action/skip=25.json", read)).status, 200);
+  assert.equal((await answer("catalog/anime/genre.nope.json", read)).status, 404);
+  assert.deepEqual(seen, [["genre.action", 25]]);
+  assert.equal((await answer("catalog/anime/genre.action.json", async () => { throw new Error("x"); })).status, 502);
+});
+
+test("the Worker keeps its private parts private", async () => {
+  const asked: string[] = [];
+  const env = { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: { fetch: async () => new Response() }, HOME: { idFromName: (n: string) => n, get: () => ({ fetch: async (r: Request) => {
+    const u = new URL(r.url);
+    asked.push(u.pathname + u.search);
+    if (u.pathname.startsWith("/admin/")) return new Response("ok");
+    if (u.searchParams.get("t") !== "token") return Response.json({ error: "not found" }, { status: 404 });
+    return Response.json({ items: [], end: true });
+  } }) } };
+  const go = async (path: string, init?: RequestInit) => (await worker.fetch(new Request(`https://edge.example${path}`, init), env)).status;
+  assert.equal(await go("/admin/status"), 401);
+  assert.equal(await go("/admin/tenant", { method: "POST", body: "{}", headers: { authorization: "Bearer wrong" } }), 401);
+  assert.equal(await go("/admin/nuvio/start", { headers: { authorization: "Bearer right" } }), 404);
+  assert.deepEqual(asked, []);
+  assert.equal(await go("/admin/status", { headers: { authorization: "Bearer right" } }), 200);
+  assert.equal(await go("/a/wrong/manifest.json"), 404);
+  assert.equal(await go("/a/wrong/catalog/movie/top.best-films.json"), 502);
+  assert.equal(await go("/a/token/manifest.json"), 200);
+  assert.equal(await go("/a/token/catalog/movie/top.best-films.json?t=other"), 200);
+  assert.deepEqual(asked, ["/admin/status", "/tenant?t=wrong", "/page/top.best-films/1?t=wrong", "/tenant?t=token", "/page/top.best-films/1?t=token"]);
+});
+
+test("a profile's address is kept as a hash, and a new one ends the old", async () => {
+  const db = new DatabaseSync(":memory:");
+  const tenants = createTenants({ exec: (q, ...a) => { const s = db.prepare(q); const rows = /^SELECT/.test(q) ? (s.all(...a) as Record<string, unknown>[]) : (s.run(...a), []); return { toArray: () => rows }; } });
+  const t = { id: "link:2", token: "a".repeat(32), mdblist: "KEY", language: "fr-FR", region: "FR" };
+  assert.deepEqual(await tenants.put(t), { id: "link:2", mdblist: "set", language: "fr-FR", region: "FR" });
+  assert.equal((await tenants.byToken(t.token))?.mdblist, "KEY");
+  assert.ok(!JSON.stringify(db.prepare("SELECT token FROM tenants").all()).includes(t.token));
+  await tenants.put({ ...t, token: "b".repeat(32) });
+  assert.equal(await tenants.byToken(t.token), undefined);
+  await assert.rejects(tenants.put({ ...t, token: "short" }));
+  await assert.rejects(tenants.put({ ...t, language: "french" }));
+  tenants.remove("link:2");
+  assert.equal(await tenants.byToken("b".repeat(32)), undefined);
+});

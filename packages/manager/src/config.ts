@@ -17,6 +17,8 @@ export interface Config {
   tvdbKey: string;
   tvdbPin: string;
   nuvio: NuvioConfig;
+  /** Secretary Edge, which serves the TV set-up's lists and pictures (docs/edge.md). Without it there is no TV set-up. */
+  edge: { url: string; key: string };
 }
 
 export function readConfig(env: Record<string, string | undefined>, root: string): Config {
@@ -28,6 +30,8 @@ export function readConfig(env: Record<string, string | undefined>, root: string
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.protocol !== "https:" && !local) throw new Error("MANAGER_URL must be https: sign-ins would travel in the clear");
   if (url.origin !== publicUrl) throw new Error("MANAGER_URL is only the address, without a path (https://manager.example.com)");
+  const edgeUrl = (env.EDGE_URL ?? "").replace(/\/+$/, "");
+  if (edgeUrl && !edgeUrl.startsWith("https://")) throw new Error("EDGE_URL must be https: the TVs read it");
   return {
     secret,
     publicUrl,
@@ -39,5 +43,6 @@ export function readConfig(env: Record<string, string | undefined>, root: string
     tvdbKey: env.TVDB_API_KEY ?? "",
     tvdbPin: env.TVDB_PIN ?? "",
     nuvio: nuvioConfig(env.NUVIO_URL, env.NUVIO_KEY),
+    edge: { url: edgeUrl, key: env.EDGE_KEY ?? "" },
   };
 }
