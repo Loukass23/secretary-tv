@@ -194,6 +194,21 @@ export function resolveSource(s: CollectionSource, kind: CatalogType, active: re
   return { key: `trakt:${s.traktListId}:${s.mediaType}:${s.sortBy ?? ""}:${s.sortHow ?? ""}`, title: s.title ?? "Trakt list", kind, source: s };
 }
 
+const KIND_LABEL: Record<CatalogType, string> = { movie: "Films", series: "Shows", anime: "Anime" };
+
+/**
+ * Every source of a folder this TV can read, whatever its kind: the folder as Secretary's home opens it. A Trakt list
+ * of films and shows becomes one of each, and a film list and a show list of the same name say which they are.
+ */
+export function resolveSources(list: readonly CollectionSource[], active: readonly AddonState[], keys: SourceKeys): ResolvedSource[] {
+  const all = list.flatMap((s) => {
+    const kinds = sourceKinds(s);
+    const found = kinds.map((k) => resolveSource(s, k, active, keys)).filter((r): r is ResolvedSource => r !== null);
+    return kinds.length > 1 ? found.map((r) => ({ ...r, key: `${r.key}:${r.kind}` })) : found;
+  });
+  return all.map((r) => (all.some((o) => o.title === r.title && o.kind !== r.kind) ? { ...r, title: `${r.title} · ${KIND_LABEL[r.kind]}` } : r));
+}
+
 /** Whether a source can be read here, for collectionsFor. */
 export const sourceUsable = (kind: CatalogType, active: readonly AddonState[], keys: SourceKeys) => (s: CollectionSource) =>
   resolveSource(s, kind, active, keys) !== null;

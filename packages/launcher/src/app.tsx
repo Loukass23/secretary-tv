@@ -1821,7 +1821,7 @@ export function App() {
     void import("@secretary/catalog-kit").then(async ({ folderTitles: load }) => {
       const got = await Promise.all(
         todo.map(async (f) => {
-          const list = await load(f.sources ?? [], f.kind, FOLDER_TITLES).catch(() => []);
+          const list = await load(f.sources ?? [], FOLDER_TITLES).catch(() => []);
           const titles: FolderTitle[] = list.map((t) => ({
             id: t.id,
             name: t.name,

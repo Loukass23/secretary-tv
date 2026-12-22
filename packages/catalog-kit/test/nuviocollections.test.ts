@@ -12,6 +12,7 @@ import {
   loadSourcePage,
   pageRequest,
   resolveSource,
+  resolveSources,
   rowShape,
   setCollectionsRemote,
   sourceKinds,
@@ -149,6 +150,18 @@ test("addon sources resolve by manifest id, else by base URL; names skip id-like
   assert.equal(resolveSource(src.tmdb, "movie", active, { tmdb: "k" })!.title, "Collection");
   assert.equal(resolveSource(src.trakt, "movie", active, {}), null, "Trakt without a key");
   assert.ok(resolveSource(src.trakt, "series", active, { trakt: "t" }));
+});
+
+test("a folder opened whole keeps films and shows, in the folder's order, and tells two lists of one name apart", () => {
+  const keys = { tmdb: "k", trakt: "t" };
+  const seen = (list: CollectionSource[], k = keys) => resolveSources(list, active, k as typeof keys).map((r) => [r.title, r.kind]);
+  assert.deepEqual(seen([{ ...src.tmdb, title: "Films" }, { ...src.tmdbTv, title: "Séries" }, src.anime, src.missing]), [["Films", "movie"], ["Séries", "series"], ["Trending", "anime"]]);
+  assert.deepEqual(seen([{ ...src.tmdb, title: "Best" }, { ...src.tmdbTv, title: "Best" }]), [["Best · Films", "movie"], ["Best · Shows", "series"]]);
+  assert.deepEqual(seen([src.tmdb, src.series], { tmdb: "", trakt: "" }), [["Popular Shows", "series"]]);
+  const both = resolveSources([src.trakt], active, keys);
+  assert.deepEqual(both.map((r) => r.kind), ["movie", "series"]);
+  assert.equal(new Set(both.map((r) => r.key)).size, 2);
+  assert.match(pageRequest(both[1], 1, 0, keys)!.url, /items\/shows/);
 });
 
 test("page requests: addon skip and genre, TMDB endpoints, Trakt headers", () => {
