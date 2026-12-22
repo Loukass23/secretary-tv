@@ -19,6 +19,8 @@ export interface FolderCard {
   id: string;
   title: string;
   cover?: string;
+  /** Stands in for a missing cover. */
+  emoji?: string;
   /** The app that opens it: the first kind its sources fill. */
   kind: CatalogKind;
   /** How Nuvio draws its cover; the card's first row takes this shape unless the viewer picked a look. */
@@ -66,7 +68,7 @@ export function toCards(list: readonly NuvioCollection[]): CollectionCard[] {
       folders: c.folders.map((f) => ({
         id: f.id,
         title: f.title,
-        ...(f.coverImageUrl ? { cover: f.coverImageUrl } : {}),
+        ...(f.coverImageUrl ? { cover: f.coverImageUrl } : f.coverEmoji ? { emoji: f.coverEmoji } : {}),
         kind: folderKind(f),
         shape: f.tileShape,
         sources: f.catalogSources,

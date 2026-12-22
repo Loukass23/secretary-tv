@@ -107,6 +107,8 @@ export function ListCard({ title, sub, meta, color, icon, ...box }: BoxProps & C
 
 interface TileProps {
   src: string;
+  /** Drawn on a flat fill when there is no art. */
+  emoji?: string;
   title?: string;
   sub?: string;
   count?: number;
@@ -127,7 +129,7 @@ interface TileProps {
  * Artwork with a caption; the focused tile lifts (transform only) and gets a white ring. Until the art has loaded the
  * tile shows its skeleton, and a logo slot its own bar.
  */
-export function MediaTile({ x, y, w, h, focused, class: cls, src, title, sub, count, badge, progress, watched, logo, skeleton = true }: Omit<BoxProps, "page"> & TileProps) {
+export function MediaTile({ x, y, w, h, focused, class: cls, src, emoji, title, sub, count, badge, progress, watched, logo, skeleton = true }: Omit<BoxProps, "page"> & TileProps) {
   const art = src;
   const mark = logo;
   const skel = !!art && skeleton;
@@ -137,6 +139,7 @@ export function MediaTile({ x, y, w, h, focused, class: cls, src, title, sub, co
       style={{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }}
     >
       {art && <img class="sg-fade" src={art} alt="" decoding="async" onLoad={showImg} onError={artFailed} />}
+      {!art && emoji && <span class="sg-tile-emoji" aria-hidden="true">{emoji}</span>}
       {skel && (
         <span class={`sg-skel${title || logo ? " has-cap" : ""}`} aria-hidden="true">
           <i />

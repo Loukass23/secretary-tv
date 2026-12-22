@@ -313,6 +313,8 @@
 }
 /* A flat fill until the art has loaded; the art then fades in (opacity only, inside the tile's own layer). */
 .sg-tile { background: rgba(255, 255, 255, 0.06); }
+/* A folder without a cover; the space under it is its name's. */
+.sg-tile-emoji { position: absolute; inset: 0; box-sizing: border-box; padding-bottom: 56px; display: flex; align-items: center; justify-content: center; font-size: var(--sg-t-hero); line-height: 1; background: var(--sg-fill); }
 .sg-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* MediaTile's art (and any img marked sg-fade) waits for its load, then fades in. */
 .sg-tile img.sg-fade { opacity: 0; transition: opacity 240ms var(--sg-ease); will-change: opacity; }

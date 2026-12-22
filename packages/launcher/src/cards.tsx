@@ -38,6 +38,8 @@ export interface MediaItem {
   poster: string;
   /** Landscape art for the stills layout; the poster stands in without it. */
   still?: string;
+  /** Drawn in place of art: a folder without a cover. */
+  emoji?: string;
   title: string;
   sub?: string;
   /** In progress: OK resumes it. */
@@ -439,6 +441,7 @@ function MediaSmall({ col, out }: { col: MediaColumn; out: boolean }) {
               src={still ? a.src : it.poster}
               title={it.named || (still && !a.painted) ? it.title : undefined}
               class={it.named ? "nest-named" : undefined}
+              emoji={it.emoji}
               logo={still ? a.logo : undefined}
               sub={still ? (it.episode ?? it.sub) : undefined}
               badge={badgeOf(it, small)}
@@ -477,7 +480,7 @@ function Tiles({ items, box: b, scroll, at }: { items: MediaItem[]; box: TileBox
                 w={b.w - b.lead}
                 h={b.h}
                 {...(b.art === "still" ? stillCaption(it, b.w - b.lead, b.h) : { src: it.poster })}
-                {...(it.named ? { title: it.title, class: "nest-named" } : {})}
+                {...(it.named ? { title: it.title, class: "nest-named", emoji: it.emoji } : {})}
                 badge={badgeOf(it, false)}
                 progress={it.progress}
                 watched={it.watched}

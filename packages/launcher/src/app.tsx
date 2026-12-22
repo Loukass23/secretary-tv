@@ -1701,7 +1701,7 @@ export function App() {
   // it; opened, the folders as the first row (OK opens that folder's page) and each folder's titles as a row under it.
   // The end bar's "Open collection" opens the folder page at the first folder.
   for (const c of collectionCards) {
-    const folderItems: MediaItem[] = c.folders.map((f) => ({ poster: f.cover ?? "", still: f.cover, title: f.title, named: true }));
+    const folderItems: MediaItem[] = c.folders.map((f) => ({ poster: f.cover ?? "", still: f.cover, emoji: f.emoji, title: f.title, named: true }));
     const rowsHere = folderRows(c, folderTitles);
     const titleItem = (t: FolderTitle): MediaItem => ({
       poster: posterUrl(t),
