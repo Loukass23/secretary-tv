@@ -1,0 +1,15 @@
+{
+  "name": "@secretary/manager",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The family's Nuvio accounts in one place: server, database and backups (docs/manager.md)",
+  "scripts": {
+    "start": "node --env-file-if-exists=../../.env.manager --experimental-strip-types --experimental-sqlite --disable-warning=ExperimentalWarning src/main.ts",
+    "demo": "node --experimental-strip-types --experimental-sqlite --disable-warning=ExperimentalWarning scripts/demo.ts"
+  },
+  "dependencies": {
+    "@secretary/nuvio": "workspace:*",
+    "hono": "4.13.23"
+  }
+}

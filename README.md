@@ -112,6 +112,7 @@ Upcoming:
 | `packages/simkl` (`@secretary/simkl`) | **Secretary Simkl** | Simkl client: device sign-in, scrobbling, watch history and stats. |
 | `packages/anilist` (`@secretary/anilist`) | **Secretary AniList** | AniList client for anime: list progress, lists and stats. |
 | `packages/party` (`@secretary/party`) | **Secretary Party** | Watch-party rooms: a Cloudflare Worker and Durable Object, signed in with Nuvio Cloud. |
+| `packages/manager`, `packages/manager-web` | **Secretary Manager** | A self-hosted web app for a family's Nuvio accounts: one dashboard, member logins and nightly backups, in French and English. |
 | `packages/tv-kit` (`@secretary/tv-kit`) | **Secretary TV Kit** | Focus grid, remote keys, glass components, row looks, perf marks, the Tizen build plugin, deploy and inspector scripts. |
 | `packages/design` (`@secretary/design`) | **Secretary Design** | The desktop workbench (`pnpm design`): Secretary's screens and components at 1920x1080 with the TV rules linter. |
 
@@ -147,6 +148,7 @@ pnpm typecheck
 - `docs/addons.md`: Stremio-protocol addons.
 - `docs/nuvio-cloud.md`: accounts, profiles and sync.
 - `docs/simkl.md`: Simkl as a watch tracker.
+- `docs/manager.md`: the family account manager, and hosting it.
 - `docs/anilist.md`: AniList as the anime tracker.
 - `docs/watch-party.md`: watching together, and deploying the Worker.
 - `docs/launcher.md`: Secretary's home screen, and why the Home button is not rebound.

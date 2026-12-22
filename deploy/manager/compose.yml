@@ -1,0 +1,37 @@
+# Secretary Manager with HTTPS (docs/manager.md). Copy .env.manager.example to deploy/manager/.env, fill it in, then:
+#   docker compose up -d --build
+name: secretary-manager
+services:
+  manager:
+    build:
+      context: ../..
+      dockerfile: packages/manager/Dockerfile
+    restart: unless-stopped
+    environment:
+      MANAGER_SECRET: ${MANAGER_SECRET:?set it in deploy/manager/.env}
+      MANAGER_URL: https://${MANAGER_DOMAIN:?set it in deploy/manager/.env}
+      # Only Caddy can reach the manager, so its word on the visitor's address is good.
+      TRUST_PROXY: "1"
+      NUVIO_URL: ${NUVIO_URL:-}
+      NUVIO_KEY: ${NUVIO_KEY:-}
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [manager]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      MANAGER_DOMAIN: ${MANAGER_DOMAIN:?set it in deploy/manager/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+volumes:
+  data:
+  caddy:

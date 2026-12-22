@@ -1,0 +1,276 @@
+import { readFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
+import { type Context, Hono } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { type Backups, createBackups } from "./backups.ts";
+import type { Config } from "./config.ts";
+import type { Db } from "./db.ts";
+import { createLimiter } from "./limits.ts";
+import { type AccountView, createLinks, type Links } from "./links.ts";
+import { createMembers, type Member, type Members, Refused, SESSION_MS } from "./members.ts";
+import type { Vault } from "./vault.ts";
+
+/** Set by the server from the connection, never taken from the request (main.ts drops it there). */
+export const IP_HEADER = "x-manager-ip";
+
+const CSP = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self'", "connect-src 'self'", "font-src 'self'", "manifest-src 'self'",
+  // Avatars come from the Nuvio server or wherever a profile points.
+  "img-src 'self' data: https:", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+].join("; ");
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
+};
+
+type Env = { Variables: { me: Member; token: string } };
+
+export interface Services {
+  members: Members;
+  links: Links;
+  backups: Backups;
+  /** Adds a line to the activity log. `detail` is a name or a label, never a secret. */
+  log(who: string, action: string, detail?: string): void;
+}
+
+export function createServices({ db, vault, config, fetch: f, now = Date.now, sleep }: {
+  db: Db;
+  vault: Vault;
+  config: Pick<Config, "nuvio">;
+  fetch?: typeof fetch;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+}): Services {
+  const links = createLinks({ db, vault, nuvio: config.nuvio, fetch: f, now, sleep });
+  return {
+    members: createMembers(db, now),
+    links,
+    backups: createBackups({ db, vault, links, now }),
+    log: (who, action, detail = "") => void db.run("INSERT INTO events (at, who, action, detail) VALUES (?, ?, ?, ?)", now(), who, action, detail),
+  };
+}
+
+export function createApp({ db, config, services, now = Date.now }: {
+  db: Db;
+  config: Pick<Config, "publicUrl" | "webDir">;
+  services: Services;
+  now?: () => number;
+}) {
+  const { members, links, backups, log } = services;
+  const secure = config.publicUrl.startsWith("https:");
+  // `__Host-`: a sibling subdomain (the Nuvio server's, say) can neither read nor set it.
+  const COOKIE = secure ? "__Host-manager" : "manager";
+  const perName = createLimiter({ max: 8, windowMs: 15 * 60_000, now });
+  const perIp = createLimiter({ max: 40, windowMs: 15 * 60_000, now });
+  const app = new Hono<Env>();
+
+  const signIn = (c: Context<Env>, token: string) =>
+    setCookie(c, COOKIE, token, { httpOnly: true, secure, sameSite: "Lax", path: "/", maxAge: SESSION_MS / 1000 });
+  const ip = (c: Context) => c.req.header(IP_HEADER) ?? "";
+  const body = async (c: Context): Promise<Record<string, unknown>> => {
+    const b: unknown = await c.req.json().catch(() => null);
+    if (!b || typeof b !== "object" || Array.isArray(b)) throw new Refused(400, "bad-request");
+    return b as Record<string, unknown>;
+  };
+
+  app.use(async (c, next) => {
+    await next();
+    c.header("Content-Security-Policy", CSP);
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "no-referrer");
+    if (secure) c.header("Strict-Transport-Security", "max-age=31536000");
+  });
+  app.onError((e, c) => {
+    if (e instanceof Refused) return c.json({ error: e.code }, e.status);
+    console.error(`${c.req.method} ${c.req.path}:`, e);
+    return c.json({ error: "server" }, 500);
+  });
+
+  app.get("/health", (c) => c.json({ ok: true }));
+
+  app.use("/api/*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    // Another site can make a browser send the cookie; it cannot make it claim to be this one.
+    if (c.req.method !== "GET" && c.req.header("origin") !== config.publicUrl) throw new Refused(403, "bad-origin");
+    await next();
+  });
+
+  // Open to anyone: signing in and using an invite.
+
+  app.post("/api/sign-in", async (c) => {
+    const b = await body(c);
+    const key = `${ip(c)}|${String(b.username ?? "").trim().toLowerCase().slice(0, 60)}`;
+    if (!perIp.take(ip(c)) || !perName.take(key)) throw new Refused(429, "too-many");
+    const { member, session } = await members.signIn(b.username, b.password);
+    perName.clear(key);
+    signIn(c, session);
+    return c.json(member);
+  });
+  app.post("/api/invite/read", async (c) => {
+    if (!perIp.take(ip(c))) throw new Refused(429, "too-many");
+    return c.json(members.readInvite(String((await body(c)).token ?? "")));
+  });
+  app.post("/api/invite/accept", async (c) => {
+    if (!perIp.take(ip(c))) throw new Refused(429, "too-many");
+    const b = await body(c);
+    const { member, session } = await members.accept(String(b.token ?? ""), b);
+    log(member.name, "joined");
+    signIn(c, session);
+    return c.json(member);
+  });
+
+  // Members, from here on.
+
+  const signedIn = new Hono<Env>();
+  signedIn.use(async (c, next) => {
+    const token = getCookie(c, COOKIE) ?? "";
+    const me = token ? members.signedIn(token) : undefined;
+    if (!me) throw new Refused(401, "signed-out");
+    c.set("me", me);
+    c.set("token", token);
+    await next();
+  });
+
+  signedIn.get("/me", (c) => c.json(c.get("me")));
+  signedIn.patch("/me", async (c) => c.json(members.update(c.get("me").id, await body(c))));
+  signedIn.post("/me/password", async (c) => {
+    const b = await body(c);
+    if (!perName.take(`password|${c.get("me").id}`)) throw new Refused(429, "too-many");
+    signIn(c, await members.changePassword(c.get("me").id, b.current, b.next));
+    return c.json({ ok: true });
+  });
+  signedIn.post("/sign-out", (c) => {
+    members.signOut(c.get("token"));
+    deleteCookie(c, COOKIE, { path: "/", secure });
+    return c.json({ ok: true });
+  });
+
+  /** Everything for an admin; for a member, only the profiles given to them. */
+  signedIn.get("/accounts", async (c) => {
+    const me = c.get("me");
+    const fresh = c.req.query("fresh") === "1";
+    const grants = me.role === "admin" ? null : links.grants(me.id);
+    const seen = links.list().filter((l) => !grants || grants.has(l.id));
+    const views = await Promise.all(seen.map((l) => links.view(l, fresh)));
+    return c.json(views.map((v): AccountView => (grants ? { ...v, profiles: v.profiles.filter((p) => grants.get(v.id)!.has(p.index)) } : v)));
+  });
+
+  // Admins, from here on.
+
+  const admin = new Hono<Env>();
+  admin.use(async (c, next) => {
+    if (c.get("me").role !== "admin") throw new Refused(403, "admins-only");
+    await next();
+  });
+
+  admin.post("/links", async (c) => {
+    const b = await body(c);
+    const who = c.get("me").name;
+    return c.json(await links.start(b.label, typeof b.relink === "string" ? b.relink : undefined, (label) => log(who, "linked", label)));
+  });
+  admin.get("/links/pending/:id", (c) => c.json(links.pending(c.req.param("id"))));
+  admin.delete("/links/pending/:id", (c) => {
+    links.cancel(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  admin.patch("/links/:id", async (c) => {
+    links.rename(c.req.param("id"), (await body(c)).label);
+    return c.json({ ok: true });
+  });
+  admin.post("/links/:id/unlink", async (c) => {
+    const l = links.must(c.req.param("id"));
+    await links.unlink(l.id);
+    log(c.get("me").name, "unlinked", l.label);
+    return c.json({ ok: true });
+  });
+  admin.delete("/links/:id", (c) => {
+    const l = links.must(c.req.param("id"));
+    links.remove(l.id);
+    log(c.get("me").name, "removed-account", l.label);
+    return c.json({ ok: true });
+  });
+
+  admin.get("/links/:id/backups", (c) => c.json(backups.list(links.must(c.req.param("id")).id)));
+  admin.post("/links/:id/backups", async (c) => {
+    const l = links.must(c.req.param("id"));
+    const b = await backups.run(l.id);
+    log(c.get("me").name, "backed-up", l.label);
+    return c.json(b);
+  });
+  admin.get("/links/:id/backups/:backup", (c) => {
+    const l = links.must(c.req.param("id"));
+    const { createdAt, json } = backups.read(l.id, c.req.param("backup"));
+    log(c.get("me").name, "downloaded-backup", l.label);
+    c.header("Content-Type", "application/json");
+    c.header("Content-Disposition", `attachment; filename="nuvio-backup-${new Date(createdAt).toISOString().slice(0, 10)}.json"`);
+    return c.body(new Uint8Array(json));
+  });
+  admin.delete("/links/:id/backups/:backup", (c) => {
+    const l = links.must(c.req.param("id"));
+    backups.remove(l.id, c.req.param("backup"));
+    log(c.get("me").name, "deleted-backup", l.label);
+    return c.json({ ok: true });
+  });
+
+  admin.get("/family", (c) =>
+    c.json({
+      members: members.list().map((m) => ({ ...m, grants: [...links.grants(m.id)].flatMap(([linkId, set]) => [...set].map((profile) => ({ linkId, profile }))) })),
+      invites: members.invites(),
+    }));
+  const inviteUrl = (token: string) => `${config.publicUrl}/#/invite/${token}`;
+  admin.post("/invites", async (c) => {
+    const b = await body(c);
+    const { token } = members.invite(b);
+    log(c.get("me").name, "invited", String(b.name).trim());
+    return c.json({ url: inviteUrl(token) });
+  });
+  admin.delete("/invites/:id", (c) => {
+    if (!members.cancelInvite(c.req.param("id"))) throw new Refused(404, "not-found");
+    return c.json({ ok: true });
+  });
+  admin.post("/members/:id/reset", (c) => {
+    const id = c.req.param("id");
+    const url = inviteUrl(members.resetLink(id));
+    log(c.get("me").name, "reset-password", members.byId(id)!.name);
+    return c.json({ url });
+  });
+  admin.put("/members/:id/grants", async (c) => {
+    const m = members.byId(c.req.param("id"));
+    if (!m) throw new Refused(404, "not-found");
+    links.setGrants(m.id, (await body(c)).grants);
+    log(c.get("me").name, "assigned", m.name);
+    return c.json({ ok: true });
+  });
+  admin.delete("/members/:id", (c) => {
+    const m = members.remove(c.req.param("id"));
+    log(c.get("me").name, "removed-member", m.name);
+    return c.json({ ok: true });
+  });
+  admin.get("/events", (c) => c.json(db.all("SELECT id, at, who, action, detail FROM events ORDER BY id DESC LIMIT 200")));
+
+  signedIn.route("/admin", admin);
+  app.route("/api", signedIn);
+  app.all("/api/*", () => {
+    throw new Refused(404, "not-found");
+  });
+
+  /** The web app: built files as they are, and its page for the root. */
+  app.get("*", async (c) => {
+    const path = c.req.path === "/" ? "/index.html" : c.req.path;
+    const file = resolve(config.webDir, `.${path}`);
+    const type = TYPES[extname(file)];
+    if (!type || !file.startsWith(resolve(config.webDir) + sep)) return c.text("Not found", 404);
+    try {
+      const data = await readFile(file);
+      c.header("Content-Type", type);
+      // Built file names change with their content; the page that names them must stay fresh.
+      c.header("Cache-Control", path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+      return c.body(new Uint8Array(data));
+    } catch {
+      return c.text("Not found", 404);
+    }
+  });
+
+  return app;
+}

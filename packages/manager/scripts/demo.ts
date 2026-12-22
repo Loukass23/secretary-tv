@@ -1,0 +1,47 @@
+// The manager with a make-believe Nuvio, to look at it without an account: nothing leaves this computer and nothing is
+// kept. Build the web app first (`pnpm --filter @secretary/manager-web build`), then `pnpm --filter @secretary/manager demo`.
+import { createServer } from "node:http";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { nuvioConfig } from "@secretary/nuvio";
+import { createApp, createServices, IP_HEADER } from "../src/app.ts";
+import { openDb } from "../src/db.ts";
+import { createVault } from "../src/vault.ts";
+import { fakeNuvio } from "../test/fake-nuvio.ts";
+
+const port = Number(process.env.PORT || 7101);
+const publicUrl = `http://localhost:${port}`;
+const folder = (title: string) => ({ id: title, title, sources: [{ provider: "tmdb", tmdbSourceType: "COLLECTION", tmdbId: 10, mediaType: "MOVIE" }] });
+const nuvio = fakeNuvio(publicUrl, [
+  {
+    id: "home",
+    profiles: [
+      { index: 1, name: "Parents", color: "#3f6f8f", addons: [{ url: "https://catalog.example/secret/manifest.json", name: "Family catalogue" }, { url: "https://subtitles.example/manifest.json", name: "Subtitles", enabled: false }], plugins: [{ url: "https://plugins.example/manifest.json", name: "House plugins" }], collections: [{ id: "a", title: "Sagas", folders: [folder("Space"), folder("Wizards")] }, { id: "b", title: "Cinéma français", folders: [folder("Années 60")] }], keys: { mdblist: "x", tmdb: "y" }, counts: { library: 48, inProgress: 6, watched: 1312 } },
+      { index: 2, name: "Léa", color: "#a8562f", addons: [{ url: "https://catalog.example/other/manifest.json", name: "Family catalogue" }], counts: { library: 12, inProgress: 3, watched: 204 } },
+      { index: 3, name: "Kids", color: "#6a7f3a", pin: true, sharesAddons: true, counts: { library: 20, inProgress: 2, watched: 97 } },
+    ],
+  },
+  { id: "away", profiles: [{ index: 1, name: "Mamie", color: "#7c5a86", addons: [], counts: { library: 5, inProgress: 1, watched: 40 } }] },
+]);
+const vault = createVault("demo-only-demo-only-demo-only-demo-only");
+const db = openDb(":memory:", vault);
+const config = { nuvio: nuvioConfig(publicUrl, "demo"), publicUrl, webDir: resolve(dirname(fileURLToPath(import.meta.url)), "../../manager-web/dist") };
+const services = createServices({ db, vault, config, fetch: nuvio.fetch });
+const app = createApp({ db, config, services });
+
+let turn = 0;
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", publicUrl);
+  // Stands in for Nuvio's approval page: opening the link approves as the next make-believe account.
+  if (url.pathname === "/tv-login") {
+    nuvio.approve(url.href, ["home", "away"][turn++ % 2]);
+    res.writeHead(200, { "content-type": "text/plain" }).end("Approved. Go back to the manager.");
+    return;
+  }
+  const chunks: Buffer[] = [];
+  for await (const c of req) chunks.push(c);
+  const headers = new Headers({ [IP_HEADER]: "demo" });
+  for (const k of ["cookie", "origin", "content-type"] as const) if (req.headers[k]) headers.set(k, req.headers[k]!);
+  const out = await app.fetch(new Request(url, { method: req.method, headers, body: chunks.length ? Buffer.concat(chunks) : undefined }));
+  res.writeHead(out.status, Object.fromEntries(out.headers)).end(Buffer.from(await out.arrayBuffer()));
+}).listen(port, "127.0.0.1", () => console.log(`Demo: ${publicUrl}/#/invite/${services.members.setupToken()}`));

@@ -1,0 +1,4 @@
+{$MANAGER_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy manager:7100
+}
