@@ -18,6 +18,10 @@ WORKDIR /app
 COPY package.json ./
 COPY packages/nuvio/package.json packages/nuvio/
 COPY packages/nuvio/src packages/nuvio/src
+COPY packages/meta/package.json packages/meta/
+COPY packages/meta/src packages/meta/src
+COPY packages/presets/package.json packages/presets/
+COPY packages/presets/src packages/presets/src
 COPY packages/manager/package.json packages/manager/
 COPY packages/manager/src packages/manager/src
 COPY --from=build /app/packages/manager-web/dist packages/manager-web/dist

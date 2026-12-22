@@ -27,14 +27,14 @@ export const ACCOUNTS = (): FakeAccount[] => [
   { id: "away", profiles: [{ index: 1, name: "Grandma" }] },
 ];
 
-export function setup({ path = ":memory:", secret = SECRET, accounts = ACCOUNTS() }: { path?: string; secret?: string; accounts?: FakeAccount[] } = {}) {
+export function setup({ path = ":memory:", secret = SECRET, accounts = ACCOUNTS(), tmdbKey = "", metaFetch }: { tmdbKey?: string; metaFetch?: typeof fetch; path?: string; secret?: string; accounts?: FakeAccount[] } = {}) {
   const clock = { t: Date.parse("2026-12-22T10:00:00Z") };
   const now = () => clock.t;
   const nuvio = fakeNuvio(NUVIO, accounts, now);
   const vault = createVault(secret);
   const db = openDb(path, vault);
-  const config = { nuvio: nuvioConfig(NUVIO, "pk"), publicUrl: URL_, webDir: join(tmpdir(), "no-web") };
-  const services = createServices({ db, vault, config, fetch: nuvio.fetch, now, sleep: () => new Promise((r) => setTimeout(r, 1)) });
+  const config = { nuvio: nuvioConfig(NUVIO, "pk"), publicUrl: URL_, webDir: join(tmpdir(), "no-web"), tmdbKey, tvdbKey: "", tvdbPin: "" };
+  const services = createServices({ db, vault, config, fetch: nuvio.fetch, metaFetch, now, sleep: () => new Promise((r) => setTimeout(r, 1)) });
   const app = createApp({ db, config, services, now });
 
   /** A browser: keeps its cookie and calls the API as the web app does. */

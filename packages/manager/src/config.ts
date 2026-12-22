@@ -12,6 +12,10 @@ export interface Config {
   webDir: string;
   /** Behind a reverse proxy that sets X-Forwarded-For (the Compose file's Caddy does). */
   trustProxy: boolean;
+  /** Film and series data. Without a TMDB key there are no collections; TheTVDB is optional. */
+  tmdbKey: string;
+  tvdbKey: string;
+  tvdbPin: string;
   nuvio: NuvioConfig;
 }
 
@@ -31,6 +35,9 @@ export function readConfig(env: Record<string, string | undefined>, root: string
     dataDir: resolve(root, env.MANAGER_DATA || ".manager-data"),
     webDir: resolve(root, "packages/manager-web/dist"),
     trustProxy: env.TRUST_PROXY === "1",
+    tmdbKey: env.TMDB_API_KEY ?? "",
+    tvdbKey: env.TVDB_API_KEY ?? "",
+    tvdbPin: env.TVDB_PIN ?? "",
     nuvio: nuvioConfig(env.NUVIO_URL, env.NUVIO_KEY),
   };
 }

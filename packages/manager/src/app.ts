@@ -2,16 +2,21 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { createMeta, type MetaSource } from "@secretary/meta";
+import { parseLocale, presetById, PRESETS, REGIONS } from "@secretary/presets";
+import { createAddon } from "./addon.ts";
 import { AVATAR_MAX_BYTES, type Avatars, createAvatars } from "./avatars.ts";
 import { type Backups, createBackups } from "./backups.ts";
 import { type Changes, createChanges, type Order, type Target } from "./changes.ts";
+import { createDbCache } from "./cache.ts";
+import { type Collections, createCollections } from "./collections.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { createLimiter } from "./limits.ts";
 import { type AccountView, createLinks, type Links } from "./links.ts";
 import { cleanName, createMembers, type Member, type Members, Refused, SESSION_MS } from "./members.ts";
 import { createPolicy, type Policy } from "./policy.ts";
-import { COPY_SECTIONS, type CopySection } from "./rules.ts";
+import { ADDON_PATH, COPY_SECTIONS, type CopySection } from "./rules.ts";
 import type { Vault } from "./vault.ts";
 
 /** Set by the server from the connection, never taken from the request (main.ts drops it there). */
@@ -37,26 +42,38 @@ export interface Services {
   policy: Policy;
   changes: Changes;
   avatars: Avatars;
+  collections: Collections;
+  meta: MetaSource | null;
+  /** Drops film data older than a month. */
+  pruneCache(): void;
   /** Adds a line to the activity log. `detail` is a name or a label, never a secret. */
   log(who: string, action: string, detail?: string): void;
 }
 
-export function createServices({ db, vault, config, fetch: f, now = Date.now, sleep }: {
+export function createServices({ db, vault, config, fetch: f, metaFetch = f, now = Date.now, sleep }: {
   db: Db;
   vault: Vault;
-  config: Pick<Config, "nuvio" | "publicUrl">;
+  config: Pick<Config, "nuvio" | "publicUrl" | "tmdbKey" | "tvdbKey" | "tvdbPin">;
   fetch?: typeof fetch;
+  /** For TMDB and TheTVDB, when it is not the same (the demo). */
+  metaFetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }): Services {
   const links = createLinks({ db, vault, nuvio: config.nuvio, publicUrl: config.publicUrl, fetch: f, now, sleep });
   const policy = createPolicy({ db, vault, links, now });
+  const cache = createDbCache(db, now);
+  const meta = config.tmdbKey ? createMeta({ tmdbKey: config.tmdbKey, tvdbKey: config.tvdbKey, tvdbPin: config.tvdbPin, cache, fetch: metaFetch, now }) : null;
+  const collections = createCollections({ db, vault, links, meta, publicUrl: config.publicUrl });
   return {
     members: createMembers(db, now),
     links,
     backups: createBackups({ db, vault, links, now }),
     policy,
-    changes: createChanges({ db, vault, links, policy, now }),
+    changes: createChanges({ db, vault, links, policy, collections, now }),
+    collections,
+    meta,
+    pruneCache: () => cache.prune(),
     avatars: createAvatars({ db, publicUrl: config.publicUrl, now }),
     log: (who, action, detail = "") => void db.run("INSERT INTO events (at, who, action, detail) VALUES (?, ?, ?, ?)", now(), who, action, detail),
   };
@@ -68,7 +85,7 @@ export function createApp({ db, config, services, now = Date.now }: {
   services: Services;
   now?: () => number;
 }) {
-  const { members, links, backups, policy, changes, avatars, log } = services;
+  const { members, links, backups, policy, changes, avatars, collections, log } = services;
   const secure = config.publicUrl.startsWith("https:");
   // `__Host-`: a sibling subdomain (the Nuvio server's, say) can neither read nor set it.
   const COOKIE = secure ? "__Host-manager" : "manager";
@@ -104,6 +121,10 @@ export function createApp({ db, config, services, now = Date.now }: {
       const sections = Array.isArray(o.sections) ? COPY_SECTIONS.filter((s) => (o.sections as CopySection[]).includes(s)) : [];
       if (!sections.length || (o.how !== "add" && o.how !== "replace")) throw new Refused(400, "bad-request");
       return { do: "copy", from: target(o.from), targets: targets(o.targets), sections, how: o.how };
+    }
+    if (o?.do === "collections") {
+      if (!Array.isArray(o.presets) || o.presets.some((p) => typeof p !== "string" || !presetById(p))) throw new Refused(400, "bad-request");
+      return { do: "collections", targets: targets(o.targets), presets: PRESETS.map((p) => p.id).filter((id) => (o.presets as string[]).includes(id)) };
     }
     if (o?.do === "look") {
       if (o.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(o.color))) throw new Refused(400, "bad-request");
@@ -351,6 +372,30 @@ export function createApp({ db, config, services, now = Date.now }: {
     log(c.get("me").name, "removed-rule", r.name || r.kind);
     return c.json({ ok: true });
   });
+  admin.get("/collections", (c) =>
+    c.json({
+      ready: collections.ready,
+      regions: REGIONS,
+      presets: PRESETS.map(({ id, title, about, folders }) => ({ id, title, about, emoji: folders.slice(0, 4).map((f) => f.emoji) })),
+      locales: collections.locales(),
+    }));
+  /** What these languages would leave out: services the country lacks, or numbers TMDB gives another name. */
+  admin.get("/collections/check", async (c) => {
+    const l = parseLocale(c.req.query("locale") ?? "");
+    if (!l) throw new Refused(400, "bad-request");
+    const made = await collections.compile(PRESETS.map((p) => p.id), l);
+    return c.json([...made].flatMap(([id, m]) => (m.leftOut.length ? [{ id, leftOut: m.leftOut }] : [])));
+  });
+  admin.put("/locales/:link/:profile", async (c) => {
+    collections.setLocale(c.req.param("link"), Number(c.req.param("profile")), await body(c));
+    return c.json({ ok: true });
+  });
+  admin.post("/addon/:link/:profile/rotate", (c) => {
+    const l = links.must(c.req.param("link"));
+    collections.rotate(l.id, Number(c.req.param("profile")));
+    log(c.get("me").name, "rotated-addon", l.label);
+    return c.json({ ok: true });
+  });
   admin.put("/tags/:link/:profile", async (c) => {
     policy.setTags(c.req.param("link"), Number(c.req.param("profile")), (await body(c)).tags);
     return c.json({ ok: true });
@@ -368,6 +413,8 @@ export function createApp({ db, config, services, now = Date.now }: {
   app.all("/api/*", () => {
     throw new Refused(404, "not-found");
   });
+
+  app.route(ADDON_PATH, createAddon({ collections, policy, meta: services.meta, limiter: createLimiter({ max: 900, windowMs: 5 * 60_000, now }), now }));
 
   /** Avatars, for the TVs and phones: no sign-in, only an address nobody can guess. */
   app.get("/avatars/:file", (c) => {

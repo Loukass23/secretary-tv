@@ -107,6 +107,46 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL
   ) STRICT;
   `,
+  `
+  -- The language and country a profile's collections are made for, as "fr-FR".
+  CREATE TABLE locales (
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL CHECK (profile BETWEEN 1 AND 6),
+    locale TEXT NOT NULL,
+    details INTEGER NOT NULL CHECK (details IN (0, 1)),
+    PRIMARY KEY (link_id, profile)
+  ) STRICT;
+  -- The address of each profile's addon: looked up by hash, written into profiles from the sealed copy.
+  CREATE TABLE addon_tokens (
+    token_hash TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL CHECK (profile BETWEEN 1 AND 6),
+    token BLOB NOT NULL,
+    UNIQUE (link_id, profile)
+  ) STRICT;
+  CREATE TABLE cache (key TEXT PRIMARY KEY, at INTEGER NOT NULL, value TEXT NOT NULL) STRICT;
+  CREATE INDEX cache_at ON cache (at);
+  -- Changes can now come from the collections page too. SQLite cannot widen a CHECK, so the table is made again.
+  CREATE TABLE changes_new (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL,
+    profile_name TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    who TEXT NOT NULL,
+    reason TEXT NOT NULL CHECK (reason IN ('rules', 'enforced', 'copy', 'undo', 'look', 'collections')),
+    status TEXT NOT NULL CHECK (status IN ('started', 'done', 'failed', 'not-kept')),
+    sections TEXT NOT NULL,
+    lines TEXT NOT NULL,
+    before BLOB NOT NULL,
+    after BLOB NOT NULL,
+    undone_at INTEGER
+  ) STRICT;
+  INSERT INTO changes_new SELECT id, link_id, profile, profile_name, at, who, reason, status, sections, lines, before, after, undone_at FROM changes ORDER BY rowid;
+  DROP TABLE changes;
+  ALTER TABLE changes_new RENAME TO changes;
+  CREATE INDEX changes_at ON changes (at);
+  `,
 ];
 
 export type Row = Record<string, unknown>;

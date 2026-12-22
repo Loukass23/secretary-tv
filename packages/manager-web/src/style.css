@@ -122,3 +122,16 @@ input[type="color"] { width: 64px; height: 44px; padding: 4px; border: 1px solid
   .profile dl { flex-basis: 100%; grid-template-columns: repeat(3, 1fr); }
   .profile-more { padding-left: 20px; }
 }
+
+.check.grow { flex: 1 1 260px; }
+.check > span:last-child { overflow-wrap: anywhere; }
+.settings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.settings select { width: auto; }
+.presets { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.presets label { display: flex; align-items: center; gap: 14px; height: 100%; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+.presets label:has(:checked) { border-color: var(--accent); }
+.presets label > span:nth-child(2) { flex: 1; }
+.presets .emoji { font-size: 1.1rem; white-space: nowrap; letter-spacing: 2px; }
+.note-box { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+.actions.bar { justify-content: space-between; }
+footer { max-width: 1040px; margin: 0 auto; padding: 0 16px 32px; color: var(--dim); font-size: 0.875rem; }

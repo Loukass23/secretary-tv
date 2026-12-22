@@ -15,6 +15,8 @@ export interface AddonCatalog {
   name: string;
   /** The extra properties the catalog takes ("search", "genre", "skip"), and which of them it requires. */
   extra: { name: string; isRequired?: boolean; options?: string[] }[];
+  /** Set when the addon keeps the catalog off the home screen: it is opened from a collection. */
+  hidden?: boolean;
 }
 
 export interface AddonManifest {
@@ -95,7 +97,7 @@ export function parseAddonManifest(raw: unknown): AddonManifest {
             typeof e?.name === "string" ? [{ name: e.name, isRequired: e.isRequired === true, options: strings(e.options) }] : [],
           )
         : (strings(c.extraSupported) ?? []).map((name) => ({ name, isRequired: required.includes(name) }));
-      return [{ type: c.type, id: c.id, name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : c.id, extra }];
+      return [{ type: c.type, id: c.id, name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : c.id, extra, ...(c.showInHome === false ? { hidden: true } : {}) }];
     });
   return {
     id,
@@ -391,7 +393,7 @@ export function createAddonClient(store: Pick<AddonStore, "active">, f: typeof f
         .flatMap((addon) =>
           // Each catalog names its own type, so only the resource itself is checked.
           hasResource(addon.manifest!, "catalog")
-            ? addon.manifest!.catalogs.filter((c) => c.type === type && catalogTakes(c, extra)).map((catalog) => ({ addon, catalog }))
+            ? addon.manifest!.catalogs.filter((c) => c.type === type && !c.hidden && catalogTakes(c, extra)).map((catalog) => ({ addon, catalog }))
             : [],
         );
     },

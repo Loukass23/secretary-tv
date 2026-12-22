@@ -76,6 +76,17 @@ const en = {
   "error-account-signed-out": "The account has to be linked again.", "error-changed-meanwhile": "It changed since you looked. Check again.", "error-would-empty": "This would empty a list, so it was not done.",
   "error-write-failed": "Nuvio stopped part-way. See Activity to undo it.", "error-not-kept": "Nuvio did not keep the change. See Activity.", "error-not-yours": "That is not yours to change.",
   "error-bad-url": "Enter a full address, starting with https://.", "error-bad-key": "Enter the key.", "error-bad-image": "That picture cannot be used. Try a JPEG, PNG or WebP under 5 MB.", "error-too-many-avatars": "You have 40 pictures. Delete one first.", "error-avatar-waiting": "An admin has to approve that picture first.",
+  "nav-collections": "Collections", "reason-collections": "collections", "kind-collection": "Collection",
+  "collections-text": "Ready-made collections in French or English. Choose the profiles, their language and the collections, then check before applying. The family's own collections are never touched.",
+  "no-tmdb-title": "A TMDB key is needed", "no-tmdb-text": "Collections are made with film data from TMDB. Get a free key at themoviedb.org (Settings, API), set TMDB_API_KEY on the server and restart it.",
+  "choose-profiles": "1. Profiles", "choose-collections": "2. Collections", "collection-count": "{n} collections", "has-now": "Has: {list}", "has-none": "None of these yet",
+  "language-of": "Language of {name}", "region-of": "Country of {name}", details: "Titles and descriptions too", "details-hint": "Puts the addon first, so title pages come in this language. If the manager is down, other addons answer.",
+  "check-apply": "Check and apply", "take-away-note": "The manager's collections that are not chosen are taken off these profiles.", "left-out": "Left out for {locale}: {list}", "left-out-text": "Services your country does not have, or studios TMDB no longer lists under the expected name.",
+  "new-address": "New addon address", "new-address-text": "The old address of {name}'s addon stops working at once. Then apply the collections again to put the new one in place.",
+  "rule-collection": "Has the {name} collection", "rule-collection-blocked": "Never the {name} collection", "collection-language": "Each profile gets it in the language set on the Collections page.",
+  "credits": "Film and series data from TMDB and TheTVDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  "event-rotated-addon": "made a new addon address on {detail}", "error-no-tmdb": "The server needs a TMDB key for collections.", "error-tmdb": "TMDB did not answer, so nothing was changed. Try again in a moment.",
+  "region-FR": "France", "region-BE": "Belgium", "region-CH": "Switzerland", "region-LU": "Luxembourg", "region-CA": "Canada", "region-US": "United States", "region-GB": "United Kingdom",
 };
 export type Key = keyof typeof en;
 
@@ -155,6 +166,17 @@ const fr: Record<Key, string> = {
   "error-account-signed-out": "Le compte doit être lié de nouveau.", "error-changed-meanwhile": "Le profil a changé depuis la vérification. Vérifiez de nouveau.", "error-would-empty": "Cela viderait une liste, rien n'a donc été fait.",
   "error-write-failed": "Nuvio s'est arrêté en route. Voir Activité pour annuler.", "error-not-kept": "Nuvio n'a pas gardé la modification. Voir Activité.", "error-not-yours": "Vous ne pouvez pas modifier cela.",
   "error-bad-url": "Entrez une adresse complète, commençant par https://.", "error-bad-key": "Entrez la clé.", "error-bad-image": "Cette image ne convient pas. Essayez un JPEG, PNG ou WebP de moins de 5 Mo.", "error-too-many-avatars": "Vous avez 40 images. Supprimez-en une d'abord.", "error-avatar-waiting": "Un admin doit d'abord approuver cette image.",
+  "nav-collections": "Collections", "reason-collections": "collections", "kind-collection": "Collection",
+  "collections-text": "Des collections prêtes à l'emploi, en français ou en anglais. Choisissez les profils, leur langue et les collections, puis vérifiez avant d'appliquer. Les collections de la famille ne sont jamais modifiées.",
+  "no-tmdb-title": "Il faut une clé TMDB", "no-tmdb-text": "Les collections utilisent les données de TMDB. Obtenez une clé gratuite sur themoviedb.org (Paramètres, API), définissez TMDB_API_KEY sur le serveur et redémarrez-le.",
+  "choose-profiles": "1. Profils", "choose-collections": "2. Collections", "collection-count": "{n} collections", "has-now": "A déjà : {list}", "has-none": "Aucune de celles-ci",
+  "language-of": "Langue de {name}", "region-of": "Pays de {name}", details: "Titres et descriptions aussi", "details-hint": "Place l'addon en premier : les fiches sont alors dans cette langue. Si le gestionnaire est en panne, les autres addons répondent.",
+  "check-apply": "Vérifier et appliquer", "take-away-note": "Les collections du gestionnaire qui ne sont pas choisies sont retirées de ces profils.", "left-out": "Absents pour {locale} : {list}", "left-out-text": "Plateformes absentes de votre pays, ou studios que TMDB ne connaît plus sous le nom attendu.",
+  "new-address": "Nouvelle adresse d'addon", "new-address-text": "L'ancienne adresse de l'addon de {name} cesse aussitôt de fonctionner. Appliquez ensuite les collections de nouveau pour mettre la nouvelle en place.",
+  "rule-collection": "A la collection {name}", "rule-collection-blocked": "Jamais la collection {name}", "collection-language": "Chaque profil la reçoit dans la langue choisie sur la page Collections.",
+  "credits": "Données sur les films et séries : TMDB et TheTVDB. Ce produit utilise l'API TMDB sans être approuvé ni certifié par TMDB.",
+  "event-rotated-addon": "a créé une nouvelle adresse d'addon sur {detail}", "error-no-tmdb": "Le serveur a besoin d'une clé TMDB pour les collections.", "error-tmdb": "TMDB n'a pas répondu, rien n'a donc été modifié. Réessayez dans un instant.",
+  "region-FR": "France", "region-BE": "Belgique", "region-CH": "Suisse", "region-LU": "Luxembourg", "region-CA": "Canada", "region-US": "États-Unis", "region-GB": "Royaume-Uni",
 };
 
 export const TEXTS: Record<Lang, Record<Key, string>> = { en, fr };

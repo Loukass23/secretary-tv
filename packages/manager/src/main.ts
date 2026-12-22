@@ -67,6 +67,7 @@ function start() {
   // Backups first: a rule put back an hour later can then be compared with the account as it was.
   const hourly = async () => {
     await services.backups.nightly((label) => services.log("Secretary Manager", "backup-failed", label)).catch((e) => console.error("nightly backups:", e));
+    services.pruneCache();
     await services.changes.enforce((action, detail) => services.log("Secretary Manager", action, detail)).catch((e) => console.error("rules:", e));
   };
   setTimeout(hourly, 60_000).unref();
