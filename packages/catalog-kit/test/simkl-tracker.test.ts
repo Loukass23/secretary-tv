@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSimkl, type KV } from "@secretary/simkl";
-import { simklPullSoon, simklTracker } from "../src/lib/simkl.ts";
-import { isCaughtUp, loadWatchedIds, markEpisodesWatched, markTitleWatched, reportPlayback, saveProgress, setResumeTrackers, syncAllResume, tickedIds, watchedEpisodes } from "../src/lib/resume.ts";
+import { simklPullSoon, simklStartOver, simklTracker } from "../src/lib/simkl.ts";
+import { clearLocalResume, isCaughtUp, loadWatchedIds, markEpisodesWatched, markTitleWatched, reportPlayback, saveProgress, setResumeTrackers, syncAllResume, tickedIds, watchedEpisodes } from "../src/lib/resume.ts";
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -16,12 +16,12 @@ function memKv(): KV {
   return { get: <T>(k: string) => (m.has(k) ? (m.get(k) as T) : null), set: (k, v) => void m.set(k, v) };
 }
 
-function setup(answer: (path: string) => unknown = () => ({})) {
+function setup(answer: (path: string) => unknown = () => ({}), status: (path: string) => number = () => 200) {
   const sent: { path: string; body?: Record<string, unknown> }[] = [];
   const f = (async (url: string, init: RequestInit = {}) => {
     const path = new URL(url).pathname;
     sent.push({ path, body: init.body ? JSON.parse(String(init.body)) : undefined });
-    return new Response(JSON.stringify(answer(path)), { status: 200 });
+    return new Response(JSON.stringify(answer(path)), { status: status(path) });
   }) as typeof fetch;
   const c = createSimkl({ clientId: "cid", kv: memKv(), fetch: f });
   c.setToken("tok");
@@ -72,6 +72,51 @@ test("finished while scrobbling stops at 100 %; otherwise it goes to the history
   setResumeTrackers([]);
 });
 
+const pulls = (sent: { path: string }[]) => sent.filter((s) => s.path.startsWith("/sync/all-items")).map((s) => s.path);
+
+test("sync now asks for changes only; cleared lists bring the whole history back", async () => {
+  let all = "2026-12-01T10:00:00Z";
+  const { c, sent } = setup((path) =>
+    path === "/sync/activities" ? { all, movies: { completed: all } } : { movies: [{ status: "completed", movie: { ids: { imdb: "tt70" } } }] });
+  simklStartOver();
+  setResumeTrackers([simklTracker(c)]);
+  await syncAllResume("");
+  assert.equal(pulls(sent).length, 3);
+  sent.length = 0;
+  simklPullSoon();
+  await syncAllResume("");
+  assert.deepEqual(sent.map((s) => s.path), ["/sync/activities"], "nothing moved");
+  all = "2026-12-02T10:00:00Z";
+  simklPullSoon();
+  await syncAllResume("");
+  assert.deepEqual(pulls(sent), ["/sync/all-items"], "one call for the changes");
+  sent.length = 0;
+  clearLocalResume();
+  assert.ok(!loadWatchedIds().includes("tt70"));
+  await syncAllResume("");
+  assert.equal(pulls(sent).length, 3, "another profile's TV reads everything again");
+  assert.ok(loadWatchedIds().includes("tt70"));
+  setResumeTrackers([]);
+});
+
+test("a failed pull is tried again in full; over the limit waits", async () => {
+  let code = 500;
+  const { c, sent } = setup(
+    (path) => (path === "/sync/activities" ? { all: "2026-12-01T10:00:00Z" } : {}),
+    (path) => (path.startsWith("/sync/all-items") ? code : 200),
+  );
+  simklStartOver();
+  setResumeTrackers([simklTracker(c)]);
+  await syncAllResume("");
+  code = 429;
+  await syncAllResume("");
+  assert.deepEqual(pulls(sent), ["/sync/all-items/shows", "/sync/all-items/shows"]);
+  sent.length = 0;
+  await syncAllResume("");
+  assert.equal(sent.length, 0);
+  setResumeTrackers([]);
+});
+
 test("sync pulls the history into this TV's watched lists, at most every 15 minutes", async () => {
   const { c, sent } = setup((path) =>
     path.startsWith("/sync/all-items")
@@ -80,16 +125,17 @@ test("sync pulls the history into this TV's watched lists, at most every 15 minu
               { status: "watching", show: { ids: { imdb: "tt9" } }, total_episodes_count: 8, not_aired_episodes_count: 1, watched_episodes_count: 7 },
             ],
           }
-      : {},
+      : path === "/sync/activities" ? { all: "2026-12-01T10:00:00Z" } : {},
   );
-  simklPullSoon();
+  simklStartOver();
   setResumeTrackers([simklTracker(c)]);
   await syncAllResume("");
   assert.ok(loadWatchedIds().includes("tt7"));
   assert.ok(watchedEpisodes("tt8").has("2:4"));
   assert.ok(tickedIds().has("tt9") && !tickedIds().has("tt8"));
+  const asked = sent.length;
   await syncAllResume("");
-  assert.equal(sent.filter((s) => s.path.startsWith("/sync/all-items")).length, 1);
+  assert.equal(sent.length, asked);
   setResumeTrackers([]);
 });
 

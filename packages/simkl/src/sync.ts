@@ -123,9 +123,51 @@ export function watchedFrom(lists: Partial<Record<"movies" | "shows" | "anime", 
   return { titles: [...titles], episodes, caughtUp: [...caughtUp], behind: [...behind] };
 }
 
-export async function pullWatched(c: SimklClient): Promise<WatchedPull> {
-  const lists = await c.call<Partial<Record<"movies" | "shows" | "anime", AllItemsEntry[]>>>("/sync/all-items/?extended=full&episode_watched_at=yes");
-  return watchedFrom(lists ?? {});
+type ItemLists = Partial<Record<"movies" | "shows" | "anime", AllItemsEntry[]>>;
+
+/** When each part of the account last changed, as `/sync/activities` answers it. Kept whole and sent back untouched. */
+export interface Activities {
+  all?: string;
+  tv_shows?: Record<string, string | null | undefined>;
+  anime?: Record<string, string | null | undefined>;
+  movies?: Record<string, string | null | undefined>;
+}
+
+const LISTS = ["watching", "plantowatch", "hold", "completed", "dropped", "notinteresting"] as const;
+
+/** Whether any watchlist moved between two snapshots; ratings, playback and settings alone do not count. */
+export const listsMoved = (from: Activities, to: Activities): boolean =>
+  (["tv_shows", "anime", "movies"] as const).some((kind) => LISTS.some((l) => (from[kind]?.[l] ?? null) !== (to[kind]?.[l] ?? null)));
+
+export interface WatchedSync {
+  /** What to pass as `since` next time. Store it only once `watched` has been taken in. */
+  snapshot: Activities;
+  /** Null when no watchlist changed since the last snapshot. */
+  watched: WatchedPull | null;
+}
+
+/**
+ * The watched history the way Simkl requires it (api.simkl.org/guides/sync): the activity timestamps first, then the
+ * whole library once, then only what changed. Polling all-items without this check gets a client id suspended.
+ * The timestamps are read before the lists, so a change made meanwhile comes with the next sync. Throws when any
+ * call fails; the caller then keeps its old snapshot and nothing is missed.
+ */
+export async function syncWatched(c: SimklClient, since: Activities | null): Promise<WatchedSync> {
+  const snapshot = (await c.call<Activities | null>("/sync/activities")) ?? {};
+  // No activity at all: an account with nothing in it yet, so there is no library to read.
+  if (!snapshot.all) return { snapshot, watched: null };
+  const flags = "extended=full&episode_watched_at=yes";
+  if (since?.all) {
+    if (snapshot.all === since.all || !listsMoved(since, snapshot)) return { snapshot, watched: null };
+    const changed = await c.call<ItemLists | null>(`/sync/all-items?date_from=${encodeURIComponent(since.all)}&${flags}`);
+    return { snapshot, watched: watchedFrom(changed ?? {}) };
+  }
+  // One kind after the other: Simkl asks for no parallel pulls, and a large library may not fit in one answer.
+  const lists: ItemLists = {};
+  for (const kind of ["shows", "movies", "anime"] as const) {
+    lists[kind] = (await c.call<ItemLists | null>(`/sync/all-items/${kind}?${flags}`))?.[kind] ?? [];
+  }
+  return { snapshot, watched: watchedFrom(lists) };
 }
 
 export interface SimklStats {

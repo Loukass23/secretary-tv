@@ -28,10 +28,21 @@ to "Not connected".
 | A film or episode plays to the end | The scrobble stops at 100 %, or `/sync/history` when nothing was scrobbling | `saveProgress` → `ResumeTracker.finished` |
 | A title is marked watched or not watched by hand | `/sync/history` or `/sync/history/remove` | `markTitleWatched` → `ResumeTracker.watched` |
 | An episode or a season is marked by hand (long OK on an episode or a season on the title page) | `/sync/history` or `/sync/history/remove` with those episodes | `markEpisodesWatched(…, type)` → `ResumeTracker.episodes` |
-| A sync (each return to the home) | `/sync/all-items`, at most every 15 minutes; Sync now clears the wait | `syncAllResume` → `pullTrackers` |
+| A sync (each return to the home) | `/sync/activities`, at most every 15 minutes; `/sync/all-items` only when a watchlist moved. Sync now clears the wait | `syncAllResume` → `pullTrackers` |
 
 Ids are the catalog's own: IMDb `tt…` ids go as `imdb`, and `tmdb:`, `kitsu:` and `mal:` ids go as their number.
 Titles with any other id are skipped. Unmarking a title or episodes removes them from the Simkl history too.
+
+**Reading the history back** follows Simkl's sync guide (`syncWatched`). Simkl suspends client ids that poll
+`/sync/all-items` without checking `/sync/activities` first.
+
+- The first sync reads the timestamps, then shows, films and anime one after the other. Later ones ask only for what
+  changed since the saved timestamps (`date_from`), and for nothing when no watchlist moved.
+- The timestamps are kept in `sectv.simkl.snapshot`, and only after every call succeeded. A failed sync is therefore
+  asked again in full. A 429 waits the 15 minutes.
+- Connecting an account, disconnecting it, or clearing this TV's watched lists (another Nuvio profile) forgets the
+  timestamps (`simklStartOver`), so the next sync reads everything again.
+- Titles removed on Simkl are not removed here, as before.
 
 A show's poster carries the tick once it is **caught up**: every aired episode watched, even while it is still running
 (Simkl calls only ended shows "completed"). The sync reads it from all-items' `watched_episodes_count` against

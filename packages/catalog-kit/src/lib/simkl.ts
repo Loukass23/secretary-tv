@@ -1,22 +1,26 @@
 import { readJson, writeJson } from "@secretary/tv-kit";
 import {
+  type Activities,
   addHistory,
   type Kind,
   type Played,
-  pullWatched,
   removeHistory,
   scrobble,
   type ScrobbleState,
   type SimklClient,
+  SimklError,
   type SimklStats,
   stats,
+  syncWatched,
 } from "@secretary/simkl";
 import type { ResumeTracker } from "./resume.ts";
 import type { CatalogType } from "./types.ts";
 
-/** At most one full history pull this often; the sync runs on every return to the home. */
+/** At most one check for changes this often; the sync runs on every return to the home. */
 const PULL_EVERY_MS = 15 * 60_000;
 const LAST_PULL = "sectv.simkl.lastPull";
+/** Simkl's activity timestamps as of the last history this TV took in; without them the whole history is read. */
+const SNAPSHOT = "sectv.simkl.snapshot";
 const STATS = "sectv.simkl.stats";
 const LAST_SYNC = "sectv.simkl.lastSync";
 
@@ -83,19 +87,31 @@ export function simklTracker(c: SimklClient, { now = Date.now }: { now?: () => n
       const last = readJson<number>(LAST_PULL) ?? 0;
       if (now() - last < PULL_EVERY_MS) return null;
       try {
-        const w = await pullWatched(c);
+        const since = readJson<Activities>(SNAPSHOT);
+        const { snapshot, watched } = await syncWatched(c, since);
         writeJson(LAST_PULL, now());
         writeJson(LAST_SYNC, now());
-        return w;
-      } catch {
+        // The lists were cleared while this ran: these are only the changes, so the next sync must read everything.
+        if (since && !readJson<Activities>(SNAPSHOT)) return watched;
+        writeJson(SNAPSHOT, snapshot);
+        return watched;
+      } catch (e) {
+        // Over a limit: asking again on the next return home would only extend it.
+        if (e instanceof SimklError && e.status === 429) writeJson(LAST_PULL, now());
         return null;
       }
     },
   };
 }
 
-/** Makes the next sync pull the history again (Settings › Accounts › Sync now). */
+/** Makes the next sync ask Simkl for changes without waiting (Settings › Accounts › Sync now). */
 export function simklPullSoon(): void {
+  writeJson(LAST_PULL, 0);
+}
+
+/** Makes the next sync read the whole history: another account signed in, or this TV's watched lists were cleared. */
+export function simklStartOver(): void {
+  writeJson(SNAPSHOT, null);
   writeJson(LAST_PULL, 0);
 }
 
@@ -120,7 +136,7 @@ export async function simklStats(c: SimklClient, { now = Date.now }: { now?: () 
 /** Signing out forgets the token and what this TV kept from the account. */
 export function simklSignOut(c: SimklClient): void {
   c.setToken(null);
-  writeJson(LAST_PULL, 0);
+  simklStartOver();
   writeJson(LAST_SYNC, 0);
   writeJson(STATS, null);
 }

@@ -5,6 +5,8 @@ export interface KV {
 }
 
 export const SIMKL_API = "https://api.simkl.com";
+/** Simkl asks every request to name the app, next to its client id. */
+const APP = "app-name=secretary-tv&app-version=1.0";
 const TOKEN = "sectv.simkl.token";
 /** Renew this long before an OAuth 2.0 token runs out. */
 const EARLY_MS = 60_000;
@@ -74,7 +76,7 @@ export function createSimkl({
     const sep = path.includes("?") ? "&" : "?";
     const headers: Record<string, string> = { "Content-Type": "application/json", "simkl-api-key": clientId };
     if (bearer) headers.Authorization = `Bearer ${bearer}`;
-    const res = await f(`${SIMKL_API}${path}${sep}client_id=${encodeURIComponent(clientId)}`, {
+    const res = await f(`${SIMKL_API}${path}${sep}client_id=${encodeURIComponent(clientId)}&${APP}`, {
       method: init.method ?? "GET",
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),

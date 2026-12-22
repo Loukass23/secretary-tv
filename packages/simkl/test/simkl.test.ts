@@ -7,9 +7,11 @@ import {
   historyBody,
   itemBody,
   type KV,
+  type Activities,
   scrobble,
   startPin,
   statsFrom,
+  syncWatched,
   toIds,
   waitForPin,
   watchedFrom,
@@ -179,4 +181,49 @@ test("stats: summed over kinds, zeros for what is missing", () => {
   );
   assert.deepEqual(s, { name: "Viewer", avatar: undefined, minutes: 6000, movies: 40, episodes: 150, shows: 5 });
   assert.deepEqual(statsFrom({}), { name: undefined, avatar: undefined, minutes: 0, movies: 0, episodes: 0, shows: 0 });
+});
+
+const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T10:00:00Z`;
+
+function syncing(activities: Activities, lists: (c: Call) => { status?: number; body?: unknown }) {
+  const { f, calls } = fakeFetch((c) => (c.url.includes("/sync/activities") ? { body: activities } : lists(c)));
+  const c = createSimkl({ clientId: "cid", kv: memKv(), fetch: f });
+  c.setToken("tok");
+  return { c, paths: () => calls.map((x) => new URL(x.url).pathname), calls };
+}
+
+test("sync: the first one reads the timestamps, then each kind in turn", async () => {
+  const now: Activities = { all: at(1), movies: { completed: at(1) } };
+  const s = syncing(now, (c) => ({ body: c.url.includes("/movies") ? { movies: [{ status: "completed", movie: { ids: { imdb: "tt7" } } }] } : null }));
+  const r = await syncWatched(s.c, null);
+  assert.deepEqual(s.paths(), ["/sync/activities", "/sync/all-items/shows", "/sync/all-items/movies", "/sync/all-items/anime"]);
+  assert.deepEqual([r.watched?.titles, r.snapshot], [["tt7"], now]);
+  const url = new URL(s.calls[0].url);
+  assert.deepEqual([url.searchParams.get("client_id"), url.searchParams.get("app-name")], ["cid", "secretary-tv"]);
+});
+
+test("sync: nothing moved, or only ratings, playback or settings: the library is not read", async () => {
+  const since: Activities = { all: at(1), movies: { completed: at(1), rated_at: at(1) } };
+  for (const now of [since, { all: at(2), movies: { completed: at(1), rated_at: at(2), playback: at(2) } }]) {
+    const s = syncing(now, () => ({ body: {} }));
+    const r = await syncWatched(s.c, since);
+    assert.deepEqual(s.paths(), ["/sync/activities"]);
+    assert.deepEqual([r.watched, r.snapshot], [null, now]);
+  }
+});
+
+test("sync: a moved list asks only for what changed since the saved timestamp, sent as it came", async () => {
+  const s = syncing({ all: at(3), tv_shows: { watching: at(3) } }, () => ({ body: { shows: [{ status: "watching", show: { ids: { imdb: "tt8" } }, seasons: [{ number: 1, episodes: [{ number: 2 }] }] }] } }));
+  const r = await syncWatched(s.c, { all: at(1), tv_shows: { watching: at(1) } });
+  assert.deepEqual(s.paths(), ["/sync/activities", "/sync/all-items"]);
+  assert.equal(new URL(s.calls[1].url).searchParams.get("date_from"), at(1));
+  assert.deepEqual(r.watched?.episodes, { tt8: ["1:2"] });
+});
+
+test("sync: an empty account reads no library; a failed pull throws, so no snapshot is kept", async () => {
+  const empty = syncing({}, () => ({ body: {} }));
+  assert.equal((await syncWatched(empty.c, null)).watched, null);
+  assert.equal(empty.calls.length, 1);
+  const broken = syncing({ all: at(1) }, (c) => (c.url.includes("/anime") ? { status: 500 } : { body: {} }));
+  await assert.rejects(syncWatched(broken.c, null));
 });

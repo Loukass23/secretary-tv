@@ -15,6 +15,7 @@ import {
   mintAppSession,
   readLaunch,
   nuvioConfig,
+  patchProfile,
   ping,
   signInPassword,
   signOut,
@@ -83,7 +84,9 @@ const signedIn = (c: NuvioClient, clock: { t: number }, access = "a1") =>
   c.session.set({ access, refresh: "r1", exp: clock.t + 3600_000, userId: "u1", anonymous: false });
 
 test("config: env values over the public defaults, no trailing slash", () => {
-  assert.deepEqual(nuvioConfig("https://self.host/", "k"), { url: "https://self.host", key: "k" });
+  assert.deepEqual(nuvioConfig("https://self.host/", "k"), { url: "https://self.host", key: "k", loginUrl: "https://self.host/tv-login" });
+  assert.equal(nuvioConfig("https://self.host", "k", "https://login.example").loginUrl, "https://login.example");
+  assert.equal(nuvioConfig("https://api.nuvio.tv/").loginUrl, "https://nuvio.tv/tv-login");
   assert.equal(nuvioConfig().url, "https://api.nuvio.tv");
   assert.ok(nuvioConfig().key.startsWith("sb_publishable_"));
 });
@@ -236,6 +239,30 @@ test("profiles: an account with none yet gets Main; PIN answers both shapes", as
   assert.deepEqual(await verifyPin(c, 2, "0000"), { unlocked: false, retryAfterSec: 30 });
 });
 
+test("profiles: the shared-plugins flag is read; a patch sends only what changes", async () => {
+  const { c, clock, calls } = client({
+    "POST /rest/v1/rpc/sync_pull_profiles": json([{ profile_index: 2, name: "Kids", uses_primary_plugins: true }]),
+    "POST /rest/v1/rpc/sync_patch_profile": json([]),
+  });
+  signedIn(c, clock);
+  const [kids] = await listProfiles(c);
+  assert.deepEqual([kids.usesPrimaryAddons, kids.usesPrimaryPlugins], [false, true]);
+  calls.length = 0;
+  await patchProfile(c, 2, {});
+  assert.equal(calls.length, 0);
+  await patchProfile(c, 2, { usesPrimaryPlugins: false, avatarUrl: "https://img.example/a.webp", avatarId: null });
+  assert.deepEqual(calls[0].body, {
+    p_profile_id: 2,
+    p_uses_primary_plugins: false,
+    p_avatar_id: null,
+    p_avatar_id_provided: true,
+    p_avatar_url: "https://img.example/a.webp",
+    p_avatar_url_provided: true,
+  });
+  await assert.rejects(patchProfile(c, 1, { usesPrimaryAddons: true }), RangeError);
+  await assert.rejects(patchProfile(c, 7, { name: "x" }), RangeError);
+});
+
 test("QR: anonymous session first, then start; falls back without a device name", async () => {
   const calls: Call[] = [];
   let starts = 0;
@@ -262,6 +289,7 @@ test("QR: anonymous session first, then start; falls back without a device name"
   const start = calls.at(-1)!;
   assert.equal(start.auth, `Bearer ${tokens("anon", 1, { is_anonymous: true }).access_token}`);
   assert.equal((start.body as { p_device_nonce: string }).p_device_nonce, login.nonce);
+  assert.equal((start.body as { p_redirect_base_url: string }).p_redirect_base_url, `${API}/tv-login`, "the phone signs in on this backend");
   assert.match(login.nonce, /^[0-9a-f-]{36}$/);
   assert.deepEqual([login.code, login.url, login.intervalMs, login.expiresAt], ["ABC123", "https://nuvio.tv/tv-login?code=ABC123", 2000, 1_200_000]);
 });
