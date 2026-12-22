@@ -9,3 +9,6 @@ dist/
 .secretary-state.json
 .dev.vars
 .wrangler/
+packages/edge/.edge/
+packages/edge/public/art/
+packages/edge/public/idmap.json

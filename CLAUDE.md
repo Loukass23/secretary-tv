@@ -47,6 +47,7 @@ pnpm workspace, one package per folder in `packages/`. Packages import each othe
 | `manager` | Secretary Manager: the family's Nuvio accounts, logins and backups on a small server (`docs/manager.md`) |
 | `manager-web` | The manager's web app, French and English |
 | `meta` | TMDB and TheTVDB client for the manager's addon, with a cache |
+| `edge` | One profile's anime lists, collection pictures and history comparison, on a Cloudflare Worker (`docs/edge.md`) |
 | `presets` | The manager's collections in French and English, and their compiler |
 | `tv-kit` | Focus grid, keys, glass components and tokens, row looks, perf marks, Vite plugin, deploy and inspector scripts |
 | `design` | Desktop design workbench (`pnpm design`): tokens, components and Secretary's screens with a TV-rules linter |

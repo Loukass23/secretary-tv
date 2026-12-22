@@ -1,0 +1,26 @@
+{
+  "name": "@secretary/edge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "One profile's history sync, anime lists and pictures on Cloudflare (docs/edge.md)",
+  "main": "src/worker.ts",
+  "scripts": {
+    "idmap": "node --experimental-strip-types scripts/idmap.ts",
+    "art": "node --experimental-strip-types scripts/art.ts",
+    "snapshot": "node --experimental-strip-types scripts/snapshot.ts",
+    "plan": "node --experimental-strip-types scripts/plan.ts",
+    "covers": "node --experimental-strip-types scripts/covers.ts",
+    "sync": "node --experimental-strip-types scripts/sync.ts",
+    "check": "pnpm dlx wrangler@4 deploy --dry-run",
+    "ship": "pnpm dlx wrangler@4 deploy"
+  },
+  "dependencies": {
+    "@secretary/meta": "workspace:*",
+    "@secretary/nuvio": "workspace:*",
+    "@secretary/simkl": "workspace:*"
+  },
+  "devDependencies": {
+    "sharp": "0.35.6"
+  }
+}
