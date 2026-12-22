@@ -16,6 +16,10 @@ The sign-in is the OAuth 2.0 device flow: `POST /oauth2/device` gives the code, 
 client secret) answers `authorization_pending` until the phone confirms. `slow_down` adds 5 s between checks. An app
 made before OAuth 2.0 is refused at `/oauth2/device` and falls back to the older `/oauth/pin`.
 
+The sign-in asks for `media:read media:write`. Without a scope Simkl gives a token that can only read: every scrobble and
+history call is then refused with a 403. Accounts connected before 22 December 2026 have such a token and must be
+disconnected and connected again.
+
 The token is stored on the TV (`sectv.simkl.token`). An OAuth 2.0 token is renewed with its refresh token a minute
 before it runs out, once at a time. A 401 answer, or a refresh Simkl refuses, forgets the token, and the line goes back
 to "Not connected".

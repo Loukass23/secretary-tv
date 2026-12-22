@@ -39,12 +39,15 @@ const toCode = (a: DeviceAnswer, now: number): PinCode | null => {
   };
 };
 
+/** Left out, Simkl gives a token that can only read, and a refresh cannot widen it: the viewer has to sign in again. */
+const SCOPE = "media:read media:write";
+
 /**
  * A code for the phone. OAuth 2.0 apps use the device flow (`/oauth2/device`); an app made before it answers there with
  * an error and gets the older PIN (`/oauth/pin`).
  */
 export async function startPin(c: SimklClient, now = Date.now()): Promise<PinCode> {
-  const d = await c.raw<DeviceAnswer>("/oauth2/device", { method: "POST", body: { client_id: c.clientId } });
+  const d = await c.raw<DeviceAnswer>("/oauth2/device", { method: "POST", body: { client_id: c.clientId, scope: SCOPE } });
   const viaDevice = d.status >= 200 && d.status < 300 ? toCode(d.body, now) : null;
   if (viaDevice) return viaDevice;
   const p = await c.raw<DeviceAnswer>("/oauth/pin");

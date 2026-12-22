@@ -227,3 +227,13 @@ test("sync: an empty account reads no library; a failed pull throws, so no snaps
   const broken = syncing({ all: at(1) }, (c) => (c.url.includes("/anime") ? { status: 500 } : { body: {} }));
   await assert.rejects(syncWatched(broken.c, null));
 });
+
+test("the sign-in asks to write: without a scope Simkl gives a token that can only read", async () => {
+  let asked: unknown;
+  const f = (async (_u: string, init?: RequestInit) => {
+    asked ??= JSON.parse(String(init?.body ?? "{}")).scope;
+    return new Response(JSON.stringify({ device_code: "d", user_code: "U" }), { status: 200 });
+  }) as typeof fetch;
+  await startPin(createSimkl({ clientId: "cid", kv: memKv(), fetch: f }), 0);
+  assert.equal(asked, "media:read media:write");
+});
