@@ -1,5 +1,4 @@
 import type { WatchedRow } from "@secretary/nuvio";
-import type { WatchedPull } from "@secretary/simkl";
 import type { Ids } from "./ids.ts";
 import type { MdbWatched } from "./mdblist.ts";
 
@@ -71,27 +70,6 @@ export function fromMdblist(w: MdbWatched): Side & { renumbered: number } {
     const id = s?.ids?.imdb;
     if (id && s.total_aired_episodes && (s.watched_episodes ?? 0) >= s.total_aired_episodes) out.series.add(id);
   }
-  return out;
-}
-
-export function fromSimkl(w: WatchedPull, ids: Ids): Side {
-  const out = side();
-  const series = new Set([...Object.keys(w.episodes), ...w.caughtUp, ...w.behind]);
-  for (const id of w.titles) {
-    if (series.has(id)) continue;
-    const k = id.startsWith("kitsu:") ? ids.kitsu(Number(id.slice(6))) : undefined;
-    if (k ? k.film : /^tt\d+$/.test(id)) out.keys.set(k?.imdb ?? id, 0);
-    else out.unplaced.push(id);
-  }
-  for (const [id, list] of Object.entries(w.episodes)) {
-    for (const at of list) {
-      const [s, e] = at.split(":").map(Number);
-      const k = id.startsWith("kitsu:") ? fromKitsu(id, s, e, ids) : /^tt\d+$/.test(id) ? keyOf(id, s, e) : null;
-      if (k) out.keys.set(k, 0);
-      else out.unplaced.push(`${id}:${at}`);
-    }
-  }
-  for (const id of w.caughtUp) if (/^tt/.test(id)) out.series.add(id);
   return out;
 }
 

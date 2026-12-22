@@ -18,7 +18,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const body = req.method === "POST" ? await req.text() : undefined;
-    const home = (path: string) => env.HOME.get(env.HOME.idFromName("home")).fetch(new Request(`https://home${path}${url.search}`, req.method === "POST" ? { method: "POST", body } : undefined));
+    const home = (path: string, search = url.search) => env.HOME.get(env.HOME.idFromName("home")).fetch(new Request(`https://home${path}${search}`, req.method === "POST" ? { method: "POST", body } : undefined));
     if (url.pathname === "/setup") {
       return new Response(SETUP, {
         headers: {
@@ -31,13 +31,17 @@ export default {
       const given = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
       if (!env.ADMIN_KEY || !(await same(given, env.ADMIN_KEY))) return Response.json({ error: "wrong key" }, { status: 401 });
       // Anything that starts or finishes a sign-in changes something.
-      if (req.method !== (/^\/admin\/(status|snapshot|state)$/.test(url.pathname) ? "GET" : "POST")) return missing();
+      if (req.method !== (/^\/admin\/(status|snapshot|state|memory)$/.test(url.pathname) ? "GET" : "POST")) return missing();
       return home(url.pathname);
     }
     const m = /^\/a\/([^/]+)\/(.+)$/.exec(url.pathname);
-    if (m && req.method === "GET" && env.ADDON_TOKEN && (await same(m[1], env.ADDON_TOKEN))) {
+    if (m && req.method === "GET" && m[1].length <= 64) {
+      const t = encodeURIComponent(m[1]);
+      // The lists are asked for page by page, and each page asks whose address it is; the manifest has to ask by itself.
+      if (m[2] === "manifest.json" && !(await home("/tenant", `?t=${t}`)).ok) return missing();
+
       return answer(m[2], (row, skip) => titles(async (n) => {
-        const r = await home(`/page/${row.id}/${n}`);
+        const r = await home(`/page/${row.id}/${n}`, `?t=${t}`);
         if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? "failed");
         return (await r.json()) as Page;
       }, skip));

@@ -8,6 +8,7 @@ export type { Change, Outcome, Plan, Target } from "@secretary/manager/src/chang
 export type { CopySection, Line, Mode, Scope, Tag } from "@secretary/manager/src/rules.ts";
 export type { RuleView } from "@secretary/manager/src/policy.ts";
 export type { AvatarView } from "@secretary/manager/src/avatars.ts";
+export type { HistoryView } from "@secretary/manager/src/history.ts";
 export type { ProfileLocale } from "@secretary/manager/src/collections.ts";
 import type { ProfileLocale } from "@secretary/manager/src/collections.ts";
 
@@ -26,6 +27,7 @@ export type Order =
   | { do: "rules"; targets?: Target[] }
   | { do: "copy"; from: Target; targets: Target[]; sections: CopySection[]; how: "add" | "replace" }
   | { do: "collections"; targets: Target[]; presets: string[] }
+  | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string> }
   | { do: "undo"; change: string }
   | { do: "look"; target: Target; name?: string; color?: string; avatar?: string | null };
 

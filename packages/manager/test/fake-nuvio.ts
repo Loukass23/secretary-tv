@@ -14,6 +14,8 @@ export interface FakeProfile {
   plugins?: { url: string; name?: string | null; enabled?: boolean; repo_type?: string | null }[];
   collections?: unknown[];
   keys?: Record<string, string>;
+  watched?: Record<string, unknown>[];
+  progress?: Record<string, unknown>[];
   counts?: { library: number; inProgress: number; watched: number };
 }
 export interface FakeAccount {
@@ -91,6 +93,8 @@ export function fakeNuvio(url: string, accounts: FakeAccount[], now: () => numbe
     // `lying`: a hiccup that answers with an empty list.
     if (path === "/rest/v1/addons") return json(state.lying ? [] : rows(p?.addons));
     if (path === "/rest/v1/plugins") return json(rows(p?.plugins).map((r) => ({ repo_type: "NUVIO_JS", ...r })));
+    if (rpc === "sync_pull_watched_items") return json([...(p?.watched ?? [])].sort((a, b) => Number(b.watched_at) - Number(a.watched_at)).slice((body.p_page - 1) * body.p_page_size, body.p_page * body.p_page_size));
+    if (rpc === "sync_pull_watch_progress") return json(p?.progress ?? []);
     if (rpc === "sync_pull_collections") return json(p?.collections ? [{ profile_id: p.index, collections_json: p.collections }] : []);
     if (rpc === "sync_pull_provider_credentials") return json(Object.entries(p?.keys ?? {}).map(([provider, api_key]) => ({ provider, credential_json: { [provider === "animeskip" ? "client_id" : "api_key"]: api_key } })));
     if (rpc.startsWith("sync_push_") || rpc.startsWith("sync_delete_") || rpc === "sync_patch_profile") {
@@ -106,6 +110,10 @@ export function fakeNuvio(url: string, accounts: FakeAccount[], now: () => numbe
         if (rpc === "sync_push_plugins") p.plugins = list(body.p_plugins);
       } catch {
         return json({ message: "ON CONFLICT DO UPDATE command cannot affect row a second time" }, 500);
+      }
+      if (rpc === "sync_push_watched_items") {
+        const key = (r: Record<string, unknown>) => `${r.content_id}|${r.season ?? ""}|${r.episode ?? ""}`;
+        p.watched = [...new Map([...(p.watched ?? []), ...(body.p_items as Record<string, unknown>[])].map((r) => [key(r), r])).values()];
       }
       // jsonb gives keys back in its own order.
       const shuffle = (v: unknown): unknown => (Array.isArray(v) ? v.map(shuffle) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, shuffle(x)])) : v);

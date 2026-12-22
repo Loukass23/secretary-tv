@@ -7,11 +7,13 @@ import { Activity, Family, Me } from "./family.tsx";
 import { Collections } from "./collections.tsx";
 import { browserLang, type Key, translator } from "./i18n.ts";
 import { Rules } from "./rules.tsx";
+import { Tv } from "./tv.tsx";
 import "./style.css";
 import { Field, Problem, useAction, useLoad, useWords, Words } from "./ui.tsx";
 
 const PAGES: { path: string; label: Key; admin?: boolean }[] = [
   { path: "", label: "accounts" },
+  { path: "tv", label: "nav-tv", admin: true },
   { path: "collections", label: "nav-collections", admin: true },
   { path: "rules", label: "rules", admin: true },
   { path: "avatars", label: "avatars" },
@@ -120,7 +122,7 @@ function App() {
           <div class="tabs">{pages.map((p) => <a key={p.path} href={`#/${p.path}`} aria-current={p === page ? "page" : undefined}>{t(p.label)}</a>)}</div>
         </nav>
         {problem && <Problem code={problem} />}
-        {page.path === "collections" ? <Collections /> : page.path === "rules" ? <Rules /> : page.path === "avatars" ? <Avatars me={me} /> : page.path === "family" ? <Family me={me} /> : page.path === "activity" ? <Activity /> : page.path === "me" ? <Me me={me} onChanged={setMe} onSignOut={signOut} /> : <Accounts me={me} />}
+        {page.path === "tv" ? <Tv /> : page.path === "collections" ? <Collections /> : page.path === "rules" ? <Rules /> : page.path === "avatars" ? <Avatars me={me} /> : page.path === "family" ? <Family me={me} /> : page.path === "activity" ? <Activity /> : page.path === "me" ? <Me me={me} onChanged={setMe} onSignOut={signOut} /> : <Accounts me={me} />}
         <footer>{t("credits")} <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a> · <a href="https://thetvdb.com" target="_blank" rel="noreferrer">TheTVDB</a></footer>
       </>
     );

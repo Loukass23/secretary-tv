@@ -4,3 +4,7 @@
 **/.env*
 **/.manager-data
 **/.wrangler
+
+**/.edge
+**/.dev.vars
+packages/edge/public

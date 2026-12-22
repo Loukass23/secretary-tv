@@ -1,4 +1,4 @@
-# docs/edge.md. Secrets: ADMIN_KEY, ADDON_TOKEN, SIMKL_CLIENT_ID, SIMKL_CLIENT_SECRET, TMDB_API_KEY, and MDBLIST_KEY when Nuvio has none.
+# docs/edge.md. Secrets: ADMIN_KEY, ADDON_TOKEN, TMDB_API_KEY, and MDBLIST_KEY when Nuvio has none.
 name = "secretary-edge"
 main = "src/worker.ts"
 compatibility_date = "2026-12-01"

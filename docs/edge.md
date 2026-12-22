@@ -1,7 +1,7 @@
 # Secretary Edge
 
-A Cloudflare Worker for one Nuvio profile: anime lists whose ids match the watched history, the collections' pictures
-with a one-year cache, and a comparison of what Nuvio, MDBList and Simkl say was watched. It runs on the free plan.
+A Cloudflare Worker for the TV set-up of one or more Nuvio profiles: lists whose ids match the watched history, the collections' pictures
+with a one-year cache, and a sync of the watched history between Nuvio and MDBList. It runs on the free plan.
 
 It writes only when told to (`scripts/plan.ts`, `scripts/sync.ts`): there is no automatic sync.
 
@@ -22,10 +22,9 @@ pnpm ship
 pnpm dlx wrangler@4 secret bulk .dev.vars
 ```
 
-`.dev.vars` (not in git) holds `ADMIN_KEY` and `ADDON_TOKEN` (long random strings), `TMDB_API_KEY`, `SIMKL_CLIENT_ID`,
-`SIMKL_CLIENT_SECRET`, and `MDBLIST_KEY` when the Nuvio profile has none stored.
+`.dev.vars` (not in git) holds `ADMIN_KEY` and `ADDON_TOKEN` (long random strings), `TMDB_API_KEY`, and `MDBLIST_KEY` when the Nuvio profile has none stored.
 
-Then open `/setup`, type the `ADMIN_KEY`, and connect Nuvio and Simkl. The Worker gets sessions of its own: Nuvio's
+Then open `/setup`, type the `ADMIN_KEY`, and connect Nuvio. The Worker gets a session of its own: Nuvio's
 refresh tokens change at each use, so two users of one would sign each other out.
 
 A deploy takes a minute or so to reach the Durable Object, which answers with the old code until then.
@@ -42,7 +41,7 @@ addresses hold keys). It reads only. Everything is brought to an IMDb id with Th
 
 ## The sync
 
-`pnpm sync https://<worker> [profile]` reads the three services, prints what a sync would write, and keeps the whole plan
+`pnpm sync https://<worker> [profile]` reads both services, prints what a sync would write, and keeps the whole plan
 in `.edge/sync-plan.json`. With `--write` it then sends it, once: a plan cannot be sent twice, every entry is written
 down before it goes (`/admin/sent`), and a service that refuses stops the run. **Nothing runs it on a schedule.** The
 rules are in `sync.ts`:
@@ -51,8 +50,17 @@ rules are in `sync.ts`:
 - Nothing is deleted. What disappeared from one since the last sync is listed, not put back.
 - Episodes whose number may mean another one elsewhere, that have no date, or are specials are listed, not sent.
 - The TV's ticks: finished films and series have a whole-title row, dated again before 2,700 newer rows push it out.
-- Simkl's library is read whole once, then by `date_from` after `/sync/activities`: its rule. It gives no episodes for
-  completed or dropped shows unless asked (`include_all_episodes=original`); completed ones count as watched whole. The older comparison above does not know that and overstates the gap.
+
+## Other profiles
+
+The profile above is the Worker's own. Others are set up from the manager (`docs/manager.md`, "TV set-up"), which reads
+their history itself and needs only lists and pictures from here:
+
+- `pnpm kit https://<worker>` makes `public/kit.json` from the Worker's own profile: its converted collections without its
+  address. Deploy after it. The manager puts that kit on the profiles it is asked to.
+- Each profile gets an address of its own (`/a/<token>/`), kept here as a hash with its language, country and MDBList
+  key. Two profiles share the cache of every list but the watchlist and what is being watched.
+- For the Worker's own profile the manager goes on from what the syncs here remember. Use one or the other from then on.
 
 ## The lists
 

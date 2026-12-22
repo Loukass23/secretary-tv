@@ -1,7 +1,7 @@
 import type { ProgressRow, WatchedRow } from "@secretary/nuvio";
 import type { MdbWatched } from "./mdblist.ts";
 
-// What to write where, so that Nuvio, MDBList and Simkl agree. Pure: it reads three pictures and answers with a plan.
+// What to write where, so that Nuvio and MDBList agree. Pure: it reads two pictures and answers with a plan.
 //
 // - MDBList is the reference: its dates and its idea of a finished series count.
 // - Nothing is deleted, and what someone took away is not put back: it is listed.
@@ -34,12 +34,6 @@ export interface MdbSide {
   renumbered: string[];
   /** TMDB's own numbers of the episodes that have another key. */
   alias: string[];
-}
-export interface SimklSide {
-  films: Record<string, number>;
-  episodes: Record<string, number>;
-  /** Shows (or `show:season`) watched to the end: Simkl gives no episodes for them. */
-  whole: string[];
 }
 /** What each had when the last sync ended. */
 export interface Base {
@@ -141,14 +135,11 @@ export interface Plan {
   ticks: Entry[];
   redate: Entry[];
   mdblist: Entry[];
-  simkl: Entry[];
   resumeNuvio: Resume[];
   resumeMdblist: Resume[];
   /** For a person to decide; nothing is done about these. */
   removed: (Entry & { from: "nuvio" | "mdblist" })[];
   unsure: (Entry & { why: "numbers" | "no-date" | "special" | "not-a-film" })[];
-  /** Accepted by Simkl, which does not show it. */
-  unseen: Entry[];
   /** Ticked here, but new episodes have aired since. */
   stale: Entry[];
 }
@@ -156,26 +147,22 @@ export interface Plan {
 const DAY = 86_400_000;
 const FINISHED = 80;
 
-export function plan({ nuvio: n, mdblist: m, simkl: s, base, ours, resume, isAnime, now, asked = new Set() }: {
+export function plan({ nuvio: n, mdblist: m, base, ours, resume, isAnime, now }: {
   nuvio: NuvioSide;
   mdblist: MdbSide;
-  simkl: SimklSide;
   base: Base | null;
   /** Ticks this Worker wrote, with the date it made up. */
   ours: Readonly<Record<string, number>>;
   resume: { nuvio: readonly Resume[]; mdblist: readonly Resume[] };
   isAnime: (id: string) => boolean;
   now: number;
-  /** What Simkl has accepted before, whether or not it shows it. */
-  asked?: ReadonlySet<string>;
 }): Plan {
-  const out: Plan = { nuvio: [], ticks: [], redate: [], mdblist: [], simkl: [], resumeNuvio: [], resumeMdblist: [], removed: [], unsure: [], unseen: [], stale: [] };
+  const out: Plan = { nuvio: [], ticks: [], redate: [], mdblist: [], resumeNuvio: [], resumeMdblist: [], removed: [], unsure: [], stale: [] };
   const name = (k: string) => m.names[showOf(k)] || m.films[k]?.[1] || "";
   const was = { nuvio: new Set(base?.nuvio), mdblist: new Set(base?.mdblist) };
   const finished = new Set(m.finished);
   const renumbered = new Set(m.renumbered);
   const alias = new Set(m.alias);
-  const whole = new Set(s.whole);
 
   for (const [key, at] of Object.entries(m.episodes)) {
     if (key in n.episodes) continue;
@@ -184,12 +171,12 @@ export function plan({ nuvio: n, mdblist: m, simkl: s, base, ours, resume, isAni
   }
 
   // Some rows call a series a film: the id gives it away when any of its episodes is known, or was being watched.
-  const series = new Set([n.episodes, m.episodes, s.episodes].flatMap((x) => Object.keys(x)).concat(resume.nuvio.map((r) => r.key).filter(isEpisode)).map(showOf).concat(Object.keys(m.names)));
+  const series = new Set([n.episodes, m.episodes].flatMap((x) => Object.keys(x)).concat(resume.nuvio.map((r) => r.key).filter(isEpisode)).map(showOf).concat(Object.keys(m.names)));
 
-  // To MDBList, from Nuvio first: it has dates of its own.
+  // To MDBList, with the dates Nuvio has of its own.
   const offered = new Map<string, number>();
   for (const [id, [at, , film]] of Object.entries(n.titles)) if (film && ours[id] !== at) offered.set(id, at);
-  for (const [k, at] of [...Object.entries(n.episodes), ...Object.entries(s.films), ...Object.entries(s.episodes)]) if (!offered.get(k)) offered.set(k, at);
+  for (const [k, at] of Object.entries(n.episodes)) offered.set(k, at);
   for (const [key, at] of offered) {
     if (key in m.films || key in m.episodes || alias.has(key)) continue;
     const show = showOf(key);
@@ -203,11 +190,6 @@ export function plan({ nuvio: n, mdblist: m, simkl: s, base, ours, resume, isAni
     // MDBList would date it today.
     else if (at < DAY) out.unsure.push({ ...e, why: "no-date" });
     else out.mdblist.push(e);
-  }
-
-  for (const [key, at] of [...Object.entries(m.films).map(([k, v]) => [k, v[0]] as const), ...Object.entries(m.episodes)]) {
-    if (key in s.films || key in s.episodes || whole.has(showOf(key)) || whole.has(key.split(":").slice(0, 2).join(":")) || key.split(":")[1] === "0" || at < DAY) continue;
-    (asked.has(key) ? out.unseen : out.simkl).push({ key, name: name(key), at });
   }
 
   for (const id of [...Object.keys(m.films), ...m.finished]) {

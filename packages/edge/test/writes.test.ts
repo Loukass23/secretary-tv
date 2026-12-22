@@ -7,12 +7,12 @@ const D = "2026-12-01T00:00:00.000Z";
 const e = (key: string, at = T) => ({ key, name: "N", at });
 
 test("a history names every episode with its date, and never a show or season alone", () => {
-  const b = historyBody([e("tt1"), e("tt2:1:1"), e("tt3:2:5"), e("tt2:1:2"), e("tt2:2:1")], (id) => id === "tt3");
+  const b = historyBody([e("tt1"), e("tt2:1:1"), e("tt3:2:5"), e("tt2:1:2"), e("tt2:2:1")]);
   assert.deepEqual(b, {
     movies: [{ ids: { imdb: "tt1" }, watched_at: D }],
     shows: [
       { ids: { imdb: "tt2" }, seasons: [{ number: 1, episodes: [{ number: 1, watched_at: D }, { number: 2, watched_at: D }] }, { number: 2, episodes: [{ number: 1, watched_at: D }] }] },
-      { ids: { imdb: "tt3" }, use_tvdb_anime_seasons: true, seasons: [{ number: 2, episodes: [{ number: 5, watched_at: D }] }] },
+      { ids: { imdb: "tt3" }, seasons: [{ number: 2, episodes: [{ number: 5, watched_at: D }] }] },
     ],
   });
   assert.throws(() => historyBody([e("tt1", 0)]), /no date/);

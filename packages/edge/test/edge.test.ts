@@ -1,13 +1,15 @@
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCached, memoryCache } from "@secretary/meta/src/http.ts";
 import { createTmdb } from "@secretary/meta/src/tmdb.ts";
 import { answer } from "../src/addon.ts";
-import { fromMdblist, fromNuvio, fromSimkl, gap } from "../src/compare.ts";
+import { fromMdblist, fromNuvio, gap } from "../src/compare.ts";
 import { compact, createIds } from "../src/ids.ts";
 import { params, type Preview, readPage, titles } from "../src/lists.ts";
 import { createMdblist } from "../src/mdblist.ts";
 import { ROWS, rowById, type TmdbAsk } from "../src/rows.ts";
+import { createTenants } from "../src/tenants.ts";
 import worker from "../src/worker.ts";
 
 const ids = createIds([
@@ -88,11 +90,6 @@ test("MDBList episodes take TheTVDB's numbers, but not another series'", () => {
   assert.equal(m.unplaced.length, 1);
 });
 
-test("Simkl's finished series do not pass for films", () => {
-  const s = fromSimkl({ titles: ["tt0000008", "tt0000009"], episodes: { tt0000009: ["1:1"], "kitsu:102": ["1:3"] }, caughtUp: ["tt0000009"], behind: [] }, ids);
-  assert.deepEqual([...s.keys.keys()], ["tt0000008", "tt0000009:1:1", "tt0000001:2:3"]);
-});
-
 test("a gap is counted whole and sampled", () => {
   const g = gap(Array.from({ length: 30 }, (_, i) => String(i)), new Set(["0"]));
   assert.equal(g.count, 29);
@@ -121,16 +118,37 @@ test("the lists answer the manifest, a page and nothing else", async () => {
 
 test("the Worker keeps its private parts private", async () => {
   const asked: string[] = [];
-  const env = { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: { fetch: async () => new Response() }, HOME: { idFromName: (n: string) => n, get: () => ({ fetch: async (r: Request) => { asked.push(new URL(r.url).pathname); return new Response("ok"); } }) } };
+  const env = { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: { fetch: async () => new Response() }, HOME: { idFromName: (n: string) => n, get: () => ({ fetch: async (r: Request) => {
+    const u = new URL(r.url);
+    asked.push(u.pathname + u.search);
+    if (u.pathname.startsWith("/admin/")) return new Response("ok");
+    if (u.searchParams.get("t") !== "token") return Response.json({ error: "not found" }, { status: 404 });
+    return Response.json({ items: [], end: true });
+  } }) } };
   const go = async (path: string, init?: RequestInit) => (await worker.fetch(new Request(`https://edge.example${path}`, init), env)).status;
   assert.equal(await go("/admin/status"), 401);
-  assert.equal(await go("/admin/status", { headers: { authorization: "Bearer wrong" } }), 401);
-  assert.equal(await go("/a/wrong/manifest.json"), 404);
+  assert.equal(await go("/admin/tenant", { method: "POST", body: "{}", headers: { authorization: "Bearer wrong" } }), 401);
   assert.equal(await go("/admin/nuvio/start", { headers: { authorization: "Bearer right" } }), 404);
   assert.deepEqual(asked, []);
   assert.equal(await go("/admin/status", { headers: { authorization: "Bearer right" } }), 200);
+  assert.equal(await go("/a/wrong/manifest.json"), 404);
+  assert.equal(await go("/a/wrong/catalog/movie/top.best-films.json"), 502);
   assert.equal(await go("/a/token/manifest.json"), 200);
-  assert.deepEqual(asked, ["/admin/status"]);
-  assert.equal(await go("/a/token/catalog/movie/top.best-films.json"), 502);
-  assert.deepEqual(asked, ["/admin/status", "/page/top.best-films/1"]);
+  assert.equal(await go("/a/token/catalog/movie/top.best-films.json?t=other"), 200);
+  assert.deepEqual(asked, ["/admin/status", "/tenant?t=wrong", "/page/top.best-films/1?t=wrong", "/tenant?t=token", "/page/top.best-films/1?t=token"]);
+});
+
+test("a profile's address is kept as a hash, and a new one ends the old", async () => {
+  const db = new DatabaseSync(":memory:");
+  const tenants = createTenants({ exec: (q, ...a) => { const s = db.prepare(q); const rows = /^SELECT/.test(q) ? (s.all(...a) as Record<string, unknown>[]) : (s.run(...a), []); return { toArray: () => rows }; } });
+  const t = { id: "link:2", token: "a".repeat(32), mdblist: "KEY", language: "fr-FR", region: "FR" };
+  assert.deepEqual(await tenants.put(t), { id: "link:2", mdblist: "set", language: "fr-FR", region: "FR" });
+  assert.equal((await tenants.byToken(t.token))?.mdblist, "KEY");
+  assert.ok(!JSON.stringify(db.prepare("SELECT token FROM tenants").all()).includes(t.token));
+  await tenants.put({ ...t, token: "b".repeat(32) });
+  assert.equal(await tenants.byToken(t.token), undefined);
+  await assert.rejects(tenants.put({ ...t, token: "short" }));
+  await assert.rejects(tenants.put({ ...t, language: "french" }));
+  tenants.remove("link:2");
+  assert.equal(await tenants.byToken("b".repeat(32)), undefined);
 });

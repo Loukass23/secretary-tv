@@ -1,16 +1,15 @@
 import { createClient, exchangeQrLogin, listProfiles, nuvioConfig, pollQrLogin, pullProgress, pullWatched, pushProgress, pushWatched, type QrLogin, readState, startQrLogin, type WatchedRow } from "@secretary/nuvio";
-import { type Activities, checkPin, createSimkl, listsMoved, type PinCode, startPin, syncWatched } from "@secretary/simkl";
 import { createCached, TTL } from "@secretary/meta/src/http.ts";
 import { createTmdb } from "@secretary/meta/src/tmdb.ts";
-import { fromMdblist, fromNuvio, fromSimkl, gap } from "./compare.ts";
+import { fromMdblist, fromNuvio, gap } from "./compare.ts";
 import { createIds, type Ids, type IdRow } from "./ids.ts";
 import { type Page, readPage } from "./lists.ts";
 import { createMdblist, type Mdblist } from "./mdblist.ts";
 import { removeEpisodes } from "./remove.ts";
 import { type Row, rowById } from "./rows.ts";
 import { apply, type Saved, type Shape, shapeOf } from "./apply.ts";
-import { addSimkl, type SimklLists } from "./simklside.ts";
-import { type Base, type Entry, type MdbSide, mdbSide, type NuvioSide, nuvioSide, type Plan, plan, remember, type Resume, resumeOfMdblist, resumeOfNuvio, type SimklSide } from "./sync.ts";
+import { type Base, type Entry, type MdbSide, mdbSide, type NuvioSide, nuvioSide, type Plan, plan, remember, type Resume, resumeOfMdblist, resumeOfNuvio } from "./sync.ts";
+import { createTenants, type Tenant } from "./tenants.ts";
 import { chunks, historyBody, nuvioRows, pauseBody, progressRows, tickRows } from "./writes.ts";
 import { addTick, addTicks, removeTick, type Tick, type TickLog } from "./ticks.ts";
 
@@ -19,8 +18,6 @@ export interface Env {
   ASSETS: { fetch(r: Request | string): Promise<Response> };
   ADMIN_KEY: string;
   ADDON_TOKEN: string;
-  SIMKL_CLIENT_ID?: string;
-  SIMKL_CLIENT_SECRET?: string;
   MDBLIST_KEY?: string;
   TMDB_API_KEY: string;
   /** Of titles and descriptions, as TMDB names it. */
@@ -42,7 +39,7 @@ export class Home {
   private readonly cached: ReturnType<typeof createCached>;
   private readonly tmdb;
   private readonly nuvio;
-  private readonly simkl;
+  private readonly tenants;
 
   constructor(state: { storage: { sql: Sql } }, env: Env) {
     this.sql = state.storage.sql;
@@ -61,7 +58,9 @@ export class Home {
       set: (key, value) => void this.sql.exec("INSERT INTO pages (key, at, value) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET at = excluded.at, value = excluded.value", key, Date.now(), JSON.stringify(value)),
     }, Date.now);
     this.tmdb = createTmdb({ key: env.TMDB_API_KEY, cached: this.cached, fetch: f });
-    this.simkl = createSimkl({ clientId: env.SIMKL_CLIENT_ID ?? "", clientSecret: env.SIMKL_CLIENT_SECRET ?? "", kv: this.kv, fetch: f });
+    this.tenants = createTenants(this.sql);
+    // Simkl is no longer used: its session and copy go.
+    this.sql.exec("DELETE FROM kv WHERE key LIKE '%simkl%'");
   }
 
   private readonly kv = {
@@ -94,43 +93,48 @@ export class Home {
     return createMdblist({ key, fetch: (i, n) => fetch(i, n) });
   }
 
-  /** Fresh from the cache, else asked once; the old answer when the service is down. */
-  private async page(row: Row, n: number): Promise<Page> {
-    const a = row.ask;
-    if (a.kind === "watchlist") return this.cached(row.id, OWN_TTL, () => this.mdblist().watchlist());
-    const ids = await this.table();
-    if (a.kind === "watching") return this.cached(row.id, OWN_TTL, () => this.mdblist().watching(ids.isAnime));
-    return this.cached(`page2:${row.id}#${n}`, TTL.list, () => readPage(a, n, { tmdb: this.tmdb, ids, language: this.env.LANGUAGE ?? "en-US", today: new Date().toISOString().slice(0, 10), region: this.env.REGION ?? "FR" }));
+  /** Whose address this is: the profile this Worker is signed in to, or one the manager set up. */
+  private async tenant(token: string): Promise<Tenant | undefined> {
+    if (this.env.ADDON_TOKEN && token === this.env.ADDON_TOKEN) return { id: "own", mdblist: this.env.MDBLIST_KEY || this.kv.get<string>("mdblist.key") || "", language: this.env.LANGUAGE ?? "en-US", region: this.env.REGION ?? "FR" };
+    return this.tenants.byToken(token);
   }
 
-  /** Reads the three services and says how they differ. Writes to none of them. */
+  /** Fresh from the cache, else asked once; the old answer when the service is down. */
+  private async page(row: Row, n: number, who: Tenant): Promise<Page> {
+    const a = row.ask;
+    if (a.kind !== "tmdb" && !who.mdblist) return { items: [], end: true };
+    const own = () => createMdblist({ key: who.mdblist, fetch: (i, x) => fetch(i, x) });
+    if (a.kind === "watchlist") return this.cached(`${row.id}@${who.id}`, OWN_TTL, () => own().watchlist());
+    const ids = await this.table();
+    if (a.kind === "watching") return this.cached(`${row.id}@${who.id}`, OWN_TTL, () => own().watching(ids.isAnime));
+    return this.cached(`page2:${who.language}:${who.region}:${row.id}#${n}`, TTL.list, () => readPage(a, n, { tmdb: this.tmdb, ids, language: who.language, today: new Date().toISOString().slice(0, 10), region: who.region }));
+  }
+
+  /** Reads both services and says how they differ. Writes to none of them. */
   private async snapshot(profile: number) {
     const state = await readState(this.nuvio, profile);
     const stored = state.keys.mdblist;
     const key = stored && Object.values(stored).find((v): v is string => typeof v === "string" && v.length > 8);
     if (key) this.kv.set("mdblist.key", key);
     const ids = await this.table();
-    const [rows, progress, mdb, playback, simkl] = await Promise.all([
-      pullWatched(this.nuvio, profile), pullProgress(this.nuvio, profile), this.mdblist().watched(), this.mdblist().playback(), syncWatched(this.simkl, null),
+    const [rows, progress, mdb, playback] = await Promise.all([
+      pullWatched(this.nuvio, profile), pullProgress(this.nuvio, profile), this.mdblist().watched(), this.mdblist().playback(),
     ]);
     const n = fromNuvio(rows, ids);
     const m = fromMdblist(mdb);
-    const s = simkl.watched ? fromSimkl(simkl.watched, ids) : null;
     const { keys: _keys, ...safe } = state;
     return {
       report: {
         name: state.look.name,
         nuvio: { rows: rows.length, placed: n.keys.size, seriesTicks: n.series.size, kitsuRows: n.kitsu, unplaced: { count: n.unplaced.length, sample: n.unplaced.slice(0, 20) }, progress: progress.length },
         mdblist: { movies: mdb.movies.length, episodes: mdb.episodes.length, placed: m.keys.size, finishedShows: m.series.size, renumbered: m.renumbered, unplaced: { count: m.unplaced.length, sample: m.unplaced.slice(0, 20) }, playback: playback.length },
-        simkl: s && { placed: s.keys.size, caughtUp: s.series.size, unplaced: { count: s.unplaced.length, sample: s.unplaced.slice(0, 20) } },
         gaps: {
           nuvioLacksFromMdblist: gap(m.keys.keys(), n.keys),
           nuvioLacksSeriesTicks: gap(m.series, n.series),
           mdblistLacksFromNuvio: gap(n.keys.keys(), m.keys),
-          ...(s && { nuvioLacksFromSimkl: gap(s.keys.keys(), n.keys), mdblistLacksFromSimkl: gap(s.keys.keys(), m.keys), simklLacksFromMdblist: gap(m.keys.keys(), s.keys) }),
         },
       },
-      raw: { state: safe, watched: rows, progress, mdblist: mdb, playback, simkl: simkl.watched },
+      raw: { state: safe, watched: rows, progress, mdblist: mdb, playback },
     };
   }
 
@@ -162,29 +166,10 @@ export class Home {
         put("resume.mdblist", resumeOfMdblist(playback));
         return { films: Object.keys(side.films).length, episodes: Object.keys(side.episodes).length, finished: side.finished.length, renumbered: side.renumbered.length, resume: playback.length };
       }
-      case "simkl": {
-        // The library once, then only what changed since: Simkl's rule for reading it.
-        const known = this.kv.get<{ snapshot: Activities; side: SimklSide }>("simkl.known.2");
-        const snapshot = (await this.simkl.call<Activities | null>("/sync/activities")) ?? {};
-        let side: SimklSide = known?.side ?? { films: {}, episodes: {}, whole: [] };
-        const flags = (kind: string) => `extended=${kind === "anime" ? "full_anime_seasons" : "full"}&episode_watched_at=yes&include_all_episodes=original`;
-        if (!known || listsMoved(known.snapshot, snapshot)) {
-          for (const kind of ["shows", "movies", "anime"]) {
-            const since = known?.snapshot.all ? `date_from=${encodeURIComponent(known.snapshot.all)}&` : "";
-            side = addSimkl(side, (await this.simkl.call<SimklLists | null>(`/sync/all-items/${kind}?${since}${flags(kind)}`)) ?? {});
-          }
-          this.kv.set("simkl.known.2", { snapshot, side });
-        }
-        put("simkl", side);
-        return { films: Object.keys(side.films).length, episodes: Object.keys(side.episodes).length, whole: side.whole.length };
-      }
       case "plan": {
         const ours = Object.fromEntries(this.sql.exec("SELECT value FROM kv WHERE key LIKE ?", `tick:${profile}:%`).toArray().map((r) => JSON.parse(String(r.value)) as Tick).map((t) => [t.imdb, t.at]));
-        // Simkl files some films inside a series, and never shows them as films again: what it has accepted is not sent twice.
-        const asked = new Set(this.sql.exec("SELECT entries FROM sent WHERE part LIKE 'simkl-%' AND answer IS NOT NULL").toArray().flatMap((r) => (JSON.parse(String(r.entries)) as [string, number][]).map(([k]) => k)));
         const made: Plan = plan({
-          asked,
-          nuvio: get<NuvioSide>("nuvio"), mdblist: get<MdbSide>("mdblist"), simkl: get<SimklSide>("simkl"),
+          nuvio: get<NuvioSide>("nuvio"), mdblist: get<MdbSide>("mdblist"),
           resume: { nuvio: get<Resume[]>("resume.nuvio"), mdblist: get<Resume[]>("resume.mdblist") },
           base: this.kv.get<Base>(`base:${profile}`), ours, isAnime: (await this.table()).isAnime, now: Date.now(),
         });
@@ -198,8 +183,7 @@ export class Home {
       }
       case "write/redate-one":
       case "write/nuvio":
-      case "write/mdblist":
-      case "write/simkl": {
+      case "write/mdblist": {
         const held = get<{ id: number; done: string[]; plan: Plan }>("plan");
         const part = step.slice(6);
         if (held.id !== id) throw new Error("another plan has been made since");
@@ -242,15 +226,6 @@ export class Home {
           for (const [i, r] of p.resumeMdblist.slice(0, 30).entries()) await send(`pause-${i}`, [r], () => this.mdblist().pause(pauseBody(r)));
           out.resume = Math.min(30, p.resumeMdblist.length);
         }
-        if (part === "simkl") {
-          const { isAnime } = await this.table();
-          // Shows stay whole inside a call as far as they can: the entries come show by show.
-          for (const [i, c] of chunks(p.simkl, 300).entries()) {
-            out[`call-${i}`] = await send(`simkl-${i}`, c, () => this.simkl.call("/sync/history", { method: "POST", body: historyBody(c, isAnime) }));
-            // Simkl takes one write a second.
-            await new Promise((r) => setTimeout(r, 1200));
-          }
-        }
         return out;
       }
       default:
@@ -264,7 +239,6 @@ export class Home {
       case "status":
         return {
           nuvio: this.nuvio.session.signedIn() ? (await listProfiles(this.nuvio)).map((p) => ({ index: p.index, name: p.name })) : null,
-          simkl: this.simkl.signedIn() && this.kv.get("simkl.writes") === true,
           mdblist: Boolean(this.env.MDBLIST_KEY || this.kv.get("mdblist.key")),
         };
       case "nuvio/start": {
@@ -282,27 +256,22 @@ export class Home {
         this.kv.set("login.nuvio", null);
         return { done: true };
       }
-      case "simkl/start": {
-        // A session from before the sign-in asked for it can only read.
-        if (this.simkl.signedIn() && this.kv.get("simkl.writes")) return { done: true };
-        const code = await startPin(this.simkl);
-        this.kv.set("login.simkl", code);
-        return { url: code.urlWithCode, code: code.userCode };
-      }
-      case "simkl/check": {
-        const code = this.kv.get<PinCode>("login.simkl");
-        if (!code) return { done: this.simkl.signedIn() && this.kv.get("simkl.writes") === true };
-        const status = await checkPin(this.simkl, code);
-        if (status === "done") {
-          this.kv.set("login.simkl", null);
-          this.kv.set("simkl.writes", true);
-        }
-        return { done: status === "done", status };
-      }
       case "snapshot":
         return this.snapshot(Number(url.searchParams.get("profile") ?? 1));
       case "sent":
         return this.sql.exec("SELECT run, part, entries, answer FROM sent ORDER BY run DESC, rowid LIMIT 60").toArray().map((r) => ({ run: r.run, part: r.part, entries: (JSON.parse(String(r.entries)) as unknown[]).length, answer: String(r.answer ?? "none").slice(0, 600) }));
+      case "tenant":
+        return this.tenants.put((await req.json()) as Record<string, string>);
+      case "tenant/remove":
+        this.tenants.remove(String(((await req.json()) as { id?: unknown }).id));
+        return { removed: true };
+      case "memory": {
+        // What earlier syncs from here know of a profile, for the manager to go on from. Only for that very account.
+        const profile = Number(url.searchParams.get("profile"));
+        if (!this.nuvio.session.signedIn() || this.nuvio.session.get()?.userId !== url.searchParams.get("user")) return { base: null, ticks: {} };
+        const ticks = this.sql.exec("SELECT value FROM kv WHERE key LIKE ?", `tick:${profile}:%`).toArray().map((r) => JSON.parse(String(r.value)) as Tick);
+        return { base: this.kv.get<Base>(`base:${profile}`), ticks: Object.fromEntries(ticks.map((t) => [t.imdb, t.at])) };
+      }
       case "state":
         return shapeOf(await readState(this.nuvio, Number(url.searchParams.get("profile") ?? 1)));
       case "apply": {
@@ -358,7 +327,11 @@ export class Home {
       // One page to a call: a page can take 43 requests, and the free plan allows 50 to a call.
       const m = /^\/page\/([^/]+)\/(\d+)$/.exec(url.pathname);
       const row = m && rowById.get(m[1]);
-      if (row) return Response.json(await this.page(row, Number(m[2])), { headers });
+      if (row || url.pathname === "/tenant") {
+        const who = await this.tenant(url.searchParams.get("t") ?? "");
+        if (!who) return Response.json({ error: "not found" }, { status: 404, headers });
+        return Response.json(row ? await this.page(row, Number(m[2]), who) : { known: true }, { headers });
+      }
       const out = await this.admin(url.pathname.slice(7), url, req);
       return out === null ? Response.json({ error: "not found" }, { status: 404, headers }) : Response.json(out, { headers });
     } catch (e) {

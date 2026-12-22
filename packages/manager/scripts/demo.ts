@@ -7,6 +7,7 @@ import { nuvioConfig } from "@secretary/nuvio";
 import { createApp, createServices, IP_HEADER } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
 import { createVault } from "../src/vault.ts";
+import { fakeEdge } from "../test/fake-edge.ts";
 import { fakeNuvio } from "../test/fake-nuvio.ts";
 import { fakeTmdb } from "../test/fake-tmdb.ts";
 
@@ -17,17 +18,19 @@ const nuvio = fakeNuvio(publicUrl, [
   {
     id: "home",
     profiles: [
-      { index: 1, name: "Parents", color: "#3f6f8f", addons: [{ url: "https://catalog.example/secret/manifest.json", name: "Family catalogue" }, { url: "https://subtitles.example/manifest.json", name: "Subtitles", enabled: false }], plugins: [{ url: "https://plugins.example/manifest.json", name: "House plugins" }], collections: [{ id: "a", title: "Sagas", folders: [folder("Space"), folder("Wizards")] }, { id: "b", title: "Cinéma français", folders: [folder("Années 60")] }], keys: { mdblist: "x", tmdb: "y" }, counts: { library: 48, inProgress: 6, watched: 1312 } },
+      { index: 1, name: "Parents", color: "#3f6f8f", addons: [{ url: "https://catalog.example/secret/manifest.json", name: "Family catalogue" }, { url: "https://subtitles.example/manifest.json", name: "Subtitles", enabled: false }], plugins: [{ url: "https://plugins.example/manifest.json", name: "House plugins" }], collections: [{ id: "a", title: "Sagas", folders: [folder("Space"), folder("Wizards")] }, { id: "b", title: "Cinéma français", folders: [folder("Années 60")] }], keys: { mdblist: "demo-mdblist", tmdb: "y" }, watched: [{ content_id: "tt0903747", content_type: "series", title: "Breaking Bad", season: 1, episode: 1, watched_at: 1.7e12 }], counts: { library: 48, inProgress: 6, watched: 1312 } },
       { index: 2, name: "Léa", color: "#a8562f", addons: [{ url: "https://catalog.example/other/manifest.json", name: "Family catalogue" }], counts: { library: 12, inProgress: 3, watched: 204 } },
       { index: 3, name: "Kids", color: "#6a7f3a", pin: true, sharesAddons: true, counts: { library: 20, inProgress: 2, watched: 97 } },
     ],
   },
   { id: "away", profiles: [{ index: 1, name: "Mamie", color: "#7c5a86", addons: [], counts: { library: 5, inProgress: 1, watched: 40 } }] },
 ]);
+const day = "2026-11-02T20:00:00.000Z";
+const edge = fakeEdge("https://edge.example", "demo", { "demo-mdblist": { films: [{ imdb: "tt0468569", title: "The Dark Knight", at: day }, { imdb: "tt0245429", title: "Spirited Away", at: day }], shows: [{ imdb: "tt0877057", title: "Death Note", finished: true, episodes: [1, 2, 3].map((e) => ({ s: 1, e, at: day })) }] } });
 const vault = createVault("demo-only-demo-only-demo-only-demo-only");
 const db = openDb(":memory:", vault);
-const config = { nuvio: nuvioConfig(publicUrl, "demo"), publicUrl, tmdbKey: "demo", tvdbKey: "", tvdbPin: "", webDir: resolve(dirname(fileURLToPath(import.meta.url)), "../../manager-web/dist") };
-const services = createServices({ db, vault, config, fetch: nuvio.fetch, metaFetch: fakeTmdb().fetch });
+const config = { nuvio: nuvioConfig(publicUrl, "demo"), publicUrl, tmdbKey: "demo", tvdbKey: "", tvdbPin: "", edge: { url: "https://edge.example", key: "demo" }, webDir: resolve(dirname(fileURLToPath(import.meta.url)), "../../manager-web/dist") };
+const services = createServices({ db, vault, config, fetch: nuvio.fetch, metaFetch: fakeTmdb().fetch, edgeFetch: edge.fetch });
 const app = createApp({ db, config, services });
 
 let turn = 0;

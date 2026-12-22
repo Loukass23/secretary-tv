@@ -245,9 +245,6 @@ importers:
       '@secretary/nuvio':
         specifier: workspace:*
         version: link:../nuvio
-      '@secretary/simkl':
-        specifier: workspace:*
-        version: link:../simkl
     devDependencies:
       sharp:
         specifier: 0.35.6
@@ -298,6 +295,9 @@ importers:
 
   packages/manager:
     dependencies:
+      '@secretary/edge':
+        specifier: workspace:*
+        version: link:../edge
       '@secretary/meta':
         specifier: workspace:*
         version: link:../meta

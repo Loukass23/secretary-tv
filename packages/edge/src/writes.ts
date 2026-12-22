@@ -29,11 +29,11 @@ export function progressRows(list: readonly Resume[]): ProgressRow[] {
 
 export interface HistoryBody {
   movies: { ids: { imdb: string }; watched_at: string }[];
-  shows: { ids: { imdb: string }; use_tvdb_anime_seasons?: true; seasons: { number: number; episodes: { number: number; watched_at: string }[] }[] }[];
+  shows: { ids: { imdb: string }; seasons: { number: number; episodes: { number: number; watched_at: string }[] }[] }[];
 }
 
-/** MDBList and Simkl take the same shape. Every episode is named: a show or season alone would mark all of it. */
-export function historyBody(list: readonly Entry[], isAnime?: (id: string) => boolean): HistoryBody {
+/** As MDBList takes it. Every episode is named: a show or season alone would mark all of it. */
+export function historyBody(list: readonly Entry[]): HistoryBody {
   const out: HistoryBody = { movies: [], shows: [] };
   const shows = new Map<string, HistoryBody["shows"][number]>();
   for (const { key, at } of list) {
@@ -45,7 +45,7 @@ export function historyBody(list: readonly Entry[], isAnime?: (id: string) => bo
     }
     let show = shows.get(imdb);
     if (!show) {
-      show = { ids: { imdb }, ...(isAnime?.(imdb) ? { use_tvdb_anime_seasons: true as const } : {}), seasons: [] };
+      show = { ids: { imdb }, seasons: [] };
       shows.set(imdb, show);
       out.shows.push(show);
     }

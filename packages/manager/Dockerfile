@@ -18,6 +18,8 @@ WORKDIR /app
 COPY package.json ./
 COPY packages/nuvio/package.json packages/nuvio/
 COPY packages/nuvio/src packages/nuvio/src
+COPY packages/edge/package.json packages/edge/
+COPY packages/edge/src packages/edge/src
 COPY packages/meta/package.json packages/meta/
 COPY packages/meta/src packages/meta/src
 COPY packages/presets/package.json packages/presets/

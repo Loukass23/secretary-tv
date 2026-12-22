@@ -13,7 +13,7 @@ const step = async (name: string, plan = 0) => {
   if (!res.ok) throw new Error(`${name}: ${out.error}`);
   return out;
 };
-console.log(Object.fromEntries(await Promise.all(["nuvio", "mdblist", "simkl"].map(async (s) => [s, await step(s)]))));
+console.log(Object.fromEntries(await Promise.all(["nuvio", "mdblist"].map(async (s) => [s, await step(s)]))));
 const { id, ...p } = (await step("plan")) as Plan & { id: number };
 await writeFile(new URL("../.edge/sync-plan.json", import.meta.url), JSON.stringify(p, null, 1));
 const by = (list: readonly (Entry | Resume)[]) => {
@@ -31,7 +31,7 @@ if (process.argv.includes("--write")) {
     show("one title dated again", one);
     if (one.copies !== 1 || one.rowsAfter !== one.rowsBefore) throw new Error("that made a second row: nothing more was sent");
   }
-  for (const part of ["nuvio", "mdblist", "simkl"]) show(part, await step(`write/${part}`, id));
+  for (const part of ["nuvio", "mdblist"]) show(part, await step(`write/${part}`, id));
 }
 
 if (process.argv.includes("--write") || process.argv.includes("--remember")) {

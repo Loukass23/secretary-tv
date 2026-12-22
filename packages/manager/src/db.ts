@@ -147,6 +147,33 @@ const MIGRATIONS = [
   ALTER TABLE changes_new RENAME TO changes;
   CREATE INDEX changes_at ON changes (at);
   `,
+  `
+  -- Secretary Edge (docs/edge.md): a profile's private address there, sealed.
+  CREATE TABLE edge_tokens (
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL,
+    token BLOB NOT NULL,
+    PRIMARY KEY (link_id, profile)
+  ) STRICT;
+  -- What each service had after the last history run, and the dates made up for the TV's ticks.
+  CREATE TABLE history (
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL,
+    base TEXT NOT NULL,
+    ticks TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (link_id, profile)
+  ) STRICT;
+  CREATE TABLE history_sent (
+    id INTEGER PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL,
+    run INTEGER NOT NULL,
+    part TEXT NOT NULL,
+    entries TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+  `,
 ];
 
 export type Row = Record<string, unknown>;

@@ -9,6 +9,7 @@
     "demo": "node --experimental-strip-types --experimental-sqlite --disable-warning=ExperimentalWarning scripts/demo.ts"
   },
   "dependencies": {
+    "@secretary/edge": "workspace:*",
     "@secretary/meta": "workspace:*",
     "@secretary/nuvio": "workspace:*",
     "@secretary/presets": "workspace:*",
