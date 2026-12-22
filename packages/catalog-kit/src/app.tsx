@@ -23,6 +23,7 @@ import {
   findFolder,
   loadNuvioCollections,
   resolveSource,
+  resolveSources,
   type ResolvedSource,
   setCollectionsRemote,
   type SourceKeys,
@@ -223,7 +224,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   const [rowStyles, setRowStyles] = useState(() => loadRowStyles());
   // A folder Nest asked for (a home card), opened once the collections are in.
   const [wantFolder, setWantFolder] = useState<{ collectionId: string; folderId: string } | null>(folder ?? null);
-  const [folderOpen, setFolderOpen] = useState<{ collectionId: string; folderId: string; rowLook?: CardShape } | null>(null);
+  const [folderOpen, setFolderOpen] = useState<{ collectionId: string; folderId: string; rowLook?: CardShape; whole?: boolean } | null>(null);
   const sourceKeys: SourceKeys = { tmdb: getTmdbKey(), trakt: typeof __TRAKT_CLIENT_ID__ !== "undefined" ? __TRAKT_CLIENT_ID__ : "" };
   const shownCols = useMemo(
     () => collectionsFor(nuvioCols, activeType, sourceUsable(activeType, addonStore.active(), sourceKeys)),
@@ -353,18 +354,22 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
     setView({ name: "folder" });
   };
   useEffect(() => {
-    if (!wantFolder || !findFolder(shownCols, wantFolder.collectionId, wantFolder.folderId)) return;
-    openFolder(wantFolder.collectionId, wantFolder.folderId);
+    const hit = wantFolder && findFolder(nuvioCols, wantFolder.collectionId, wantFolder.folderId);
+    if (!hit || !resolveSources(hit.folder.catalogSources, addonStore.active(), sourceKeys).length) return;
+    // Secretary's home is of no kind: its folders open whole, films and shows together.
+    setFolderOpen({ ...wantFolder, whole: true });
+    setView({ name: "folder" });
     setWantFolder(null);
-  }, [wantFolder, shownCols]);
+  }, [wantFolder, nuvioCols, addonRev]);
   const folderShown = useMemo(() => {
-    const hit = folderOpen && findFolder(shownCols, folderOpen.collectionId, folderOpen.folderId);
+    const hit = folderOpen && findFolder(folderOpen.whole ? nuvioCols : shownCols, folderOpen.collectionId, folderOpen.folderId);
     if (!hit) return null;
+    if (folderOpen.whole) return { ...hit, sources: resolveSources(hit.folder.catalogSources, addonStore.active(), sourceKeys) };
     const sources = hit.folder.catalogSources
       .map((s) => resolveSource(s, activeType, addonStore.active(), sourceKeys))
       .filter((r): r is ResolvedSource => r !== null);
     return { ...hit, sources };
-  }, [folderOpen, shownCols]);
+  }, [folderOpen, shownCols, addonRev]);
 
   useEffect(() => {
     focusedRowId.current = rows[focus.row]?.id;

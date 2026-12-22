@@ -232,6 +232,8 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
   - **Kinds:** an addon source fits the app of its type (`movie`, `series`/`tv`, `anime`). TMDB and Trakt fit by
     `mediaType` (MOVIE → Cinema, TV → Shows; a Trakt list of both fits both). A folder shows the sources of the
     app's kind that this TV can read. A folder with none is hidden, and so is a collection with no folder left.
+    Secretary's home is of no kind: a folder opened from a home card, and its row in the opened card, has every source
+    this TV can read (`resolveSources`).
   - **Readable sources:** an addon source needs an installed, enabled addon whose manifest `id` is the `addonId`
     (or whose base URL is the `addonBaseUrl`). TMDB needs a TMDB key. Trakt needs `TRAKT_CLIENT_ID` at build time
     and is skipped without it.
