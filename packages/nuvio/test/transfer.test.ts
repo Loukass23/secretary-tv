@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createClient } from "../src/http.ts";
+import { pullWatched } from "../src/progress.ts";
 import { memoryKv } from "../src/session.ts";
 import { applyTransfer, missing, parseProfileMap, planTransfer } from "../src/transfer.ts";
 
@@ -102,4 +103,10 @@ test("missing() treats episodes as separate keys", () => {
 
 test("parseProfileMap rejects junk", () => {
   assert.throws(() => parseProfileMap("two:one"));
+});
+
+test("the watched history is read past its first page", async () => {
+  const watched = Array.from({ length: 2300 }, (_, i) => ({ content_id: `tt${i}`, content_type: "movie", watched_at: i }));
+  const { c } = fakeAccount({ 1: { progress: [], watched, library: [] } });
+  assert.equal((await pullWatched(c, 1)).length, 2300);
 });
