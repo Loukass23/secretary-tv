@@ -51,7 +51,8 @@ const STATE = "sectv.addons";
 /** As the plugin repositories: manifests are read again after six hours, the old copy kept if that fails. */
 export const ADDON_REFRESH_MS = 6 * 3600_000;
 const MAX_ADDONS = 32;
-const MAX_CATALOGS = 64;
+/** Room for a whole set of collections (one has 118 lists, its search last): a list left out empties its folder. */
+const MAX_CATALOGS = 256;
 
 const strings = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined;
