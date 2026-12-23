@@ -6,9 +6,13 @@ const store = new Map<string, string>();
   getItem: (k: string) => store.get(k) ?? null,
   setItem: (k: string, v: string) => void store.set(k, v),
   removeItem: (k: string) => void store.delete(k),
+  key: (i: number) => [...store.keys()][i] ?? null,
+  get length() {
+    return store.size;
+  },
 };
 
-const { isFirstOwner, kvNow, onOwner, readMine, sameOwner, setOwner, writeMine } = await import("../src/lib/owner.ts");
+const { forgetUser, isFirstOwner, kvNow, onOwner, readMine, sameOwner, setOwner, writeMine } = await import("../src/lib/owner.ts");
 const { loadSettings, onSettings, saveSettings } = await import("../src/lib/settings.ts");
 const { loadLibrary, setLibraryRemote, syncLibrary, toggleLibrary } = await import("../src/lib/library.ts");
 const { loadAllResume, loadWatchedIds, markTitleWatched, setResumeRemote, setResumeTrackers, syncAllResume } = await import("../src/lib/resume.ts");
@@ -63,6 +67,17 @@ test("an older Secretary's lists go to the profile that had them, never to anoth
   store.set("sectv.nuvio.owner", JSON.stringify("gone:1"));
   setOwner("a:1");
   assert.equal(isFirstOwner("a:1"), true);
+});
+
+test("an account that leaves takes its profiles' state with it, and no one else's", () => {
+  setOwner("a:1");
+  writeMine("k", 1);
+  store.set("cache", JSON.stringify({ owner: "a:2", rows: [] }));
+  setOwner("ab:1");
+  writeMine("k", 2);
+  store.set("room", "1");
+  forgetUser("a");
+  assert.deepEqual([...store.keys()].sort(), ["k@ab:1", "room"]);
 });
 
 test("a full TV keeps the old copy", () => {

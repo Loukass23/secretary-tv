@@ -39,8 +39,14 @@ The official TV apps also use calls the docs do not list. Each of them is called
 server's own `/tv-login` page (`loginUrl` in `nuvioConfig`), because nuvio.tv only approves Nuvio Cloud's codes.
 
 ## Session rules
-- The session (`sectv.nuvio.session`) and the chosen profile (`sectv.nuvio.profile`) persist, so the TV stays signed in.
-  Signing in to a different account resets the profile to 1.
+- **Several accounts** stay signed in on one TV (`accounts.ts`). Each has a client, a session and a chosen profile of its
+  own (`sectv.nuvio.session#<user>`, `sectv.nuvio.profile#<user>`), so a token renewed during a switch cannot land in
+  another account. `launcher/src/cloud.ts` exports `cloud`, the client of the account that is watching, as a live binding.
+- The one session an older Secretary kept becomes the first account.
+- Signing in adds an account and picks nobody: "Who's watching?" does, after a locked profile's PIN.
+- When Nuvio ends an account's session, that account asks to sign in again and the others go on. If it was watching,
+  nobody is until a profile is picked.
+- Signing an account out (OK twice) also deletes what its profiles kept on this TV.
 - The access token is renewed 30 s before it expires, one renewal at a time, and a 401 gets one renewal and one retry.
 - Only a refresh rejected as invalid (a 4xx, or `invalid_grant` / `refresh_token_not_found`) signs the TV out. A 5xx or
   no network keeps the session for the next try.
@@ -117,7 +123,9 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
 - First run opens the sign-in screen (`launcher/src/account.tsx`): a QR code drawn with `uqr`, plus email and password
   on the TV keyboard. "Not now" goes home and is remembered (`sectv.nuvio.skipped`). An expired code is replaced by a
   new one.
-- After sign-in comes "Who's watching?". It shows the profiles with their catalog avatars, asks for a PIN through the
+- **Settings › Accounts › Ask who's watching at start** (off by default, for the whole TV) opens "Who's watching?" at every
+  start, and Back does not leave it.
+- After sign-in comes "Who's watching?". It has a row for each account with its profiles, their catalog avatars and Sign out, and an Add account button. It asks for a PIN through the
   TV keyboard on locked profiles, and has a Sign out tile. The avatar in the bottom-left of the home screen (focus area
   `me`) opens it again.
 - Launching Cinema, Shows or Anime from Nest goes through `launchCatalogApp` (`launcher/src/cloud.ts`). The first

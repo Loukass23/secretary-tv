@@ -1,15 +1,19 @@
 // A Nuvio folder's first titles, for its row in Secretary's opened collection card (launcher collections.ts): the
 // first page of each source the TV can read, taken in turn (as the folder page's All tab). Secretary imports this
 // lazily when a collection card opens, so the addon client stays out of its first bundle.
-import type { CollectionSource } from "@secretary/nuvio";
+import type { CollectionSource, NuvioClient } from "@secretary/nuvio";
 import { getTmdbKey } from "./cinemeta.ts";
 import { interleave, loadSourcePage, resolveSources, type SourceKeys } from "./nuviocollections.ts";
-import { syncListsOnce } from "./cloud.ts";
+import { shareCloud, syncListsOnce } from "./cloud.ts";
 import { addonStore, pluginStore } from "./plugins.ts";
 import type { Title } from "./types.ts";
 
 /** The plugins and addons of the profile that just started watching, read from Nuvio (launcher app.tsx). */
-export const syncLists = () => syncListsOnce(pluginStore, addonStore);
+export const syncLists = (client: NuvioClient) => {
+  // Before the catalog ever opened, this chunk only has a client of its own, signed out.
+  shareCloud(client);
+  return syncListsOnce(pluginStore, addonStore);
+};
 
 declare const __TRAKT_CLIENT_ID__: string | undefined;
 

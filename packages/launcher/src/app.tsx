@@ -45,7 +45,7 @@ import {
   type Weather,
 } from "./assistant.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
-import { cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
+import { accounts, askWho, cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
 import { GEMINI_KEY, GROQ_KEY, HIDE, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "./card-order.ts";
@@ -361,8 +361,10 @@ export function App() {
   const [serverOnline, setServerOnline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"home" | "search" | "signin" | "profiles" | "party" | "profile" | "lights" | "catalog">(() =>
-    cloudEnabled && !cloud.session.signedIn() && !signInSkipped() ? "signin" : "home",
+    !cloudEnabled || cloud.session.signedIn() ? "home" : accounts.all().length ? "profiles" : signInSkipped() ? "home" : "signin",
   );
+  /** The account just signed in: "Who's watching?" opens on it. */
+  const [signedInto, setSignedInto] = useState<string | undefined>();
   // The catalog browsed inside Secretary (catalog-host.tsx): what it opened on.
   const [catalog, setCatalog] = useState<CatalogEntry | null>(null);
   /** The catalog screen the search was opened from, to go back to with Back; null: the home. */
@@ -1021,9 +1023,9 @@ export function App() {
     removeResume(id);
     try {
       if (cloudEnabled && cloud.session.signedIn()) {
-        const profile = cloud.session.profile();
-        const rows = (await pullProgress(cloud, profile)).filter((r) => r.content_id === id);
-        await deleteProgress(cloud, profile, rows.map((r) => progressKey(r.content_id, r.season, r.episode)));
+        const [client, profile] = [cloud, cloud.session.profile()];
+        const rows = (await pullProgress(client, profile)).filter((r) => r.content_id === id);
+        await deleteProgress(client, profile, rows.map((r) => progressKey(r.content_id, r.season, r.episode)));
       } else if (SERVER_URL) {
         const got = (await (await fetch(`${SERVER_URL}/resume/${kind}`)).json()) as { items?: { title: { id: string } }[] };
         await fetch(`${SERVER_URL}/resume/${kind}`, {
@@ -1091,14 +1093,15 @@ export function App() {
         setRecs({});
         setFound(null);
         setQuery("");
-        if (owner) listsIn.current = import("@secretary/catalog-kit").then((m) => m.syncLists()).catch(() => {});
+        if (owner) listsIn.current = import("@secretary/catalog-kit").then((m) => m.syncLists(cloud)).catch(() => {});
       }),
     [],
   );
 
-  const picked = (p: Profile) => {
+  const picked = (account: string, p: Profile) => {
+    setSignedInto(undefined);
     // Set first: the card looks, lists and settings follow it (onOwner above).
-    cloud.session.setProfile(p.index);
+    accounts.select(account, p.index);
     setMe({ name: p.name, color: p.color });
     void refreshCloud();
     setView("home");
@@ -1998,7 +2001,7 @@ export function App() {
   // The strip's moods: the four and the routines shown, as the viewer set them (read while it is open).
   const stripMoods = useMemo(() => (stripOpen ? allMoods(scenes) : []), [stripOpen, scenes]);
   const menuItems = [
-    cloudEnabled ? (me ? "Switch profile" : "Sign in to Nuvio") : "Profiles",
+    cloudEnabled ? (me ? "Switch profile" : accounts.all().length ? "Who's watching?" : "Sign in to Nuvio") : "Profiles",
     "TV settings",
     THEME_LABEL[themePref],
     ...(VOICE_KEYS.speak ? [speakReplies ? "🔊 Spoken replies: on" : "🔇 Spoken replies: off"] : []),
@@ -2215,7 +2218,7 @@ export function App() {
   const runMenu = (i: number) => {
     if (i === 0) {
       closeMenu();
-      return void setView(cloudEnabled ? (cloud.session.signedIn() ? "profiles" : "signin") : "profiles");
+      return void setView(cloudEnabled && !accounts.all().length ? "signin" : "profiles");
     }
     if (i === 1) {
       closeMenu();
@@ -2622,24 +2625,26 @@ export function App() {
     >
       {view === "signin" ? (
         <SignIn
-          onDone={() => {
+          onDone={(account) => {
+            // Nobody is watching as it yet: a PIN is asked for before anything of a profile shows.
+            setSignedInto(account);
             setView("profiles");
-            void refreshMe();
-            void refreshCloud();
           }}
           onClose={() => {
+            if (accounts.all().length) return setView("profiles");
             skipSignIn();
             setView("home");
           }}
         />
       ) : view === "profiles" ? (
         <Profiles
+          start={signedInto}
+          must={askWho()}
           onPicked={picked}
+          onSignIn={() => setView("signin")}
           onSignedOut={() => {
-            setMe(null);
-            setContinueItems([]);
-            setView("home");
             flash("Signed out of Nuvio");
+            if (!accounts.all().length) setView("home");
           }}
           onClose={() => setView("home")}
         />

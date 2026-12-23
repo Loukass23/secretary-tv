@@ -8,6 +8,7 @@ import { simklLastSync, simklPullSoon, simklSignOut, simklStartOver, simklTracke
 import { createSimkl, type PinCode, type SimklClient, startPin, waitForPin } from "@secretary/simkl";
 import { currentOwner, kvNow, onOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { anilist, anilistRows } from "./anilist-account.tsx";
+import { askWho, cloudEnabled, setAskWho } from "./cloud.ts";
 import { presenceTracker } from "./friends.ts";
 import { QrCode } from "./qr.tsx";
 import { youtubeAuth, youtubeRows } from "./youtube-account.tsx";
@@ -178,12 +179,22 @@ function rows(c: SimklClient | null): HostSettingRow[] {
  */
 const ANILIST_OFFERED = false;
 
+/** One TV, several people: whether it asks who is watching each time Secretary starts. */
+const askRow = (): HostSettingRow => ({
+  key: "nuvio:ask",
+  title: "Ask who's watching at start",
+  sub: "Off, Secretary starts with the profile that watched last",
+  value: askWho() ? "On" : "Off",
+  on: askWho(),
+  act: () => setAskWho(!askWho()),
+});
+
 export function accountsTab(): HostSettingsTab {
   const on = [simkl()?.signedIn() && "Simkl", anilist()?.signedIn() && "AniList", youtubeAuth().signedIn() && "YouTube"].filter(Boolean);
   return {
     name: ACCOUNTS_TAB,
     blurb: on.length ? `${on.join(" and ")} connected.` : "Connect a watch tracker to keep history in step, and YouTube for your own feed.",
-    rows: () => [...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
+    rows: () => [...(cloudEnabled ? [askRow()] : []), ...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
     subscribe(redraw) {
       listeners.add(redraw);
       return () => void listeners.delete(redraw);

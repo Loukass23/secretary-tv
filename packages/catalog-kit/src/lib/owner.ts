@@ -109,6 +109,21 @@ export function storeFor(who: () => string | null, base: Store = device): Store 
   };
 }
 
+/** Forgets everything kept for an account's profiles: it signed out of this TV. */
+export function forgetUser(userId: string): void {
+  try {
+    const all = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null);
+    for (const k of all) {
+      const raw = localStorage.getItem(k) ?? "";
+      const first = (k === FIRST || k === LAST_HELD) && raw.startsWith(`"${userId}:`);
+      // Some caches hold one profile's copy at a time, and name it first.
+      if (first || k.slice(k.lastIndexOf("@")).startsWith(`@${userId}:`) || raw.startsWith(`{"owner":"${userId}:`)) localStorage.removeItem(k);
+    }
+  } catch {
+    // Nothing was kept.
+  }
+}
+
 const mine = storeFor(currentOwner);
 
 /** As tv-kit's readJson and writeJson, for the profile that is watching. */
