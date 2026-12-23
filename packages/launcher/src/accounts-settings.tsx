@@ -6,8 +6,9 @@ import { setResumeTrackers, syncAllResume } from "@secretary/catalog-kit/src/lib
 import { anilistTracker } from "@secretary/catalog-kit/src/lib/anilist.ts";
 import { simklLastSync, simklPullSoon, simklSignOut, simklStartOver, simklTracker } from "@secretary/catalog-kit/src/lib/simkl.ts";
 import { createSimkl, type PinCode, type SimklClient, startPin, waitForPin } from "@secretary/simkl";
-import { readJson, writeJson } from "@secretary/tv-kit";
+import { currentOwner, kvNow, onOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { anilist, anilistRows } from "./anilist-account.tsx";
+import { askWho, cloudEnabled, setAskWho } from "./cloud.ts";
 import { presenceTracker } from "./friends.ts";
 import { QrCode } from "./qr.tsx";
 import { youtubeAuth, youtubeRows } from "./youtube-account.tsx";
@@ -20,16 +21,17 @@ export const ACCOUNTS_TAB = "Accounts";
 const clientId = () => (typeof __SIMKL_CLIENT_ID__ !== "undefined" ? __SIMKL_CLIENT_ID__ : "");
 const clientSecret = () => (typeof __SIMKL_CLIENT_SECRET__ !== "undefined" ? __SIMKL_CLIENT_SECRET__ : "");
 
-let client: SimklClient | null = null;
+let client: { owner: string | null; c: SimklClient } | null = null;
 
-/** The one Simkl client, or null when this build has no client id (`SIMKL_CLIENT_ID` in .env.tizen). */
+/** The Simkl client of the profile that is watching, or null when this build has no client id (`SIMKL_CLIENT_ID` in .env.tizen). */
 export function simkl(): SimklClient | null {
   if (!clientId()) return null;
-  client ??= createSimkl({ clientId: clientId(), clientSecret: clientSecret(), kv: { get: readJson, set: writeJson } });
-  return client;
+  const owner = currentOwner();
+  if (client?.owner !== owner) client = { owner, c: createSimkl({ clientId: clientId(), clientSecret: clientSecret(), kv: kvNow() }) };
+  return client!.c;
 }
 
-/** Starts the trackers the viewer has connected; called once when Secretary starts. */
+/** Starts the trackers the viewer has connected; called when Secretary starts and when another profile starts watching. */
 export function startTrackers(): void {
   const s = simkl();
   const a = anilist();
@@ -42,6 +44,13 @@ let pin: Pin = { phase: "idle" };
 let stop: AbortController | null = null;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
+// A code asked for by one profile is not for the next one.
+onOwner(() => {
+  stop?.abort();
+  pin = { phase: "idle" };
+  startTrackers();
+  changed();
+});
 
 function connect(c: SimklClient): void {
   stop?.abort();
@@ -170,12 +179,22 @@ function rows(c: SimklClient | null): HostSettingRow[] {
  */
 const ANILIST_OFFERED = false;
 
+/** One TV, several people: whether it asks who is watching each time Secretary starts. */
+const askRow = (): HostSettingRow => ({
+  key: "nuvio:ask",
+  title: "Ask who's watching at start",
+  sub: "Off, Secretary starts with the profile that watched last",
+  value: askWho() ? "On" : "Off",
+  on: askWho(),
+  act: () => setAskWho(!askWho()),
+});
+
 export function accountsTab(): HostSettingsTab {
   const on = [simkl()?.signedIn() && "Simkl", anilist()?.signedIn() && "AniList", youtubeAuth().signedIn() && "YouTube"].filter(Boolean);
   return {
     name: ACCOUNTS_TAB,
     blurb: on.length ? `${on.join(" and ")} connected.` : "Connect a watch tracker to keep history in step, and YouTube for your own feed.",
-    rows: () => [...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
+    rows: () => [...(cloudEnabled ? [askRow()] : []), ...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
     subscribe(redraw) {
       listeners.add(redraw);
       return () => void listeners.delete(redraw);

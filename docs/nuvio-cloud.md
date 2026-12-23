@@ -39,13 +39,52 @@ The official TV apps also use calls the docs do not list. Each of them is called
 server's own `/tv-login` page (`loginUrl` in `nuvioConfig`), because nuvio.tv only approves Nuvio Cloud's codes.
 
 ## Session rules
-- The session (`sectv.nuvio.session`) and the chosen profile (`sectv.nuvio.profile`) persist, so the TV stays signed in.
-  Signing in to a different account resets the profile to 1.
+- **Several accounts** stay signed in on one TV (`accounts.ts`). Each has a client, a session and a chosen profile of its
+  own (`sectv.nuvio.session#<user>`, `sectv.nuvio.profile#<user>`), so a token renewed during a switch cannot land in
+  another account. `launcher/src/cloud.ts` exports `cloud`, the client of the account that is watching, as a live binding.
+- The one session an older Secretary kept becomes the first account.
+- Signing in adds an account and picks nobody: "Who's watching?" does, after a locked profile's PIN.
+- When Nuvio ends an account's session, that account asks to sign in again and the others go on. If it was watching,
+  nobody is until a profile is picked.
+- Signing an account out (OK twice) also deletes what its profiles kept on this TV.
 - The access token is renewed 30 s before it expires, one renewal at a time, and a 401 gets one renewal and one retry.
 - Only a refresh rejected as invalid (a 4xx, or `invalid_grant` / `refresh_token_not_found`) signs the TV out. A 5xx or
   no network keeps the session for the next try.
 - **Two apps never share a refresh token.** Refresh tokens rotate, and reusing one can revoke the whole session. Each Tizen
   app is its own package with its own localStorage, so each holds its own session (see phase 0).
+
+## Whose state
+What the TV keeps belongs to the profile that is watching (`catalog-kit/src/lib/owner.ts`): a key is stored as
+`<key>@<user>:<profile>`, and under its plain name while nobody is signed in.
+
+- **Per profile:** Settings, the home cards (removed, order, looks), dismissed suggestions, recent searches, progress,
+  ticks, My List and its queue, pinned sagas, the source last used, plugin repositories and addons, friends, and the
+  Simkl, AniList and YouTube sign-ins.
+- **Per TV:** SmartThings, lights, moods and picture modes, day or night, the weather, reminders, debrid keys, the art
+  caches and the providers' scripts.
+- **The first profile** to use the TV takes what an older Secretary, or a signed-out one, kept under the plain names. The
+  lists go to the profile that had them, and never to another account.
+- `launcher/src/cloud.ts` says who is watching on every session change. A store that holds a list in memory reads its own
+  again through `onOwner`, before anything else is asked of it: one profile's addons never answer for another.
+- An answer that arrives after a switch is dropped, or written for the profile that asked (`sameOwner`, `kvNow`).
+
+## Home settings
+Which cards the home shows is kept in Nuvio's settings store (`sync_pull_profile_settings_blob`,
+`sync_push_profile_settings_blob`): one JSON object for each profile and platform name, replaced whole at each write. So
+there are two, with one writer each (`packages/nuvio/src/settings.ts`), and the Nuvio apps' own (`tv`) is never touched:
+
+| Platform | Written by | Holds |
+|---|---|---|
+| `secretary` | the family manager (`docs/manager.md`) | `kids`, `cards` (on or off), `auto` (the cards that came with a set) |
+| `secretary-tv` | the TV | `cards`, `order`, `styles`, `rowLooks` as the viewer left them |
+
+- A card is shown as the viewer chose, else as the manager did, else it is shown (`launcher/src/home-prefs.ts`).
+- Both are read at start, on every wake and on a switch. A change on the TV goes up 1.5 s after the last one; offline it
+  waits, marked in `nest.homeUnsent`. Between two TVs, the last to change wins.
+- The first time, what the TV already had becomes the profile's.
+- `kids` turns on kids mode (`docs/launcher.md`). A profile whose settings were never read on this TV waits for them.
+- A server without the store changes nothing: the TV keeps its own, and no profile is a child's.
+- Tried against the fake server only, not yet on Nuvio Cloud.
 
 ## Mapping (phase 3)
 - Positions are stored in ms; ours are in seconds.
@@ -102,7 +141,9 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
 - First run opens the sign-in screen (`launcher/src/account.tsx`): a QR code drawn with `uqr`, plus email and password
   on the TV keyboard. "Not now" goes home and is remembered (`sectv.nuvio.skipped`). An expired code is replaced by a
   new one.
-- After sign-in comes "Who's watching?". It shows the profiles with their catalog avatars, asks for a PIN through the
+- **Settings › Accounts › Ask who's watching at start** (off by default, for the whole TV) opens "Who's watching?" at every
+  start, and Back does not leave it.
+- After sign-in comes "Who's watching?". It has a row for each account with its profiles, their catalog avatars and Sign out, and an Add account button. It asks for a PIN through the
   TV keyboard on locked profiles, and has a Sign out tile. The avatar in the bottom-left of the home screen (focus area
   `me`) opens it again.
 - Launching Cinema, Shows or Anime from Nest goes through `launchCatalogApp` (`launcher/src/cloud.ts`). The first
@@ -167,7 +208,7 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
   change is therefore neither lost nor undone by the next pull.
 - `nuvioLibrary` (`lib/cloud.ts`) uses `sync_pull_library` (paged by 500), `sync_push_library_items` and
   `sync_delete_library_items`. Writes carry a per-install `p_origin_client_id`.
-- Anime comes back as anime only for `kitsu:` ids, as with progress. Another account or profile clears the local list.
+- Anime comes back as anime only for `kitsu:` ids, as with progress. Each profile has a list of its own on the TV.
 - A title saved without a poster URL (shown with IMDb-id artwork) gets the metahub poster address, so the official
   apps have art for it too.
 - **Checked on the TV (profile 3):**
@@ -180,8 +221,9 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
 ## Plugins and addons (phase 5)
 - `catalog-kit/src/lib/listsync.ts` keeps a TV list and the profile's cloud list the same. Both are full-replace on
   the server. The rules are:
-  - **First sync ever on the TV:** merge the two lists, the cloud's first, and send the result. Nothing set up
-    before is lost.
+  - **A profile's first sync on the TV:** take its cloud list. When that list is empty, and the server's count says so
+    too, the TV's first profile sends its own; any other profile stays empty. A build's own repositories are therefore
+    never added to a list someone set up.
   - **Another account or profile:** take its cloud list as it is.
   - **Otherwise:** take the cloud's list, unless the TV's list changed since the last agreed one (kept in
     `sectv.nuvio.pluginSync` / `sectv.nuvio.addonSync`). In that case the TV's list is sent.

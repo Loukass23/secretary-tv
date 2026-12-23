@@ -1,4 +1,4 @@
-import { readJson, writeJson } from "@secretary/tv-kit";
+import { kvNow, readMine as readJson, writeMine as writeJson } from "./owner.ts";
 import {
   type Activities,
   addHistory,
@@ -35,6 +35,8 @@ const same = (a: Played | null, b: Played) => !!a && a.id === b.id && a.season =
  * 80 %), adds finished titles and toggled ones to the history, and brings the history back on sync.
  */
 export function simklTracker(c: SimklClient, { now = Date.now }: { now?: () => number } = {}): ResumeTracker {
+  // Made again for each profile (Secretary, startTrackers): what comes back late still lands with its own.
+  const kv = kvNow();
   let current: Played | null = null;
   let sent: ScrobbleState | null = null;
   let lastPct = 0;
@@ -67,37 +69,37 @@ export function simklTracker(c: SimklClient, { now = Date.now }: { now?: () => n
         return;
       }
       await addHistory(c, [p]);
-      writeJson(LAST_SYNC, now());
+      kv.set(LAST_SYNC, now());
     },
     async watched(id, watched, type) {
       if (!c.signedIn()) return;
       // Without the kind, an IMDb id may be a film or a show: Simkl ignores the list it is not on.
       const kinds: Kind[] = type ? [kindOf(type)] : id.startsWith("kitsu:") ? ["anime"] : ["movie", "show"];
       await (watched ? addHistory : removeHistory)(c, kinds.map((kind) => ({ id, kind })));
-      writeJson(LAST_SYNC, now());
+      kv.set(LAST_SYNC, now());
     },
     async episodes(type, titleId, episodes, watched) {
       if (!c.signedIn() || type === "movie" || !episodes.length) return;
       const items: Played[] = episodes.map((v) => ({ id: titleId, kind: kindOf(type), season: v.season, episode: v.episode }));
       await (watched ? addHistory : removeHistory)(c, items);
-      writeJson(LAST_SYNC, now());
+      kv.set(LAST_SYNC, now());
     },
     async pullWatched() {
       if (!c.signedIn()) return null;
-      const last = readJson<number>(LAST_PULL) ?? 0;
+      const last = kv.get<number>(LAST_PULL) ?? 0;
       if (now() - last < PULL_EVERY_MS) return null;
       try {
-        const since = readJson<Activities>(SNAPSHOT);
+        const since = kv.get<Activities>(SNAPSHOT);
         const { snapshot, watched } = await syncWatched(c, since);
-        writeJson(LAST_PULL, now());
-        writeJson(LAST_SYNC, now());
+        kv.set(LAST_PULL, now());
+        kv.set(LAST_SYNC, now());
         // The lists were cleared while this ran: these are only the changes, so the next sync must read everything.
-        if (since && !readJson<Activities>(SNAPSHOT)) return watched;
-        writeJson(SNAPSHOT, snapshot);
+        if (since && !kv.get<Activities>(SNAPSHOT)) return watched;
+        kv.set(SNAPSHOT, snapshot);
         return watched;
       } catch (e) {
         // Over a limit: asking again on the next return home would only extend it.
-        if (e instanceof SimklError && e.status === 429) writeJson(LAST_PULL, now());
+        if (e instanceof SimklError && e.status === 429) kv.set(LAST_PULL, now());
         return null;
       }
     },
@@ -121,12 +123,13 @@ export function simklLastSync(): number {
 
 /** The viewer's Simkl numbers for the profile page, kept for a day; the cached ones while offline. */
 export async function simklStats(c: SimklClient, { now = Date.now }: { now?: () => number } = {}): Promise<SimklStats | null> {
-  const cached = readJson<{ at: number; stats: SimklStats }>(STATS);
+  const kv = kvNow();
+  const cached = kv.get<{ at: number; stats: SimklStats }>(STATS);
   if (!c.signedIn()) return null;
   if (cached && now() - cached.at < 86_400_000) return cached.stats;
   try {
     const s = await stats(c);
-    writeJson(STATS, { at: now(), stats: s });
+    kv.set(STATS, { at: now(), stats: s });
     return s;
   } catch {
     return cached?.stats ?? null;

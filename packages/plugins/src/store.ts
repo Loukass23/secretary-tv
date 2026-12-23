@@ -49,9 +49,10 @@ export function createPluginStore({
   fetch?: typeof fetch;
   now?: () => number;
   /** Repositories added on first run (a build's own, from its gitignored env). */
-  defaults?: readonly string[];
+  defaults?: readonly string[] | (() => readonly string[]);
 }) {
-  let state: PluginState = kv.get<PluginState>(STATE) ?? { enabled: true, repos: defaults.map((u) => blank(manifestUrl(u))) };
+  const read = (): PluginState => kv.get<PluginState>(STATE) ?? { enabled: true, repos: (typeof defaults === "function" ? defaults() : defaults).map((u) => blank(manifestUrl(u))) };
+  let state = read();
   const listeners = new Set<() => void>();
   const save = () => {
     state = { ...state, repos: [...state.repos] };
@@ -77,6 +78,11 @@ export function createPluginStore({
 
   return {
     get: () => state,
+    /** Another profile's list is behind `kv` now: that one from here on. */
+    reload() {
+      state = read();
+      for (const l of listeners) l();
+    },
     /** Called after every change, for screens that show the list. */
     subscribe(fn: () => void) {
       listeners.add(fn);

@@ -1,4 +1,5 @@
 export * from "./account.ts";
+export * from "./accounts.ts";
 export * from "./auth.ts";
 export * from "./collections.ts";
 export * from "./config.ts";
@@ -9,5 +10,6 @@ export * from "./library.ts";
 export * from "./profiles.ts";
 export * from "./progress.ts";
 export * from "./session.ts";
+export * from "./settings.ts";
 export * from "./state.ts";
 export * from "./transfer.ts";

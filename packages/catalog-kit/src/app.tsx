@@ -1,6 +1,7 @@
 import { type Focus, isTvImeOpen, mark, record, useKeys } from "@secretary/tv-kit";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { animeImdbIds, kindFor, withoutAnime } from "./lib/animeguard.ts";
+import { kidsMode } from "./lib/profilemode.ts";
 import { fetchMeta, fetchRow, getTmdbKey, rowsFor } from "./lib/cinemeta.ts";
 import {
   type SagaDef,
@@ -9,15 +10,14 @@ import {
 import { contentApp, normalizeCode, partyErrorText } from "@secretary/party/src/client.ts";
 import { targetPos, type Timeline } from "@secretary/party/src/protocol.ts";
 import { setPartyRoom } from "./lib/presence.ts";
-import { checkOwner, cloud, cloudEnabled, nuvioCollections, nuvioLibrary, nuvioRemote, partyApi, shareCloud, startListSync } from "./lib/cloud.ts";
+import { cloud, cloudEnabled, nuvioCollections, nuvioLibrary, nuvioRemote, partyApi, shareCloud, startListSync } from "./lib/cloud.ts";
 import { playbackLights, playerRoom, runMovieScene } from "./lib/home.ts";
 import { createPartySession, LEAVE_TEXT, type PartySession, releaseOf, type SocketLike, streamFor } from "./lib/party.ts";
-import { clearLocalLibrary, loadLibrary, setLibraryRemote, syncLibrary } from "./lib/library.ts";
+import { loadLibrary, setLibraryRemote, syncLibrary } from "./lib/library.ts";
 import { episodeHint } from "@secretary/core";
 import { episodeLabel, fileHintFor, nextEpisode } from "./lib/episodes.ts";
 import { type CardShape, loadRowStyles, saveRowStyle } from "./lib/collectionlayout.ts";
 import {
-  clearLocalNuvioCollections,
   collectionRows,
   collectionsFor,
   findFolder,
@@ -37,7 +37,6 @@ import {
   tickedIds,
   setResumeServer,
   syncAllResume,
-  clearLocalResume,
   setResumeRemote,
   toContinueTitle,
   type UnifiedResumeEntry,
@@ -156,6 +155,8 @@ const HEADING_FOR: Record<CatalogType, string> = {
 export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, hub }: CatalogConfig) {
   // One Nuvio client for the page: Secretary's.
   if (embedded.cloud) shareCloud(embedded.cloud);
+  // A child's profile: its own lists only, and no way to Settings, the assistant or a party (docs/launcher.md).
+  const kids = kidsMode();
   const [activeType, setActiveType] = useState<CatalogType>(type);
   const [settings, setSettings] = useState<DashboardSettings>(() => loadSettings());
   // Plugin and addon lists synced with the Nuvio profile (lib/listsync.ts), started with the stream setup below.
@@ -198,8 +199,8 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   const [addonRev, setAddonRev] = useState(catalogKey);
   useEffect(() => addonStore.subscribe(() => setAddonRev(catalogKey())), []);
   const rowDefs = useMemo<(Pick<AddonRowDef, "id" | "title" | "url"> & Partial<AddonRowDef>)[]>(
-    () => [...rowsFor(activeType), ...addonRowDefs(addons.catalogs(activeType), addons.catalogUrl)],
-    [activeType, addonRev],
+    () => [...(kids ? [] : rowsFor(activeType)), ...addonRowDefs(addons.catalogs(activeType), addons.catalogUrl)],
+    [activeType, addonRev, kids],
   );
   const [view, setView] = useState<View>(() =>
     open ? { name: "detail", itemType: open.type, title: { ...open.title, catalogType: open.type }, autoPlay: open.autoPlay } : hub ? { name: "hub", tab: hub.tab } : { name: "home" },
@@ -216,7 +217,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   partyNow.current = party;
   const viewNow = useRef(view);
   viewNow.current = view;
-  const partyEnabled = cloudEnabled && partyApi.configured && cloud.session.signedIn();
+  const partyEnabled = !kids && cloudEnabled && partyApi.configured && cloud.session.signedIn();
   // Collections from the Nuvio profile (lib/nuviocollections.ts), and the folder open over the home, kept while a
   // title of it is open so Back returns to the same place.
   const [nuvioCols, setNuvioCols] = useState(() => loadNuvioCollections());
@@ -272,14 +273,6 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   useEffect(() => {
     const wake = () => {
       if (document.visibilityState === "hidden") return;
-      // The catalog checks for itself that its lists are the signed-in profile's (another profile resets them).
-      if (cloudEnabled)
-        checkOwner(() => {
-          clearLocalResume();
-          clearLocalLibrary();
-          clearLocalNuvioCollections();
-          setNuvioCols([]);
-        });
       void syncAllResume().then(setResume);
       if (cloudEnabled) {
         void syncLibrary().then(() => setWatchedRev((n) => n + 1));
@@ -464,6 +457,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
           held = false;
         } else if (down && !held) {
           held = true;
+          if (kidsMode()) return;
           setCcClock(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: settings.general.clockFormat === "12h" }));
           setControlCentre(true);
         }
@@ -683,6 +677,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
         }}
         onOpenHub={(tab) => {
           if (tab !== "settings") return embedded.onSearch?.();
+          if (kids) return;
           setView({ name: "hub", tab });
         }}
         onBack={homeBack}

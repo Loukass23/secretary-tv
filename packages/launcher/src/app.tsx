@@ -45,7 +45,7 @@ import {
   type Weather,
 } from "./assistant.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
-import { cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
+import { accounts, askWho, cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
 import { GEMINI_KEY, GROQ_KEY, HIDE, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "./card-order.ts";
@@ -83,7 +83,10 @@ import { onYoutubeAccount, youtubeAuth, youtubeSources } from "./youtube-account
 import { applyLook, loadSettings, onSettings, saveHome } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
 import { loadRowLooks, ROW_SHAPE_LABEL, type RowShape, rowShape, saveRowLooks, stepShape } from "./row-look.ts";
-import { canRemove, labelOf, loadHidden, removed, saveHidden } from "./home-cards.ts";
+import { canRemove, labelOf, removed } from "./home-cards.ts";
+import { KidsGate } from "./kids-gate.tsx";
+import { keepKidsLock, kidsLocked, kidsMode, profileMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
+import { type Choice, hiddenCards, kidsCard, loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "./home-prefs.ts";
 import { expandedRows, expands, type MediaItem, type MoreRow, type RowColumn, rowLayout, type TileTarget, targetAt } from "./cards.tsx";
 import { episodeLabel, timeLeft } from "./card-rows.ts";
 import { appIcon } from "./app-icons.ts";
@@ -137,7 +140,8 @@ import {
 } from "./home-control.ts";
 import { saveHomeGrant } from "@secretary/catalog-kit/src/lib/home.ts";
 import { inLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
-import { animeImdbIds, knownAnime, noteAnime, onlyKind } from "@secretary/catalog-kit/src/lib/animeguard.ts";
+import { currentOwner, onOwner, sameOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
+import { animeImdbIds, foldAnime, knownAnime, noteAnime, onlyKind } from "@secretary/catalog-kit/src/lib/animeguard.ts";
 import { isTitleWatched, loadWatchedIds, removeResume, tickedIds, toggleTitleWatched, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { fetchMeta } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { defaultEpisode, episodesOf, nextEpisode, seasonsOf } from "@secretary/catalog-kit/src/lib/episodes.ts";
@@ -286,22 +290,34 @@ const storage = {
       // kept in memory
     }
   },
+  removeItem(k: string) {
+    memory.delete(k);
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      // it was only in memory
+    }
+  },
 };
+/** What belongs to the profile that is watching: its cards and their looks, its lists, what it dismissed. */
+const ownStore = storeFor(currentOwner, storage);
+/** The same for one profile, for an answer that may come back after a switch. */
+const ownedBy = (owner: string | null) => storeFor(() => owner, storage);
 const localRem = localReminders(storage);
 
 const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
-/** "user:profile" of the signed-in Nuvio profile (the collections cache is kept per profile), or null. */
-function collectionOwner(): string | null {
-  const s = cloudEnabled ? cloud.session.get() : null;
-  return s && !s.anonymous ? `${s.userId}:${cloud.session.profile()}` : null;
-}
+/** "user:profile" of the signed-in Nuvio profile, or null. */
+const collectionOwner = currentOwner;
 
 /**
  * One search request for the search screen, to the catalogs straight from the TV: aborted with `signal` (a newer
  * keystroke), given up after a few seconds, and an error when no catalog answers.
  */
-const findTitles = (q: string, signal: AbortSignal): Promise<SearchResult[]> => findCatalogs(q, { signal });
+const findTitles = (q: string, signal: AbortSignal): Promise<SearchResult[]> =>
+  kidsMode() ? import("@secretary/catalog-kit").then((m) => m.searchLists(q)) : findCatalogs(q, { signal });
+
+const NOT_FOR_KIDS = "Not on a child's profile";
 
 /** What was typed in the search when it was last left: the next visit opens on it. */
 let lastSearch = "";
@@ -316,15 +332,15 @@ export function App() {
   // The home cards' artwork (catalog-kit titleArt: Fanart.tv thumbs and logos), by `kind:id`; the cache's art until then.
   const [arts, setArts] = useState<Record<string, TitleArt>>({});
   // The profile's My List (mylist.ts), for its card; the last pull shows at once.
-  const [myList, setMyList] = useState<LibraryItem[]>(() => loadMylist(storage, collectionOwner()));
+  const [myList, setMyList] = useState<LibraryItem[]>(() => loadMylist(ownStore, collectionOwner()));
   // Genre rows after My List (discover.ts); the last pull shows at once.
   const [discover, setDiscover] = useState<DiscoverData>(() => loadDiscover(storage).data);
   // The YouTube card's feed (youtube.ts): the viewer's home feed or subscriptions once signed in (youtube-account.tsx),
   // else what is popular; the last pull shows at once. Its first row is the folded card.
-  const [youtubeFeed, setYoutubeFeed] = useState<YoutubeFeed>(() => loadFeed(storage, youtubeAuth().signedIn() ?? "").feed);
+  const [youtubeFeed, setYoutubeFeed] = useState<YoutubeFeed>(() => loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
   const youtube: Video[] = youtubeFeed.rows[0]?.videos ?? [];
   // The profile's Nuvio collections, one home card each (collections.ts); the last pull shows at once.
-  const [collectionCards, setCollectionCards] = useState<CollectionCard[]>(() => loadCards(storage, collectionOwner()));
+  const [collectionCards, setCollectionCards] = useState<CollectionCard[]>(() => loadCards(ownStore, collectionOwner()));
   // Each folder's first titles, for its row in the opened collection card; the last load shows at once.
   const [folderTitles, setFolderTitles] = useState<Record<string, FolderTitle[]>>(() => loadFolderTitles(storage, collectionOwner()));
   // Secretary's own settings (Settings › Home screen and Apps): the features switched off and the apps hidden.
@@ -351,8 +367,10 @@ export function App() {
   const [serverOnline, setServerOnline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"home" | "search" | "signin" | "profiles" | "party" | "profile" | "lights" | "catalog">(() =>
-    cloudEnabled && !cloud.session.signedIn() && !signInSkipped() ? "signin" : "home",
+    !cloudEnabled || cloud.session.signedIn() ? "home" : accounts.all().length ? "profiles" : signInSkipped() ? "home" : "signin",
   );
+  /** The account just signed in: "Who's watching?" opens on it. */
+  const [signedInto, setSignedInto] = useState<string | undefined>();
   // The catalog browsed inside Secretary (catalog-host.tsx): what it opened on.
   const [catalog, setCatalog] = useState<CatalogEntry | null>(null);
   /** The catalog screen the search was opened from, to go back to with Back; null: the home. */
@@ -377,18 +395,29 @@ export function App() {
     }, COVER_EVERY_MS);
     return () => clearInterval(t);
   }, []);
+  /** The folders whose titles were asked for this visit. */
+  const foldersAsked = useRef(new Set<string>());
+  /** The addons of a profile that just started watching, on their way: its folders are read through them. */
+  const listsIn = useRef<Promise<void>>(Promise.resolve());
   const [menuOpen, setMenuOpen] = useState(false);
   /** The mood strip under the lights button (mood-strip.tsx), while it is open. */
   const [stripOpen, setStripOpen] = useState(false);
   // Each media card's look (a long OK on it), and the menu while it is open: the card previews the menu's choice.
-  const [cardStyles, setCardStyles] = useState<Record<string, CardStyle>>(() => loadCardStyles(storage));
+  const [cardStyles, setCardStyles] = useState<Record<string, CardStyle>>(() => loadCardStyles(ownStore));
   const [styleMenu, setStyleMenu] = useState<StyleMenu | null>(null);
-  /** The cards taken off the home row (a long OK, "Remove from home"); the last card puts them back. */
-  const [hidden, setHidden] = useState<string[]>(() => loadHidden(storage));
+  /** The cards the viewer took off the home row (a long OK, "Remove from home") or put back with the last card. */
+  const [choice, setChoice] = useState<Choice>(() => loadChoice(ownStore));
+  /** Those that are off, by that choice or the family manager's (home-prefs.ts). */
+  const [managed, setManaged] = useState<Choice>(() => loadManaged(ownStore));
+  /** A child's profile, or one whose settings are not known yet (catalog-kit lib/profilemode.ts). */
+  const [mode, setMode] = useState(profileMode);
+  const kids = mode !== "open";
+  const [homeFailed, setHomeFailed] = useState(false);
+  const hidden = useMemo(() => hiddenCards(choice, managed), [choice, managed]);
   /** Suggestions taken off the picks (title menu, "Remove from suggestions"): the next trending title takes their place. */
-  const [dismissed, setDismissed] = useState<string[]>(() => loadDismissed(storage));
+  const [dismissed, setDismissed] = useState<string[]>(() => loadDismissed(ownStore));
   /** How each row of an opened media card draws its tiles (title menu, "Row look"), by `<card>/<row>`. */
-  const [rowLooks, setRowLooks] = useState<Record<string, RowShape>>(() => loadRowLooks(storage));
+  const [rowLooks, setRowLooks] = useState<Record<string, RowShape>>(() => loadRowLooks(ownStore));
   /** "Recommend me" on each media card's end bar, by card key: where the assistant's answer is, and how often it was asked. */
   const [recs, setRecs] = useState<Record<string, { state: RecState; n: number }>>({});
   /** The card whose picks just arrived, so focus can move onto them once the row is drawn. */
@@ -400,8 +429,10 @@ export function App() {
   /** The remove menu on a card without a style menu: that card's key. */
   const [removeMenu, setRemoveMenu] = useState<CardMenu | null>(null);
   // The card order the viewer set (card-order.ts), and the card being moved with the order it had, so Back can undo.
-  const [order, setOrder] = useState<string[]>(() => loadOrder(storage));
+  const [order, setOrder] = useState<string[]>(() => loadOrder(ownStore));
   const [moving, setMoving] = useState<{ key: string; orig: string[] } | null>(null);
+  const movingNow = useRef(false);
+  movingNow.current = moving !== null;
   const [trending, setTrending] = useState<Trending>(() => {
     try {
       const c = JSON.parse(storage.getItem(TRENDING_KEY) ?? "null") as { at: number; v: Trending } | null;
@@ -814,6 +845,7 @@ export function App() {
    * early. Without a transcription key, or when no microphone is connected, manual presses fall back to the TV keyboard.
    */
   const listen = async (auto = false) => {
+    if (kidsMode()) return;
     if (!mayListen(prefsRef.current, auto, VOICE_KEYS.listen)) return auto ? undefined : openAsk();
     if (recording.current) return recording.current.stop();
     if (opening.current) return;
@@ -967,6 +999,46 @@ export function App() {
     );
 
   /** Continue Watching from the Nuvio profile on this TV (every app's progress, and other devices'). */
+  const wasKids = useRef(mode === "kids");
+  /** The cards, their order and their looks, as the TV keeps them for this profile. */
+  const readHome = () => {
+    setChoice(loadChoice(ownStore));
+    setManaged(loadManaged(ownStore));
+    const now = profileMode();
+    setMode(now);
+    keepKidsLock();
+    // What was open for everyone is not for a child.
+    if (now === "kids" && !wasKids.current) {
+      setExtAssistant(null);
+      setCatalog(null);
+      setView((v) => (v === "profiles" || v === "signin" ? v : "home"));
+      setFocus({ area: "header", i: HEADER_PROFILE });
+    }
+    wasKids.current = now === "kids";
+    setOrder(loadOrder(ownStore));
+    setCardStyles(loadCardStyles(ownStore));
+    setRowLooks(loadRowLooks(ownStore));
+  };
+  const sendHome = useRef<ReturnType<typeof setTimeout>>();
+  /** One at a time: two would each send what the other is bringing. */
+  const homeSync = useRef<Promise<void>>(Promise.resolve());
+  const refreshHome = () => {
+    const owner = currentOwner();
+    if (!owner) return;
+    setHomeFailed(false);
+    const [client, profile] = [cloud, cloud.session.profile()];
+    homeSync.current = homeSync.current
+      .then(() => syncHome(client, profile, ownedBy(owner)))
+      // A card being moved keeps its place in the hand.
+      .then(() => void (currentOwner() === owner && !movingNow.current && readHome()), () => void (currentOwner() === owner && setHomeFailed(true)));
+  };
+  /** The viewer changed the home: kept with the profile once they stop. */
+  const homeChanged = () => {
+    markUnsent(ownStore);
+    clearTimeout(sendHome.current);
+    sendHome.current = setTimeout(refreshHome, 1500);
+  };
+
   const refreshCloud = async () => {
     if (!cloudEnabled || !cloud.session.signedIn()) {
       setCollectionCards([]);
@@ -975,11 +1047,12 @@ export function App() {
     }
     // The collections and My List come on their own: a failed pull keeps what is shown.
     const owner = collectionOwner();
+    refreshHome();
     if (owner) {
       void pullLibrary(cloud, cloud.session.profile()).then(
         (list) => {
-          saveMylist(storage, owner, list);
-          setMyList(collectionOwner() === owner ? list : []);
+          saveMylist(ownedBy(owner), owner, list);
+          if (collectionOwner() === owner) setMyList(list);
         },
         () => {},
       );
@@ -987,15 +1060,16 @@ export function App() {
         (got) => {
           if (!got) return;
           const cards = toCards(got.collections);
-          saveCards(storage, owner, cards);
-          setCollectionCards(collectionOwner() === owner ? cards : []);
+          saveCards(ownedBy(owner), owner, cards);
+          if (collectionOwner() === owner) setCollectionCards(cards);
         },
         () => {},
       );
     }
     try {
       const items = toItems(await pullProgress(cloud, cloud.session.profile())).slice(0, 20);
-      setContinueItems((await withMeta(items, { get: readJson, set: writeJson })) as UnifiedResumeEntry[]);
+      const shown = (await withMeta(items, { get: readJson, set: writeJson })) as UnifiedResumeEntry[];
+      if (collectionOwner() === owner) setContinueItems(shown);
     } catch {
       // Offline: keep what is shown.
     }
@@ -1006,9 +1080,9 @@ export function App() {
     removeResume(id);
     try {
       if (cloudEnabled && cloud.session.signedIn()) {
-        const profile = cloud.session.profile();
-        const rows = (await pullProgress(cloud, profile)).filter((r) => r.content_id === id);
-        await deleteProgress(cloud, profile, rows.map((r) => progressKey(r.content_id, r.season, r.episode)));
+        const [client, profile] = [cloud, cloud.session.profile()];
+        const rows = (await pullProgress(client, profile)).filter((r) => r.content_id === id);
+        await deleteProgress(client, profile, rows.map((r) => progressKey(r.content_id, r.season, r.episode)));
       } else if (SERVER_URL) {
         const got = (await (await fetch(`${SERVER_URL}/resume/${kind}`)).json()) as { items?: { title: { id: string } }[] };
         await fetch(`${SERVER_URL}/resume/${kind}`, {
@@ -1043,17 +1117,54 @@ export function App() {
   /** The profile on this TV, for the avatar; a fresh account shows as "Main". */
   const refreshMe = async () => {
     if (!cloudEnabled || !cloud.session.signedIn()) return setMe(null);
+    const still = sameOwner();
     try {
       const [list, images] = await Promise.all([listProfiles(cloud), avatarCatalog(cloud)]);
+      if (!still()) return;
       const p = list.find((x) => x.index === cloud.session.profile()) ?? list[0];
       setMe({ name: p.name, color: p.color, img: avatarImage(p, images) });
     } catch {
-      setMe((m) => m ?? { name: "Nuvio" });
+      if (still()) setMe((m) => m ?? { name: "Nuvio" });
     }
   };
 
-  const picked = (p: Profile) => {
-    cloud.session.setProfile(p.index);
+  // Another profile watches: the home is its own from this frame on, from what the TV keeps of it, then from Nuvio.
+  // Nothing of the last one stays, also with no network.
+  useEffect(
+    () => {
+      const bringLists = () => {
+        listsIn.current = import("@secretary/catalog-kit").then((m) => m.syncLists(cloud)).catch(() => {});
+      };
+      // Watching since before lists were kept for each profile: this one's are not here yet.
+      if (currentOwner() && !ownStore.getItem("sectv.nuvio.addonSync")) bringLists();
+      return onOwner(() => {
+        const owner = currentOwner();
+        // A child's session ended: nobody watches, which is no reason to open the home to everyone.
+        if (!owner && kidsLocked() && accounts.all().length) setView("profiles");
+        lastSearch = "";
+        setContinueItems([]);
+        setMe(null);
+        setMyList(loadMylist(ownStore, owner));
+        setCollectionCards(loadCards(ownStore, owner));
+        setFolderTitles(loadFolderTitles(storage, owner));
+        foldersAsked.current.clear();
+        readHome();
+        setDismissed(loadDismissed(ownStore));
+        setYoutubeFeed(loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
+        setRecs({});
+        setFound(null);
+        setQuery("");
+        if (owner) bringLists();
+      });
+    },
+    [],
+  );
+
+  const picked = (account: string, p: Profile) => {
+    setSignedInto(undefined);
+    // Set first: the card looks, lists and settings follow it (onOwner above).
+    accounts.select(account, p.index);
+    setMe({ name: p.name, color: p.color });
     void refreshCloud();
     setView("home");
     setFocus({ area: "header", i: HEADER_PROFILE });
@@ -1159,8 +1270,10 @@ export function App() {
 
   // The YouTube feed, once an hour (a pull is good for that long), and at once after a sign-in or sign-out.
   useEffect(() => {
-    const get = () =>
-      void refreshFeed(storage, youtubeSources()).then(({ feed }) => feed.rows.length && setYoutubeFeed(feed), () => undefined);
+    const get = () => {
+      const owner = currentOwner();
+      void refreshFeed(ownedBy(owner), youtubeSources()).then(({ feed }) => currentOwner() === owner && feed.rows.length && setYoutubeFeed(feed), () => undefined);
+    };
     get();
     const t = setInterval(get, 60 * 60_000);
     const off = onYoutubeAccount(get);
@@ -1337,6 +1450,7 @@ export function App() {
   };
   /** Shows the catalog inside Secretary, on its home or on what `entry` names. */
   const browse = (entry: CatalogEntry) => {
+    if (entry.hub && kidsMode()) return flash(NOT_FOR_KIDS);
     setExtAssistant(null);
     setCatalog(entry);
     setView("catalog");
@@ -1379,6 +1493,7 @@ export function App() {
   };
 
   const openExternalAssistant = (how: "voice" | "dock" | "chat") => {
+    if (kids) return;
     if (how === "voice") {
       setExtAssistant("chat");
       setConvFocus({ zone: "controls", i: 0 });
@@ -1406,7 +1521,7 @@ export function App() {
     onExit: leaveCatalog,
     onSearch: searchFromCatalog,
     assistantOpen: extAssistant !== null,
-    onAssistant: openExternalAssistant,
+    onAssistant: kids ? undefined : openExternalAssistant,
     onContext: setCatalogCtx,
     // Settings › SmartThings: the effects, routines and lights the Mood panel's moods are built from.
     // Settings › Accounts: the watch trackers (Simkl).
@@ -1433,7 +1548,7 @@ export function App() {
         // Search keeps the title page to come back to with Back.
         if (i === HEADER_SEARCH) return searchFromCatalog();
         // Settings opens in the catalog anew; Back from it comes back to this screen (leaveCatalog).
-        if (i === HEADER_SETTINGS && catalog && !catalog.hub) {
+        if (i === HEADER_SETTINGS && catalog && !catalog.hub && !kids) {
           const from = catalog;
           leaveCatalog();
           pressHeader(i);
@@ -1441,7 +1556,7 @@ export function App() {
           return;
         }
         // Picture and sound act in place; the rest are Secretary's own screens, so the catalog gives the screen back.
-        if (i !== HEADER_PICTURE && i !== HEADER_SOUND) leaveCatalog();
+        if (i !== HEADER_PICTURE && i !== HEADER_SOUND && !(kids && i === HEADER_SETTINGS)) leaveCatalog();
         pressHeader(i);
       },
     },
@@ -1460,14 +1575,16 @@ export function App() {
   /** The titles whose artwork is looked up: those the folded cards and Continue watching show. */
   const artWanted: { kind: CatalogKind; title: SlimTitle }[] = [];
   // One entry per title: a show synced from a phone under one id and played here under another is one tile.
-  const byKind = (k: CatalogKind) => oneEach(onlyKind(k, continueItems, animeIds), (e) => e.title);
+  // Without an Anime card, anime in progress or saved is among the shows and films; suggestions still leave it out.
+  const shelf = kids || hidden.includes("anime") ? foldAnime : onlyKind;
+  const byKind = (k: CatalogKind) => oneEach(shelf(k, continueItems, animeIds), (e) => e.title);
   /** The titles the folded cards already show, so the next card shows others. */
   const onCovers = new Set<string>();
   const columns: RowColumn[] = [];
   /** The artwork behind each column's items, for the glow. */
   const art: ({ src: string; type: CatalogKind } | undefined)[][] = [];
   const push = (col: RowColumn, pics: ({ src: string; type: CatalogKind } | undefined)[] = []) => {
-    if (hidden.includes(col.key)) return;
+    if (kids ? !kidsCard(col.key) : hidden.includes(col.key)) return;
     columns.push(col);
     art.push(pics);
   };
@@ -1513,10 +1630,13 @@ export function App() {
   const ticked = tickedIds();
   for (const m of MEDIA) {
     // What the assistant just recommended takes the card's place until it is left.
-    const mine = found?.kind === m.kind ? found : null;
+    const mine = !kids && found?.kind === m.kind ? found : null;
     const going = mine ? [] : byKind(m.kind).slice(0, MEDIA_MAX);
     // Titles without a poster would be blank slots, so a recommendation keeps only those that have one.
-    const picks = mine
+    // A child has My List in their place: the day's titles are for everyone.
+    const picks: SearchResult[] = kids
+      ? shelf(m.kind, myList, animeIds).filter((l) => l.title.poster && !going.some((e) => e.title.id === l.title.id)).map((l) => ({ type: l.type, title: l.title })).slice(0, MEDIA_MAX)
+      : mine
       ? (mine.items.some((r) => r.title.poster) ? mine.items.filter((r) => r.title.poster) : mine.items).slice(0, MEDIA_MAX)
       : onlyKind(m.kind, trending[m.kind], animeIds).filter((r) => !going.some((e) => e.title.id === r.title.id) && !dismissed.includes(r.title.id)).slice(0, MEDIA_MAX);
     if (!going.length && !picks.length) continue;
@@ -1558,29 +1678,29 @@ export function App() {
       ),
     );
     // The day's list ranks the picks; the assistant's own picks have no ranking.
-    const ranked = mine ? [] : onlyKind(m.kind, trending[m.kind], animeIds);
+    const ranked = mine || kids ? [] : onlyKind(m.kind, trending[m.kind], animeIds);
     const pickItems: MediaItem[] = picks.map((r, k) => {
       const place = ranked.findIndex((t) => t.title.id === r.title.id);
       return {
         ...(k < ART_PER_CARD ? styled(tile(r), r.type, r.title) : tile(r)),
-        badge: k === 0 && !going.length && !mine ? m.pickBadge : undefined,
+        badge: k === 0 && !going.length && !mine && !kids ? m.pickBadge : undefined,
         rank: place >= 0 ? `No. ${place + 1} in ${m.list}` : undefined,
       };
     });
     const pickTarget = (i: number): TileTarget | null =>
-      picks[i] ? { type: picks[i].type, title: picks[i].title, resume: false, suggestion: !mine, row: `${m.key}/picks` } : null;
-    const listedHere = mylistItems(onlyKind(m.kind, myList, animeIds), MEDIA_MAX * 2).map((l) => ({ type: m.kind, title: l.item.title }));
+      picks[i] ? { type: picks[i].type, title: picks[i].title, resume: false, suggestion: !mine && !kids, row: `${m.key}/picks` } : null;
+    const listedHere = mylistItems(shelf(m.kind, myList, animeIds), MEDIA_MAX * 2).map((l) => ({ type: l.item.type, title: l.item.title }));
     const rec = recs[m.key];
     const recHits = rec?.state.status === "ready" ? onlyKind(m.kind, rec.state.items, animeIds) : [];
-    const rowsHere: { label: string; hits: SearchResult[] }[] = [
+    const rowsHere: { label: string; hits: SearchResult[] }[] = (kids ? [] : [
       { label: "My List", hits: listedHere },
       ...DISCOVER.filter((d) => d.kind === m.kind).map((d) => ({ label: d.label, hits: onlyKind(m.kind, discover[d.key] ?? [], animeIds).filter((r) => r.title.poster).slice(0, MEDIA_MAX) })),
       { label: PICKED_ROW, hits: recHits },
-    ].filter((r) => r.hits.length);
+    ]).filter((r) => r.hits.length);
     const more: MoreRow[] = [
       // With Continue watching first, the picks get a row of their own under it.
       ...(going.length && picks.length
-        ? [{ label: "Tonight's picks", items: pickItems, shape: rowLooks[`${m.key}/picks`], run: (i: number) => picks[i] && openHit(picks[i]), target: pickTarget }]
+        ? [{ label: kids ? "My List" : "Tonight's picks", items: pickItems, shape: rowLooks[`${m.key}/picks`], run: (i: number) => picks[i] && openHit(picks[i]), target: pickTarget }]
         : []),
       ...rowsHere.map((r) => ({
         label: r.label,
@@ -1608,7 +1728,7 @@ export function App() {
         items,
         small: covers,
         style,
-        heading: mine ? "For you" : going.length ? "Continue watching" : "Tonight's picks",
+        heading: mine ? "For you" : going.length ? "Continue watching" : kids ? "My List" : "Tonight's picks",
         // Continue watching draws landscape stills unless the viewer picked another look for it.
         shape: rowLooks[going.length ? `${m.key}/continue` : `${m.key}/picks`],
         wide: going.length > 0,
@@ -1617,7 +1737,7 @@ export function App() {
         more,
         note: mine ? { prompt: mine.prompt, reply: mine.reply } : undefined,
         run: (i) => (going.length ? going[i] && resume(going[i]) : picks[i] && openHit(picks[i])),
-        recommend: () => askRecommend(m.key, m.kind, shownIds),
+        recommend: kids ? undefined : () => askRecommend(m.key, m.kind, shownIds),
         recs: rec?.state,
         seeAll: () => browse({ type: m.kind }),
         target: (i) =>
@@ -1810,7 +1930,6 @@ export function App() {
   // catalog-kit lib/folder-titles.ts, in the catalog chunk, imported only now so the addon client stays out of the
   // first bundle.
   const pickedCollection = colAt >= 0 && isCollectionKey(columns[colAt]?.key ?? "") ? columns[colAt].key : null;
-  const foldersAsked = useRef(new Set<string>());
   useEffect(() => {
     const c = collectionCards.find((k) => k.key === pickedCollection);
     const owner = collectionOwner();
@@ -1819,6 +1938,7 @@ export function App() {
     if (!todo.length) return;
     for (const f of todo) foldersAsked.current.add(folderTitlesKey(c.id, f.id));
     void import("@secretary/catalog-kit").then(async ({ folderTitles: load }) => {
+      await listsIn.current;
       const got = await Promise.all(
         todo.map(async (f) => {
           const list = await load(f.sources ?? [], FOLDER_TITLES).catch(() => []);
@@ -1950,14 +2070,14 @@ export function App() {
   // The strip's moods: the four and the routines shown, as the viewer set them (read while it is open).
   const stripMoods = useMemo(() => (stripOpen ? allMoods(scenes) : []), [stripOpen, scenes]);
   const menuItems = [
-    cloudEnabled ? (me ? "Switch profile" : "Sign in to Nuvio") : "Profiles",
+    cloudEnabled ? (me ? "Switch profile" : accounts.all().length ? "Who's watching?" : "Sign in to Nuvio") : "Profiles",
     "TV settings",
     THEME_LABEL[themePref],
     ...(VOICE_KEYS.speak ? [speakReplies ? "🔊 Spoken replies: on" : "🔇 Spoken replies: off"] : []),
   ];
   // A media card is open while the remote is inside it: its row of titles takes the width.
   const openCol = focus.area === "row" && focus.inside && expands(columns[focus.col ?? 0]) ? (focus.col ?? 0) : -1;
-  const dockCount = dockItemCount(tailored.dockChips.length);
+  const dockCount = kids ? 0 : dockItemCount(tailored.dockChips.length);
   const navKey = `${openCol}:${dockCount}:${rowLayout(columns, openCol).nav.map((c) => `${c.count}/${c.across}`).join()}`;
   const layout: Layout = useMemo(
     () => ({
@@ -2067,20 +2187,23 @@ export function App() {
     if (col >= 0) setFocus({ area: "row", col, i: Math.max(0, Math.min(at, 2)), inside: true });
   }
 
+  function chooseCard(key: string, on: boolean) {
+    const next = { ...choice, [key]: on };
+    setChoice(next);
+    saveChoice(ownStore, next);
+    homeChanged();
+  }
+
   /** Takes a card off the home row (a long OK, "Remove from home"); the last card brings it back. */
   function removeCard(key: string) {
     if (!canRemove(key)) return;
-    const next = [...hidden, key];
-    setHidden(next);
-    saveHidden(storage, next);
+    chooseCard(key, false);
     flash(`${columns.find((c) => c.key === key)?.label ?? labelOf(key)} removed · the last card adds it back`);
     setFocus({ area: "row", col: Math.min(focus.col ?? 0, Math.max(0, columns.length - 2)), i: 0 });
   }
 
   function restoreCard(key: string) {
-    const next = hidden.filter((k) => k !== key);
-    setHidden(next);
-    saveHidden(storage, next);
+    chooseCard(key, true);
     flash(`${collectionCards.find((c) => c.key === key)?.title ?? labelOf(key)} is back on the home screen`);
     setGoto({ key, inside: false });
   }
@@ -2167,7 +2290,7 @@ export function App() {
   const runMenu = (i: number) => {
     if (i === 0) {
       closeMenu();
-      return void setView(cloudEnabled ? (cloud.session.signedIn() ? "profiles" : "signin") : "profiles");
+      return void setView(cloudEnabled && !accounts.all().length ? "signin" : "profiles");
     }
     if (i === 1) {
       closeMenu();
@@ -2179,6 +2302,9 @@ export function App() {
 
   /** OK on a header button (nest-nav's numbers), from home or from a catalog title page. */
   const pressHeader = (i: number) => {
+    // From a child's home the only way on is another profile.
+    if (kids && i === HEADER_PROFILE) return void setView("profiles");
+    if (kids && (i === HEADER_PARTY || i === HEADER_BELL)) return flash(NOT_FOR_KIDS);
     // The avatar opens the Profile page (profile.tsx); the old menu's items are its left column.
     if (i === HEADER_PROFILE) return void setView("profile");
     if (i === HEADER_PARTY) return void setView("party");
@@ -2350,6 +2476,8 @@ export function App() {
   };
   const hold = useOkHold(pickedCard, openPicked, () => {
     const c = columns[focus.col ?? 0];
+    // A card taken off a child's home could not be put back.
+    if (kids) return openPicked();
     if (c?.kind === "media" && styleable(c.style)) setStyleMenu(openStyleMenu(c.key, c.style));
     else if (c && canRemove(c.key)) setRemoveMenu({ key: c.key, line: 0 });
     else openPicked();
@@ -2383,7 +2511,8 @@ export function App() {
     const next = stepShape(lookOf(m.target.row), dir);
     const looks = { ...rowLooks, [m.target.row]: next };
     setRowLooks(looks);
-    saveRowLooks(storage, looks);
+    saveRowLooks(ownStore, looks);
+    homeChanged();
     setTileMenu({ ...m, menu: { ...m.menu, lines: m.menu.lines.map((l) => (l.id === "look" ? lookLine(next) : l)) } });
   };
   /** One line of the tile menu. */
@@ -2396,7 +2525,7 @@ export function App() {
     if (id === "dismiss") {
       const next = dismiss(dismissed, t.title.id);
       setDismissed(next);
-      saveDismissed(storage, next);
+      saveDismissed(ownStore, next);
       return flash(`${t.title.name} removed from suggestions`);
     }
     if (id === "details") return openHit({ type: t.type, title: t.title });
@@ -2405,7 +2534,8 @@ export function App() {
     if (id === "mylist") return flash(toggleLibrary(t.type, t.title) ? `${t.title.name} added to My List` : `${t.title.name} removed from My List`);
   };
 
-  useKeys(view === "home" && !chatOpen, (key) => {
+  const waiting = view === "home" && cloudEnabled && mode === "unknown";
+  useKeys(view === "home" && !chatOpen && !waiting, (key) => {
     // The tile menu takes every key while it is open: Up and Down pick, OK does it, Back leaves it.
     if (tileMenu) {
       if (key === "Enter" && tileHold.holding()) return;
@@ -2425,7 +2555,8 @@ export function App() {
       if (key === "Enter" && hold.holding()) return;
       if (key === "Left" || key === "Right") stepMove(moving.key, key === "Left" ? -1 : 1);
       else if (key === "Enter") {
-        saveOrder(storage, order);
+        saveOrder(ownStore, order);
+        homeChanged();
         setMoving(null);
       } else if (key === "Back") {
         setOrder(moving.orig);
@@ -2453,14 +2584,16 @@ export function App() {
       if (r === "keep") {
         const next = { ...cardStyles, [styleMenu.key]: styleMenu.style };
         setCardStyles(next);
-        saveCardStyles(storage, next);
+        saveCardStyles(ownStore, next);
+        homeChanged();
         setStyleMenu(null);
       } else if (r === "undo") setStyleMenu(null);
       else if (r === "move") {
         const k = styleMenu.key;
         const next = { ...cardStyles, [k]: styleMenu.style };
         setCardStyles(next);
-        saveCardStyles(storage, next);
+        saveCardStyles(ownStore, next);
+        homeChanged();
         setStyleMenu(null);
         startMove(k);
       } else if (r === "remove") {
@@ -2548,10 +2681,10 @@ export function App() {
     asking,
     speaking: speakingAudio,
   }) || WAVE_STATUS[wave];
-  const showAssistantBar =
+  const showAssistantBar = !kids && (
     view === "home" ||
     view === "lights" ||
-    (view === "catalog" && catalogCtx?.screen !== "player" && catalogCtx?.screen !== "hub" && !catalog?.hub);
+    (view === "catalog" && catalogCtx?.screen !== "player" && catalogCtx?.screen !== "hub" && !catalog?.hub));
 
   const askView = {
     wave,
@@ -2574,24 +2707,27 @@ export function App() {
     >
       {view === "signin" ? (
         <SignIn
-          onDone={() => {
+          onDone={(account) => {
+            // Nobody is watching as it yet: a PIN is asked for before anything of a profile shows.
+            setSignedInto(account);
             setView("profiles");
-            void refreshMe();
-            void refreshCloud();
           }}
           onClose={() => {
+            if (accounts.all().length) return setView("profiles");
             skipSignIn();
             setView("home");
           }}
         />
       ) : view === "profiles" ? (
         <Profiles
+          start={signedInto}
+          must={askWho() || kidsLocked()}
+          locked={kidsLocked()}
           onPicked={picked}
+          onSignIn={() => setView("signin")}
           onSignedOut={() => {
-            setMe(null);
-            setContinueItems([]);
-            setView("home");
             flash("Signed out of Nuvio");
+            if (!accounts.all().length) setView("home");
           }}
           onClose={() => setView("home")}
         />
@@ -2666,6 +2802,8 @@ export function App() {
           }}
           onClose={closeSearch}
         />
+      ) : waiting ? (
+        <KidsGate failed={homeFailed} onRetry={refreshHome} onSwitch={() => setView("profiles")} />
       ) : (
         <Home
           focus={focus}

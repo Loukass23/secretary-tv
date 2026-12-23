@@ -8,15 +8,15 @@ import {
   type Profile,
   type QrLogin,
   signInPassword,
-  signOut,
   startQrLogin,
   verifyPin,
   waitForQrLogin,
 } from "@secretary/nuvio";
 import { getTvInputBridge, useKeys } from "@secretary/tv-kit";
 import { Glass } from "@secretary/tv-kit/src/glass/index.ts";
-import { useEffect, useState } from "preact/hooks";
-import { cloud } from "./cloud.ts";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { accounts, leaveAccount } from "./cloud.ts";
+import { firstRow, type PickerAt, pickerStep, ROWS_SHOWN, tileWidth } from "./picker-nav.ts";
 import { QrCode } from "./qr.tsx";
 
 const PANEL = { x: 300, y: 150, w: 1320, h: 780 };
@@ -27,7 +27,10 @@ type QrState = { phase: "starting" } | { phase: "waiting"; login: QrLogin } | { 
 const message = (e: unknown) =>
   e instanceof NuvioError && e.status === 400 ? "Wrong email or password" : "Nuvio Cloud can't be reached right now";
 
-export function SignIn({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+export function SignIn({ onDone, onClose }: { onDone: (account: string) => void; onClose: () => void }) {
+  // Signs in apart from the accounts already here, then hands the session over.
+  const [guest] = useState(() => accounts.guest());
+  const done = () => onDone(accounts.adopt(guest.session.get()!));
   const [qr, setQr] = useState<QrState>({ phase: "starting" });
   const [focus, setFocus] = useState(0);
   const [note, setNote] = useState<string | null>(null);
@@ -40,12 +43,12 @@ export function SignIn({ onDone, onClose }: { onDone: () => void; onClose: () =>
     setQr({ phase: "starting" });
     (async () => {
       try {
-        const login = await startQrLogin(cloud, { deviceName: "Secretary TV" });
+        const login = await startQrLogin(guest, { deviceName: "Secretary TV" });
         if (ac.signal.aborted) return;
         setQr({ phase: "waiting", login });
-        const outcome = await waitForQrLogin(cloud, login, { signal: ac.signal });
+        const outcome = await waitForQrLogin(guest, login, { signal: ac.signal });
         if (ac.signal.aborted) return;
-        if (outcome === "signed-in") return onDone();
+        if (outcome === "signed-in") return done();
         setAttempt((n) => n + 1);
       } catch (e) {
         if (!ac.signal.aborted) setQr({ phase: "error", message: message(e) });
@@ -69,7 +72,7 @@ export function SignIn({ onDone, onClose }: { onDone: () => void; onClose: () =>
               setTyping(false);
               if (!password) return setNote(null);
               setNote("Signing in…");
-              signInPassword(cloud, email, password).then(onDone, (e) => setNote(message(e)));
+              signInPassword(guest, email, password).then(done, (e) => setNote(message(e)));
             },
             onCancel: () => (setTyping(false), setNote(null)),
           });
@@ -130,42 +133,97 @@ export function SignIn({ onDone, onClose }: { onDone: () => void; onClose: () =>
   );
 }
 
-const TILE = 220;
-const TILE_GAP = 40;
+const TILE = { max: 220, gap: 40, small: 170 };
+const ROW_H = 240;
+/** The account rows, inside the panel. */
+const AREA = { x: 60, y: 190, w: PANEL.w - 120 };
+/** Two rows need a taller panel. */
+const TALL = { ...PANEL, y: 80, h: 920 };
+const whose = (name: string) => `${name}${/s$/i.test(name) ? "’" : "’s"} account`;
 
-export function Profiles({ onPicked, onSignedOut, onClose }: { onPicked: (p: Profile) => void; onSignedOut: () => void; onClose: () => void }) {
-  const [profiles, setProfiles] = useState<Profile[] | null>(null);
+interface PickerRow {
+  id: string;
+  profiles: Profile[];
+  /** Its session ended, on Nuvio or for want of use: the row has one tile, to sign in again. */
+  ended: boolean;
+}
+
+const readRows = (): PickerRow[] => accounts.all().map((a) => ({ id: a.id, profiles: a.profiles, ended: !a.client.session.signedIn() }));
+
+export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut, onClose }: {
+  /** The account to start on: the one just signed in. */
+  start?: string;
+  /** Asked at start: Back does not leave without a choice. */
+  must?: boolean;
+  /** A child watched last: no Sign out and no Add account until someone else is picked. */
+  locked?: boolean;
+  onPicked: (account: string, p: Profile) => void;
+  /** Another account, or one whose session ended. */
+  onSignIn: () => void;
+  /** An account left this TV. */
+  onSignedOut: () => void;
+  onClose: () => void;
+}) {
+  const [rows, setRows] = useState(readRows);
   const [images, setImages] = useState<ReadonlyMap<string, string>>(new Map());
-  const [focus, setFocus] = useState(0);
+  const active = accounts.activeId();
+  const watching = (r: PickerRow, p: Profile) => r.id === active && p.index === accounts.client().session.profile();
+  /** On who is watching, or watched last. */
+  const first = (list: PickerRow[]): PickerAt => {
+    const row = Math.max(0, list.findIndex((r) => r.id === (start ?? active ?? accounts.last)));
+    const index = accounts.all()[row]?.client.session.profile();
+    return { row, col: Math.max(0, list[row]?.profiles.findIndex((p) => p.index === index) ?? 0) };
+  };
+  const [at, setAt] = useState<PickerAt>(() => first(rows));
+  /** Until a key moves it, focus follows the lists as they come. */
+  const moved = useRef(false);
   const [note, setNote] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
-  const current = cloud.session.profile();
+  /** The account whose Sign out was pressed once. */
+  const [leaving, setLeaving] = useState<string | null>(null);
 
   useEffect(() => {
-    listProfiles(cloud).then(
-      (list) => {
-        setProfiles(list);
-        setFocus(Math.max(0, list.findIndex((p) => p.index === current)));
-      },
-      () => setNote("Nuvio Cloud can't be reached right now"),
-    );
-    void avatarCatalog(cloud).then(setImages);
+    let live = true;
+    // Each on its own: one that fails or was signed out says nothing about the others.
+    for (const { id, client } of accounts.all()) {
+      if (!client.session.signedIn()) continue;
+      listProfiles(client).then(
+        (list) => {
+          accounts.keepProfiles(id, list);
+          if (!live) return;
+          const next = readRows();
+          setRows(next);
+          if (!moved.current) setAt(first(next));
+        },
+        () => {
+          if (!live) return;
+          setRows(readRows());
+          if (client.session.signedIn()) setNote("Nuvio Cloud can't be reached right now");
+        },
+      );
+    }
+    void avatarCatalog(accounts.guest()).then((m) => live && setImages(m));
+    return () => {
+      live = false;
+    };
   }, []);
 
-  const count = (profiles?.length ?? 0) + 1;
-  const pick = (p: Profile) => {
-    if (!p.locked || p.index === current) return onPicked(p);
+  const cols = rows.map((r) => (r.ended ? 1 : r.profiles.length) + (locked ? 0 : 1));
+  const pick = (r: PickerRow, p: Profile) => {
+    if (!p.locked || watching(r, p)) return onPicked(r.id, p);
+    const client = accounts.all().find((a) => a.id === r.id)?.client;
+    if (!client) return;
     setTyping(true);
     setNote(`Type ${p.name}'s PIN on the TV keyboard`);
     const ok = getTvInputBridge().open("", {
       onCommit: (pin) => {
         setTyping(false);
         if (!pin) return setNote(null);
-        verifyPin(cloud, p.index, pin).then(
-          (r) =>
-            r.unlocked
-              ? onPicked(p)
-              : setNote(r.retryAfterSec ? `Too many tries; wait ${r.retryAfterSec} s` : "That PIN isn't right"),
+        verifyPin(client, p.index, pin).then(
+          (res) =>
+            res.unlocked
+              ? onPicked(r.id, p)
+              : setNote(res.retryAfterSec ? `Too many tries; wait ${res.retryAfterSec} s` : "That PIN isn't right"),
           () => setNote("Couldn't check the PIN"),
         );
       },
@@ -176,52 +234,92 @@ export function Profiles({ onPicked, onSignedOut, onClose }: { onPicked: (p: Pro
       setNote("The TV keyboard isn't available here");
     }
   };
+  const leave = (r: PickerRow) => {
+    if (leaving !== r.id) {
+      setLeaving(r.id);
+      return setNote("OK again signs out and forgets this account's home and settings on this TV");
+    }
+    setLeaving(null);
+    setNote(null);
+    leaveAccount(r.id);
+    const left = readRows();
+    setRows(left);
+    setAt({ row: Math.min(at.row, left.length), col: 0 });
+    onSignedOut();
+  };
 
   useKeys(!typing, (key) => {
-    if (key === "Left") return void setFocus((f) => Math.max(0, f - 1));
-    if (key === "Right") return void setFocus((f) => Math.min(count - 1, f + 1));
-    if (key === "Back") return void onClose();
+    if (key === "Left" || key === "Right" || key === "Up" || key === "Down") {
+      moved.current = true;
+      setLeaving(null);
+      if (leaving) setNote(null);
+      return void setAt((a) => pickerStep(a, key, cols, !locked));
+    }
+    if (key === "Back") return must && !accounts.activeId() && rows.length ? void setNote("Pick who's watching") : void onClose();
     if (key === "Enter") {
-      const p = profiles?.[focus];
-      if (p) return void pick(p);
-      if (focus === count - 1) {
-        void signOut(cloud).then(() => {
-          onSignedOut();
-        });
-      }
-      return;
+      const r = rows[at.row];
+      if (!r) return void onSignIn();
+      if (!locked && at.col === cols[at.row] - 1) return void leave(r);
+      return void (r.ended ? onSignIn() : r.profiles[at.col] && pick(r, r.profiles[at.col]));
     }
     return false;
   });
 
-  const rowW = count * TILE + (count - 1) * TILE_GAP;
-  const left = (PANEL.w - rowW) / 2;
+  const several = rows.length > 1;
+  const panel = several ? TALL : PANEL;
+  const top = firstRow(at.row, rows.length);
   return (
-    <Glass {...PANEL} class="nest-account">
+    <Glass {...panel} class="nest-account">
       <div class="nest-profiles-head">
-        <span class="nest-kicker">Nuvio account</span>
+        <span class="nest-kicker">Nuvio account{several ? "s" : ""}</span>
         <h1>Who's watching?</h1>
       </div>
-      {profiles?.map((p, i) => {
-        const img = avatarImage(p, images);
-        return (
-          <div key={p.index} class={`nest-profile${focus === i ? " is-focus" : ""}${p.index === current ? " is-picked" : ""}`} style={{ left: `${left + i * (TILE + TILE_GAP)}px`, top: "250px", width: `${TILE}px` }}>
-            <span class="nest-profile-disc" style={{ background: img ? `${p.color} center / cover url("${img}")` : p.color }}>
-              {img ? null : p.name.charAt(0).toUpperCase()}
+      {rows.map((r, y) => {
+        // Rows out of view are not drawn, so the tiles need no clipping and keep their focus ring whole.
+        if (y < top || y >= top + ROWS_SHOWN) return null;
+        const w = tileWidth(cols[y], AREA.w, TILE.gap, several ? TILE.small : TILE.max);
+        const left = AREA.x + (AREA.w - cols[y] * w - (cols[y] - 1) * TILE.gap) / 2;
+        const place = (x: number) => ({ left: `${left + x * (w + TILE.gap)}px`, top: `${AREA.y + (several ? 40 + (y - top) * ROW_H : 90)}px`, width: `${w}px`, "--disc": `${several ? 110 : Math.min(180, w)}px` });
+        const on = (x: number) => (at.row === y && at.col === x ? " is-focus" : "");
+        return [
+          several && (
+            <span key={`${r.id}:name`} class="nest-kicker nest-profiles-of" style={{ top: `${AREA.y + (y - top) * ROW_H}px` }}>
+              {r.profiles[0] ? whose(r.profiles[0].name) : `Account ${y + 1}`}
             </span>
-            <b>{p.name}</b>
-            <small>{p.locked ? "🔒 PIN" : p.index === current ? "On this TV" : " "}</small>
-          </div>
-        );
+          ),
+          ...(r.ended
+            ? [
+                <div key={`${r.id}:in`} class={`nest-profile is-action${on(0)}`} style={place(0)}>
+                  <span class="nest-profile-disc">↻</span>
+                  <b>Sign in again</b>
+                  <small>Nuvio ended the session</small>
+                </div>,
+              ]
+            : r.profiles.map((p, x) => {
+                const img = avatarImage(p, images);
+                return (
+                  <div key={`${r.id}:${p.index}`} class={`nest-profile${on(x)}${watching(r, p) ? " is-picked" : ""}`} style={place(x)}>
+                    <span class="nest-profile-disc" style={{ background: img ? `${p.color} center / cover url("${img}")` : p.color }}>
+                      {img ? null : p.name.charAt(0).toUpperCase()}
+                    </span>
+                    <b>{p.name}</b>
+                    <small>{p.locked ? "🔒 PIN" : watching(r, p) ? "On this TV" : " "}</small>
+                  </div>
+                );
+              })),
+          !locked && <div key={`${r.id}:out`} class={`nest-profile is-action${on(cols[y] - 1)}`} style={place(cols[y] - 1)}>
+            <span class="nest-profile-disc">⎋</span>
+            <b>Sign out</b>
+            <small>of this TV</small>
+          </div>,
+        ];
       })}
-      {profiles && (
-        <div class={`nest-profile is-action${focus === count - 1 ? " is-focus" : ""}`} style={{ left: `${left + (count - 1) * (TILE + TILE_GAP)}px`, top: "250px", width: `${TILE}px` }}>
-          <span class="nest-profile-disc">⎋</span>
-          <b>Sign out</b>
-          <small>of this TV</small>
-        </div>
-      )}
-      <div class="nest-signin-status nest-profiles-note">{note ?? (profiles ? "" : "Loading profiles…")}</div>
+      <div class="nest-signin-status nest-profiles-note">
+        {note ?? (rows.some((r) => !r.ended && !r.profiles.length) ? "Loading profiles…" : "")}
+      </div>
+      {!locked && <Glass x={(panel.w - 400) / 2} y={panel.h - 96} w={400} h={64} page={[panel.x + (panel.w - 400) / 2, panel.y + panel.h - 96]} focused={at.row === rows.length} class="nest-button">
+        <span>{rows.length ? "Add account" : "Sign in to Nuvio"}</span>
+      </Glass>}
     </Glass>
   );
 }

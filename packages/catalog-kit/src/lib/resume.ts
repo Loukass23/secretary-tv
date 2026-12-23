@@ -1,4 +1,4 @@
-import { readJson, writeJson } from "@secretary/tv-kit";
+import { readMine as readJson, sameOwner, writeMine as writeJson } from "./owner.ts";
 import { kindFor } from "./animeguard.ts";
 import { hasAired } from "./episodes.ts";
 import { stripSeasonSuffix } from "./cinemeta.ts";
@@ -316,8 +316,10 @@ export function reportPlayback(
 
 /** Pulls every tracker's watched history into this TV's watched lists. */
 async function pullTrackers(): Promise<void> {
+  const still = sameOwner();
   for (const t of trackers) {
     const w = await t.pullWatched().catch(() => null);
+    if (!still()) return;
     if (!w) continue;
     writeJson(WATCHED_KEY, [...new Set([...loadWatchedIds(), ...w.titles])]);
     writeJson(EPISODES_KEY, mergeEpisodeMaps(loadEpisodeMap(), w.episodes));
@@ -420,7 +422,9 @@ export async function syncAllResume(
   base = serverBase,
   f: typeof fetch = fetch,
 ): Promise<UnifiedResumeEntry[]> {
+  const still = sameOwner();
   await pullTrackers();
+  if (!still()) return loadAllResume();
   if (remote) return syncWithRemote(remote);
   if (!base) return loadAllResume();
   try {
@@ -445,12 +449,14 @@ export async function syncAllResume(
 }
 
 async function syncWithRemote(r: ResumeRemote): Promise<UnifiedResumeEntry[]> {
+  // What comes back after a switch belongs to the profile that asked: it is dropped, and read again on its return.
+  const still = sameOwner();
   const startedAt = Date.now();
   const lastSync = readJson<number>(LAST_SYNC) ?? 0;
   const known = new Map<string, Title>();
   for (const type of ALL_TYPES) for (const e of loadResume(type)) if (e?.title?.id) known.set(e.title.id, e.title);
   const items = await r.pull((id) => known.get(id));
-  if (!items) return loadAllResume();
+  if (!items || !still()) return loadAllResume();
   const pending: UnifiedResumeEntry[] = [];
   for (const type of ALL_TYPES) {
     const local = loadResume(type);
@@ -459,11 +465,12 @@ async function syncWithRemote(r: ResumeRemote): Promise<UnifiedResumeEntry[]> {
     writeJson(keyFor(type), mergeWithCloud(local, fromCloud, lastSync));
   }
   const watched = await r.pullWatched();
+  if (!still()) return loadAllResume();
   if (watched) {
     writeJson(WATCHED_KEY, [...new Set([...loadWatchedIds(), ...watched.titles])]);
     writeJson(EPISODES_KEY, mergeEpisodeMaps(loadEpisodeMap(), watched.episodes));
   }
-  if (await r.push(pending)) writeJson(LAST_SYNC, startedAt);
+  if ((await r.push(pending)) && still()) writeJson(LAST_SYNC, startedAt);
   return loadAllResume();
 }
 

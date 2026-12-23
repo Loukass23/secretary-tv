@@ -20,6 +20,7 @@ export interface CollectionsInfo {
   presets: { id: string; title: Record<Lang, string>; about: Record<Lang, string>; emoji: string[] }[];
   locales: ProfileLocale[];
 }
+import type { HomeCard } from "@secretary/manager/src/home.ts";
 import type { Outcome, Plan, Target } from "@secretary/manager/src/changes.ts";
 import type { CopySection } from "@secretary/manager/src/rules.ts";
 
@@ -32,6 +33,7 @@ export type Order =
   | { do: "collections"; targets: Target[]; presets: string[] }
   | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string>; kit: Record<string, Kit> }
   | { do: "streams"; targets: Target[]; keep: Record<string, string>; remove: boolean }
+  | { do: "home"; targets: Target[]; cards: Record<string, Partial<Record<HomeCard, boolean>>> }
   | { do: "undo"; change: string }
   | { do: "look"; target: Target; name?: string; color?: string; avatar?: string | null };
 

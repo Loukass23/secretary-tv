@@ -177,6 +177,16 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
    listed, not put back. The ticks are dated now in Nuvio only; the manager remembers those dates so that they never
    reach MDBList. There is no undo, and nothing runs it by itself.
 
+4. **Home screen.** Which cards Secretary shows on the TV: the TV reads it from Nuvio's settings store
+   (`docs/nuvio-cloud.md`, "Home settings").
+   - Applying a set in step 1 does it too: *Balanced, no anime* hides Anime, *Films only* hides Anime and Shows, and
+     another set shows them again. A card chosen by hand here stays as chosen.
+   - The viewer can still add or remove a card on the TV, and that comes first. The page does not show it.
+   - A profile in the kids group is marked as a child's when step 1 is applied, which turns on Secretary's kids mode
+     (`docs/launcher.md`). Taking it out of the group counts once step 1 is applied again.
+   - Profiles set up before this step need step 1 or this one once. Undo works as for any change.
+   - An older self-hosted Nuvio without the settings store still gets its collections, but no cards.
+
 ## Pictures
 
 - JPEG, PNG or WebP up to 5 MB, cut to a square and redrawn at 512 px: nothing of the original file is kept, so no
@@ -201,7 +211,7 @@ account every day and kept 14 days; the ones made by hand stay. A failure is in 
 
 - `packages/manager`: the server (Hono, sharp, `node:sqlite`; Node 24, no build). `app.ts` has the routes, `members.ts` the
   logins, `links.ts` the accounts, `rules.ts` what rules and copies mean (pure), `policy.ts` the stored rules, `changes.ts`
-  every write to a profile, `avatars.ts`, `backups.ts`, `tv.ts`, `streams.ts` and `history.ts` the TV set-up, `remote.ts`
+  every write to a profile, `avatars.ts`, `backups.ts`, `tv.ts`, `home.ts`, `streams.ts` and `history.ts` the TV set-up, `remote.ts`
   the calls and private addresses the first two share, `vault.ts` the encryption, `db.ts` the migrations.
 - `packages/meta`: TMDB and TheTVDB, with their cache. `packages/presets`: the collections and their compiler.
   `collections.ts` and `addon.ts` in the manager put them on profiles and serve their rows.

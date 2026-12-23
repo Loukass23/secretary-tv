@@ -5,8 +5,9 @@
 import type { HostSettingRow } from "@secretary/catalog-kit/src/host.ts";
 import { anilistLastSync, anilistPullSoon, anilistSignIn, anilistSignOut } from "@secretary/catalog-kit/src/lib/anilist.ts";
 import { syncAllResume } from "@secretary/catalog-kit/src/lib/resume.ts";
+import { currentOwner, kvNow, onOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { type AniListClient, authorizeUrl, createAniList, tokenFromText } from "@secretary/anilist";
-import { getTvInputBridge, readJson, writeJson } from "@secretary/tv-kit";
+import { getTvInputBridge } from "@secretary/tv-kit";
 import { PARTY_URL } from "./config.ts";
 import { phoneUrl, typeCode, watchPhone } from "./phone-keys.ts";
 import { QrCode } from "./qr.tsx";
@@ -15,13 +16,14 @@ declare const __ANILIST_CLIENT_ID__: string | undefined;
 
 const clientId = () => (typeof __ANILIST_CLIENT_ID__ !== "undefined" ? __ANILIST_CLIENT_ID__ : "");
 
-let client: AniListClient | null = null;
+let client: { owner: string | null; c: AniListClient } | null = null;
 
-/** The one AniList client, or null when this build has no client id (`ANILIST_CLIENT_ID` in .env.tizen). */
+/** The AniList client of the profile that is watching, or null when this build has no client id (`ANILIST_CLIENT_ID` in .env.tizen). */
 export function anilist(): AniListClient | null {
   if (!clientId()) return null;
-  client ??= createAniList({ clientId: clientId(), kv: { get: readJson, set: writeJson } });
-  return client;
+  const owner = currentOwner();
+  if (client?.owner !== owner) client = { owner, c: createAniList({ clientId: clientId(), kv: kvNow() }) };
+  return client!.c;
 }
 
 type Step =
@@ -32,6 +34,11 @@ type Step =
 
 let step: Step = { phase: "idle" };
 let stopWatch: (() => void) | null = null;
+onOwner(() => {
+  stopWatch?.();
+  stopWatch = null;
+  step = { phase: "idle" };
+});
 
 function finish(next: Step, changed: () => void): void {
   stopWatch?.();

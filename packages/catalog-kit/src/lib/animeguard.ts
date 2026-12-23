@@ -81,6 +81,16 @@ export const onlyKind = <E extends { type: CatalogType; title: Kinded }>(
   return asAnimeKind(list, ids).filter((e) => e.type === kind && !seen.has(e.title.id) && !!seen.add(e.title.id));
 };
 
+/**
+ * As `onlyKind`, for a home without an Anime card: anime stays on Shows, or on Cinema for a film, so that what is in
+ * progress or saved never disappears. Each entry still opens as anime.
+ */
+export function foldAnime<E extends { type: CatalogType; title: Kinded }>(kind: CatalogType, list: readonly E[], ids: ReadonlySet<string> = learnt): E[] {
+  const seen = new Set<string>();
+  const here = list.filter((e) => (e.type === "movie" ? "movie" : "series") === kind && !seen.has(e.title.id) && !!seen.add(e.title.id));
+  return asAnimeKind(here, ids);
+}
+
 /** The word a title page shows for its kind. */
 export const typeLabel = (type: CatalogType, t: Kinded, ids: ReadonlySet<string> = learnt): string =>
   type === "movie" ? "Film" : kindFor(type, t, ids) === "anime" ? "Anime" : "Show";

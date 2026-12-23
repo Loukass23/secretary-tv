@@ -1,3 +1,4 @@
+import { kidsMode } from "./profilemode.ts";
 import type { CatalogType, Title, Video } from "./types.ts";
 
 declare const __TMDB_API_KEY__: string | undefined;
@@ -601,7 +602,7 @@ async function fetchCinemetaMeta(type: CatalogType, id: string, f: typeof fetch)
 async function fetchMetaFirst(type: CatalogType, id: string, f: typeof fetch): Promise<Title | null> {
   const fromAddon = await addonMeta?.(type, id).catch(() => null);
   const title = fromAddon ? toTitle({ ...fromAddon, id: fromAddon.id ?? id }) : null;
-  if (title) return title;
+  if (title || kidsMode()) return title;
   if (type === "anime") {
     try {
       const tvdb = await fetchTvdbAnimeMeta(id, configuredTvdbKey, f);
@@ -700,11 +701,13 @@ const withTimeout = <T>(p: Promise<T>): Promise<T | null> =>
 
 /** Metadata for a title. The first provider wins, but any missing synopsis, runtime or genre is filled from Cinemeta. */
 export async function fetchMeta(type: CatalogType, id: string, f: typeof fetch = fetch): Promise<Title | null> {
-  const key = `${type}:${id}`;
+  // A child's profile reads its own addon only: the others describe any title.
+  const kids = kidsMode();
+  const key = `${kids ? "kids:" : ""}${type}:${id}`;
   const hit = f === fetch ? metaCache.get(key) : undefined;
   if (hit) return hit;
   let title = await withTimeout(fetchMetaFirst(type, id, f));
-  if (title && (empty(title.description) || empty(title.runtime) || empty(title.genre) || (type === "movie" && empty(title.cast)))) {
+  if (title && !kids && (empty(title.description) || empty(title.runtime) || empty(title.genre) || (type === "movie" && empty(title.cast)))) {
     const extra = await withTimeout(fetchCinemetaMeta(type, id, f).catch(() => null));
     if (extra) {
       title = {

@@ -1,4 +1,5 @@
 import { readJson, writeJson } from "@secretary/tv-kit";
+import { readMine, writeMine } from "../lib/owner.ts";
 import { createDeadLinks } from "../lib/deadlinks.ts";
 import { createSkipFinder } from "../lib/skip.ts";
 import { createSourcePrefs } from "../lib/sourcepref.ts";
@@ -13,7 +14,7 @@ export const deadLinks = createDeadLinks({ get: readJson, set: writeJson });
 export const skipFinder = createSkipFinder({ kv: { get: readJson, set: writeJson } });
 
 /** The viewer's source per title (lib/sourcepref.ts), shared by the detail page, the player and Next. */
-export const sourcePrefs = createSourcePrefs({ get: readJson, set: writeJson });
+export const sourcePrefs = createSourcePrefs({ get: readMine, set: writeMine });
 export const isDead = (s: Parameters<typeof deadLinks.get>[0]) => deadLinks.get(s) != null;
 
 /** Handlers the player calls. Reassigned by whichever view owns the player now. */

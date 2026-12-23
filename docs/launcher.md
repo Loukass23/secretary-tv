@@ -168,7 +168,8 @@ Left and Right move from card to card, a ring around the whole card. The card pi
 the viewer: 4% larger about its centre, on its own layer, while the other cards step back to 72% opacity and, behind a
 card of artwork, the glow moves with it (transform and opacity only). OK goes inside it, on its first item. A long OK on
 a card (`useOkHold`, 600 ms) opens its menu: on a media card the style menu with "Remove from home" as its last line, on
-the others a menu with that one line. Removed cards are kept in `localStorage["nest.hiddenCards"]` (`src/home-cards.ts`);
+the others a menu with that one line. What the viewer removed or put back is kept with the profile, over what the family manager chose (`src/home-prefs.ts`,
+`docs/nuvio-cloud.md` "Home settings"). Without an Anime card, anime in progress or in My List shows under Shows or Cinema;
 the Assistant and Add to home cards stay. A card is removed or put back without restarting. Inside,
 the arrows move within the card; past its left or right edge they go on to the card beside it (a card that opens across
 the screen keeps its sides), Up from the top goes back to the card, and Back leaves it.
@@ -182,7 +183,7 @@ the open transition. The Settings row comes with the Settings work of wave 3; th
 Both long-OK menus have a **Move** line (before "Remove from home"). OK on it lifts the card (a small scale on its own
 layer) and the others step back; Left and Right swap it with its neighbour, and the row slides by transform as when a
 card opens. OK keeps the order, Back puts the old one back. The Assistant stays first and Add to home last. The order is
-saved in `localStorage["nest.cardOrder"]` (`src/card-order.ts`): cards it does not know keep their default place, and
+saved for each profile under `nest.cardOrder` (`src/card-order.ts`): cards it does not know keep their default place, and
 the saved keys of removed cards are kept so a card put back finds its place.
 
 ### Opening a media card
@@ -442,3 +443,22 @@ node ../tv-kit/scripts/cdp.mjs <port> eval "navigator.mediaDevices.getUserMedia(
 
 A list with the speakerphone's name means Nest can use it. A rejection (NotAllowedError, NotFoundError or no
 `mediaDevices`) means that TV keeps the microphone to itself: use the Desk button instead.
+
+## Kids mode
+
+A profile the family manager marked as a child's (`docs/nuvio-cloud.md`, "Home settings") gets a home of its own.
+`catalog-kit/src/lib/profilemode.ts` is the one place that says so; `kidsMode()` is also true while it is not known.
+
+- **Home:** the children's collection (`sectv:kids`), Cinema and Shows with what is in progress and My List only, and the
+  weather. Cards cannot be moved or taken off.
+- **Lists, search and title pages** come from the addon on the profile's own Secretary Edge address and from no other,
+  even when the profile has more. A title it does not know has no page text. Streams come from every source as before.
+- **Not there:** the day's titles and genre rows, the catalogs' own rows, "More like this", story timelines, Recommend me,
+  the assistant and the microphone, YouTube, Apps, reminders, Watch together, Settings and the control centre.
+- **The way out** is the avatar, which opens "Who's watching?" without Sign out and Add account. They come back once
+  another profile is picked. When a child's session ends, that screen opens too, and Back does not leave it.
+- **It fails closed:** a profile new to this TV shows nothing until its settings are read, and says so when
+  Nuvio does not answer (OK tries again, Back switches profile). After that the last answer is kept, also offline.
+
+It is not a lock. A profile without a PIN is one press away, the remote still opens the TV's other apps, and nothing
+checks a stream's age rating.
