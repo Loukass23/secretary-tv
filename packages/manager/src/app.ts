@@ -18,6 +18,7 @@ import { type AccountView, createLinks, type Links } from "./links.ts";
 import { cleanName, createMembers, type Member, type Members, Refused, SESSION_MS } from "./members.ts";
 import { createPolicy, type Policy } from "./policy.ts";
 import { ADDON_PATH, COPY_SECTIONS, type CopySection } from "./rules.ts";
+import { createStreams, type Streams } from "./streams.ts";
 import { createTv, isKit, type Kit, type Tv } from "./tv.ts";
 import type { Vault } from "./vault.ts";
 
@@ -46,6 +47,7 @@ export interface Services {
   avatars: Avatars;
   collections: Collections;
   tv: Tv;
+  streams: Streams;
   history: History;
   meta: MetaSource | null;
   /** Drops film data older than a month. */
@@ -54,15 +56,17 @@ export interface Services {
   log(who: string, action: string, detail?: string): void;
 }
 
-export function createServices({ db, vault, config, fetch: f, metaFetch = f, edgeFetch = f, now = Date.now, sleep }: {
+export function createServices({ db, vault, config, fetch: f, metaFetch = f, edgeFetch = f, streamsFetch = f, now = Date.now, sleep }: {
   db: Db;
   vault: Vault;
-  config: Pick<Config, "nuvio" | "publicUrl" | "tmdbKey" | "tvdbKey" | "tvdbPin"> & Partial<Pick<Config, "edge">>;
+  config: Pick<Config, "nuvio" | "publicUrl" | "tmdbKey" | "tvdbKey" | "tvdbPin"> & Partial<Pick<Config, "edge" | "streams">>;
   fetch?: typeof fetch;
   /** For TMDB and TheTVDB, when it is not the same (the demo). */
   metaFetch?: typeof fetch;
   /** For Secretary Edge and MDBList, likewise. */
   edgeFetch?: typeof fetch;
+  /** For the plugin's server and the addons, likewise. */
+  streamsFetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }): Services {
@@ -72,14 +76,16 @@ export function createServices({ db, vault, config, fetch: f, metaFetch = f, edg
   const meta = config.tmdbKey ? createMeta({ tmdbKey: config.tmdbKey, tvdbKey: config.tvdbKey, tvdbPin: config.tvdbPin, cache, fetch: metaFetch, now }) : null;
   const collections = createCollections({ db, vault, links, meta, publicUrl: config.publicUrl });
   const tv = createTv({ db, vault, links, collections, edge: config.edge ?? { url: "", key: "" }, fetch: edgeFetch, now });
+  const streams = createStreams({ db, vault, links, server: config.streams ?? { url: "", key: "" }, fetch: streamsFetch, now });
   return {
     tv,
+    streams,
     history: createHistory({ db, links, tv, fetch: edgeFetch, now }),
     members: createMembers(db, now),
     links,
     backups: createBackups({ db, vault, links, now }),
     policy,
-    changes: createChanges({ db, vault, links, policy, collections, tv, now }),
+    changes: createChanges({ db, vault, links, policy, collections, tv, streams, now }),
     collections,
     meta,
     pruneCache: () => cache.prune(),
@@ -94,7 +100,7 @@ export function createApp({ db, config, services, now = Date.now }: {
   services: Services;
   now?: () => number;
 }) {
-  const { members, links, backups, policy, changes, avatars, collections, tv, history, log } = services;
+  const { members, links, backups, policy, changes, avatars, collections, tv, streams, history, log } = services;
   const secure = config.publicUrl.startsWith("https:");
   // `__Host-`: a sibling subdomain (the Nuvio server's, say) can neither read nor set it.
   const COOKIE = secure ? "__Host-manager" : "manager";
@@ -141,6 +147,11 @@ export function createApp({ db, config, services, now = Date.now }: {
       const kit = (o.kit ?? {}) as Record<string, unknown>;
       if (typeof kit !== "object" || !Object.values(kit).every(isKit)) throw new Refused(400, "bad-request");
       return { do: "tv", targets: targets(o.targets), off: o.off === true, mdblist: { ...given } as Record<string, string>, kit: { ...kit } as Record<string, Kit> };
+    }
+    if (o?.do === "streams") {
+      const keep = (o.keep ?? {}) as Record<string, unknown>;
+      if (typeof keep !== "object" || Object.values(keep).some((id) => typeof id !== "string" || id.length > 40)) throw new Refused(400, "bad-request");
+      return { do: "streams", targets: targets(o.targets), keep: { ...keep } as Record<string, string>, remove: o.remove === true };
     }
     if (o?.do === "look") {
       if (o.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(o.color))) throw new Refused(400, "bad-request");
@@ -309,8 +320,10 @@ export function createApp({ db, config, services, now = Date.now }: {
     log(c.get("me").name, "unlinked", l.label);
     return c.json({ ok: true });
   });
-  admin.delete("/links/:id", (c) => {
+  admin.delete("/links/:id", async (c) => {
     const l = links.must(c.req.param("id"));
+    if (links.client(l.id).session.signedIn()) throw new Refused(409, "still-linked");
+    await streams.closeAll(l.id);
     links.remove(l.id);
     log(c.get("me").name, "removed-account", l.label);
     return c.json({ ok: true });
@@ -403,7 +416,9 @@ export function createApp({ db, config, services, now = Date.now }: {
     return c.json([...made].flatMap(([id, m]) => (m.leftOut.length ? [{ id, leftOut: m.leftOut }] : [])));
   });
   admin.put("/locales/:link/:profile", async (c) => {
-    collections.setLocale(c.req.param("link"), Number(c.req.param("profile")), await body(c));
+    const t = { linkId: c.req.param("link"), profile: Number(c.req.param("profile")) };
+    collections.setLocale(t.linkId, t.profile, await body(c));
+    await changes.localeChanged(t);
     return c.json({ ok: true });
   });
   admin.post("/addon/:link/:profile/rotate", (c) => {
@@ -417,15 +432,21 @@ export function createApp({ db, config, services, now = Date.now }: {
     return c.json({ ok: true });
   });
   admin.get("/tv", (c) => c.json({ ready: tv.ready, setUp: links.list().flatMap((l) => [1, 2, 3, 4, 5, 6].filter((profile) => tv.isSetUp({ linkId: l.id, profile })).map((profile) => ({ linkId: l.id, profile, kit: tv.kitAt({ linkId: l.id, profile }) }))), kids: policy.tags().filter((x) => x.tag === "kids").map(({ linkId, profile }) => ({ linkId, profile })) }));
-  const historyTarget = (raw: unknown): Target => {
+  admin.get("/streams", (c) => c.json({ ready: streams.ready, setUp: links.list().flatMap((l) => [1, 2, 3, 4, 5, 6].map((profile) => ({ linkId: l.id, profile })).filter(streams.isSetUp)) }));
+  admin.get("/streams/:link/:profile", async (c) => c.json(await changes.streamsView(oneTarget({ linkId: c.req.param("link"), profile: Number(c.req.param("profile")) }))));
+  admin.put("/streams/:link/:profile", async (c) => {
+    await changes.setStreamsLang(oneTarget({ linkId: c.req.param("link"), profile: Number(c.req.param("profile")) }), (await body(c)).lang);
+    return c.json({ ok: true });
+  });
+  const oneTarget = (raw: unknown): Target => {
     const t = (raw ?? {}) as Partial<Target>;
     if (typeof t.linkId !== "string" || !links.get(t.linkId) || !Number.isInteger(t.profile) || t.profile! < 1 || t.profile! > 6) throw new Refused(400, "bad-request");
     return { linkId: t.linkId, profile: t.profile! };
   };
-  admin.post("/history/plan", async (c) => c.json(await history.plan(historyTarget((await body(c)).target))));
+  admin.post("/history/plan", async (c) => c.json(await history.plan(oneTarget((await body(c)).target))));
   admin.post("/history/apply", async (c) => {
     const b = await body(c);
-    const t = historyTarget(b.target);
+    const t = oneTarget(b.target);
     const done = await history.apply(t, String(b.token ?? ""));
     log(c.get("me").name, "history", `${links.must(t.linkId).label} · ${done.name}`);
     return c.json(done);

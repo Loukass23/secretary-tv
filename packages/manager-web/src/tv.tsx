@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import { type AccountView, api, type CollectionsInfo, type HistoryView, type Kit, type Lang, type Order, type ProfileView, type Target } from "./api.ts";
 import type { Key } from "./i18n.ts";
 import { Review } from "./plans.tsx";
+import { Streams } from "./streams.tsx";
 import { Avatar, Check, Dialog, Field, Problem, useAction, useLoad, useWords } from "./ui.tsx";
 
 interface One extends Target {
@@ -85,7 +86,9 @@ export function Tv() {
   const start = () => setOrder({ do: "tv", targets: chosen.map(({ linkId, profile }) => ({ linkId, profile })), off, mdblist: Object.fromEntries(chosen.flatMap((o) => (keys[o.key]?.trim() ? [[o.key, keys[o.key].trim()]] : []))), kit: Object.fromEntries(chosen.map((o) => [o.key, kitOf(o)])) });
 
   const problem = tv.error ?? info.error ?? accounts.error;
-  if (tv.data && !tv.data.ready) return <main><header class="page"><h1>{t("nav-tv")}</h1></header><div class="empty"><h2>{t("no-edge-title")}</h2><p>{t("no-edge-text")}</p></div></main>;
+  const streams = accounts.data && !!all.length && <Streams accounts={accounts.data} kids={tv.data?.kids ?? []} onDone={() => void accounts.reload()} />;
+  // The streams step stands on its own.
+  if (tv.data && !tv.data.ready) return <main><header class="page"><h1>{t("nav-tv")}</h1></header><div class="empty"><h2>{t("no-edge-title")}</h2><p>{t("no-edge-text")}</p></div>{streams}</main>;
   return (
     <main>
       <header class="page"><h1>{t("nav-tv")}</h1></header>
@@ -121,6 +124,8 @@ export function Tv() {
             <span class="quiet">{t("tv-note")}</span>
             <button type="button" class="primary" disabled={!chosen.length || a.busy} onClick={start}>{t("check-apply")}</button>
           </div>
+
+          {streams}
 
           <h2>{t("tv-step-history")}</h2>
           <p>{t("history-text")}</p>

@@ -19,6 +19,8 @@ export interface Config {
   nuvio: NuvioConfig;
   /** Secretary Edge, which serves the TV set-up's lists and pictures (docs/edge.md). Without it there is no TV set-up. */
   edge: { url: string; key: string };
+  /** The server of the family's plugin (docs/manager.md, "Streams"). Without it there is no streams step. */
+  streams: { url: string; key: string };
 }
 
 export function readConfig(env: Record<string, string | undefined>, root: string): Config {
@@ -32,6 +34,8 @@ export function readConfig(env: Record<string, string | undefined>, root: string
   if (url.origin !== publicUrl) throw new Error("MANAGER_URL is only the address, without a path (https://manager.example.com)");
   const edgeUrl = (env.EDGE_URL ?? "").replace(/\/+$/, "");
   if (edgeUrl && !edgeUrl.startsWith("https://")) throw new Error("EDGE_URL must be https: the TVs read it");
+  const streamsUrl = (env.STREAMS_URL ?? "").replace(/\/+$/, "");
+  if (streamsUrl && (!streamsUrl.startsWith("https://") || new URL(streamsUrl).origin !== streamsUrl)) throw new Error("STREAMS_URL must be https and without a path: the TVs read it");
   return {
     secret,
     publicUrl,
@@ -44,5 +48,6 @@ export function readConfig(env: Record<string, string | undefined>, root: string
     tvdbPin: env.TVDB_PIN ?? "",
     nuvio: nuvioConfig(env.NUVIO_URL, env.NUVIO_KEY),
     edge: { url: edgeUrl, key: env.EDGE_KEY ?? "" },
+    streams: { url: streamsUrl, key: env.STREAMS_KEY ?? "" },
   };
 }

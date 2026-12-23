@@ -1,20 +1,16 @@
-import { randomBytes } from "node:crypto";
 import type { ProfileState, SourceRow } from "@secretary/nuvio";
 import { type Locale, presetOf, usesAddon } from "@secretary/presets";
 import type { Collections } from "./collections.ts";
 import type { Db } from "./db.ts";
 import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
+import { type At, createRemote, createTokens } from "./remote.ts";
 import { ADDON_PATH } from "./rules.ts";
 import type { Vault } from "./vault.ts";
 
 // The TV set-up: one set of collections for everyone, with its lists and pictures on Secretary Edge (docs/edge.md).
 // The lists give IMDb ids, which is what the TV finds a title's watched tick by.
 
-interface At {
-  linkId: string;
-  profile: number;
-}
 /** The sets to choose from: the anime one, films without anime, or some of everything. */
 export type Kit = "anime" | "films" | "balanced";
 export const isKit = (v: unknown): v is Kit => v === "anime" || v === "films" || v === "balanced";
@@ -54,21 +50,9 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
   fetch?: typeof fetch;
   now?: () => number;
 }) {
-  const ready = Boolean(edge.url && edge.key);
+  const { ready, ask, admin } = createRemote({ ...edge, fetch: f, codes: { none: "no-edge", down: "edge", key: "edge-key" } });
+  const { of: tokenOf, for: tokenFor } = createTokens({ db, vault, table: "edge_tokens", context: "edge" });
   const kits = new Map<string, { at: number; got: unknown }>();
-
-  async function ask<T>(path: string, init?: RequestInit): Promise<T> {
-    if (!ready) throw new Refused(409, "no-edge");
-    let res: Response;
-    try {
-      res = await f(`${edge.url}${path}`, init);
-    } catch {
-      throw new Refused(502, "edge");
-    }
-    if (!res.ok) throw new Refused(502, res.status === 401 ? "edge-key" : "edge");
-    return (await res.json()) as T;
-  }
-  const admin = <T>(path: string, body?: unknown) => ask<T>(`/admin/${path}`, { headers: { authorization: `Bearer ${edge.key}` }, ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }) });
 
   async function kept(path: string): Promise<unknown> {
     const old = kits.get(path);
@@ -93,18 +77,6 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
     return isKit(kit) ? kit : "anime";
   }
 
-  const context = (at: At) => `edge:${at.linkId}:${at.profile}`;
-  function tokenOf(at: At): string | undefined {
-    const row = db.get<{ token: Uint8Array }>("SELECT token FROM edge_tokens WHERE link_id = ? AND profile = ?", at.linkId, at.profile);
-    return row && vault.open(row.token, context(at)).toString();
-  }
-  function tokenFor(at: At): string {
-    const kept = tokenOf(at);
-    if (kept) return kept;
-    const token = randomBytes(24).toString("base64url");
-    db.run("INSERT INTO edge_tokens (link_id, profile, token) VALUES (?, ?, ?)", at.linkId, at.profile, vault.seal(token, context(at)));
-    return token;
-  }
   const baseOf = (at: At) => `${edge.url}/a/${tokenFor(at)}`;
   const mdblistOf = (s: ProfileState) => Object.values(s.keys.mdblist ?? {}).find((v): v is string => typeof v === "string" && v.length > 0) ?? "";
   const mine = (r: SourceRow) => r.url.startsWith(`${edge.url}/a/`);

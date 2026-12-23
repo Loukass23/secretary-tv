@@ -174,6 +174,36 @@ const MIGRATIONS = [
     done INTEGER NOT NULL DEFAULT 0
   ) STRICT;
   `,
+  `
+  -- A profile's private address for streams, sealed, and the settings its server was last told; none, and it is not open.
+  CREATE TABLE stream_tokens (
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL CHECK (profile BETWEEN 1 AND 6),
+    token BLOB NOT NULL,
+    settings TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (link_id, profile)
+  ) STRICT;
+  -- Changes can now be about streams.
+  CREATE TABLE changes_new (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL,
+    profile_name TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    who TEXT NOT NULL,
+    reason TEXT NOT NULL CHECK (reason IN ('rules', 'enforced', 'copy', 'undo', 'look', 'collections', 'streams')),
+    status TEXT NOT NULL CHECK (status IN ('started', 'done', 'failed', 'not-kept')),
+    sections TEXT NOT NULL,
+    lines TEXT NOT NULL,
+    before BLOB NOT NULL,
+    after BLOB NOT NULL,
+    undone_at INTEGER
+  ) STRICT;
+  INSERT INTO changes_new SELECT id, link_id, profile, profile_name, at, who, reason, status, sections, lines, before, after, undone_at FROM changes ORDER BY rowid;
+  DROP TABLE changes;
+  ALTER TABLE changes_new RENAME TO changes;
+  CREATE INDEX changes_at ON changes (at);
+  `,
 ];
 
 export type Row = Record<string, unknown>;

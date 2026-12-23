@@ -9,6 +9,7 @@ export type { CopySection, Line, Mode, Scope, Tag } from "@secretary/manager/src
 export type { RuleView } from "@secretary/manager/src/policy.ts";
 export type { AvatarView } from "@secretary/manager/src/avatars.ts";
 export type { HistoryView } from "@secretary/manager/src/history.ts";
+export type { StreamLang, StreamsView } from "@secretary/manager/src/streams.ts";
 export type { ProfileLocale } from "@secretary/manager/src/collections.ts";
 import type { ProfileLocale } from "@secretary/manager/src/collections.ts";
 
@@ -30,6 +31,7 @@ export type Order =
   | { do: "copy"; from: Target; targets: Target[]; sections: CopySection[]; how: "add" | "replace" }
   | { do: "collections"; targets: Target[]; presets: string[] }
   | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string>; kit: Record<string, Kit> }
+  | { do: "streams"; targets: Target[]; keep: Record<string, string>; remove: boolean }
   | { do: "undo"; change: string }
   | { do: "look"; target: Target; name?: string; color?: string; avatar?: string | null };
 
