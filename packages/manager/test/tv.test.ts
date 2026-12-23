@@ -57,6 +57,7 @@ test("the TV set-up puts the kit, its addon and pictures on a profile, and can b
   assert.equal(kit[1].folders[0].sources[0].addonBaseUrl, base);
   assert.equal(kit[1].folders[0].coverImageUrl, `${EDGE}/art/m.webp`);
   assert.deepEqual(kit[2].folders.map((f) => f.title), ["À voir", "Tendances"]);
+  assert.equal((kit[2].folders[1] as { heroBackdropUrl?: string }).heroBackdropUrl, `${EDGE}/art/th.webp`);
 
   const again = await s.run({ do: "tv", targets: [s.at(1)], off: true });
   assert.equal(again.plans[0].token, undefined, "a second time changes nothing");

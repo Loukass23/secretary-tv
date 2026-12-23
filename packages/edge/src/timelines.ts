@@ -1,0 +1,296 @@
+// Universes in the order their story happens. Each title is its IMDb id, its name on TMDB, the day it came out, and
+// whether it is a film (f) or a series (s): scripts/sets.ts and scripts/heroes.ts check them all against TMDB. A series is
+// a whole one here, so it is placed where its story starts.
+import { type Folder, w, type Words } from "./kit.ts";
+import type { Row } from "./rows.ts";
+
+type Entry = readonly [imdb: string, name: string, out: string, kind: "f" | "s"];
+export interface Universe {
+  id: string;
+  title: Words;
+  emoji: string;
+  list: readonly Entry[];
+}
+
+export const UNIVERSES: readonly Universe[] = [
+  { id: "star-wars", title: w("Star Wars"), emoji: "🌌", list: [
+    ["tt12262202", "The Acolyte", "2024-06-04", "s"],
+    ["tt0120915", "Star Wars: Episode I - The Phantom Menace", "1999-05-19", "f"],
+    ["tt0121765", "Star Wars: Episode II - Attack of the Clones", "2002-05-15", "f"],
+    ["tt1185834", "Star Wars: The Clone Wars", "2008-08-05", "f"],
+    ["tt0458290", "Star Wars: The Clone Wars", "2008-10-03", "s"],
+    ["tt0121766", "Star Wars: Episode III - Revenge of the Sith", "2005-05-17", "f"],
+    ["tt12708542", "Star Wars: The Bad Batch", "2021-05-04", "s"],
+    ["tt3778644", "Solo: A Star Wars Story", "2018-05-15", "f"],
+    ["tt8466564", "Obi-Wan Kenobi", "2022-05-26", "s"],
+    ["tt9253284", "Andor", "2022-09-21", "s"],
+    ["tt2930604", "Star Wars Rebels", "2014-10-13", "s"],
+    ["tt3748528", "Rogue One: A Star Wars Story", "2016-12-14", "f"],
+    ["tt0076759", "Star Wars", "1977-05-25", "f"],
+    ["tt0080684", "The Empire Strikes Back", "1980-05-20", "f"],
+    ["tt0086190", "Return of the Jedi", "1983-05-25", "f"],
+    ["tt8111088", "The Mandalorian", "2019-11-12", "s"],
+    ["tt13668894", "The Book of Boba Fett", "2021-12-29", "s"],
+    ["tt13622776", "Ahsoka", "2023-08-22", "s"],
+    ["tt20600980", "Star Wars: Skeleton Crew", "2024-12-02", "s"],
+    ["tt30825738", "The Mandalorian and Grogu", "2026-05-20", "f"],
+    ["tt8336340", "Star Wars Resistance", "2018-10-07", "s"],
+    ["tt2488496", "Star Wars: The Force Awakens", "2015-12-15", "f"],
+    ["tt2527336", "Star Wars: The Last Jedi", "2017-12-13", "f"],
+    ["tt2527338", "Star Wars: The Rise of Skywalker", "2019-12-18", "f"],
+  ] },
+  { id: "marvel-infinity", title: w("Marvel: the Infinity Saga", "Marvel : la saga de l'Infini"), emoji: "🦸", list: [
+    ["tt0458339", "Captain America: The First Avenger", "2011-07-22", "f"],
+    ["tt3475734", "Marvel's Agent Carter", "2015-01-06", "s"],
+    ["tt4154664", "Captain Marvel", "2019-03-06", "f"],
+    ["tt0371746", "Iron Man", "2008-04-30", "f"],
+    ["tt1228705", "Iron Man 2", "2010-04-28", "f"],
+    ["tt0800080", "The Incredible Hulk", "2008-06-12", "f"],
+    ["tt0800369", "Thor", "2011-04-27", "f"],
+    ["tt0848228", "The Avengers", "2012-04-25", "f"],
+    ["tt1300854", "Iron Man 3", "2013-04-18", "f"],
+    ["tt1981115", "Thor: The Dark World", "2013-10-30", "f"],
+    ["tt1843866", "Captain America: The Winter Soldier", "2014-03-20", "f"],
+    ["tt2015381", "Guardians of the Galaxy", "2014-07-30", "f"],
+    ["tt3896198", "Guardians of the Galaxy Vol. 2", "2017-04-25", "f"],
+    ["tt2395427", "Avengers: Age of Ultron", "2015-04-22", "f"],
+    ["tt0478970", "Ant-Man", "2015-07-14", "f"],
+    ["tt3498820", "Captain America: Civil War", "2016-04-27", "f"],
+    ["tt3480822", "Black Widow", "2021-07-07", "f"],
+    ["tt1825683", "Black Panther", "2018-02-13", "f"],
+    ["tt2250912", "Spider-Man: Homecoming", "2017-07-05", "f"],
+    ["tt1211837", "Doctor Strange", "2016-10-25", "f"],
+    ["tt3501632", "Thor: Ragnarok", "2017-10-24", "f"],
+    ["tt5095030", "Ant-Man and the Wasp", "2018-07-04", "f"],
+    ["tt4154756", "Avengers: Infinity War", "2018-04-25", "f"],
+    ["tt4154796", "Avengers: Endgame", "2019-04-24", "f"],
+  ] },
+  { id: "marvel-multiverse", title: w("Marvel: the Multiverse Saga", "Marvel : la saga du Multivers"), emoji: "🌀", list: [
+    ["tt9140554", "Loki", "2021-06-09", "s"],
+    ["tt9140560", "WandaVision", "2021-01-15", "s"],
+    ["tt9208876", "The Falcon and the Winter Soldier", "2021-03-19", "s"],
+    ["tt9376612", "Shang-Chi and the Legend of the Ten Rings", "2021-09-01", "f"],
+    ["tt9032400", "Eternals", "2021-11-03", "f"],
+    ["tt6320628", "Spider-Man: Far From Home", "2019-06-28", "f"],
+    ["tt10872600", "Spider-Man: No Way Home", "2021-12-15", "f"],
+    ["tt9419884", "Doctor Strange in the Multiverse of Madness", "2022-05-04", "f"],
+    ["tt10160804", "Hawkeye", "2021-11-24", "s"],
+    ["tt10234724", "Moon Knight", "2022-03-30", "s"],
+    ["tt9114286", "Black Panther: Wakanda Forever", "2022-11-09", "f"],
+    ["tt13966962", "Echo", "2024-01-09", "s"],
+    ["tt10857160", "She-Hulk: Attorney at Law", "2022-08-18", "s"],
+    ["tt10857164", "Ms. Marvel", "2022-06-08", "s"],
+    ["tt10648342", "Thor: Love and Thunder", "2022-07-06", "f"],
+    ["tt13623126", "Ironheart", "2025-06-24", "s"],
+    ["tt10954600", "Ant-Man and the Wasp: Quantumania", "2023-02-15", "f"],
+    ["tt6791350", "Guardians of the Galaxy Vol. 3", "2023-05-03", "f"],
+    ["tt13157618", "Secret Invasion", "2023-06-21", "s"],
+    ["tt10676048", "The Marvels", "2023-11-08", "f"],
+    ["tt6263850", "Deadpool & Wolverine", "2024-07-24", "f"],
+    ["tt15571732", "Agatha All Along", "2024-09-18", "s"],
+    ["tt18923754", "Daredevil: Born Again", "2025-03-04", "s"],
+    ["tt14513804", "Captain America: Brave New World", "2025-02-12", "f"],
+    ["tt20969586", "Thunderbolts*", "2025-04-30", "f"],
+    ["tt10676052", "The Fantastic 4: First Steps", "2025-07-23", "f"],
+    ["tt21066182", "Wonder Man", "2026-01-27", "s"],
+    ["tt22084616", "Spider-Man: Brand New Day", "2026-07-29", "f"],
+    ["tt21357150", "Avengers: Doomsday", "2026-12-16", "f"],
+  ] },
+  { id: "middle-earth", title: w("Middle-earth", "Terre du Milieu"), emoji: "💍", list: [
+    ["tt7631058", "The Lord of the Rings: The Rings of Power", "2022-09-01", "s"],
+    ["tt0903624", "The Hobbit: An Unexpected Journey", "2012-12-12", "f"],
+    ["tt1170358", "The Hobbit: The Desolation of Smaug", "2013-12-11", "f"],
+    ["tt2310332", "The Hobbit: The Battle of the Five Armies", "2014-12-10", "f"],
+    ["tt0120737", "The Lord of the Rings: The Fellowship of the Ring", "2001-12-18", "f"],
+    ["tt0167261", "The Lord of the Rings: The Two Towers", "2002-12-18", "f"],
+    ["tt0167260", "The Lord of the Rings: The Return of the King", "2003-12-17", "f"],
+  ] },
+  { id: "wizarding-world", title: w("Wizarding World", "Monde des sorciers"), emoji: "🪄", list: [
+    ["tt3183660", "Fantastic Beasts and Where to Find Them", "2016-11-16", "f"],
+    ["tt4123430", "Fantastic Beasts: The Crimes of Grindelwald", "2018-11-14", "f"],
+    ["tt4123432", "Fantastic Beasts: The Secrets of Dumbledore", "2022-04-06", "f"],
+    ["tt0241527", "Harry Potter and the Philosopher's Stone", "2001-11-16", "f"],
+    ["tt0295297", "Harry Potter and the Chamber of Secrets", "2002-11-13", "f"],
+    ["tt0304141", "Harry Potter and the Prisoner of Azkaban", "2004-05-31", "f"],
+    ["tt0330373", "Harry Potter and the Goblet of Fire", "2005-11-16", "f"],
+    ["tt0373889", "Harry Potter and the Order of the Phoenix", "2007-07-08", "f"],
+    ["tt0417741", "Harry Potter and the Half-Blood Prince", "2009-07-15", "f"],
+    ["tt0926084", "Harry Potter and the Deathly Hallows: Part 1", "2010-11-17", "f"],
+    ["tt1201607", "Harry Potter and the Deathly Hallows: Part 2", "2011-07-12", "f"],
+  ] },
+  { id: "x-men", title: w("X-Men"), emoji: "🧬", list: [
+    ["tt1270798", "X-Men: First Class", "2011-06-01", "f"],
+    ["tt1877832", "X-Men: Days of Future Past", "2014-05-15", "f"],
+    ["tt0458525", "X-Men Origins: Wolverine", "2009-04-28", "f"],
+    ["tt3385516", "X-Men: Apocalypse", "2016-05-18", "f"],
+    ["tt6565702", "Dark Phoenix", "2019-06-05", "f"],
+    ["tt0120903", "X-Men", "2000-07-13", "f"],
+    ["tt0290334", "X2", "2003-04-27", "f"],
+    ["tt0376994", "X-Men: The Last Stand", "2006-05-24", "f"],
+    ["tt1430132", "The Wolverine", "2013-07-24", "f"],
+    ["tt1431045", "Deadpool", "2016-02-09", "f"],
+    ["tt5463162", "Deadpool 2", "2018-05-15", "f"],
+    ["tt4682266", "The New Mutants", "2020-08-26", "f"],
+    ["tt3315342", "Logan", "2017-02-28", "f"],
+  ] },
+  { id: "alien", title: w("Alien"), emoji: "👽", list: [
+    ["tt1446714", "Prometheus", "2012-05-30", "f"],
+    ["tt2316204", "Alien: Covenant", "2017-05-09", "f"],
+    ["tt13623632", "Alien: Earth", "2025-08-12", "s"],
+    ["tt0078748", "Alien", "1979-05-25", "f"],
+    ["tt18412256", "Alien: Romulus", "2024-08-13", "f"],
+    ["tt0090605", "Aliens", "1986-07-18", "f"],
+    ["tt0103644", "Alien³", "1992-05-22", "f"],
+    ["tt0118583", "Alien Resurrection", "1997-11-12", "f"],
+  ] },
+  // The new films lead up to the old ones, which are a loop of their own.
+  { id: "apes", title: w("Planet of the Apes", "La Planète des singes"), emoji: "🦍", list: [
+    ["tt1318514", "Rise of the Planet of the Apes", "2011-08-03", "f"],
+    ["tt2103281", "Dawn of the Planet of the Apes", "2014-07-08", "f"],
+    ["tt3450958", "War for the Planet of the Apes", "2017-07-11", "f"],
+    ["tt11389872", "Kingdom of the Planet of the Apes", "2024-05-08", "f"],
+    ["tt0063442", "Planet of the Apes", "1968-02-07", "f"],
+    ["tt0065462", "Beneath the Planet of the Apes", "1970-04-23", "f"],
+    ["tt0067065", "Escape from the Planet of the Apes", "1971-05-20", "f"],
+    ["tt0068408", "Conquest of the Planet of the Apes", "1972-06-29", "f"],
+    ["tt0069768", "Battle for the Planet of the Apes", "1973-06-15", "f"],
+  ] },
+  { id: "conjuring", title: w("The Conjuring", "Conjuring"), emoji: "🕯️", list: [
+    ["tt5814060", "The Nun", "2018-09-05", "f"],
+    ["tt5140878", "Annabelle: Creation", "2017-08-03", "f"],
+    ["tt10160976", "The Nun II", "2023-09-06", "f"],
+    ["tt3322940", "Annabelle", "2014-10-01", "f"],
+    ["tt1457767", "The Conjuring", "2013-07-18", "f"],
+    ["tt8350360", "Annabelle Comes Home", "2019-06-26", "f"],
+    ["tt3065204", "The Conjuring 2", "2016-06-08", "f"],
+    ["tt7069210", "The Conjuring: The Devil Made Me Do It", "2021-05-25", "f"],
+    ["tt22898462", "The Conjuring: Last Rites", "2025-09-03", "f"],
+  ] },
+  { id: "fast", title: w("Fast & Furious"), emoji: "🏎️", list: [
+    ["tt0232500", "The Fast and the Furious", "2001-06-22", "f"],
+    ["tt0322259", "2 Fast 2 Furious", "2003-06-05", "f"],
+    ["tt1013752", "Fast & Furious", "2009-04-02", "f"],
+    ["tt1596343", "Fast Five", "2011-04-20", "f"],
+    ["tt1905041", "Fast & Furious 6", "2013-05-21", "f"],
+    ["tt0463985", "The Fast and the Furious: Tokyo Drift", "2006-06-03", "f"],
+    ["tt2820852", "Furious 7", "2015-04-01", "f"],
+    ["tt4630562", "The Fate of the Furious", "2017-04-12", "f"],
+    ["tt6806448", "Fast & Furious Presents: Hobbs & Shaw", "2019-07-31", "f"],
+    ["tt5433138", "F9", "2021-05-19", "f"],
+    ["tt5433140", "Fast X", "2023-05-17", "f"],
+  ] },
+  { id: "matrix", title: w("Matrix"), emoji: "🕶️", list: [
+    ["tt0133093", "The Matrix", "1999-03-31", "f"],
+    ["tt0234215", "The Matrix Reloaded", "2003-05-15", "f"],
+    ["tt0242653", "The Matrix Revolutions", "2003-11-05", "f"],
+    ["tt10838180", "The Matrix Resurrections", "2021-12-16", "f"],
+  ] },
+  { id: "westeros", title: w("Westeros"), emoji: "🐲", list: [
+    ["tt11198330", "House of the Dragon", "2022-08-21", "s"],
+    ["tt27497448", "A Knight of the Seven Kingdoms", "2026-01-18", "s"],
+    ["tt0944947", "Game of Thrones", "2011-04-17", "s"],
+  ] },
+  { id: "breaking-bad", title: w("Breaking Bad"), emoji: "🧪", list: [
+    ["tt3032476", "Better Call Saul", "2015-02-08", "s"],
+    ["tt0903747", "Breaking Bad", "2008-01-20", "s"],
+    ["tt9243946", "El Camino: A Breaking Bad Movie", "2019-10-11", "f"],
+  ] },
+  { id: "fate", title: w("Fate"), emoji: "⚔️", list: [
+    ["tt2051178", "Fate/Zero", "2011-10-02", "s"],
+    ["tt9573854", "Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note", "2019-07-07", "s"],
+    ["tt0774809", "Fate/stay night", "2006-01-07", "s"],
+    ["tt3621796", "Fate/stay night [Unlimited Blade Works]", "2014-10-12", "s"],
+    ["tt4054952", "Fate/stay night: Heaven's Feel I. Presage Flower", "2017-10-14", "f"],
+    ["tt8091892", "Fate/stay night: Heaven's Feel II. Lost Butterfly", "2019-01-12", "f"],
+    ["tt8092118", "Fate/stay night: Heaven's Feel III. Spring Song", "2020-08-15", "f"],
+    ["tt32864316", "Fate/strange Fake", "2024-12-31", "s"],
+    ["tt9534948", "Fate/Grand Order the Movie: Divine Realm of the Round Table: Camelot 1 Wandering; Agateram", "2020-12-05", "f"],
+    ["tt13997358", "Fate/Grand Order the Movie: Divine Realm of the Round Table: Camelot 2 Paladin; Agateram", "2021-05-15", "f"],
+    ["tt9525238", "Fate/Grand Order - Absolute Demonic Front: Babylonia", "2019-10-05", "s"],
+    ["tt12007484", "Fate/Grand Order Final Singularity – Grand Temple of Time: Solomon", "2021-07-30", "f"],
+    ["tt6424454", "Fate/Apocrypha", "2017-07-02", "s"],
+  ] },
+  { id: "monogatari", title: w("Monogatari"), emoji: "🦇", list: [
+    ["tt3138698", "Kizumonogatari Part 1: Tekketsu", "2016-01-08", "f"],
+    ["tt5084196", "Kizumonogatari Part 2: Nekketsu", "2016-08-19", "f"],
+    ["tt5084198", "Kizumonogatari Part 3: Reiketsu", "2017-01-06", "f"],
+    ["tt1480925", "Monogatari", "2009-07-03", "s"],
+  ] },
+  { id: "gundam", title: w("Gundam: Universal Century"), emoji: "🤖", list: [
+    ["tt12899130", "Mobile Suit Gundam: The Origin - Advent of the Red Comet", "2019-04-29", "s"],
+    ["tt0159172", "Mobile Suit Gundam", "1979-04-07", "s"],
+    ["tt0159569", "Mobile Suit Gundam: The 08th MS Team", "1996-01-25", "s"],
+    ["tt15428330", "Mobile Suit Gundam: Cucuruz Doan's Island", "2022-06-03", "f"],
+    ["tt0097661", "Mobile Suit Gundam 0080: War in the Pocket", "1989-03-25", "f"],
+    ["tt0159567", "Mobile Suit Gundam 0083: Stardust Memory", "1991-05-23", "s"],
+    ["tt0159186", "Mobile Suit Zeta Gundam", "1985-03-02", "s"],
+    ["tt0159184", "Mobile Suit Gundam ZZ", "1986-03-01", "s"],
+    ["tt0095262", "Mobile Suit Gundam: Char's Counterattack", "1988-03-12", "f"],
+    ["tt1587790", "Mobile Suit Gundam Unicorn", "2010-02-20", "s"],
+    ["tt9497146", "Mobile Suit Gundam Narrative", "2018-11-30", "f"],
+    ["tt13288678", "Mobile Suit Gundam Hathaway", "2021-06-11", "f"],
+    ["tt0159568", "Mobile Suit Gundam F91", "1991-03-16", "f"],
+    ["tt0159185", "Mobile Suit Victory Gundam", "1993-04-02", "s"],
+  ] },
+  { id: "dragon-ball", title: w("Dragon Ball"), emoji: "🐉", list: [
+    ["tt0088509", "Dragon Ball", "1986-02-26", "s"],
+    ["tt0121220", "Dragon Ball Z", "1989-04-26", "s"],
+    ["tt29485149", "Dragon Ball DAIMA", "2024-10-11", "s"],
+    ["tt2263944", "Dragon Ball Z: Battle of Gods", "2013-03-30", "f"],
+    ["tt3819668", "Dragon Ball Z: Resurrection 'F'", "2015-04-18", "f"],
+    ["tt4644488", "Dragon Ball Super", "2015-07-05", "s"],
+    ["tt7961060", "Dragon Ball Super: Broly", "2018-12-14", "f"],
+    ["tt14614892", "Dragon Ball Super: Super Hero", "2022-06-11", "f"],
+  ] },
+  // Three tellings, placed by the years they are set in.
+  { id: "ghost-in-the-shell", title: w("Ghost in the Shell"), emoji: "🧠", list: [
+    ["tt4508686", "Ghost in the Shell: Arise - Alternative Architecture", "2015-04-05", "s"],
+    ["tt4337072", "Ghost in the Shell: The New Movie", "2015-06-20", "f"],
+    ["tt0113568", "Ghost in the Shell", "1995-11-18", "f"],
+    ["tt0346314", "Ghost in the Shell: Stand Alone Complex", "2002-10-01", "s"],
+    ["tt0347246", "Ghost in the Shell 2: Innocence", "2004-03-06", "f"],
+    ["tt0856797", "Ghost in the Shell: Stand Alone Complex - Solid State Society", "2007-09-01", "f"],
+    ["tt9466298", "Ghost in the Shell: SAC_2045", "2020-04-23", "s"],
+  ] },
+  { id: "evangelion", title: w("Evangelion"), emoji: "✝️", list: [
+    ["tt0112159", "Neon Genesis Evangelion", "1995-10-04", "s"],
+    ["tt0169858", "Neon Genesis Evangelion: The End of Evangelion", "1997-07-19", "f"],
+    ["tt0923811", "Evangelion: 1.0 You Are (Not) Alone", "2007-09-01", "f"],
+    ["tt0860906", "Evangelion: 2.0 You Can (Not) Advance", "2009-06-26", "f"],
+    ["tt0860907", "Evangelion: 3.0 You Can (Not) Redo", "2012-11-17", "f"],
+    ["tt2458948", "Evangelion: 3.0+1.0 Thrice Upon a Time", "2021-03-08", "f"],
+  ] },
+  { id: "demon-slayer", title: w("Demon Slayer"), emoji: "🗡️", list: [
+    ["tt9335498", "Demon Slayer: Kimetsu no Yaiba", "2019-04-06", "s"],
+    ["tt11032374", "Demon Slayer -Kimetsu no Yaiba- The Movie: Mugen Train", "2020-10-16", "f"],
+    ["tt32820897", "Demon Slayer: Kimetsu no Yaiba Infinity Castle", "2025-07-18", "f"],
+  ] },
+  { id: "jujutsu-kaisen", title: w("Jujutsu Kaisen"), emoji: "👁️", list: [
+    ["tt14331144", "Jujutsu Kaisen 0", "2021-12-24", "f"],
+    ["tt12343534", "JUJUTSU KAISEN", "2020-10-03", "s"],
+  ] },
+];
+
+const some = (...ids: string[]) => ids.map((id) => UNIVERSES.find((u) => u.id === id)!);
+/** Which each has. A film set has the films only, of the universes with enough of them. */
+export const TIMELINES = {
+  films: some("star-wars", "marvel-infinity", "marvel-multiverse", "middle-earth", "wizarding-world", "x-men", "alien", "apes", "conjuring", "fast", "matrix").map((u) => ({ ...u, list: u.list.filter((x) => x[3] === "f") })),
+  world: some("star-wars", "marvel-infinity", "marvel-multiverse", "middle-earth", "alien", "westeros", "breaking-bad"),
+  anime: some("fate", "monogatari", "gundam", "dragon-ball", "ghost-in-the-shell", "evangelion", "demon-slayer", "jujutsu-kaisen"),
+} as const satisfies Record<string, readonly Universe[]>;
+type Which = keyof typeof TIMELINES;
+
+const PREFIX: Record<Which, string> = { films: "film", world: "world", anime: "anime" };
+export const TIMELINES_ID = "sectv:timelines";
+export const TIMELINES_TITLE = w("In story order", "Dans l'ordre de l'histoire");
+const STORY = w("Story order", "Ordre de l'histoire"), RELEASE = w("Release order", "Ordre de sortie");
+
+export const timelineRows = (which: Which): Row[] => TIMELINES[which].flatMap((u): Row[] => {
+  const type = which === "films" ? "movie" : "anime";
+  const ask = (list: readonly Entry[]) => ({ kind: "titles" as const, imdb: list.map((x) => x[0]), ...(which === "films" ? {} : { series: true as const }) });
+  return [
+    { id: `${PREFIX[which]}.story-${u.id}`, name: `${u.title.en}, story order`, type, ask: ask(u.list) },
+    { id: `${PREFIX[which]}.release-${u.id}`, name: `${u.title.en}, release order`, type, ask: ask([...u.list].sort((a, b) => a[2].localeCompare(b[2]))) },
+  ];
+});
+export const timelineFolders = (which: Which): Folder[] => TIMELINES[which].map((u) => ({ id: u.id, title: u.title, emoji: u.emoji, rows: [[`${PREFIX[which]}.story-${u.id}`, STORY], [`${PREFIX[which]}.release-${u.id}`, RELEASE]] }));

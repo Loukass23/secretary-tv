@@ -199,7 +199,7 @@ test("a child's address opens the children's lists and no other", async () => {
   assert.equal((await put(false)).kids, false);
   assert.equal((await lists()).length, ROWS.length);
   const known = new Set(KIDS.map((r) => r.id));
-  for (const c of kidsKit("fr", () => undefined, LISTS_ID)) for (const x of c.folders) for (const y of x.sources) assert.ok(known.has(y.catalogId));
+  for (const c of kidsKit("fr", () => undefined, () => undefined, LISTS_ID)) for (const x of c.folders) for (const y of x.sources) assert.ok(known.has(y.catalogId));
 });
 
 test("a child's address has title pages, for titles that pass the same check", async () => {

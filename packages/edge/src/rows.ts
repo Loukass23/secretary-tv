@@ -1,7 +1,9 @@
 // The anime lists, and what each asks of TMDB. A row's id is part of the address the TV keeps: do not rename one.
 
 import { KIDS } from "./kids.ts";
+import { type Collection, type Folder, w } from "./kit.ts";
 import { SET_ROWS } from "./sets.ts";
+import { timelineFolders, timelineRows, TIMELINES_ID, TIMELINES_TITLE } from "./timelines.ts";
 
 type Params = Readonly<Record<string, string | number>>;
 export interface TmdbAsk {
@@ -17,12 +19,14 @@ export interface TmdbAsk {
   kids?: true;
   /** This week's, by TMDB's own count; the filters do not apply. */
   trending?: true;
+  /** The list ends here: a Top 10 has ten. */
+  top?: number;
   /** The studio the number stands for, checked by name before a collection uses it. */
   company?: { id: number; name: RegExp };
 }
 export type Ask = TmdbAsk | { kind: "watchlist"; only?: "movie" } | { kind: "watching" } | FixedAsk;
-/** Lists that are not a search: a saga in order, a director's films, and titles by IMDb id. */
-export type FixedAsk = { kind: "saga"; id: number } | { kind: "director"; id: number } | { kind: "titles"; imdb: readonly string[] };
+/** Lists that are not a search: a saga in order, a director's films, and titles by IMDb id (films, unless `series`). */
+export type FixedAsk = { kind: "saga"; id: number } | { kind: "director"; id: number } | { kind: "titles"; imdb: readonly string[]; series?: true };
 
 export interface Row {
   id: string;
@@ -126,6 +130,30 @@ const HOME: readonly Row[] = [
   { ...row("home", "Trending", RECENT.tv, RECENT.film, { sort: "popularity.desc" }), name: "Trending anime", home: true },
 ];
 
-export const ROWS: readonly Row[] = [...HOME, ...DISCOVER, ...STUDIOS, ...GENRES, ...[1980, 1990, 2000, 2010, 2020].map(decade), ...TOP, ...ANIME, ...SERVICES];
+/** Best by score, one kind to a list: two kinds would be put in order page by page only. */
+const RANKED: readonly Row[] = [
+  series("rank", "Top 10 series now", RECENT.tv, { sort: NOW, top: 10 }), films("rank", "Top 10 films now", RECENT.film, { sort: NOW, top: 10 }),
+  series("rank", "Top 100 series", { "vote_count.gte": 200 }, { sort: BEST, top: 100 }), films("rank", "Top 50 films", { "vote_count.gte": 200 }, { sort: BEST, top: 50 }),
+  ...[1980, 1990, 2000, 2010, 2020].flatMap((from) => {
+    const votes = from < 1990 ? 15 : from < 2000 ? 30 : 100;
+    return [
+      series("rank", `Top 50 series ${from}s`, { "first_air_date.gte": `${from}-01-01`, "first_air_date.lte": `${from + 9}-12-31`, "vote_count.gte": votes }, { sort: BEST, top: 50 }),
+      films("rank", `Top 50 films ${from}s`, { "primary_release_date.gte": `${from}-01-01`, "primary_release_date.lte": `${from + 9}-12-31`, "vote_count.gte": votes }, { sort: BEST, top: 50 }),
+    ];
+  }),
+];
+const [FILMS_TAB, SERIES_TAB] = [w("Films"), w("Series", "Séries")];
+/** What the anime kit has beside the collections it was converted from: scripts/heroes.ts adds them. */
+export const ANIME_EXTRA: readonly Collection[] = [
+  { id: "sectv:rankings", title: w("Rankings", "Classements"), view: "TABBED_GRID", folders: [
+    { id: "now", title: w("Top 10 right now", "Top 10 du moment"), emoji: "🔥", rows: [["rank.top-10-series-now", SERIES_TAB], ["rank.top-10-films-now", FILMS_TAB]] },
+    { id: "series", title: w("Top 100 series", "Top 100 des séries"), emoji: "🏆", rows: [["rank.top-100-series", SERIES_TAB]] },
+    { id: "films", title: w("Top 50 films", "Top 50 des films"), emoji: "🎬", rows: [["rank.top-50-films", FILMS_TAB]] },
+    ...[2020, 2010, 2000, 1990, 1980].map((d): Folder => ({ id: `${d}s`, title: w(`Top 50 of the ${d}s`, `Top 50 des années ${d}`), emoji: "📼", rows: [[`rank.top-50-series-${d}s`, SERIES_TAB], [`rank.top-50-films-${d}s`, FILMS_TAB]] })),
+  ] },
+  { id: TIMELINES_ID, title: TIMELINES_TITLE, view: "TABBED_GRID", folders: timelineFolders("anime") },
+];
+
+export const ROWS: readonly Row[] = [...HOME, ...DISCOVER, ...STUDIOS, ...GENRES, ...[1980, 1990, 2000, 2010, 2020].map(decade), ...TOP, ...ANIME, ...SERVICES, ...RANKED, ...timelineRows("anime")];
 export const rowById: ReadonlyMap<string, Row> = new Map([...ROWS, ...KIDS, ...SET_ROWS].map((r) => [r.id, r]));
 export const rowId = (group: string, title: string) => `${group}.${slug(title)}`;

@@ -57,7 +57,7 @@ The profile above is the Worker's own. Others are set up from the manager (`docs
 their history itself and needs only lists and pictures from here:
 
 - `pnpm kit https://<worker>` makes `public/kit.json` from the Worker's own profile: its converted collections without its
-  address. Deploy after it. The manager puts that kit on the profiles it is asked to.
+  address. Run `pnpm heroes` after it, then deploy. The manager puts that kit on the profiles it is asked to.
 - Each profile gets an address of its own (`/a/<token>/`), kept here as a hash with its language, country and MDBList
   key. Two profiles share the cache of every list but the watchlist and what is being watched.
 - For the Worker's own profile the manager goes on from what the syncs here remember. Use one or the other from then on.
@@ -76,16 +76,27 @@ no other addon for them, which would bring its unfiltered lists and search along
 
 ## Sets
 
-Beside the anime collections there are two sets, in `sets.ts`: `films` (films only, no anime: services, genres,
-directors, studios, sagas, decades, prizes) and `balanced` (films, series and some anime). The manager says which one a
+Beside the anime collections there are two sets, in `sets.ts`: `films` (films only, no anime: rankings, timelines,
+services, genres, directors, studios, sagas, decades, prizes) and `balanced` (films, series and some anime). The manager says which one a
 profile has. Its manifest then has only that set's lists.
 
-`pnpm sets` checks every studio, saga and director number by name, then makes `public/kit-films.json`,
+`pnpm sets` checks every studio, saga and director number and every timeline title by name, then makes `public/kit-films.json`,
 `public/kit-balanced.json` and their covers. Deploy after it. TMDB cannot be asked to leave anime out, so Japanese
 animation and whatever the id table calls anime is dropped title by title.
 
 With `TVDB_API_KEY` (and `TVDB_PIN`) among the secrets, episodes on title pages are numbered as TheTVDB does, which is
 what the watched history goes by. Without it, as TMDB does.
+
+## Rankings and timelines
+
+- **Rankings** (`sectv:rankings`) are lists that end at their number (`top` in `rows.ts`), by TMDB's score among titles with
+  enough votes. Films and series are apart: a list of both would be put in order page by page only. The posters have no
+  numbers on them. An app with a ranking view draws them, and may have to be told to, folder by folder.
+- **Timelines** (`sectv:timelines`) are in `timelines.ts`: universes in the order of their story, with a second list in
+  the order they came out. A series is there once, where its story starts. The films set has the films only. An app's
+  own timeline view may sort by year, which undoes the story order.
+
+The two sets have both in `sets.ts`. The anime kit gets its own from `pnpm heroes` (`ANIME_EXTRA` in `rows.ts`).
 
 ## Search and title pages
 
@@ -106,6 +117,12 @@ AniList would have been closer to MyAnimeList's genres, but it refuses requests 
 
 `public/art/` is served as static files, named after their content, so an address never changes its picture. They are
 other people's artwork: they stay out of git, and are marked `noindex`.
+
+**Backdrops.** Every folder has a `heroBackdropUrl`, 1920x1080 and without words. Without one an app stretches the cover,
+640 pixels wide, over the whole screen. `scripts/pictures.ts` takes Fanart.tv's (4K ones first), else TMDB's, and never
+enlarges a small one: the next title of the folder's list is used instead. The cover is cut from the same picture. Larger
+than 1920 is no use: TV apps draw no more, and a 4K picture takes 33 MB to decode. `FANART_API_KEY` is read from
+`.dev.vars` or the TV app's `.env.tizen`, on the computer that makes the kits only: the Worker never has it.
 
 ## Changing a profile
 

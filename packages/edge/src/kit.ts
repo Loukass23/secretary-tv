@@ -19,8 +19,9 @@ export interface Collection {
   folders: readonly Folder[];
 }
 
-/** `named`: the covers have the folder's name on them, so the app need not write it. */
-export function kitOf(list: readonly Collection[], lang: Lang, { rows, cover, addonId, named }: { rows: ReadonlyMap<string, Row>; cover: (collection: string, folder: string) => string | undefined; addonId: string; named: boolean }) {
+/** `named`: the covers have the folder's name on them, so the app need not write it. `hero`: the picture behind the
+ *  whole screen; without one an app enlarges the cover. */
+export function kitOf(list: readonly Collection[], lang: Lang, { rows, cover, hero, addonId, named }: { rows: ReadonlyMap<string, Row>; cover: (collection: string, folder: string) => string | undefined; hero?: (collection: string, folder: string) => string | undefined; addonId: string; named: boolean }) {
   return list.map((c, i) => ({
     id: c.id, title: c.title[lang], pinToTop: i === 0, viewMode: c.view, showAllTab: false, focusGlowEnabled: true, backdropImageUrl: null,
     folders: c.folders.map((f) => {
@@ -32,7 +33,7 @@ export function kitOf(list: readonly Collection[], lang: Lang, { rows, cover, ad
       });
       return {
         id: `${c.id}:${f.id}`, title: f.title[lang], hideTitle: named && url !== undefined, tileShape: "LANDSCAPE", coverEmoji: f.emoji, coverImageUrl: url ?? null,
-        focusGifUrl: null, focusGifEnabled: true, heroVideoUrl: null, heroBackdropUrl: null, titleLogoUrl: null,
+        focusGifUrl: null, focusGifEnabled: true, heroVideoUrl: null, heroBackdropUrl: hero?.(c.id, f.id) ?? null, titleLogoUrl: null,
         sources: catalogSources.map((s) => ({ provider: "addon", ...s })), catalogSources,
       };
     }),

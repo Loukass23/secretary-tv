@@ -47,5 +47,5 @@ export const FOLDERS: readonly Folder[] = [
 ];
 
 /** The collection a child's profile gets. The manager's own Kids collection has this id: it is replaced in place. */
-export const kidsKit = (lang: "en" | "fr", cover: (folder: string) => string | undefined, addonId: string) =>
-  kitOf([{ id: "sectv:kids", title: TITLE, view: "ROWS", folders: FOLDERS }], lang, { rows: new Map(KIDS.map((r) => [r.id, r])), cover: (_, folder) => cover(folder), addonId, named: false });
+export const kidsKit = (lang: "en" | "fr", cover: (folder: string) => string | undefined, hero: (folder: string) => string | undefined, addonId: string) =>
+  kitOf([{ id: "sectv:kids", title: TITLE, view: "ROWS", folders: FOLDERS }], lang, { rows: new Map(KIDS.map((r) => [r.id, r])), cover: (_, folder) => cover(folder), hero: (_, folder) => hero(folder), addonId, named: false });

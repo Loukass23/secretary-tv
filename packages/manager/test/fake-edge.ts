@@ -5,7 +5,7 @@ const lists = (catalogId: string, title: string) => ({ provider: "addon", addonI
 export const KIT = [
   { id: "kit-anime", title: "Discover - Anime", viewMode: "TABBED_GRID", folders: [
     { id: "w", title: "Watchlist", coverImageUrl: "$ORIGIN/art/w.webp", sources: [lists("discover.watchlist", "Watchlist"), lists("discover.watching", "Watching")] },
-    { id: "t", title: "Trending", coverImageUrl: "$ORIGIN/art/t.webp", sources: [lists("discover.trending", "Trending")] },
+    { id: "t", title: "Trending", coverImageUrl: "$ORIGIN/art/t.webp", heroBackdropUrl: "$ORIGIN/art/th.webp", sources: [lists("discover.trending", "Trending")] },
   ] },
   { id: "kit-studios", title: "Anime Studios", viewMode: "TABBED_GRID", folders: [{ id: "m", title: "MAPPA", coverImageUrl: "$ORIGIN/art/m.webp", sources: [lists("studio.mappa", "MAPPA")] }] },
   { id: "sectv:streaming", title: "Streaming services", viewMode: "ROWS", folders: [{ id: "sectv:streaming:netflix", title: "Netflix", coverImageUrl: "$ORIGIN/art/n.webp", sources: [lists("service.netflix.films", "Films")] }] },
