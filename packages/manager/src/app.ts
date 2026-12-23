@@ -414,7 +414,7 @@ export function createApp({ db, config, services, now = Date.now }: {
     policy.setTags(c.req.param("link"), Number(c.req.param("profile")), (await body(c)).tags);
     return c.json({ ok: true });
   });
-  admin.get("/tv", (c) => c.json({ ready: tv.ready, setUp: links.list().flatMap((l) => [1, 2, 3, 4, 5, 6].filter((profile) => tv.isSetUp({ linkId: l.id, profile })).map((profile) => ({ linkId: l.id, profile }))) }));
+  admin.get("/tv", (c) => c.json({ ready: tv.ready, setUp: links.list().flatMap((l) => [1, 2, 3, 4, 5, 6].filter((profile) => tv.isSetUp({ linkId: l.id, profile })).map((profile) => ({ linkId: l.id, profile }))), kids: policy.tags().filter((x) => x.tag === "kids").map(({ linkId, profile }) => ({ linkId, profile })) }));
   const historyTarget = (raw: unknown): Target => {
     const t = (raw ?? {}) as Partial<Target>;
     if (typeof t.linkId !== "string" || !links.get(t.linkId) || !Number.isInteger(t.profile) || t.profile! < 1 || t.profile! > 6) throw new Refused(400, "bad-request");

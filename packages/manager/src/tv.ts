@@ -52,7 +52,7 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
   now?: () => number;
 }) {
   const ready = Boolean(edge.url && edge.key);
-  let kit: { at: number; all: Collection[] } | null = null;
+  const kits = new Map<string, { at: number; got: unknown }>();
 
   async function ask<T>(path: string, init?: RequestInit): Promise<T> {
     if (!ready) throw new Refused(409, "no-edge");
@@ -67,14 +67,19 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
   }
   const admin = <T>(path: string, body?: unknown) => ask<T>(`/admin/${path}`, { headers: { authorization: `Bearer ${edge.key}` }, ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }) });
 
-  async function kitNow(): Promise<Collection[]> {
-    if (!kit || now() - kit.at > KIT_MS) {
-      const all = await ask<Collection[]>("/kit.json");
-      if (!Array.isArray(all) || !all.length) throw new Refused(502, "edge");
-      kit = { at: now(), all };
-    }
-    return kit.all;
+  async function kept(path: string): Promise<unknown> {
+    const old = kits.get(path);
+    if (old && now() - old.at <= KIT_MS) return old.got;
+    const got = await ask<unknown>(path);
+    kits.set(path, { at: now(), got });
+    return got;
   }
+  const checked = (all: unknown): Collection[] => {
+    if (!Array.isArray(all) || !all.length) throw new Refused(502, "edge");
+    return all as Collection[];
+  };
+  const kitNow = async () => checked(await kept("/kit.json"));
+  const kidsKit = async (lang: Locale["lang"]) => checked(((await kept("/kit-kids.json")) as Partial<Record<string, unknown>> | null)?.[lang]);
 
   const context = (at: At) => `edge:${at.linkId}:${at.profile}`;
   function tokenOf(at: At): string | undefined {
@@ -92,8 +97,34 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
   const mdblistOf = (s: ProfileState) => Object.values(s.keys.mdblist ?? {}).find((v): v is string => typeof v === "string" && v.length > 0) ?? "";
   const mine = (r: SourceRow) => r.url.startsWith(`${edge.url}/a/`);
 
-  /** Puts the kit on a profile. `first` says that profile 1 of the account is set up in the same go. */
-  async function edit(at: At, locale: Locale, { off, mdblist, first }: { off: boolean; mdblist?: string; first: boolean }): Promise<(s: ProfileState) => ProfileState> {
+  const filled = (made: readonly Collection[], base: string) => JSON.parse(JSON.stringify(made).replaceAll("$BASE", base).replaceAll("$ORIGIN", edge.url)) as Collection[];
+
+  /** The profile with these collections, its Edge address among its addons, and the addons they replace switched off. */
+  function withLists(s: ProfileState, collectionsAfter: unknown[], base: string, off: boolean): ProfileState {
+    // The manager's own addon goes when nothing on the profile needs it any more.
+    const manager = (r: SourceRow) => r.url.includes(`${ADDON_PATH}/`) && !collectionsAfter.some(usesAddon);
+    const row: SourceRow = { url: `${base}/manifest.json`, name: "Secretary", enabled: true };
+    const at0 = s.addons.findIndex((r) => mine(r) || manager(r));
+    const replaced = off ? replacedBases(s.collections as Collection[], collectionsAfter as Collection[]) : [];
+    const rest = s.addons.filter((r) => !mine(r) && !manager(r)).map((r) => (replaced.some((b) => r.url === b || r.url.startsWith(`${b}/`)) ? { ...r, enabled: false } : r));
+    const place = at0 < 0 ? rest.length : Math.min(at0, rest.length);
+    return { ...s, collections: collectionsAfter, addons: [...rest.slice(0, place), row, ...rest.slice(place)] };
+  }
+
+  /** A child's profile: the children's collection and no other, from an address that opens nothing else. */
+  async function kidsEdit(at: At, locale: Locale, off: boolean, mdblist?: string): Promise<(s: ProfileState) => ProfileState> {
+    const all = await kidsKit(locale.lang);
+    return (s) => {
+      // Through profile 1's address every list would be open.
+      if (s.sharing.addons && at.profile !== 1) throw new Refused(409, "tv-kids-shares");
+      const base = baseOf(at);
+      return withLists(mdblist ? { ...s, keys: { ...s.keys, mdblist: { api_key: mdblist } } } : s, filled(all, base), base, off);
+    };
+  }
+
+  /** Puts the kit on a profile. `kids`: the children's instead. `first` says that profile 1 of the account is set up in the same go. */
+  async function edit(at: At, locale: Locale, { off, mdblist, first, kids }: { off: boolean; mdblist?: string; first: boolean; kids: boolean }): Promise<(s: ProfileState) => ProfileState> {
+    if (kids) return kidsEdit(at, locale, off, mdblist);
     const all = await kitNow();
     return (s) => {
       // A profile that uses profile 1's addons finds only the lists those have.
@@ -109,18 +140,8 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
         // Without a key, or with someone else's, these would be empty or theirs.
         folders: c.folders.filter((x) => hasOwn || !x.sources.every((y) => OWN.test(String(y.catalogId)))).map((x) => ({ ...x, title: name(x.title), sources: x.sources.map((y) => ({ ...y, title: name(String(y.title)) })) })),
       }));
-      const text = JSON.stringify(made).replaceAll("$BASE", base).replaceAll("$ORIGIN", edge.url);
-      const placed = collections.put(s, (JSON.parse(text) as Collection[]).map((collection) => ({ collection, leftOut: [] })));
-      if (shares) return { ...placed, keys };
-
-      // The manager's own addon goes when nothing on the profile needs it any more.
-      const manager = (r: SourceRow) => r.url.includes(`${ADDON_PATH}/`) && !placed.collections.some(usesAddon);
-      const row: SourceRow = { url: `${base}/manifest.json`, name: "Secretary", enabled: true };
-      const at0 = s.addons.findIndex((r) => mine(r) || manager(r));
-      const replaced = off ? replacedBases(s.collections as Collection[], placed.collections as Collection[]) : [];
-      const rest = s.addons.filter((r) => !mine(r) && !manager(r)).map((r) => (replaced.some((b) => r.url === b || r.url.startsWith(`${b}/`)) ? { ...r, enabled: false } : r));
-      const place = at0 < 0 ? rest.length : Math.min(at0, rest.length);
-      return { ...placed, keys, addons: [...rest.slice(0, place), row, ...rest.slice(place)] };
+      const placed = collections.put(s, filled(made, base).map((collection) => ({ collection, leftOut: [] })));
+      return shares ? { ...placed, keys } : withLists({ ...s, keys }, placed.collections, base, off);
     };
   }
 
@@ -128,10 +149,14 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
     ready,
     edit,
     /** Tells Secretary Edge about the profile, just before its collections are written. Nothing is sent for a preview. */
-    async register(at: At, locale: Locale, after: ProfileState): Promise<void> {
+    async register(at: At, locale: Locale, after: ProfileState, kids: boolean): Promise<void> {
       if (after.sharing.addons && at.profile !== 1) return;
-      await admin("tenant", { id: `${at.linkId}:${at.profile}`, token: tokenFor(at), mdblist: mdblistOf(after), language: locale.lang === "fr" ? "fr-FR" : "en-US", region: locale.region });
+      const kept = await admin<{ kids?: boolean }>("tenant", { id: `${at.linkId}:${at.profile}`, token: tokenFor(at), mdblist: mdblistOf(after), language: locale.lang === "fr" ? "fr-FR" : "en-US", region: locale.region, kids });
+      // An older Worker would leave a child's address open to every list.
+      if (kids && kept.kids !== true) throw new Refused(502, "edge-old");
     },
+    /** Its collections come from Secretary Edge now. */
+    on: (s: ProfileState) => ready && JSON.stringify(s.collections).includes(`${edge.url}/a/`),
     isSetUp: (at: At) => tokenOf(at) !== undefined,
     mdblistOf,
     idmap: () => ask<never[]>("/idmap.json"),

@@ -62,6 +62,18 @@ their history itself and needs only lists and pictures from here:
   key. Two profiles share the cache of every list but the watchlist and what is being watched.
 - For the Worker's own profile the manager goes on from what the syncs here remember. Use one or the other from then on.
 
+## Children's profiles
+
+A profile the manager marks as a child's gets an address of another kind: its manifest has only the lists in `kids.ts`,
+and every other list answers 404 there. They are for under sevens. TMDB's own filter passes a film when any one of its
+ratings fits, so each title's ratings are read: films rated G and series rated TV-Y in the US, and nothing higher in
+France or Britain. A title without a US rating is left out, and a check that fails fails the page.
+
+It also serves title pages (description, seasons, episodes), for titles that pass the same check: the profile then needs
+no other addon for them, which would bring its unfiltered lists and search along. Episodes are numbered as TMDB does.
+
+`pnpm kids` makes `public/kit-kids.json` (the collection in both languages) and its covers. Deploy after it.
+
 ## The lists
 
 `/a/<ADDON_TOKEN>/manifest.json`, Stremio's protocol, lists only. `rows.ts` has them: discover, studios, genres and

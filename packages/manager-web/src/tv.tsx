@@ -53,7 +53,7 @@ function HistoryDialog({ one, onClose }: { one: One; onClose: () => void }) {
 
 export function Tv() {
   const { t } = useWords();
-  const tv = useLoad(() => api<{ ready: boolean; setUp: Target[] }>("GET", "/admin/tv"));
+  const tv = useLoad(() => api<{ ready: boolean; setUp: Target[]; kids: Target[] }>("GET", "/admin/tv"));
   const info = useLoad(() => api<CollectionsInfo>("GET", "/admin/collections"));
   const accounts = useLoad((again) => api<AccountView[]>("GET", again ? "/accounts?fresh=1" : "/accounts"));
   const a = useAction();
@@ -66,6 +66,7 @@ export function Tv() {
   const all: One[] = (accounts.data ?? []).flatMap((x) => x.profiles.map((p) => ({ key: `${x.id}/${p.index}`, linkId: x.id, profile: p.index, name: `${x.label} · ${p.name}`, p })));
   const same = (x: Target) => (y: Target) => x.linkId === y.linkId && x.profile === y.profile;
   const isSetUp = (o: One) => tv.data?.setUp.some(same(o)) || (o.p.sharesAddons && tv.data?.setUp.some(same({ linkId: o.linkId, profile: 1 })));
+  const isKids = (o: One) => tv.data?.kids.some(same(o)) ?? false;
   const hasKey = (o: One) => o.p.keys?.includes("mdblist") ?? false;
   const localeOf = (o: Target) => info.data?.locales.find(same(o)) ?? { lang: "fr" as Lang, region: "FR", details: false };
   const save = (o: One, change: { lang?: Lang; region?: string }) => a.run(async () => {
@@ -99,7 +100,7 @@ export function Tv() {
                 <label class="check grow">
                   <input type="checkbox" checked={who.has(o.key)} onChange={() => flip(o.key)} />
                   <Avatar name={o.p.name} color={o.p.color} image={o.p.avatar} />
-                  <span>{o.name}<small>{t(isSetUp(o) ? "tv-is-set-up" : "tv-not-set-up")}{o.p.sharesAddons && ` · ${t("tv-through-1")}`}</small></span>
+                  <span>{o.name}<small>{t(isSetUp(o) ? "tv-is-set-up" : "tv-not-set-up")}{o.p.sharesAddons && ` · ${t("tv-through-1")}`}{isKids(o) && ` · ${t("tv-kids")}`}</small></span>
                 </label>
                 {who.has(o.key) && !o.p.sharesAddons && (
                   <div class="settings">

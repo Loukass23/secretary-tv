@@ -1,4 +1,5 @@
 import { answer } from "./addon.ts";
+import type { Meta } from "@secretary/meta";
 import type { Env } from "./home.ts";
 import { type Page, titles } from "./lists.ts";
 import { SETUP } from "./setup.ts";
@@ -38,13 +39,22 @@ export default {
     if (m && req.method === "GET" && m[1].length <= 64) {
       const t = encodeURIComponent(m[1]);
       // The lists are asked for page by page, and each page asks whose address it is; the manifest has to ask by itself.
-      if (m[2] === "manifest.json" && !(await home("/tenant", `?t=${t}`)).ok) return missing();
-
+      let kids = false;
+      if (m[2] === "manifest.json") {
+        const who = await home("/tenant", `?t=${t}`);
+        if (!who.ok) return missing();
+        kids = ((await who.json()) as { kids?: boolean }).kids === true;
+      }
       return answer(m[2], (row, skip) => titles(async (n) => {
         const r = await home(`/page/${row.id}/${n}`, `?t=${t}`);
         if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? "failed");
         return (await r.json()) as Page;
-      }, skip));
+      }, skip), kids, async (type, imdb) => {
+        const r = await home(`/title/${type}/${imdb}`, `?t=${t}`);
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? "failed");
+        return (await r.json()) as Meta;
+      });
     }
     return missing();
   },

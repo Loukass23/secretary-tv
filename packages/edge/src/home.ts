@@ -1,8 +1,10 @@
 import { createClient, exchangeQrLogin, listProfiles, nuvioConfig, pollQrLogin, pullProgress, pullWatched, pushProgress, pushWatched, type QrLogin, readState, startQrLogin, type WatchedRow } from "@secretary/nuvio";
+import { createMeta, type Media, type Meta } from "@secretary/meta";
 import { createCached, TTL } from "@secretary/meta/src/http.ts";
 import { createTmdb } from "@secretary/meta/src/tmdb.ts";
 import { fromMdblist, fromNuvio, gap } from "./compare.ts";
 import { createIds, type Ids, type IdRow } from "./ids.ts";
+import { forUnderSeven } from "./kids.ts";
 import { type Page, readPage } from "./lists.ts";
 import { createMdblist, type Mdblist } from "./mdblist.ts";
 import { removeEpisodes } from "./remove.ts";
@@ -38,6 +40,7 @@ export class Home {
   private ids: Promise<Ids> | null = null;
   private readonly cached: ReturnType<typeof createCached>;
   private readonly tmdb;
+  private readonly meta;
   private readonly nuvio;
   private readonly tenants;
 
@@ -50,13 +53,15 @@ export class Home {
     // Workers refuses a bare `fetch` called as another object's method.
     const f: typeof fetch = (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(25_000) });
     this.nuvio = createClient({ config: nuvioConfig(), kv: this.kv, fetch: f });
-    this.cached = createCached({
-      get: (key) => {
+    const store = {
+      get: (key: string) => {
         const row = this.sql.exec("SELECT at, value FROM pages WHERE key = ?", key).toArray()[0];
         return row && { at: Number(row.at), value: JSON.parse(String(row.value)) };
       },
-      set: (key, value) => void this.sql.exec("INSERT INTO pages (key, at, value) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET at = excluded.at, value = excluded.value", key, Date.now(), JSON.stringify(value)),
-    }, Date.now);
+      set: (key: string, value: unknown) => void this.sql.exec("INSERT INTO pages (key, at, value) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET at = excluded.at, value = excluded.value", key, Date.now(), JSON.stringify(value)),
+    };
+    this.cached = createCached(store, Date.now);
+    this.meta = createMeta({ tmdbKey: env.TMDB_API_KEY, cache: store, fetch: f });
     this.tmdb = createTmdb({ key: env.TMDB_API_KEY, cached: this.cached, fetch: f });
     this.tenants = createTenants(this.sql);
     // Simkl is no longer used: its session and copy go.
@@ -95,7 +100,7 @@ export class Home {
 
   /** Whose address this is: the profile this Worker is signed in to, or one the manager set up. */
   private async tenant(token: string): Promise<Tenant | undefined> {
-    if (this.env.ADDON_TOKEN && token === this.env.ADDON_TOKEN) return { id: "own", mdblist: this.env.MDBLIST_KEY || this.kv.get<string>("mdblist.key") || "", language: this.env.LANGUAGE ?? "en-US", region: this.env.REGION ?? "FR" };
+    if (this.env.ADDON_TOKEN && token === this.env.ADDON_TOKEN) return { id: "own", mdblist: this.env.MDBLIST_KEY || this.kv.get<string>("mdblist.key") || "", language: this.env.LANGUAGE ?? "en-US", region: this.env.REGION ?? "FR", kids: false };
     return this.tenants.byToken(token);
   }
 
@@ -108,6 +113,15 @@ export class Home {
     const ids = await this.table();
     if (a.kind === "watching") return this.cached(`${row.id}@${who.id}`, OWN_TTL, () => own().watching(ids.isAnime));
     return this.cached(`page2:${who.language}:${who.region}:${row.id}#${n}`, TTL.list, () => readPage(a, n, { tmdb: this.tmdb, ids, language: who.language, today: new Date().toISOString().slice(0, 10), region: who.region }));
+  }
+
+  /** A title's page, on a child's address only, and only for a title its lists could have. */
+  private async title(type: Media, imdb: string, who: Tenant): Promise<Meta | null> {
+    if (!who.kids) return null;
+    const found = await this.tmdb.find(imdb, who.language);
+    if (!found || found.kind !== (type === "movie" ? "movie" : "tv")) return null;
+    const { ratings } = await this.tmdb.ratingsOf(found.kind, found.item.id);
+    return forUnderSeven(found.kind, ratings) ? this.meta.title(type, imdb, who.language.startsWith("fr") ? "fr" : "en") : null;
   }
 
   /** Reads both services and says how they differ. Writes to none of them. */
@@ -261,7 +275,7 @@ export class Home {
       case "sent":
         return this.sql.exec("SELECT run, part, entries, answer FROM sent ORDER BY run DESC, rowid LIMIT 60").toArray().map((r) => ({ run: r.run, part: r.part, entries: (JSON.parse(String(r.entries)) as unknown[]).length, answer: String(r.answer ?? "none").slice(0, 600) }));
       case "tenant":
-        return this.tenants.put((await req.json()) as Record<string, string>);
+        return this.tenants.put((await req.json()) as Record<string, never>);
       case "tenant/remove":
         this.tenants.remove(String(((await req.json()) as { id?: unknown }).id));
         return { removed: true };
@@ -327,10 +341,16 @@ export class Home {
       // One page to a call: a page can take 43 requests, and the free plan allows 50 to a call.
       const m = /^\/page\/([^/]+)\/(\d+)$/.exec(url.pathname);
       const row = m && rowById.get(m[1]);
-      if (row || url.pathname === "/tenant") {
+      const page = /^\/title\/(movie|series)\/(tt\d+)$/.exec(url.pathname);
+      if (row || page || url.pathname === "/tenant") {
         const who = await this.tenant(url.searchParams.get("t") ?? "");
-        if (!who) return Response.json({ error: "not found" }, { status: 404, headers });
-        return Response.json(row ? await this.page(row, Number(m[2]), who) : { known: true }, { headers });
+        // A child's address opens the children's lists only, whatever is asked of it.
+        if (!who || (row && who.kids && !row.kids)) return Response.json({ error: "not found" }, { status: 404, headers });
+        if (page) {
+          const title = await this.title(page[1] as Media, page[2], who);
+          return title ? Response.json(title, { headers }) : Response.json({ error: "not found" }, { status: 404, headers });
+        }
+        return Response.json(row ? await this.page(row, Number(m[2]), who) : { known: true, kids: who.kids }, { headers });
       }
       const out = await this.admin(url.pathname.slice(7), url, req);
       return out === null ? Response.json({ error: "not found" }, { status: 404, headers }) : Response.json(out, { headers });

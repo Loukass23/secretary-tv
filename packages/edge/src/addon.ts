@@ -1,3 +1,5 @@
+import type { Media, Meta } from "@secretary/meta";
+import { KIDS } from "./kids.ts";
 import { PAGE, type Preview } from "./lists.ts";
 import { ROWS, rowById, type Row } from "./rows.ts";
 
@@ -6,22 +8,33 @@ export const LISTS_ID = "org.secretary.edge";
 const HEADERS = { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" };
 const json = (v: unknown, status = 200, cache = "no-store") => new Response(JSON.stringify(v), { status, headers: { ...HEADERS, "cache-control": cache } });
 
-const manifest = {
+const manifest = (rows: readonly Row[], pages: boolean) => ({
   id: LISTS_ID,
-  version: "1.0.0",
+  version: pages ? "1.1.0" : "1.0.0",
   name: "Secretary",
   description: "Lists with one id per show, so watched ticks fit. Data: TMDB and MDBList. Uses the TMDB API but is not endorsed or certified by TMDB.",
   types: ["anime", "movie", "series"],
-  resources: ["catalog"],
+  resources: ["catalog", ...(pages ? [{ name: "meta", types: ["movie", "series"], idPrefixes: ["tt"] }] : [])],
   idPrefixes: ["tt"],
   // Most are opened from the collections, not from the home screen.
-  catalogs: ROWS.map((r) => ({ id: r.id, type: r.type, name: r.name, pageSize: PAGE, showInHome: r.home === true, extra: [{ name: "skip", isRequired: false }] })),
+  catalogs: rows.map((r) => ({ id: r.id, type: r.type, name: r.name, pageSize: PAGE, showInHome: r.home === true, extra: [{ name: "skip", isRequired: false }] })),
   behaviorHints: { configurable: false, configurationRequired: false },
-};
+});
 
-/** `path` is what follows the private part of the address. */
-export async function answer(path: string, read: (row: Row, skip: number) => Promise<Preview[]>): Promise<Response> {
-  if (path === "manifest.json") return json(manifest, 200, "max-age=3600");
+/** `path` is what follows the private part of the address. `kids`: a child's, which has lists of its own and no other.
+ *  Its title pages come from here too: an addon that gives them for every title would bring its lists along. */
+export async function answer(path: string, read: (row: Row, skip: number) => Promise<Preview[]>, kids = false, page?: (type: Media, imdb: string) => Promise<Meta | null>): Promise<Response> {
+  if (path === "manifest.json") return json(manifest(kids ? KIDS : ROWS, kids), 200, "max-age=3600");
+  const t = /^meta\/(movie|series)\/(tt\d{5,12})\.json$/.exec(path);
+  if (t && page) {
+    try {
+      const meta = await page(t[1] as Media, t[2]);
+      return meta ? json({ meta }, 200, "max-age=3600, stale-while-revalidate=86400, stale-if-error=604800") : json({ err: "not found" }, 404);
+    } catch (e) {
+      console.error("title:", e instanceof Error ? e.message : "failed");
+      return json({ err: "unavailable" }, 502);
+    }
+  }
   const m = /^catalog\/([a-z]+)\/([^/]+?)(?:\/([^/]+))?\.json$/.exec(path);
   const row = m && rowById.get(decodeURIComponent(m[2]));
   if (!m || !row || row.type !== m[1]) return json({ err: "not found" }, 404);
