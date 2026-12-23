@@ -107,7 +107,7 @@ export function createStreams({ db, vault, links, server, fetch: f = fetch, now 
 
   const askAll = <T extends Pick<SourceRow, "url">>(rows: readonly T[]) => Promise.all(rows.map(async (row) => ({ row, gives: await gives(row) })));
 
-  const settingsOf = (locale: Locale, films: boolean) => ({ lang: locale.lang === "fr" ? "bilingual" : "en", scope: films ? "general" : "" });
+  const settingsOf = (locale: Locale, films: boolean) => ({ lang: locale.lang, scope: films ? "general" : "" });
   const registered = (at: At) => db.get<{ settings: string }>("SELECT settings FROM stream_tokens WHERE link_id = ? AND profile = ?", at.linkId, at.profile)?.settings ?? "";
 
   async function register(at: At, locale: Locale, films: boolean): Promise<void> {
@@ -185,7 +185,7 @@ export function createStreams({ db, vault, links, server, fetch: f = fetch, now 
       if (has && (!had || registered(at) !== JSON.stringify(settingsOf(locale, films)))) await (had ? register(at, locale, films).catch(() => {}) : register(at, locale, films));
       if (had && !has) await close(at);
     },
-    /** After a change of language: the address says which one it is for. */
+    /** Tells the server when the language or set is no longer what it was told. */
     async refresh(at: At, locale: Locale, films: boolean): Promise<void> {
       if (remote.ready && registered(at) && registered(at) !== JSON.stringify(settingsOf(locale, films))) await register(at, locale, films).catch(() => {});
     },

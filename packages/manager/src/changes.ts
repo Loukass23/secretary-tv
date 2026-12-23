@@ -255,6 +255,11 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
     /** The profile's language was changed outside of a change to Nuvio. */
     localeChanged: (t: Target) => streams.refresh(t, localeAt(t), filmsOnly(t)),
 
+    /** Every address again, for one the server was not told about in time, or was told in other words. */
+    async refreshStreams(): Promise<void> {
+      for (const l of links.list()) for (const profile of [1, 2, 3, 4, 5, 6]) await streams.refresh({ linkId: l.id, profile }, localeAt({ linkId: l.id, profile }), filmsOnly({ linkId: l.id, profile }));
+    },
+
     async plan(order: Order): Promise<Plan[]> {
       const { targets, edit, mayEmpty } = await edits(order);
       const out: Plan[] = [];

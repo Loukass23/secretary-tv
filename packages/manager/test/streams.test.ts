@@ -58,7 +58,7 @@ test("a set-up swaps the old address in its place and leaves one stream addon on
   assert.ok(!/ADDON-KEY|OWNER-KEY|\/u\//.test(JSON.stringify(plans)), "no address in what the browser gets");
   assert.deepEqual((await apply()).map((o) => o.status), ["done"]);
   const opened = s.openAt(1)!;
-  assert.deepEqual([opened.lang, opened.scope], ["bilingual", ""]);
+  assert.deepEqual([opened.lang, opened.scope], ["fr", ""]);
   assert.deepEqual(p.plugins!.map((x) => x.url), [before.plugins![0].url, address(opened.token), before.plugins![2].url]);
   assert.deepEqual(on(p.addons), [["Lists", true], ["One", false], ["Two", true], ["Silent", true]]);
   assert.deepEqual(await s.setUp(), [1]);
@@ -114,6 +114,14 @@ test("language and films only are told to the server, also when they change late
   assert.deepEqual([s.openAt(2)!.lang, s.openAt(2)!.scope], ["en", ""]);
   await (await s.run({ do: "tv", targets: [s.at(2)], off: false, kit: { [`${linkId}/2`]: "films" } })).apply();
   assert.deepEqual([s.openAt(2)!.lang, s.openAt(2)!.scope], ["en", "general"]);
+
+  // The server was down when the language changed: the next round tells it.
+  s.streams.state.down = true;
+  await s.admin.call("PUT", `/admin/locales/${linkId}/2`, { lang: "fr", region: "FR", details: false });
+  s.streams.state.down = false;
+  assert.equal(s.openAt(2)!.lang, "en");
+  await s.services.changes.refreshStreams();
+  assert.equal(s.openAt(2)!.lang, "fr");
 });
 
 test("shared lists: plugins are refused, addons of profile 1 are left alone", async () => {
