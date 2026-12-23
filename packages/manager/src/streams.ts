@@ -18,8 +18,13 @@ export interface StreamAddon {
   host: string;
   enabled: boolean;
 }
+/** French first and only, both, or English only. */
+export type StreamLang = "fr" | "bilingual" | "en";
+const isLang = (v: unknown): v is StreamLang => v === "fr" || v === "bilingual" || v === "en";
+
 export interface StreamsView {
   setUp: boolean;
+  lang: StreamLang;
   /** Uses profile 1's plugins, or addons, instead of its own. */
   sharesPlugins: boolean;
   sharesAddons: boolean;
@@ -107,11 +112,18 @@ export function createStreams({ db, vault, links, server, fetch: f = fetch, now 
 
   const askAll = <T extends Pick<SourceRow, "url">>(rows: readonly T[]) => Promise.all(rows.map(async (row) => ({ row, gives: await gives(row) })));
 
-  const settingsOf = (locale: Locale, films: boolean) => ({ lang: locale.lang, scope: films ? "general" : "" });
+  const langKey = (at: At) => `stream-lang:${at.linkId}:${at.profile}`;
+  /** The one chosen here, else the language of the profile's titles. */
+  function langAt(at: At, locale: Locale): StreamLang {
+    const row = db.get<{ value: Uint8Array }>("SELECT value FROM meta WHERE key = ?", langKey(at));
+    const lang = row && Buffer.from(row.value).toString();
+    return isLang(lang) ? lang : locale.lang;
+  }
+  const settingsOf = (at: At, locale: Locale, films: boolean) => ({ lang: langAt(at, locale), scope: films ? "general" : "" });
   const registered = (at: At) => db.get<{ settings: string }>("SELECT settings FROM stream_tokens WHERE link_id = ? AND profile = ?", at.linkId, at.profile)?.settings ?? "";
 
   async function register(at: At, locale: Locale, films: boolean): Promise<void> {
-    const settings = settingsOf(locale, films);
+    const settings = settingsOf(at, locale, films);
     await remote.admin("tenant", { id: `${at.linkId}:${at.profile}`, token: tokens.for(at), ...settings });
     db.run("UPDATE stream_tokens SET settings = ? WHERE link_id = ? AND profile = ?", JSON.stringify(settings), at.linkId, at.profile);
   }
@@ -134,7 +146,7 @@ export function createStreams({ db, vault, links, server, fetch: f = fetch, now 
     own,
     isSetUp: (at: At) => registered(at) !== "",
 
-    async view(at: At): Promise<StreamsView> {
+    async view(at: At, locale: Locale): Promise<StreamsView> {
       const c = links.client(at.linkId);
       if (!c.session.signedIn()) throw new Refused(409, "account-signed-out");
       const [profiles, rows] = await Promise.all([listProfiles(c), pullAddons(c, at.profile)]).catch(() => {
@@ -145,7 +157,7 @@ export function createStreams({ db, vault, links, server, fetch: f = fetch, now 
       const { usesPrimaryPlugins: sharesPlugins, usesPrimaryAddons: sharesAddons } = p;
       const found = await askAll(sharesAddons ? [] : rows);
       return {
-        setUp: registered(at) !== "", sharesPlugins, sharesAddons,
+        setUp: registered(at) !== "", lang: langAt(at, locale), sharesPlugins, sharesAddons,
         addons: found.filter((x) => x.gives).map(({ row }) => ({ id: idOf(row), name: sourceName(row), host: hostOf(row.url), enabled: row.enabled })),
         silent: found.filter((x) => x.gives === null && x.row.enabled).map(({ row }) => sourceName(row)),
       };
@@ -182,12 +194,31 @@ export function createStreams({ db, vault, links, server, fetch: f = fetch, now 
     async follow(at: At, before: ProfileState, after: ProfileState, locale: Locale, films: boolean): Promise<void> {
       if (!remote.ready) return;
       const had = holds(before, at), has = holds(after, at);
-      if (has && (!had || registered(at) !== JSON.stringify(settingsOf(locale, films)))) await (had ? register(at, locale, films).catch(() => {}) : register(at, locale, films));
+      if (has && (!had || registered(at) !== JSON.stringify(settingsOf(at, locale, films)))) await (had ? register(at, locale, films).catch(() => {}) : register(at, locale, films));
       if (had && !has) await close(at);
+    },
+    /** Keeps the choice, and tells the server at once when the profile is set up. The language of the titles is no choice:
+     *  the streams then go on following it. */
+    async setLang(at: At, raw: unknown, locale: Locale, films: boolean): Promise<void> {
+      if (!isLang(raw)) throw new Refused(400, "bad-request");
+      if (raw === langAt(at, locale)) return;
+      const old = db.get<{ value: Uint8Array }>("SELECT value FROM meta WHERE key = ?", langKey(at))?.value;
+      const keep = (value: Uint8Array | undefined) => {
+        db.run("DELETE FROM meta WHERE key = ?", langKey(at));
+        if (value) db.run("INSERT INTO meta (key, value) VALUES (?, ?)", langKey(at), value);
+      };
+      keep(raw === locale.lang ? undefined : Buffer.from(raw));
+      if (!registered(at)) return;
+      try {
+        await register(at, locale, films);
+      } catch (e) {
+        keep(old);
+        throw e;
+      }
     },
     /** Tells the server when the language or set is no longer what it was told. */
     async refresh(at: At, locale: Locale, films: boolean): Promise<void> {
-      if (remote.ready && registered(at) && registered(at) !== JSON.stringify(settingsOf(locale, films))) await register(at, locale, films).catch(() => {});
+      if (remote.ready && registered(at) && registered(at) !== JSON.stringify(settingsOf(at, locale, films))) await register(at, locale, films).catch(() => {});
     },
     /** Before an account is forgotten: nothing here would know its addresses any more. */
     async closeAll(linkId: string): Promise<void> {

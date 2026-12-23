@@ -164,8 +164,9 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
    - Another address of the same server in the profile's list is replaced in its place.
    - The manager reads each addon's manifest to see which give streams. All but the chosen one are switched off, not
      removed. One that does not answer, or that fills a collection of the profile, is left as it is.
-   - The address says the profile's language, and that a profile with the films set wants no anime. Changing either
-     tells the server.
+   - The streams are in French, in French and English, or in English. Until one is chosen here they follow the language of
+     the profile's titles. The choice is saved at once, apart from the change to the profile, so Undo does not touch it.
+   - A profile with the films set gets no anime. The server is told of every such change, at the same address.
    - The address opens just before the profile is written, and closes when the profile loses it: by Remove, by undoing
      the set-up, or when the account is deleted here. Unlinking alone leaves it open. Undoing a removal, or copying the
      plugin to another profile, makes a new address.

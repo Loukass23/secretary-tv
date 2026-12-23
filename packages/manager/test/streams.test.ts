@@ -167,3 +167,29 @@ test("manifest addresses are read as apps write them, over https only", () => {
   assert.equal(manifestOf("https://a.example/k/?x=1"), "https://a.example/k/manifest.json?x=1");
   assert.equal(manifestOf("http://a.example/manifest.json"), null);
 });
+
+test("the streams can have another language than the titles", async () => {
+  const s = await ready();
+  const { linkId } = s.at(2);
+  const choose = (lang: string) => s.admin.call<{ error?: string }>("PUT", `/admin/streams/${linkId}/2`, { lang });
+  const titles = (lang: string) => s.admin.call("PUT", `/admin/locales/${linkId}/2`, { lang, region: "FR", details: false });
+  await titles("en");
+  assert.equal((await s.view(2)).lang, "en");
+  await choose("bilingual");
+  assert.equal(s.streams.open.size, 0, "chosen before the set-up: nothing to tell yet");
+  await (await s.give(2)).apply();
+  assert.deepEqual([s.openAt(2)!.lang, (await s.view(2)).lang], ["bilingual", "bilingual"]);
+  const { token } = s.openAt(2)!;
+  await titles("fr");
+  assert.equal(s.openAt(2)!.lang, "bilingual", "a choice outlives a change of the titles");
+
+  s.streams.state.down = true;
+  assert.equal((await choose("en")).body.error, "streams");
+  s.streams.state.down = false;
+  assert.equal((await s.view(2)).lang, "bilingual", "what the server was not told is not kept");
+  await choose("fr");
+  assert.deepEqual([s.openAt(2)!.lang, s.openAt(2)!.token], ["fr", token], "at once, at the same address");
+  await titles("en");
+  assert.equal(s.openAt(2)!.lang, "en", "the titles' own language is followed again");
+  assert.equal((await choose("de")).status, 400);
+});

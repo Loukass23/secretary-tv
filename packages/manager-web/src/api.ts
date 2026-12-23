@@ -9,7 +9,7 @@ export type { CopySection, Line, Mode, Scope, Tag } from "@secretary/manager/src
 export type { RuleView } from "@secretary/manager/src/policy.ts";
 export type { AvatarView } from "@secretary/manager/src/avatars.ts";
 export type { HistoryView } from "@secretary/manager/src/history.ts";
-export type { StreamsView } from "@secretary/manager/src/streams.ts";
+export type { StreamLang, StreamsView } from "@secretary/manager/src/streams.ts";
 export type { ProfileLocale } from "@secretary/manager/src/collections.ts";
 import type { ProfileLocale } from "@secretary/manager/src/collections.ts";
 

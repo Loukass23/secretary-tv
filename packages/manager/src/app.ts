@@ -433,7 +433,11 @@ export function createApp({ db, config, services, now = Date.now }: {
   });
   admin.get("/tv", (c) => c.json({ ready: tv.ready, setUp: links.list().flatMap((l) => [1, 2, 3, 4, 5, 6].filter((profile) => tv.isSetUp({ linkId: l.id, profile })).map((profile) => ({ linkId: l.id, profile, kit: tv.kitAt({ linkId: l.id, profile }) }))), kids: policy.tags().filter((x) => x.tag === "kids").map(({ linkId, profile }) => ({ linkId, profile })) }));
   admin.get("/streams", (c) => c.json({ ready: streams.ready, setUp: links.list().flatMap((l) => [1, 2, 3, 4, 5, 6].map((profile) => ({ linkId: l.id, profile })).filter(streams.isSetUp)) }));
-  admin.get("/streams/:link/:profile", async (c) => c.json(await streams.view(oneTarget({ linkId: c.req.param("link"), profile: Number(c.req.param("profile")) }))));
+  admin.get("/streams/:link/:profile", async (c) => c.json(await changes.streamsView(oneTarget({ linkId: c.req.param("link"), profile: Number(c.req.param("profile")) }))));
+  admin.put("/streams/:link/:profile", async (c) => {
+    await changes.setStreamsLang(oneTarget({ linkId: c.req.param("link"), profile: Number(c.req.param("profile")) }), (await body(c)).lang);
+    return c.json({ ok: true });
+  });
   const oneTarget = (raw: unknown): Target => {
     const t = (raw ?? {}) as Partial<Target>;
     if (typeof t.linkId !== "string" || !links.get(t.linkId) || !Number.isInteger(t.profile) || t.profile! < 1 || t.profile! > 6) throw new Refused(400, "bad-request");
