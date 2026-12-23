@@ -14,6 +14,7 @@
     "sync": "node --experimental-strip-types scripts/sync.ts",
     "sets": "node --experimental-strip-types scripts/sets.ts",
     "kids": "node --experimental-strip-types scripts/kids.ts",
+    "heroes": "node --experimental-strip-types scripts/heroes.ts",
     "kit": "node --experimental-strip-types scripts/kit.ts",
     "check": "pnpm dlx wrangler@4 deploy --dry-run",
     "ship": "pnpm dlx wrangler@4 deploy"

@@ -3,6 +3,7 @@
 import { AWARDS } from "@secretary/presets/src/awards.ts";
 import { type Collection, type Folder, w, type Words } from "./kit.ts";
 import type { Row, TmdbAsk } from "./rows.ts";
+import { timelineFolders, timelineRows, TIMELINES_ID, TIMELINES_TITLE } from "./timelines.ts";
 
 type P = Readonly<Record<string, string | number>>;
 type Sort = TmdbAsk["sort"];
@@ -59,6 +60,18 @@ const SHOWS = [
 const PRIZES = [["oscar", w("Oscar for Best Picture", "Oscar du meilleur film"), "🏆", AWARDS.oscar], ["palme", w("Palme d'Or", "Palme d'or"), "🌿", AWARDS.palme], ["lion", w("Golden Lion", "Lion d'or"), "🦁", AWARDS.lion]] as const;
 const slug = (s: string) => s.normalize("NFD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
+/** Rankings end at their number. By score, with enough votes that a handful of fans cannot make a "best". */
+const between = (from: number) => ({ "primary_release_date.gte": `${from}-01-01`, "primary_release_date.lte": `${from + 9}-12-31` });
+const RANK_DECADES = [2020, 2010, 2000, 1990, 1980];
+const RANK_GENRES = [["animation", w("Top 50 animation", "Top 50 de l'animation"), "🎨", 16, 1000], ["scifi", w("Top 50 sci-fi", "Top 50 science-fiction"), "🚀", 878, 1500], ["thriller", w("Top 50 thrillers", "Top 50 des thrillers"), "🔪", 53, 1500], ["comedy", w("Top 50 comedies", "Top 50 des comédies"), "😂", 35, 1500]] as const;
+const RANKED: readonly Row[] = [
+  film("top-week", "Top 10 films this week", POPULAR, {}, { ...HOT_ASK, top: 10 }), show("top-week", "Top 10 series this week", POPULAR, {}, { ...HOT_ASK, top: 10 }),
+  film("top-100", "Top 100 films", BEST, { "vote_count.gte": 5000 }, { top: 100 }), show("top-100", "Top 100 series", BEST, { "vote_count.gte": 1000 }, { top: 100 }),
+  film("top-french", "Top 50 French films", BEST, { ...FRENCH, "vote_count.gte": 400 }, { top: 50 }), show("top-french", "Top 50 French series", BEST, { ...FRENCH, "vote_count.gte": 30 }, { top: 50 }),
+  ...RANK_GENRES.map(([id, t, , n, votes]) => film(`top-${id}`, t.en, BEST, { with_genres: n, "vote_count.gte": votes }, { top: 50 })), show("top-animation", "Top 50 animated series", BEST, { with_genres: 16, "vote_count.gte": 300 }, { top: 50 }),
+  ...RANK_DECADES.map((d) => film(`top-${d}s`, `Top 50 films of the ${d}s`, BEST, { ...between(d), "vote_count.gte": d < 1990 ? 1000 : 2000 }, { top: 50 })),
+];
+
 /** Lists of their own for the home screen: some apps hide one there that a collection uses. */
 const HOME: Record<SetName, readonly Row[]> = {
   films: [
@@ -88,12 +101,20 @@ const LISTS: readonly Row[] = [
   ...DIRECTORS.map(([name, n]): Row => ({ id: `film.from-${slug(name)}`, name, type: "movie", ask: { kind: "director", id: n } })),
   ...PRIZES.map(([id, t, , imdb]): Row => ({ id: `film.prize-${id}`, name: t.en, type: "movie", ask: { kind: "titles", imdb } })),
   ...SHOWS.flatMap(([id, t, , p, votes]) => showPair(id, t.en, p, votes)),
+  ...RANKED, ...timelineRows("films"), ...timelineRows("world"),
 ];
 
 const folder = (id: string, title: Words, emoji: string, ...rows: Folder["rows"]): Folder => ({ id, title, emoji, rows });
 const pair = (id: string): Folder["rows"] => [[`film.${id}`, HOT], [`film.${id}-best`, TOP]];
 const genreFolder = (g: (typeof GENRES)[number]) => folder(g[0], g[1], g[2], ...pair(g[0]));
 const prizes = PRIZES.map(([id, t, e]) => folder(id, t, e, [`film.prize-${id}`, FILMS]));
+
+/** `both`: a tab of series beside the films. */
+const ranked = (id: string, title: Words, emoji: string, both: boolean) => folder(id, title, emoji, [`film.top-${id}`, FILMS], ...(both ? [[`show.top-${id}`, SERIES] as const] : []));
+const WEEK = w("Top 10 this week", "Top 10 de la semaine"), HUNDRED = w("Top 100 of all time", "Top 100 de tous les temps"), TOP_FRENCH = w("Top 50 French", "Top 50 français");
+const rankings = (both: boolean, ...more: Folder[]): Collection => ({ id: "sectv:rankings", title: w("Rankings", "Classements"), view: "TABBED_GRID", folders: [
+  ranked("week", WEEK, "🔥", both), ranked("100", HUNDRED, "🏆", both), ranked("french", TOP_FRENCH, "🥖", both), ranked("animation", RANK_GENRES[0][1], "🎨", both), ...more,
+] });
 
 export type SetName = "films" | "balanced";
 export const SETS: Readonly<Record<SetName, readonly Collection[]>> = {
@@ -102,6 +123,8 @@ export const SETS: Readonly<Record<SetName, readonly Collection[]>> = {
       folder("trending", w("Trending", "Tendances"), "🔥", ["film.trending", FILMS]), folder("new", w("New", "Nouveautés"), "✨", ["film.new", FILMS]), folder("best", w("Best of all time", "Les meilleurs"), "🏅", ["film.best", FILMS]),
       folder("gems", w("Hidden gems", "Pépites"), "💎", ["film.gems", FILMS]), folder("watchlist", w("Watchlist", "À voir"), "🔖", ["film.watchlist", FILMS]),
     ] },
+    rankings(false, ...RANK_GENRES.slice(1).map(([id, t, e]) => ranked(id, t, e, false)), ...RANK_DECADES.map((d) => ranked(`${d}s`, w(`Top 50 of the ${d}s`, `Top 50 des années ${d}`), "📼", false))),
+    { id: TIMELINES_ID, title: TIMELINES_TITLE, view: "TABBED_GRID", folders: timelineFolders("films") },
     { id: "sectv:streaming", title: w("Streaming services", "Plateformes"), view: "ROWS", folders: SERVICES.map(([id, name]) => folder(id, w(name), "📺", ...pair(`on-${id}`))) },
     { id: "sectv:genres", title: w("Genres"), view: "TABBED_GRID", folders: GENRES.map(genreFolder) },
     { id: "sectv:directors", title: w("Directors", "Réalisateurs"), view: "TABBED_GRID", folders: DIRECTORS.map(([name]) => folder(slug(name), w(name), "🎬", [`film.from-${slug(name)}`, FILMS])) },
@@ -119,6 +142,8 @@ export const SETS: Readonly<Record<SetName, readonly Collection[]>> = {
       folder("trending", w("Trending", "Tendances"), "🔥", ["film.trending", FILMS], ["show.trending", SERIES]), folder("new", w("New", "Nouveautés"), "✨", ["film.new", FILMS], ["show.new", SERIES]),
       folder("best", w("Best of all time", "Les meilleurs"), "🏅", ["film.best", FILMS], ["show.best", SERIES]), folder("watchlist", w("Watchlist", "À voir"), "🔖", ["discover.watchlist", w("Watchlist", "À voir")]),
     ] },
+    rankings(true),
+    { id: TIMELINES_ID, title: TIMELINES_TITLE, view: "TABBED_GRID", folders: timelineFolders("world") },
     { id: "sectv:streaming", title: w("Streaming services", "Plateformes"), view: "ROWS", folders: [...SERVICES, ["crunchyroll", "Crunchyroll"] as const].map(([id, name]) =>
       folder(id, w(name), "📺", [`service.${id}.films`, FILMS], [`service.${id}.series`, SERIES], [`service.${id}.best-films`, w("Best films", "Meilleurs films")], [`service.${id}.best-series`, w("Best series", "Meilleures séries")])) },
     { id: "sectv:films", title: w("Films"), view: "TABBED_GRID", folders: [

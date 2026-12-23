@@ -30,6 +30,9 @@ const FRENCH: Record<string, string> = {
   "Discover - Anime": "Découvrir - Anime", "Anime Studios": "Studios d'anime", "Anime by Genre": "Anime par genre", "Anime by Decade": "Anime par décennie",
   Discover: "Découvrir", "Streaming services": "Plateformes", Trending: "Tendances", New: "Nouveautés", "Best of all time": "Les meilleurs de tous les temps",
   Watchlist: "À voir", Upcoming: "À venir", Popular: "Populaires", Series: "Séries", "Best films": "Meilleurs films", "Best series": "Meilleures séries", Best: "Meilleurs", Watching: "En cours",
+  Rankings: "Classements", "Top 10 right now": "Top 10 du moment", "Top 100 series": "Top 100 des séries", "Top 50 films": "Top 50 des films", Films: "Films",
+  ...Object.fromEntries([1980, 1990, 2000, 2010, 2020].map((d) => [`Top 50 of the ${d}s`, `Top 50 des années ${d}`])),
+  "In story order": "Dans l'ordre de l'histoire", "Story order": "Ordre de l'histoire", "Release order": "Ordre de sortie", "Gundam: Universal Century": "Gundam : Universal Century",
 };
 /** The services of the kit are numbered for this country. */
 const SERVICES_IN = "FR";

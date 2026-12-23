@@ -105,13 +105,13 @@ const idOf = async (kind: "tv" | "movie", id: number, { tmdb, ids }: Pick<Deps, 
 }));
 
 const BY = 20;
-/** A page of a list that is not a search. Films only, and none that is not out yet. */
+/** A page of a list that is not a search. Films only, unless it says otherwise, and none that is not out yet. */
 export async function readFixed(ask: FixedAsk, page: number, { tmdb, ids, language, today }: Deps): Promise<Page> {
   const at = (page - 1) * BY;
   if (ask.kind === "titles") {
     const some = ask.imdb.slice(at, at + BY);
     const found = await pooled(some, 6, (id) => tmdb.find(id, language));
-    return { items: found.flatMap((x, i) => (x?.kind === "movie" ? preview(some[i], "movie", x.item) : [])), end: at + BY >= ask.imdb.length };
+    return { items: found.flatMap((x, i) => (x && (ask.series || x.kind === "movie") ? preview(some[i], x.kind, x.item) : [])), end: at + BY >= ask.imdb.length };
   }
   const out = (x: Found) => Boolean(x.release_date) && x.release_date! <= today;
   let all: Found[];
@@ -131,13 +131,14 @@ export async function readFixed(ask: FixedAsk, page: number, { tmdb, ids, langua
 export const PAGE = 25;
 const PAGES_MAX = 12;
 
-/** `PAGE` titles after `skip`. Some are left out, so pages are read from the first and counted again. */
-export async function titles(read: (page: number) => Promise<Page>, skip: number): Promise<Preview[]> {
+/** `PAGE` titles after `skip`, and none past `top`. Some are left out, so pages are read from the first and counted again. */
+export async function titles(read: (page: number) => Promise<Page>, skip: number, top = Infinity): Promise<Preview[]> {
   const all = new Map<string, Preview>();
-  for (let page = 1; page <= PAGES_MAX && all.size < skip + PAGE; page++) {
+  const last = Math.min(skip + PAGE, top);
+  for (let page = 1; page <= PAGES_MAX && all.size < last; page++) {
     const { items, end } = await read(page);
     for (const x of items) if (!all.has(x.id)) all.set(x.id, x);
     if (end) break;
   }
-  return [...all.values()].slice(skip, skip + PAGE);
+  return [...all.values()].slice(skip, last);
 }

@@ -49,7 +49,7 @@ export default {
         const r = await home(`/page/${row.id}/${n}`, `?t=${t}`);
         if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? "failed");
         return (await r.json()) as Page;
-      }, skip), who, async (type, imdb) => {
+      }, skip, row.ask.kind === "tmdb" ? row.ask.top : undefined), who, async (type, imdb) => {
         const r = await home(`/title/${type}/${imdb}`, `?t=${t}`);
         if (r.status === 404) return null;
         if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? "failed");
