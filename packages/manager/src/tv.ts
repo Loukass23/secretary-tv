@@ -11,9 +11,11 @@ import type { Vault } from "./vault.ts";
 // The TV set-up: one set of collections for everyone, with its lists and pictures on Secretary Edge (docs/edge.md).
 // The lists give IMDb ids, which is what the TV finds a title's watched tick by.
 
-/** The sets to choose from: the anime one, films without anime, or some of everything. */
-export type Kit = "anime" | "films" | "balanced";
-export const isKit = (v: unknown): v is Kit => v === "anime" || v === "films" || v === "balanced";
+/** The sets to choose from: the anime one, films without anime, some of everything, or that without anime. */
+const KITS = ["anime", "films", "balanced", "general"] as const;
+export type Kit = (typeof KITS)[number];
+export const isKit = (v: unknown): v is Kit => (KITS as readonly unknown[]).includes(v);
+export const withoutAnime = (kit: Kit) => kit === "films" || kit === "general";
 type Obj = Record<string, unknown>;
 interface Folder extends Obj {
   title: string;

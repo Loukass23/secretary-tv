@@ -260,15 +260,17 @@ test("a search follows the profile's rules", async () => {
     const env = { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: assets, HOME: { idFromName: (n: string) => n, get: () => home } };
     const go = (path: string, init?: RequestInit) => worker.fetch(new Request(`https://edge.example${path}`, init), env as never);
     const put = (id: string, token: string, more: object) => go("/admin/tenant", { method: "POST", headers: { authorization: "Bearer right" }, body: JSON.stringify({ id, token, language: "fr-FR", region: "FR", ...more }) });
-    const [kid, films, both] = ["k", "f", "b"].map((x) => x.repeat(32));
+    const [kid, films, both, general] = ["k", "f", "b", "g"].map((x) => x.repeat(32));
     await put("link:1", kid, { kids: true });
     await put("link:2", films, { kit: "films" });
     await put("link:3", both, { kit: "balanced" });
+    await put("link:4", general, { kit: "general" });
     const offered = async (t: string) => ((await (await go(`/a/${t}/manifest.json`)).json()) as { catalogs: { type: string; extra: { name: string; isRequired: boolean }[] }[] }).catalogs.filter((c) => c.extra.some((e) => e.name === "search" && e.isRequired)).map((c) => c.type);
     assert.deepEqual([await offered(kid), await offered(films), await offered(both), await offered("token")], [["movie", "series"], ["movie"], ["movie", "series"], ["movie", "series"]]);
     const find = async (t: string, type: string, words = "tom%20%26%20jerry") => ((await (await go(`/a/${t}/catalog/${type}/search.${type === "movie" ? "films" : "series"}/search=${words}.json`)).json()) as { metas: { id: string }[] }).metas.map((x) => x.id);
     assert.deepEqual([await find(kid, "movie"), await find(kid, "series")], [["tt0000901"], ["tt0000901"]], "only what a child may see");
     assert.deepEqual([await find(films, "movie"), await find(films, "series")], [["tt0000901"], []], "films, and no anime");
+    assert.deepEqual([await offered(general), await find(general, "movie"), await find(general, "series")], [["movie", "series"], ["tt0000901"], ["tt0000901"]], "both kinds, and no anime");
     assert.deepEqual([await find(both, "movie"), await find("token", "series")], [["tt0000901", "tt0000902"], ["tt0000901", "tt0000902"]]);
     assert.deepEqual([...new Set(asked)], ["movie tom & jerry false", "tv tom & jerry false"]);
     const before = asked.length;
@@ -285,7 +287,12 @@ test("a search follows the profile's rules", async () => {
 });
 
 test("the sets use lists that exist, and the films set has films only", () => {
-  for (const set of ["films", "balanced"] as const) for (const id of listsOf(set)) assert.ok(rowById.has(id), id);
+  for (const set of ["films", "balanced", "general"] as const) for (const id of listsOf(set)) assert.ok(rowById.has(id), id);
+  // Only somebody's own watchlist can have anime there.
+  const loose = listsOf("general").filter((id) => { const { ask } = rowById.get(id)!; return ask.kind === "tmdb" ? !ask.noAnime : ask.kind === "watchlist" || ask.kind === "watching"; });
+  assert.deepEqual(loose, ["discover.watchlist"]);
+  assert.ok(!/anime|crunchyroll/i.test(JSON.stringify(SETS.general)));
+  assert.ok(new Set(listsOf("general").map((id) => rowById.get(id)!.type)).has("series"));
   for (const id of listsOf("films")) {
     const r = rowById.get(id)!;
     assert.equal(r.type, "movie", id);

@@ -106,7 +106,7 @@ test("a copy to another profile gets an address of its own, once", async () => {
   assert.equal((await s.run(copy)).plans[0].token, undefined);
 });
 
-test("language and films only are told to the server, also when they change later", async () => {
+test("language and a set without anime are told to the server, also when they change later", async () => {
   const s = await ready({ edge: true });
   await (await s.give(2)).apply();
   const { linkId } = s.at(2);
@@ -114,6 +114,8 @@ test("language and films only are told to the server, also when they change late
   assert.deepEqual([s.openAt(2)!.lang, s.openAt(2)!.scope], ["en", ""]);
   await (await s.run({ do: "tv", targets: [s.at(2)], off: false, kit: { [`${linkId}/2`]: "films" } })).apply();
   assert.deepEqual([s.openAt(2)!.lang, s.openAt(2)!.scope], ["en", "general"]);
+  const set = async (kit: string) => { await (await s.run({ do: "tv", targets: [s.at(2)], off: false, kit: { [`${linkId}/2`]: kit } })).apply(); return s.openAt(2)!.scope; };
+  assert.deepEqual([await set("anime"), await set("general")], ["", "general"]);
 
   // The server was down when the language changed: the next round tells it.
   s.streams.state.down = true;

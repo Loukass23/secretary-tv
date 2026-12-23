@@ -1,5 +1,6 @@
-// Sets of collections a profile can have in place of the anime one: `films` (films only, no anime) and `balanced`
-// (films, series and some anime). Their lists are here too, beside the anime ones they share.
+// Sets of collections a profile can have in place of the anime one: `films` (films only, no anime), `balanced`
+// (films, series and some anime) and `general` (the balanced one without anime). Their lists are here too, beside the
+// anime ones they share.
 import { AWARDS } from "@secretary/presets/src/awards.ts";
 import { type Collection, type Folder, w, type Words } from "./kit.ts";
 import type { Row, TmdbAsk } from "./rows.ts";
@@ -72,6 +73,10 @@ const RANKED: readonly Row[] = [
   ...RANK_DECADES.map((d) => film(`top-${d}s`, `Top 50 films of the ${d}s`, BEST, { ...between(d), "vote_count.gte": d < 1990 ? 1000 : 2000 }, { top: 50 })),
 ];
 
+const HOME_BOTH: readonly Row[] = [
+  { ...film("home-trending", "Trending films", POPULAR, {}, HOT_ASK), fr: "Films tendance", home: true },
+  { ...show("home-trending", "Trending series", POPULAR, {}, HOT_ASK), fr: "Séries tendance", home: true },
+];
 /** Lists of their own for the home screen: some apps hide one there that a collection uses. */
 const HOME: Record<SetName, readonly Row[]> = {
   films: [
@@ -79,10 +84,10 @@ const HOME: Record<SetName, readonly Row[]> = {
     { ...film("home-new", "New films", POPULAR, NEW_FILM), fr: "Nouveaux films", home: true },
   ],
   balanced: [
-    { ...film("home-trending", "Trending films", POPULAR, {}, HOT_ASK), fr: "Films tendance", home: true },
-    { ...show("home-trending", "Trending series", POPULAR, {}, HOT_ASK), fr: "Séries tendance", home: true },
+    ...HOME_BOTH,
     { id: "show.home-anime", name: "Anime airing now", fr: "Anime en cours de diffusion", type: "series", home: true, ask: { kind: "tmdb", tv: { "air_date.gte": "$today-7", "air_date.lte": "$today" }, sort: POPULAR } },
   ],
+  general: HOME_BOTH,
 };
 
 const LISTS: readonly Row[] = [
@@ -91,7 +96,10 @@ const LISTS: readonly Row[] = [
   { id: "film.watchlist", name: "Watchlist", type: "movie", ask: { kind: "watchlist", only: "movie" } },
   show("trending", "Trending series", POPULAR, {}, HOT_ASK), show("new", "New series", POPULAR, NEW_SHOW), show("best", "Best series", BEST, { "vote_count.gte": 1500 }),
   ...GENRES.flatMap(([id, t, , n]) => filmPair(id, t.en, { with_genres: n }, id === "documentary" || id === "western" ? 300 : 1500)),
-  ...SERVICES.flatMap(([id, name, n]) => filmPair(`on-${id}`, name, { watch_region: "$region", with_watch_providers: n, with_watch_monetization_types: "flatrate|free|ads", "vote_count.gte": 10 }, 500)),
+  ...SERVICES.flatMap(([id, name, n]) => {
+    const on = { watch_region: "$region", with_watch_providers: n, with_watch_monetization_types: "flatrate|free|ads", "vote_count.gte": 10 };
+    return [...filmPair(`on-${id}`, name, on, 500), ...showPair(`on-${id}`, name, on, 200)];
+  }),
   ...STUDIOS.flatMap(([id, name, n]) => filmPair(`by-${id}`, name, { with_companies: n }, 300, KNOWN)),
   ...DECADES.flatMap((from) => filmPair(`${from}s`, `${from}s`, { "primary_release_date.gte": `${from}-01-01`, "primary_release_date.lte": `${from + 9}-12-31` }, from < 1980 ? 500 : 2000, KNOWN)),
   ...filmPair("french", "French", FRENCH, 400), film("french-new", "French, new", POPULAR, { ...FRENCH, "primary_release_date.gte": "$today-270", "primary_release_date.lte": "$today", "vote_count.gte": 5 }),
@@ -116,8 +124,10 @@ const rankings = (both: boolean, ...more: Folder[]): Collection => ({ id: "sectv
   ranked("week", WEEK, "🔥", both), ranked("100", HUNDRED, "🏆", both), ranked("french", TOP_FRENCH, "🥖", both), ranked("animation", RANK_GENRES[0][1], "🎨", both), ...more,
 ] });
 
-export type SetName = "films" | "balanced";
-export const SETS: Readonly<Record<SetName, readonly Collection[]>> = {
+export type SetName = "films" | "balanced" | "general";
+/** The sets that have no anime anywhere: not in a list, nor in what is searched. */
+export const withoutAnime = (set: SetName | "") => set === "films" || set === "general";
+const MADE: Readonly<Record<Exclude<SetName, "general">, readonly Collection[]>> = {
   films: [
     { id: "sectv:discover", title: w("Discover", "Découvrir"), view: "ROWS", folders: [
       folder("trending", w("Trending", "Tendances"), "🔥", ["film.trending", FILMS]), folder("new", w("New", "Nouveautés"), "✨", ["film.new", FILMS]), folder("best", w("Best of all time", "Les meilleurs"), "🏅", ["film.best", FILMS]),
@@ -157,7 +167,11 @@ export const SETS: Readonly<Record<SetName, readonly Collection[]>> = {
     ] },
   ],
 };
-export const SET_ROWS: readonly Row[] = [...LISTS, ...new Map([...HOME.films, ...HOME.balanced].map((r) => [r.id, r])).values()];
+/** The balanced set without its anime. The services get lists of their own: the balanced one's have all they stream. */
+const GENERAL: readonly Collection[] = MADE.balanced.filter((c) => c.id !== "sectv:anime").map((c) => (c.id !== "sectv:streaming" ? c : { ...c, folders: SERVICES.map(([id, name]) =>
+  folder(id, w(name), "📺", [`film.on-${id}`, FILMS], [`show.on-${id}`, SERIES], [`film.on-${id}-best`, w("Best films", "Meilleurs films")], [`show.on-${id}-best`, w("Best series", "Meilleures séries")])) }));
+export const SETS: Readonly<Record<SetName, readonly Collection[]>> = { ...MADE, general: GENERAL };
+export const SET_ROWS: readonly Row[] = [...LISTS, ...new Map([...Object.values(HOME).flat()].map((r) => [r.id, r])).values()];
 export const isSet = (v: unknown): v is SetName => typeof v === "string" && Object.hasOwn(SETS, v);
 
 /** What a set's manifest has: the lists its collections use, and the home screen's. Any other would show up there. */

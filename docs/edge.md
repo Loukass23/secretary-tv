@@ -76,12 +76,12 @@ no other addon for them, which would bring its unfiltered lists and search along
 
 ## Sets
 
-Beside the anime collections there are two sets, in `sets.ts`: `films` (films only, no anime: rankings, timelines,
-services, genres, directors, studios, sagas, decades, prizes) and `balanced` (films, series and some anime). The manager says which one a
+Beside the anime collections there are three sets, in `sets.ts`: `films` (films only, no anime: rankings, timelines,
+services, genres, directors, studios, sagas, decades, prizes), `balanced` (films, series and some anime) and `general` (the balanced one without anime, also in its services and search). The manager says which one a
 profile has. Its manifest then has only that set's lists.
 
 `pnpm sets` checks every studio, saga and director number and every timeline title by name, then makes `public/kit-films.json`,
-`public/kit-balanced.json` and their covers. Deploy after it. TMDB cannot be asked to leave anime out, so Japanese
+`public/kit-balanced.json`, `public/kit-general.json` and their covers; `pnpm sets general` makes that one only. Deploy after it. TMDB cannot be asked to leave anime out, so Japanese
 animation and whatever the id table calls anime is dropped title by title.
 
 With `TVDB_API_KEY` (and `TVDB_PIN`) among the secrets, episodes on title pages are numbered as TheTVDB does, which is
@@ -96,13 +96,13 @@ what the watched history goes by. Without it, as TMDB does.
   the order they came out. A series is there once, where its story starts. The films set has the films only. An app's
   own timeline view may sort by year, which undoes the story order.
 
-The two sets have both in `sets.ts`. The anime kit gets its own from `pnpm heroes` (`ANIME_EXTRA` in `rows.ts`).
+The three sets have both in `sets.ts`. The anime kit gets its own from `pnpm heroes` (`ANIME_EXTRA` in `rows.ts`).
 
 ## Search and title pages
 
 Every address serves title pages, so that what is found opens without another addon.
 Every address can be searched, in TMDB's order, under the rules of its lists: a child finds only what passes the
-ratings check, the films set finds films that are not anime, the others find films and series. A child's search reads at
+ratings check, the films set finds films that are not anime, the general set nothing that is anime, the others find films and series. A child's search reads at
 most three pages of matches, as each match is looked up. What was searched is kept for a day.
 
 ## The lists

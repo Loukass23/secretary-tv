@@ -25,7 +25,7 @@ import type { CopySection } from "@secretary/manager/src/rules.ts";
 
 /** What can be asked of the profiles. The server plans it, and applies it as planned or not at all. */
 /** The TV set-up's sets of collections. */
-export type Kit = "anime" | "films" | "balanced";
+export type Kit = "anime" | "films" | "balanced" | "general";
 export type Order =
   | { do: "rules"; targets?: Target[] }
   | { do: "copy"; from: Target; targets: Target[]; sections: CopySection[]; how: "add" | "replace" }
