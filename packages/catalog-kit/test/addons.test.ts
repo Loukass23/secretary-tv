@@ -291,3 +291,12 @@ test("a catalog its addon keeps off the home screen makes no home row, and stays
   const m = parseAddonManifest({ id: "x", resources: ["catalog"], catalogs: [{ type: "movie", id: "a", showInHome: false }, { type: "movie", id: "b", showInHome: true }, { type: "movie", id: "c" }] });
   assert.deepEqual(m.catalogs.map((c) => [c.id, c.hidden === true]), [["a", true], ["b", false], ["c", false]]);
 });
+
+test("a set of collections keeps all its lists, the search at the end too", () => {
+  const list = (id: string) => ({ type: "movie", id, name: id });
+  const lists = [...Array.from({ length: 116 }, (_, i) => list(`l${i}`)), list("search.films"), list("search.series")];
+  const kept = parseAddonManifest({ id: "a", name: "A", resources: ["catalog"], types: ["movie"], catalogs: lists }).catalogs;
+  assert.deepEqual(kept.map((c) => c.id), lists.map((c) => c.id));
+  // Still not without end.
+  assert.equal(parseAddonManifest({ id: "a", resources: ["catalog"], catalogs: Array.from({ length: 1000 }, (_, i) => list(`l${i}`)) }).catalogs.length, 256);
+});

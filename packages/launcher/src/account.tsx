@@ -134,7 +134,7 @@ export function SignIn({ onDone, onClose }: { onDone: (account: string) => void;
 }
 
 const TILE = { max: 220, gap: 40, small: 170 };
-const ROW_H = 240;
+const ROW_H = 275;
 /** The account rows, inside the panel. */
 const AREA = { x: 60, y: 190, w: PANEL.w - 120 };
 /** Two rows need a taller panel. */
