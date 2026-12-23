@@ -145,6 +145,8 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
 
 1. **Collections.** Puts one kit on the chosen profiles: anime, studios, genres, decades and streaming services. It goes
    the way of every change here: shown, applied only if nothing moved, undone from Activity.
+   - **Each profile has a set**: anime first, films only, or a balance of films, series and anime. Another set takes the
+     place of the one before; the family's own collections stay. The two last ones need the profile's own addons.
    - **A profile in the kids group** gets one collection instead, for under sevens, and loses every other. Its address
      opens no other list. It needs addons of its own: profile 1's would open everything. Set the profile up again after
      changing its group. Search and other addons are not limited by this.

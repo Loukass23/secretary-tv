@@ -13,4 +13,4 @@ packages/edge/.edge/
 packages/edge/public/art/
 packages/edge/public/idmap.json
 packages/edge/public/kit.json
-packages/edge/public/kit-kids.json
+packages/edge/public/kit-*.json

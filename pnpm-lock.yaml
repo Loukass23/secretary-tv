@@ -245,6 +245,9 @@ importers:
       '@secretary/nuvio':
         specifier: workspace:*
         version: link:../nuvio
+      '@secretary/presets':
+        specifier: workspace:*
+        version: link:../presets
     devDependencies:
       sharp:
         specifier: 0.35.6

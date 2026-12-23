@@ -23,11 +23,13 @@ import type { Outcome, Plan, Target } from "@secretary/manager/src/changes.ts";
 import type { CopySection } from "@secretary/manager/src/rules.ts";
 
 /** What can be asked of the profiles. The server plans it, and applies it as planned or not at all. */
+/** The TV set-up's sets of collections. */
+export type Kit = "anime" | "films" | "balanced";
 export type Order =
   | { do: "rules"; targets?: Target[] }
   | { do: "copy"; from: Target; targets: Target[]; sections: CopySection[]; how: "add" | "replace" }
   | { do: "collections"; targets: Target[]; presets: string[] }
-  | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string> }
+  | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string>; kit: Record<string, Kit> }
   | { do: "undo"; change: string }
   | { do: "look"; target: Target; name?: string; color?: string; avatar?: string | null };
 

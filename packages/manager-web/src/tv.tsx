@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { type AccountView, api, type CollectionsInfo, type HistoryView, type Lang, type Order, type ProfileView, type Target } from "./api.ts";
+import { type AccountView, api, type CollectionsInfo, type HistoryView, type Kit, type Lang, type Order, type ProfileView, type Target } from "./api.ts";
 import type { Key } from "./i18n.ts";
 import { Review } from "./plans.tsx";
 import { Avatar, Check, Dialog, Field, Problem, useAction, useLoad, useWords } from "./ui.tsx";
@@ -53,12 +53,13 @@ function HistoryDialog({ one, onClose }: { one: One; onClose: () => void }) {
 
 export function Tv() {
   const { t } = useWords();
-  const tv = useLoad(() => api<{ ready: boolean; setUp: Target[]; kids: Target[] }>("GET", "/admin/tv"));
+  const tv = useLoad(() => api<{ ready: boolean; setUp: (Target & { kit: Kit })[]; kids: Target[] }>("GET", "/admin/tv"));
   const info = useLoad(() => api<CollectionsInfo>("GET", "/admin/collections"));
   const accounts = useLoad((again) => api<AccountView[]>("GET", again ? "/accounts?fresh=1" : "/accounts"));
   const a = useAction();
   const [who, setWho] = useState<ReadonlySet<string>>(new Set());
   const [keys, setKeys] = useState<Record<string, string>>({});
+  const [kits, setKits] = useState<Record<string, Kit>>({});
   const [off, setOff] = useState(true);
   const [order, setOrder] = useState<Order | null>(null);
   const [history, setHistory] = useState<One | null>(null);
@@ -67,6 +68,7 @@ export function Tv() {
   const same = (x: Target) => (y: Target) => x.linkId === y.linkId && x.profile === y.profile;
   const isSetUp = (o: One) => tv.data?.setUp.some(same(o)) || (o.p.sharesAddons && tv.data?.setUp.some(same({ linkId: o.linkId, profile: 1 })));
   const isKids = (o: One) => tv.data?.kids.some(same(o)) ?? false;
+  const kitOf = (o: One): Kit => kits[o.key] ?? tv.data?.setUp.find(same(o))?.kit ?? "anime";
   const hasKey = (o: One) => o.p.keys?.includes("mdblist") ?? false;
   const localeOf = (o: Target) => info.data?.locales.find(same(o)) ?? { lang: "fr" as Lang, region: "FR", details: false };
   const save = (o: One, change: { lang?: Lang; region?: string }) => a.run(async () => {
@@ -80,7 +82,7 @@ export function Tv() {
     if (!next.delete(k)) next.add(k);
     return next;
   });
-  const start = () => setOrder({ do: "tv", targets: chosen.map(({ linkId, profile }) => ({ linkId, profile })), off, mdblist: Object.fromEntries(chosen.flatMap((o) => (keys[o.key]?.trim() ? [[o.key, keys[o.key].trim()]] : []))) });
+  const start = () => setOrder({ do: "tv", targets: chosen.map(({ linkId, profile }) => ({ linkId, profile })), off, mdblist: Object.fromEntries(chosen.flatMap((o) => (keys[o.key]?.trim() ? [[o.key, keys[o.key].trim()]] : []))), kit: Object.fromEntries(chosen.map((o) => [o.key, kitOf(o)])) });
 
   const problem = tv.error ?? info.error ?? accounts.error;
   if (tv.data && !tv.data.ready) return <main><header class="page"><h1>{t("nav-tv")}</h1></header><div class="empty"><h2>{t("no-edge-title")}</h2><p>{t("no-edge-text")}</p></div></main>;
@@ -104,6 +106,7 @@ export function Tv() {
                 </label>
                 {who.has(o.key) && !o.p.sharesAddons && (
                   <div class="settings">
+                    {!isKids(o) && <select aria-label={t("kit-of", { name: o.name })} value={kitOf(o)} onChange={(e) => setKits((old) => ({ ...old, [o.key]: e.currentTarget.value as Kit }))}>{(["anime", "films", "balanced"] as const).map((k) => <option key={k} value={k}>{t(`kit-${k}`)}</option>)}</select>}
                     <select aria-label={t("language-of", { name: o.name })} value={localeOf(o).lang} onChange={(e) => save(o, { lang: e.currentTarget.value as Lang })}><option value="fr">Français</option><option value="en">English</option></select>
                     <select aria-label={t("region-of", { name: o.name })} value={localeOf(o).region} onChange={(e) => save(o, { region: e.currentTarget.value })}>{info.data!.regions.map((r) => <option key={r} value={r}>{t(`region-${r}` as Key)}</option>)}</select>
                     {!hasKey(o) && <Field label={t("mdblist-key")} hint={t("mdblist-key-hint")} optional value={keys[o.key] ?? ""} onValue={(v) => setKeys((old) => ({ ...old, [o.key]: v }))} autocomplete="off" />}

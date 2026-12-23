@@ -1,5 +1,6 @@
 // The lists a child's profile may read: for under sevens. TMDB's own filter passes a film when any one of its ratings
 // fits, so every title is looked at again here, and what no one has rated is left out.
+import { type Folder, kitOf, w } from "./kit.ts";
 import type { Row, TmdbAsk } from "./rows.ts";
 
 /** A title's ratings by country, as TMDB has them: a film can have several. */
@@ -34,11 +35,9 @@ export const KIDS: readonly Row[] = [
   film("christmas", "Christmas", POPULAR, { with_keywords: 207317, "vote_count.gte": 10 }),
 ];
 
-type Words = Record<"en" | "fr", string>;
-const w = (en: string, fr: string): Words => ({ en, fr });
 const TITLE = w("Kids", "Enfants");
 const ALL = [w("Popular", "Populaires"), w("Best", "Meilleurs"), w("New", "Nouveautés")];
-export const FOLDERS: readonly { id: string; title: Words; emoji: string; rows: readonly [id: string, title: Words][] }[] = [
+export const FOLDERS: readonly Folder[] = [
   { id: "films", title: w("Films", "Films"), emoji: "🍿", rows: [["kids.films", ALL[0]], ["kids.films-best", ALL[1]], ["kids.films-new", ALL[2]]] },
   { id: "series", title: w("Series", "Séries"), emoji: "🧩", rows: [["kids.series", ALL[0]], ["kids.series-best", w("Best", "Meilleures")], ["kids.series-new", ALL[2]]] },
   { id: "disney", title: w("Disney and Pixar", "Disney et Pixar"), emoji: "🏰", rows: [["kids.disney", w("Films", "Films")]] },
@@ -47,20 +46,6 @@ export const FOLDERS: readonly { id: string; title: Words; emoji: string; rows: 
   { id: "christmas", title: w("Christmas", "Noël"), emoji: "🎄", rows: [["kids.christmas", w("Films", "Films")]] },
 ];
 
-/** The collection a child's profile gets, with `$BASE` and `$ORIGIN` for the manager to fill in. */
-export function kidsKit(lang: "en" | "fr", cover: (folder: string) => string | undefined, addonId: string) {
-  const types = new Map(KIDS.map((r) => [r.id, r]));
-  // The manager's own Kids collection has this id: it is replaced in place.
-  const id = "sectv:kids";
-  return [{
-    id, title: TITLE[lang], pinToTop: true, viewMode: "ROWS", showAllTab: false, focusGlowEnabled: true, backdropImageUrl: null,
-    folders: FOLDERS.map((f) => {
-      const catalogSources = f.rows.map(([row, title]) => ({ addonId, addonName: "Secretary", addonBaseUrl: "$BASE", type: types.get(row)!.type, catalogId: row, catalogName: types.get(row)!.name, genre: null, title: title[lang] }));
-      return {
-        id: `${id}:${f.id}`, title: f.title[lang], hideTitle: false, tileShape: "LANDSCAPE", coverEmoji: f.emoji, coverImageUrl: cover(f.id) ?? null,
-        focusGifUrl: null, focusGifEnabled: true, heroVideoUrl: null, heroBackdropUrl: null, titleLogoUrl: null,
-        sources: catalogSources.map((s) => ({ provider: "addon", ...s })), catalogSources,
-      };
-    }),
-  }];
-}
+/** The collection a child's profile gets. The manager's own Kids collection has this id: it is replaced in place. */
+export const kidsKit = (lang: "en" | "fr", cover: (folder: string) => string | undefined, addonId: string) =>
+  kitOf([{ id: "sectv:kids", title: TITLE, view: "ROWS", folders: FOLDERS }], lang, { rows: new Map(KIDS.map((r) => [r.id, r])), cover: (_, folder) => cover(folder), addonId, named: false });

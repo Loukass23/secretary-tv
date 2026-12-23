@@ -185,3 +185,23 @@ test("the Collections page does not write over the TV set-up", async () => {
   await (await s.run({ do: "rules", targets: [s.at(3)] })).apply();
   assert.deepEqual(s.profiles[2].collections, before);
 });
+
+test("a profile can have the films set, keeps its own collections, and can go back", async () => {
+  const s = await ready();
+  const key = `${s.at(1).linkId}/1`;
+  await (await s.run({ do: "tv", targets: [s.at(1)], off: false })).apply();
+  const ids = () => (s.profiles[0].collections as Kit[]).map((c) => c.id);
+  assert.equal((await s.admin.call("POST", "/plan", { order: { do: "tv", targets: [s.at(1)], kit: { [key]: "other" } } })).status, 400);
+  const films = { do: "tv", targets: [s.at(1)], off: false, kit: { [key]: "films" } };
+  const first = await s.run(films);
+  assert.equal((await s.admin.call<{ setUp: { kit: string }[] }>("GET", "/admin/tv")).body.setUp[0].kit, "anime", "a preview changes no choice");
+  await first.apply();
+  assert.deepEqual(ids(), ["sectv:discover", "sectv:directors", "own"]);
+  assert.equal([...s.edge.tenants.values()][0].kit, "films");
+  assert.equal((await s.admin.call<{ setUp: { kit: string }[] }>("GET", "/admin/tv")).body.setUp[0].kit, "films");
+  assert.equal((await s.run({ do: "tv", targets: [s.at(1)], off: false })).plans[0].token, undefined, "without a choice it keeps the set it has");
+  await (await s.run({ ...films, kit: { [key]: "anime" } })).apply();
+  assert.deepEqual(ids().sort(), ["kit-anime", "kit-studios", "own", "sectv:streaming"]);
+  assert.equal([...s.edge.tenants.values()][0].kit, "");
+  assert.equal((await s.run({ do: "tv", targets: [s.at(2)], off: false, kit: { [`${s.at(2).linkId}/2`]: "films" } })).plans[0].error, "tv-set-shares");
+});

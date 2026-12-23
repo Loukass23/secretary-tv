@@ -12,6 +12,7 @@
     "plan": "node --experimental-strip-types scripts/plan.ts",
     "covers": "node --experimental-strip-types scripts/covers.ts",
     "sync": "node --experimental-strip-types scripts/sync.ts",
+    "sets": "node --experimental-strip-types scripts/sets.ts",
     "kids": "node --experimental-strip-types scripts/kids.ts",
     "kit": "node --experimental-strip-types scripts/kit.ts",
     "check": "pnpm dlx wrangler@4 deploy --dry-run",
@@ -19,7 +20,8 @@
   },
   "dependencies": {
     "@secretary/meta": "workspace:*",
-    "@secretary/nuvio": "workspace:*"
+    "@secretary/nuvio": "workspace:*",
+    "@secretary/presets": "workspace:*"
   },
   "devDependencies": {
     "sharp": "0.35.6"

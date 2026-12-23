@@ -5,7 +5,7 @@ import { createTmdb } from "@secretary/meta/src/tmdb.ts";
 import { fromMdblist, fromNuvio, gap } from "./compare.ts";
 import { createIds, type Ids, type IdRow } from "./ids.ts";
 import { forUnderSeven } from "./kids.ts";
-import { type Page, readPage } from "./lists.ts";
+import { type Page, readFixed, readPage } from "./lists.ts";
 import { createMdblist, type Mdblist } from "./mdblist.ts";
 import { removeEpisodes } from "./remove.ts";
 import { type Row, rowById } from "./rows.ts";
@@ -22,6 +22,9 @@ export interface Env {
   ADDON_TOKEN: string;
   MDBLIST_KEY?: string;
   TMDB_API_KEY: string;
+  /** For episode numbers on title pages: TheTVDB's are the ones history goes by. Without it, TMDB's. */
+  TVDB_API_KEY?: string;
+  TVDB_PIN?: string;
   /** Of titles and descriptions, as TMDB names it. */
   LANGUAGE?: string;
   /** The country whose streaming services count. */
@@ -61,7 +64,7 @@ export class Home {
       set: (key: string, value: unknown) => void this.sql.exec("INSERT INTO pages (key, at, value) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET at = excluded.at, value = excluded.value", key, Date.now(), JSON.stringify(value)),
     };
     this.cached = createCached(store, Date.now);
-    this.meta = createMeta({ tmdbKey: env.TMDB_API_KEY, cache: store, fetch: f });
+    this.meta = createMeta({ tmdbKey: env.TMDB_API_KEY, tvdbKey: env.TVDB_API_KEY, tvdbPin: env.TVDB_PIN, cache: store, fetch: f });
     this.tmdb = createTmdb({ key: env.TMDB_API_KEY, cached: this.cached, fetch: f });
     this.tenants = createTenants(this.sql);
     // Simkl is no longer used: its session and copy go.
@@ -100,28 +103,35 @@ export class Home {
 
   /** Whose address this is: the profile this Worker is signed in to, or one the manager set up. */
   private async tenant(token: string): Promise<Tenant | undefined> {
-    if (this.env.ADDON_TOKEN && token === this.env.ADDON_TOKEN) return { id: "own", mdblist: this.env.MDBLIST_KEY || this.kv.get<string>("mdblist.key") || "", language: this.env.LANGUAGE ?? "en-US", region: this.env.REGION ?? "FR", kids: false };
+    if (this.env.ADDON_TOKEN && token === this.env.ADDON_TOKEN) return { id: "own", mdblist: this.env.MDBLIST_KEY || this.kv.get<string>("mdblist.key") || "", language: this.env.LANGUAGE ?? "en-US", region: this.env.REGION ?? "FR", kids: false, kit: "" };
     return this.tenants.byToken(token);
   }
 
   /** Fresh from the cache, else asked once; the old answer when the service is down. */
   private async page(row: Row, n: number, who: Tenant): Promise<Page> {
     const a = row.ask;
-    if (a.kind !== "tmdb" && !who.mdblist) return { items: [], end: true };
+    if ((a.kind === "watchlist" || a.kind === "watching") && !who.mdblist) return { items: [], end: true };
     const own = () => createMdblist({ key: who.mdblist, fetch: (i, x) => fetch(i, x) });
-    if (a.kind === "watchlist") return this.cached(`${row.id}@${who.id}`, OWN_TTL, () => own().watchlist());
+    if (a.kind === "watchlist") return this.cached(`${row.id}@${who.id}`, OWN_TTL, async () => {
+      const all = await own().watchlist();
+      return a.only ? { ...all, items: all.items.filter((x) => x.type === a.only) } : all;
+    });
     const ids = await this.table();
     if (a.kind === "watching") return this.cached(`${row.id}@${who.id}`, OWN_TTL, () => own().watching(ids.isAnime));
-    return this.cached(`page2:${who.language}:${who.region}:${row.id}#${n}`, TTL.list, () => readPage(a, n, { tmdb: this.tmdb, ids, language: who.language, today: new Date().toISOString().slice(0, 10), region: who.region }));
+    return this.cached(`page2:${who.language}:${who.region}:${row.id}#${n}`, TTL.list, () => {
+      const deps = { tmdb: this.tmdb, ids, language: who.language, today: new Date().toISOString().slice(0, 10), region: who.region };
+      return a.kind === "tmdb" ? readPage(a, n, deps) : readFixed(a, n, deps);
+    });
   }
 
-  /** A title's page, on a child's address only, and only for a title its lists could have. */
+  /** A title's page, on a child's or a set's address. A child's has them only for titles its lists could have. */
   private async title(type: Media, imdb: string, who: Tenant): Promise<Meta | null> {
-    if (!who.kids) return null;
+    const lang = who.language.startsWith("fr") ? "fr" : "en";
+    if (!who.kids) return who.kit ? this.meta.title(type, imdb, lang) : null;
     const found = await this.tmdb.find(imdb, who.language);
     if (!found || found.kind !== (type === "movie" ? "movie" : "tv")) return null;
     const { ratings } = await this.tmdb.ratingsOf(found.kind, found.item.id);
-    return forUnderSeven(found.kind, ratings) ? this.meta.title(type, imdb, who.language.startsWith("fr") ? "fr" : "en") : null;
+    return forUnderSeven(found.kind, ratings) ? this.meta.title(type, imdb, lang) : null;
   }
 
   /** Reads both services and says how they differ. Writes to none of them. */
@@ -350,7 +360,7 @@ export class Home {
           const title = await this.title(page[1] as Media, page[2], who);
           return title ? Response.json(title, { headers }) : Response.json({ error: "not found" }, { status: 404, headers });
         }
-        return Response.json(row ? await this.page(row, Number(m[2]), who) : { known: true, kids: who.kids }, { headers });
+        return Response.json(row ? await this.page(row, Number(m[2]), who) : { known: true, kids: who.kids, kit: who.kit, language: who.language }, { headers });
       }
       const out = await this.admin(url.pathname.slice(7), url, req);
       return out === null ? Response.json({ error: "not found" }, { status: 404, headers }) : Response.json(out, { headers });

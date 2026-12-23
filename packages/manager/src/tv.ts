@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { ProfileState, SourceRow } from "@secretary/nuvio";
-import { type Locale, usesAddon } from "@secretary/presets";
+import { type Locale, presetOf, usesAddon } from "@secretary/presets";
 import type { Collections } from "./collections.ts";
 import type { Db } from "./db.ts";
 import type { Links } from "./links.ts";
@@ -15,6 +15,9 @@ interface At {
   linkId: string;
   profile: number;
 }
+/** The sets to choose from: the anime one, films without anime, or some of everything. */
+export type Kit = "anime" | "films" | "balanced";
+export const isKit = (v: unknown): v is Kit => v === "anime" || v === "films" || v === "balanced";
 type Obj = Record<string, unknown>;
 interface Folder extends Obj {
   title: string;
@@ -34,7 +37,7 @@ const FRENCH: Record<string, string> = {
 };
 /** The services of the kit are numbered for this country. */
 const SERVICES_IN = "FR";
-const OWN = /^discover\.(watchlist|watching)$/;
+const OWN = /\.(watchlist|watching)$/;
 const KIT_MS = 5 * 60_000;
 
 export interface EdgeMemory {
@@ -79,7 +82,16 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
     return all as Collection[];
   };
   const kitNow = async () => checked(await kept("/kit.json"));
-  const kidsKit = async (lang: Locale["lang"]) => checked(((await kept("/kit-kids.json")) as Partial<Record<string, unknown>> | null)?.[lang]);
+  /** The sets there are in both languages. */
+  const setKit = async (set: Kit, lang: Locale["lang"]) => checked(((await kept(`/kit-${set}.json`)) as Partial<Record<string, unknown>> | null)?.[lang]);
+
+  const kitKey = (at: At) => `tv-kit:${at.linkId}:${at.profile}`;
+  /** Which set a profile was last given. */
+  function kitAt(at: At): Kit {
+    const row = db.get<{ value: Uint8Array }>("SELECT value FROM meta WHERE key = ?", kitKey(at));
+    const kit = row && Buffer.from(row.value).toString();
+    return isKit(kit) ? kit : "anime";
+  }
 
   const context = (at: At) => `edge:${at.linkId}:${at.profile}`;
   function tokenOf(at: At): string | undefined {
@@ -111,22 +123,36 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
     return { ...s, collections: collectionsAfter, addons: [...rest.slice(0, place), row, ...rest.slice(place)] };
   }
 
-  /** A child's profile: the children's collection and no other, from an address that opens nothing else. */
-  async function kidsEdit(at: At, locale: Locale, off: boolean, mdblist?: string): Promise<(s: ProfileState) => ProfileState> {
-    const all = await kidsKit(locale.lang);
+  /** Is it one that a set-up or the Collections page wrote? The family's own have other ids. */
+  async function ours(): Promise<(c: unknown) => boolean> {
+    const ids = new Set((await kitNow()).map((c) => c.id));
+    return (c) => presetOf(c) !== null || ids.has((c as Collection | null)?.id ?? "");
+  }
+
+  /** A set in place of whatever a set-up gave before. A child's profile loses every other collection too, and its address
+   *  opens no other list. */
+  async function setEdit(at: At, locale: Locale, set: Kit | "kids", off: boolean, mdblist?: string): Promise<(s: ProfileState) => ProfileState> {
+    const [all, isOurs] = await Promise.all([setKit(set as Kit, locale.lang), ours()]);
     return (s) => {
-      // Through profile 1's address every list would be open.
-      if (s.sharing.addons && at.profile !== 1) throw new Refused(409, "tv-kids-shares");
+      // Through profile 1's address every list would be open to a child, and another set's lists missing to anyone.
+      if (s.sharing.addons && at.profile !== 1) throw new Refused(409, set === "kids" ? "tv-kids-shares" : "tv-set-shares");
       const base = baseOf(at);
-      return withLists(mdblist ? { ...s, keys: { ...s.keys, mdblist: { api_key: mdblist } } } : s, filled(all, base), base, off);
+      const keys = mdblist ? { ...s.keys, mdblist: { api_key: mdblist } } : s.keys;
+      const hasOwn = Boolean(mdblistOf({ ...s, keys }));
+      const made = all.filter((c) => c.id !== "sectv:streaming" || locale.region === SERVICES_IN).map((c) => ({ ...c, folders: c.folders.filter((x) => hasOwn || !x.sources.every((y) => OWN.test(String(y.catalogId)))) }));
+      const rest = set === "kids" ? [] : s.collections.filter((c) => !isOurs(c));
+      return withLists({ ...s, keys }, [...filled(made, base), ...rest], base, off);
     };
   }
 
   /** Puts the kit on a profile. `kids`: the children's instead. `first` says that profile 1 of the account is set up in the same go. */
-  async function edit(at: At, locale: Locale, { off, mdblist, first, kids }: { off: boolean; mdblist?: string; first: boolean; kids: boolean }): Promise<(s: ProfileState) => ProfileState> {
-    if (kids) return kidsEdit(at, locale, off, mdblist);
+  async function edit(at: At, locale: Locale, { off, mdblist, first, kids, kit }: { off: boolean; mdblist?: string; first: boolean; kids: boolean; kit: Kit }): Promise<(s: ProfileState) => ProfileState> {
+    if (kids || kit !== "anime") return setEdit(at, locale, kids ? "kids" : kit, off, mdblist);
     const all = await kitNow();
-    return (s) => {
+    // Coming from another set, what that one gave goes.
+    const isOurs = kitAt(at) === "anime" ? () => false : await ours();
+    return (before) => {
+      const s = { ...before, collections: before.collections.filter((c) => !isOurs(c) || all.some((x) => x.id === (c as Collection).id)) };
       // A profile that uses profile 1's addons finds only the lists those have.
       const shares = s.sharing.addons && at.profile !== 1;
       const owner = shares ? { ...at, profile: 1 } : at;
@@ -149,14 +175,16 @@ export function createTv({ db, vault, links, collections, edge, fetch: f = fetch
     ready,
     edit,
     /** Tells Secretary Edge about the profile, just before its collections are written. Nothing is sent for a preview. */
-    async register(at: At, locale: Locale, after: ProfileState, kids: boolean): Promise<void> {
+    async register(at: At, locale: Locale, after: ProfileState, kids: boolean, kit: Kit): Promise<void> {
       if (after.sharing.addons && at.profile !== 1) return;
-      const kept = await admin<{ kids?: boolean }>("tenant", { id: `${at.linkId}:${at.profile}`, token: tokenFor(at), mdblist: mdblistOf(after), language: locale.lang === "fr" ? "fr-FR" : "en-US", region: locale.region, kids });
+      const kept = await admin<{ kids?: boolean; kit?: string }>("tenant", { id: `${at.linkId}:${at.profile}`, token: tokenFor(at), mdblist: mdblistOf(after), language: locale.lang === "fr" ? "fr-FR" : "en-US", region: locale.region, kids, kit: kids || kit === "anime" ? "" : kit });
       // An older Worker would leave a child's address open to every list.
-      if (kids && kept.kids !== true) throw new Refused(502, "edge-old");
+      if ((kids && kept.kids !== true) || (!kids && kit !== "anime" && kept.kit !== kit)) throw new Refused(502, "edge-old");
+      db.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", kitKey(at), Buffer.from(kit));
     },
     /** Its collections come from Secretary Edge now. */
     on: (s: ProfileState) => ready && JSON.stringify(s.collections).includes(`${edge.url}/a/`),
+    kitAt,
     isSetUp: (at: At) => tokenOf(at) !== undefined,
     mdblistOf,
     idmap: () => ask<never[]>("/idmap.json"),
