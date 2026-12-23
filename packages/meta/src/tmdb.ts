@@ -48,6 +48,26 @@ export function createTmdb({ key, cached, fetch: f }: { key: string; cached: Ret
       const x = await cached(`imdb:${kind}:${id}`, TTL.name, async () => (await ask<{ imdb_id?: string | null }>(`/${kind}/${id}/external_ids`, {})).imdb_id ?? null);
       return x && /^tt\d+$/.test(x) ? x : null;
     },
+    /** Its IMDb id and its ratings in the US, France and Britain. No such title: neither. */
+    ratingsOf: (kind: TmdbKind, id: number): Promise<{ imdb: string | null; ratings: Record<string, string[]> }> =>
+      cached(`ratings:${kind}:${id}`, TTL.title, async () => {
+        type By = { results?: { iso_3166_1: string; rating?: string; release_dates?: { certification?: string }[] }[] };
+        let x: { content_ratings?: By; release_dates?: By; external_ids?: { imdb_id?: string | null } };
+        try {
+          x = await ask(`/${kind}/${id}`, { append_to_response: `${kind === "tv" ? "content_ratings" : "release_dates"},external_ids` });
+        } catch (e) {
+          if (e instanceof MetaError && e.status === 404) return { imdb: null, ratings: {} };
+          throw e;
+        }
+        const ratings: Record<string, string[]> = {};
+        for (const r of (x.content_ratings ?? x.release_dates)?.results ?? []) {
+          if (!["US", "FR", "GB"].includes(r.iso_3166_1)) continue;
+          const all = [r.rating, ...(r.release_dates ?? []).map((d) => d.certification)].flatMap((c) => (c?.trim() ? [c.trim()] : []));
+          ratings[r.iso_3166_1] = [...new Set([...(ratings[r.iso_3166_1] ?? []), ...all])];
+        }
+        const imdb = x.external_ids?.imdb_id;
+        return { imdb: imdb && /^tt\d+$/.test(imdb) ? imdb : null, ratings };
+      }),
     /** The title behind an IMDb id, in a language. */
     find: async (imdb: string, language: string): Promise<{ kind: TmdbKind; item: TmdbItem } | null> => {
       const r = await get<{ movie_results?: TmdbItem[]; tv_results?: TmdbItem[] }>(`/find/${imdb}`, { external_source: "imdb_id", language }, TTL.title);

@@ -3,12 +3,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCached, memoryCache } from "@secretary/meta/src/http.ts";
 import { createTmdb } from "@secretary/meta/src/tmdb.ts";
-import { answer } from "../src/addon.ts";
+import { answer, LISTS_ID } from "../src/addon.ts";
 import { fromMdblist, fromNuvio, gap } from "../src/compare.ts";
+import { Home } from "../src/home.ts";
 import { compact, createIds } from "../src/ids.ts";
-import { params, type Preview, readPage, titles } from "../src/lists.ts";
+import { forUnderSeven, KIDS, kidsKit, type Ratings } from "../src/kids.ts";
+import { params, type Preview, readFixed, readPage, titles } from "../src/lists.ts";
 import { createMdblist } from "../src/mdblist.ts";
 import { ROWS, rowById, type TmdbAsk } from "../src/rows.ts";
+import { listsOf, SET_ROWS, SETS } from "../src/sets.ts";
 import { createTenants } from "../src/tenants.ts";
 import worker from "../src/worker.ts";
 
@@ -28,7 +31,7 @@ test("the id table keeps entries with an IMDb id and tells films apart", () => {
   ]), [[5, 2, "tt1234567", 1, 0], [3, 0, "tt7654321", -1, 1], [0, 6, "tt1111111", -1, 1]]);
 });
 
-test("row ids are unique", () => assert.equal(rowById.size, ROWS.length));
+test("row ids are unique", () => assert.equal(rowById.size, ROWS.length + KIDS.length + SET_ROWS.length));
 
 test("a row's genre is added to animation, and its dates are filled in", () => {
   const ask = (id: string) => rowById.get(id)!.ask as TmdbAsk;
@@ -142,7 +145,7 @@ test("a profile's address is kept as a hash, and a new one ends the old", async 
   const db = new DatabaseSync(":memory:");
   const tenants = createTenants({ exec: (q, ...a) => { const s = db.prepare(q); const rows = /^SELECT/.test(q) ? (s.all(...a) as Record<string, unknown>[]) : (s.run(...a), []); return { toArray: () => rows }; } });
   const t = { id: "link:2", token: "a".repeat(32), mdblist: "KEY", language: "fr-FR", region: "FR" };
-  assert.deepEqual(await tenants.put(t), { id: "link:2", mdblist: "set", language: "fr-FR", region: "FR" });
+  assert.deepEqual(await tenants.put(t), { id: "link:2", mdblist: "set", language: "fr-FR", region: "FR", kids: false, kit: "" });
   assert.equal((await tenants.byToken(t.token))?.mdblist, "KEY");
   assert.ok(!JSON.stringify(db.prepare("SELECT token FROM tenants").all()).includes(t.token));
   await tenants.put({ ...t, token: "b".repeat(32) });
@@ -151,4 +154,110 @@ test("a profile's address is kept as a hash, and a new one ends the old", async 
   await assert.rejects(tenants.put({ ...t, language: "french" }));
   tenants.remove("link:2");
   assert.equal(await tenants.byToken("b".repeat(32)), undefined);
+});
+
+test("a title is for under sevens only when every rating says so", () => {
+  assert.ok(forUnderSeven("movie", { US: ["G"], FR: ["TP"], GB: ["U"] }));
+  assert.ok(forUnderSeven("tv", { US: ["TV-Y"] }));
+  for (const by of [{}, { FR: ["U"] }, { US: ["PG"] }, { US: ["G", "NR"] }, { US: ["G", "PG"] }, { US: ["G"], GB: ["U", "PG"] }, { US: ["G"], FR: ["U", "10"] }] as Ratings[]) assert.equal(forUnderSeven("movie", by), false, JSON.stringify(by));
+  for (const by of [{ US: ["TV-Y7"] }, { US: ["TV-G"] }, { US: ["NR"] }, { US: ["TV-Y"], FR: ["12"] }] as Ratings[]) assert.equal(forUnderSeven("tv", by), false, JSON.stringify(by));
+});
+
+test("the children's lists check each title, and a check that fails fails the page", async () => {
+  const asked: string[] = [];
+  let down = false;
+  const rated = (id: number, us: string[]) => ({ external_ids: { imdb_id: `tt${id}` }, release_dates: { results: [{ iso_3166_1: "US", release_dates: us.map((certification) => ({ certification })) }] } });
+  const f = (async (input: RequestInfo | URL) => {
+    const u = new URL(String(input));
+    asked.push(u.pathname);
+    if (u.pathname === "/3/discover/movie") return Response.json({ results: [1, 2, 3, 4].map((id) => ({ id, title: `F${id}` })), total_pages: 1 });
+    if (down) return new Response("", { status: 500 });
+    if (u.pathname === "/3/movie/1") return Response.json(rated(1, ["", "G"]));
+    if (u.pathname === "/3/movie/2") return Response.json(rated(2, ["G", "R"]));
+    if (u.pathname === "/3/movie/3") return Response.json(rated(3, []));
+    return new Response("", { status: 404 });
+  }) as typeof fetch;
+  const read = () => readPage(rowById.get("kids.films")!.ask as TmdbAsk, 1, { tmdb: createTmdb({ key: "k", cached: createCached(memoryCache(), Date.now), fetch: f }), ids, language: "fr-FR", today: "2026-12-23" });
+  assert.deepEqual((await read()).items.map((x) => x.id), ["tt1"]);
+  assert.ok(asked.length <= 45, "within what one call may ask");
+  down = true;
+  await assert.rejects(read());
+});
+
+test("a child's address opens the children's lists and no other", async () => {
+  const db = new DatabaseSync(":memory:");
+  const sql = { exec: (q: string, ...a: (string | number)[]) => { const s = db.prepare(q); const rows = /^SELECT/.test(q) ? (s.all(...a) as Record<string, unknown>[]) : (s.run(...a), []); return { toArray: () => rows }; } };
+  const home = new Home({ storage: { sql } } as never, { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: { fetch: async () => new Response() } } as never);
+  const env = { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: { fetch: async () => new Response() }, HOME: { idFromName: (n: string) => n, get: () => home } };
+  const go = (path: string, init?: RequestInit) => worker.fetch(new Request(`https://edge.example${path}`, init), env as never);
+  const put = async (kids: boolean) => (await go("/admin/tenant", { method: "POST", headers: { authorization: "Bearer right" }, body: JSON.stringify({ id: "link:2", token: "c".repeat(32), language: "fr-FR", region: "FR", kids }) })).json() as Promise<{ kids: boolean }>;
+  const lists = async () => ((await (await go(`/a/${"c".repeat(32)}/manifest.json`)).json()) as { catalogs: { id: string }[] }).catalogs.map((c) => c.id);
+  assert.equal((await put(true)).kids, true);
+  assert.ok((await lists()).every((id) => id.startsWith("kids.")));
+  // Every other list is refused before anything is asked of TMDB.
+  for (const r of ROWS) assert.equal((await home.fetch(new Request(`https://home/page/${r.id}/1?t=${"c".repeat(32)}`))).status, 404, r.id);
+  assert.equal((await put(false)).kids, false);
+  assert.equal((await lists()).length, ROWS.length);
+  const known = new Set(KIDS.map((r) => r.id));
+  for (const c of kidsKit("fr", () => undefined, LISTS_ID)) for (const x of c.folders) for (const y of x.sources) assert.ok(known.has(y.catalogId));
+});
+
+test("a child's address has title pages, for titles that pass the same check", async () => {
+  const db = new DatabaseSync(":memory:");
+  const sql = { exec: (q: string, ...a: (string | number)[]) => { const s = db.prepare(q); const rows = /^SELECT/.test(q) ? (s.all(...a) as Record<string, unknown>[]) : (s.run(...a), []); return { toArray: () => rows }; } };
+  const real = globalThis.fetch;
+  let down = false;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const u = new URL(String(input));
+    const id = u.pathname.split("/")[3];
+    if (down) return new Response("", { status: 500 });
+    if (u.pathname.startsWith("/3/find/")) return Response.json({ tv_results: [{ id: id === "tt0000011" ? 1 : 2, name: "S" }] });
+    if (u.searchParams.get("append_to_response")?.includes("content_ratings")) return Response.json({ content_ratings: { results: [{ iso_3166_1: "US", rating: id === "1" ? "TV-Y" : "TV-MA" }] } });
+    return Response.json({ id: Number(id), name: "S", overview: "About", seasons: [{ season_number: 1, episode_count: 1 }], "season/1": { episodes: [{ season_number: 1, episode_number: 1, name: "One" }] } });
+  }) as typeof fetch;
+  try {
+    const home = new Home({ storage: { sql } } as never, { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: { fetch: async () => new Response() } } as never);
+    const env = { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: { fetch: async () => new Response() }, HOME: { idFromName: (n: string) => n, get: () => home } };
+    const go = (path: string, init?: RequestInit) => worker.fetch(new Request(`https://edge.example${path}`, init), env as never);
+    const kid = "d".repeat(32);
+    await go("/admin/tenant", { method: "POST", headers: { authorization: "Bearer right" }, body: JSON.stringify({ id: "link:2", token: kid, language: "fr-FR", region: "FR", kids: true }) });
+    const { meta } = (await (await go(`/a/${kid}/meta/series/tt0000011.json`)).json()) as { meta: { description: string; videos: { id: string }[] } };
+    assert.deepEqual([meta.description, meta.videos.map((v) => v.id)], ["About", ["tt0000011:1:1"]]);
+    assert.equal((await go(`/a/${kid}/meta/series/tt0000012.json`)).status, 404, "a title for adults");
+    assert.equal((await go(`/a/${kid}/meta/movie/tt0000011.json`)).status, 404, "asked as the other kind");
+    assert.equal((await go("/a/token/meta/series/tt0000011.json")).status, 404, "the others keep the pages they have");
+    const has = async (t: string) => JSON.stringify(((await (await go(`/a/${t}/manifest.json`)).json()) as { resources: unknown }).resources).includes("meta");
+    assert.deepEqual([await has(kid), await has("token")], [true, false]);
+    down = true;
+    assert.equal((await go(`/a/${kid}/meta/series/tt0000013.json`)).status, 502);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("the sets use lists that exist, and the films set has films only", () => {
+  for (const set of ["films", "balanced"] as const) for (const id of listsOf(set)) assert.ok(rowById.has(id), id);
+  for (const id of listsOf("films")) {
+    const r = rowById.get(id)!;
+    assert.equal(r.type, "movie", id);
+    assert.ok(r.ask.kind !== "tmdb" || r.ask.noAnime, id);
+  }
+  for (const c of Object.values(SETS).flat()) assert.equal(new Set(c.folders.map((f) => f.id)).size, c.folders.length, c.id);
+  const covered = new Set(Object.values(SETS).flat().flatMap((c) => c.folders.flatMap((f) => f.rows.map(([id]) => id))));
+  assert.deepEqual(SET_ROWS.filter((r) => !r.home && !covered.has(r.id)).map((r) => r.id), [], "no list without a folder");
+});
+
+test("anime is left out by its language and by the table, and a director's films are only those directed", async () => {
+  const f = (async (input: RequestInfo | URL) => {
+    const u = new URL(String(input));
+    const film = (id: number, more = {}) => ({ id, title: `F${id}`, release_date: "2020-01-01", vote_count: 100, ...more });
+    if (u.pathname === "/3/discover/movie") return Response.json({ results: [film(1), film(2, { genre_ids: [16], original_language: "ja" }), film(3), film(4, { title: "무한도전" }), film(5, { genre_ids: [16], original_language: "en" })], total_pages: 1 });
+    if (u.pathname.startsWith("/3/person/")) return Response.json({ crew: [film(1, { job: "Producer" }), film(6, { job: "Director" }), film(7, { job: "Director", release_date: "2030-01-01" }), film(8, { job: "Director", vote_count: 900 })] });
+    if (u.pathname.startsWith("/3/collection/")) return Response.json({ parts: [film(11, { release_date: "2010-01-01" }), film(10, { release_date: "2001-01-01" }), film(12, { release_date: "" })] });
+    return Response.json({ imdb_id: `tt${u.pathname.split("/")[3]}` });
+  }) as typeof fetch;
+  const deps = { tmdb: createTmdb({ key: "k", cached: createCached(memoryCache(), Date.now), fetch: f }), ids: { ...ids, tmdb: () => undefined, isAnime: (id: string) => id === "tt3" }, language: "fr-FR", today: "2026-12-23" };
+  assert.deepEqual((await readPage(rowById.get("film.action")!.ask as TmdbAsk, 1, deps)).items.map((x) => x.id), ["tt1", "tt5"]);
+  assert.deepEqual((await readFixed({ kind: "director", id: 9 }, 1, deps)).items.map((x) => x.id), ["tt8", "tt6"]);
+  assert.deepEqual((await readFixed({ kind: "saga", id: 9 }, 1, deps)).items.map((x) => x.id), ["tt10", "tt11"]);
 });

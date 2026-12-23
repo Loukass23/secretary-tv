@@ -11,6 +11,12 @@ export const KIT = [
   { id: "sectv:streaming", title: "Streaming services", viewMode: "ROWS", folders: [{ id: "sectv:streaming:netflix", title: "Netflix", coverImageUrl: "$ORIGIN/art/n.webp", sources: [lists("service.netflix.films", "Films")] }] },
 ];
 
+const kids = (title: string) => [{ id: "sectv:kids", title, folders: [{ id: "sectv:kids:films", title: "Films", coverImageUrl: "$ORIGIN/art/k.webp", sources: [{ ...lists("kids.films", "Films"), type: "movie" }] }] }];
+export const KIDS_KIT = { en: kids("Kids"), fr: kids("Enfants") };
+
+const one = (id: string, title: string, catalogId: string) => ({ id, title, folders: [{ id: `${id}:a`, title: "A", coverImageUrl: "$ORIGIN/art/a.webp", sources: [{ ...lists(catalogId, "A"), type: "movie" }] }] });
+export const FILMS_KIT = Object.fromEntries((["en", "fr"] as const).map((l) => [l, [one("sectv:discover", l === "fr" ? "Découvrir" : "Discover", "film.watchlist"), one("sectv:directors", "Directors", "film.from-x")]]));
+
 export interface FakeMdblist {
   films: { imdb: string; title: string; at: string }[];
   /** `finished`: every aired episode is watched. */
@@ -18,8 +24,8 @@ export interface FakeMdblist {
 }
 
 export function fakeEdge(url: string, key: string, mdblist: Record<string, FakeMdblist> = {}, idmap: IdRow[] = []) {
-  const tenants = new Map<string, Record<string, string>>();
-  const state: { down: string; memory: unknown } = { down: "", memory: { base: null, ticks: {} } };
+  const tenants = new Map<string, Record<string, string | boolean>>();
+  const state: { down: string; memory: unknown; old?: boolean } = { down: "", memory: { base: null, ticks: {} } };
   const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status });
   const f = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const u = new URL(String(input));
@@ -27,9 +33,11 @@ export function fakeEdge(url: string, key: string, mdblist: Record<string, FakeM
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     if (u.origin === url) {
       if (u.pathname === "/kit.json") return json(KIT);
+      if (u.pathname === "/kit-kids.json") return json(KIDS_KIT);
+      if (u.pathname === "/kit-films.json") return json(FILMS_KIT);
       if (u.pathname === "/idmap.json") return json(idmap);
       if ((init.headers as Record<string, string>)?.authorization !== `Bearer ${key}`) return json({ error: "wrong key" }, 401);
-      if (u.pathname === "/admin/tenant") return tenants.set(body.id, body), json({ id: body.id });
+      if (u.pathname === "/admin/tenant") return tenants.set(body.id, body), json({ id: body.id, ...(state.old ? {} : { kids: body.kids, kit: body.kit }) });
       if (u.pathname === "/admin/memory") return json(state.memory);
     }
     if (u.hostname === "api.mdblist.com") {

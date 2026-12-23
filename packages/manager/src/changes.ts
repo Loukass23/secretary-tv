@@ -6,7 +6,7 @@ import type { Db } from "./db.ts";
 import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
 import type { Policy } from "./policy.ts";
-import type { Tv } from "./tv.ts";
+import type { Kit, Tv } from "./tv.ts";
 import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, presetsWanted, type Rule, rulesFor } from "./rules.ts";
 import type { Vault } from "./vault.ts";
 
@@ -22,9 +22,9 @@ export type Order =
   | { do: "undo"; change: string }
   /** These of the manager's collections, and no other of its own. The family's stay. */
   | { do: "collections"; targets: Target[]; presets: string[] }
-  /** The TV set-up. `off`: switch off the addons these lists take the place of. `mdblist`: a key to put on a profile, by
-   *  `link/profile`. */
-  | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string> }
+  /** The TV set-up. `off`: switch off the addons these lists take the place of. `mdblist`: a key to put on a profile, `kit`:
+   *  its set of collections (else the one it has); both by `link/profile`. */
+  | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string>; kit: Record<string, Kit> }
   /** `avatarUrl` null takes the picture away. */
   | { do: "look"; target: Target; name?: string; color?: string; avatarUrl?: string | null };
 
@@ -99,12 +99,16 @@ export function createChanges({ db, vault, links, policy, collections, tv, now =
 
   const localeAt = (t: Target) => collections.localeOf(t.linkId, t.profile, policy.place(t.linkId, t.profile).tags);
 
-  /** Puts these presets on a profile, in its language, with the addon that fills them. */
+  const isKids = (t: Target) => policy.place(t.linkId, t.profile).tags.has("kids");
+
+  /** Puts these presets on a profile, in its language, with the addon that fills them. A profile with the TV set-up has
+   *  collections by the same ids, which these would replace: a rule leaves it alone. */
   async function presetEdit(t: Target, presets: readonly string[]): Promise<Edit> {
     if (!presets.length) return usual;
     const locale = localeAt(t);
     const made = [...(await collections.compile(presets, locale)).values()];
     return (s) => {
+      if (tv.on(s)) return s;
       const next = collections.put(s, made);
       return collections.withAddon(next, t, made.some((m) => collections.usesAddon({ ...next, collections: [m.collection] })), locale.details);
     };
@@ -167,13 +171,16 @@ export function createChanges({ db, vault, links, policy, collections, tv, now =
       const others: Edit = (s) => ({ ...s, collections: s.collections.filter((c) => { const p = presetOf(c); return p === null || order.presets.includes(p); }) });
       return {
         targets, reason: "collections", mayEmpty: true,
-        edit: (t) => (s) => collections.withAddon((made.get(at(t)) ?? usual)(chosen.has(at(t)) ? others(s) : s), t, serving.some((x) => at(x) === at(t)), localeAt(t).details),
+        edit: (t) => (s) => {
+          if (chosen.has(at(t)) && tv.on(s)) throw new Refused(409, "tv-is-on");
+          return collections.withAddon((made.get(at(t)) ?? usual)(chosen.has(at(t)) ? others(s) : s), t, serving.some((x) => at(x) === at(t)), localeAt(t).details);
+        },
       };
     }
     if (order.do === "tv") {
       const firsts = new Set(order.targets.filter((t) => t.profile === 1).map((t) => t.linkId));
       const made = new Map<string, Edit>();
-      for (const t of order.targets) made.set(at(t), await tv.edit(t, localeAt(t), { off: order.off, mdblist: order.mdblist[at(t)], first: firsts.has(t.linkId) }));
+      for (const t of order.targets) made.set(at(t), await tv.edit(t, localeAt(t), { off: order.off, mdblist: order.mdblist[at(t)], first: firsts.has(t.linkId), kids: isKids(t), kit: order.kit[at(t)] ?? tv.kitAt(t) }));
       // Profile 1 first: others may read their lists through its addon.
       return { targets: [...order.targets].sort((a, b) => a.profile - b.profile), reason: "collections", mayEmpty: false, edit: (t) => made.get(at(t))! };
     }
@@ -262,7 +269,7 @@ export function createChanges({ db, vault, links, policy, collections, tv, now =
             const after = edit(t)(before);
             if (tokenOf(t, before, after) !== token) throw new Refused(409, "changed-meanwhile");
             if (!mayEmpty && empties(before, after)) throw new Refused(409, "would-empty");
-            if (order.do === "tv") await tv.register(t, localeAt(t), after);
+            if (order.do === "tv") await tv.register(t, localeAt(t), after, isKids(t), order.kit[at(t)] ?? tv.kitAt(t));
             await commit(t, before, after, who, reason);
             if (order.do === "undo") db.run("UPDATE changes SET undone_at = ? WHERE id = ?", now(), order.change);
           });

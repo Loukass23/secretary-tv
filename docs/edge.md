@@ -62,6 +62,31 @@ their history itself and needs only lists and pictures from here:
   key. Two profiles share the cache of every list but the watchlist and what is being watched.
 - For the Worker's own profile the manager goes on from what the syncs here remember. Use one or the other from then on.
 
+## Children's profiles
+
+A profile the manager marks as a child's gets an address of another kind: its manifest has only the lists in `kids.ts`,
+and every other list answers 404 there. They are for under sevens. TMDB's own filter passes a film when any one of its
+ratings fits, so each title's ratings are read: films rated G and series rated TV-Y in the US, and nothing higher in
+France or Britain. A title without a US rating is left out, and a check that fails fails the page.
+
+It also serves title pages (description, seasons, episodes), for titles that pass the same check: the profile then needs
+no other addon for them, which would bring its unfiltered lists and search along.
+
+`pnpm kids` makes `public/kit-kids.json` (the collection in both languages) and its covers. Deploy after it.
+
+## Sets
+
+Beside the anime collections there are two sets, in `sets.ts`: `films` (films only, no anime: services, genres,
+directors, studios, sagas, decades, prizes) and `balanced` (films, series and some anime). The manager says which one a
+profile has. Its manifest then has only that set's lists, and it gets title pages too.
+
+`pnpm sets` checks every studio, saga and director number by name, then makes `public/kit-films.json`,
+`public/kit-balanced.json` and their covers. Deploy after it. TMDB cannot be asked to leave anime out, so Japanese
+animation and whatever the id table calls anime is dropped title by title.
+
+With `TVDB_API_KEY` (and `TVDB_PIN`) among the secrets, episodes on title pages are numbered as TheTVDB does, which is
+what the watched history goes by. Without it, as TMDB does.
+
 ## The lists
 
 `/a/<ADDON_TOKEN>/manifest.json`, Stremio's protocol, lists only. `rows.ts` has them: discover, studios, genres and

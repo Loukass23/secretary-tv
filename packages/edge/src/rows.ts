@@ -1,5 +1,8 @@
 // The anime lists, and what each asks of TMDB. A row's id is part of the address the TV keeps: do not rename one.
 
+import { KIDS } from "./kids.ts";
+import { SET_ROWS } from "./sets.ts";
+
 type Params = Readonly<Record<string, string | number>>;
 export interface TmdbAsk {
   kind: "tmdb";
@@ -8,20 +11,30 @@ export interface TmdbAsk {
   sort: "vote_count.desc" | "vote_average.desc" | "popularity.desc";
   /** Every title, not only Japanese animation. */
   world?: true;
+  /** Japanese animation is left out, title by title: TMDB cannot be asked for that. */
+  noAnime?: true;
+  /** Only titles rated for under sevens, each one checked. */
+  kids?: true;
   /** This week's, by TMDB's own count; the filters do not apply. */
   trending?: true;
   /** The studio the number stands for, checked by name before a collection uses it. */
   company?: { id: number; name: RegExp };
 }
-export type Ask = TmdbAsk | { kind: "watchlist" } | { kind: "watching" };
+export type Ask = TmdbAsk | { kind: "watchlist"; only?: "movie" } | { kind: "watching" } | FixedAsk;
+/** Lists that are not a search: a saga in order, a director's films, and titles by IMDb id. */
+export type FixedAsk = { kind: "saga"; id: number } | { kind: "director"; id: number } | { kind: "titles"; imdb: readonly string[] };
 
 export interface Row {
   id: string;
   name: string;
+  /** The name in French, for the few an app shows by it. */
+  fr?: string;
   /** The catalog's type, which a collection names together with its id. */
   type: "anime" | "movie" | "series";
   /** Shown on the home screen by itself. Some apps hide a list there when a collection uses it, so these are their own. */
   home?: true;
+  /** A child's profile reads these and no other. */
+  kids?: true;
   ask: Ask;
 }
 
@@ -114,5 +127,5 @@ const HOME: readonly Row[] = [
 ];
 
 export const ROWS: readonly Row[] = [...HOME, ...DISCOVER, ...STUDIOS, ...GENRES, ...[1980, 1990, 2000, 2010, 2020].map(decade), ...TOP, ...ANIME, ...SERVICES];
-export const rowById: ReadonlyMap<string, Row> = new Map(ROWS.map((r) => [r.id, r]));
+export const rowById: ReadonlyMap<string, Row> = new Map([...ROWS, ...KIDS, ...SET_ROWS].map((r) => [r.id, r]));
 export const rowId = (group: string, title: string) => `${group}.${slug(title)}`;

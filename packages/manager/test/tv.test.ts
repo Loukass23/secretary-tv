@@ -4,6 +4,7 @@ import type { HistoryView } from "../src/history.ts";
 import type { Outcome, Plan } from "../src/changes.ts";
 import { replacedBases } from "../src/tv.ts";
 import type { FakeAccount } from "./fake-nuvio.ts";
+import { fakeTmdb } from "./fake-tmdb.ts";
 import { EDGE, setup } from "./harness.ts";
 
 const D = "2026-12-01T00:00:00.000Z";
@@ -147,4 +148,60 @@ test("history needs a key, a working MDBList and an admin", async () => {
 test("only addons no collection uses any more are switched off", () => {
   const c = (...bases: string[]) => [{ id: "a", title: "A", folders: [{ title: "F", sources: bases.map((addonBaseUrl) => ({ addonBaseUrl })) }] }];
   assert.deepEqual(replacedBases(c("https://a.example/", "https://b.example/manifest.json"), c("https://a.example")), ["https://b.example"]);
+});
+
+test("a kids profile gets the children's collection and no other", async () => {
+  const s = await ready();
+  const { linkId } = s.at(3);
+  await s.admin.call("PUT", `/admin/tags/${linkId}/3`, { tags: ["kids", "fr"] });
+  s.profiles[2].addons = [{ url: "https://lists.example/USER-KEY/manifest.json", name: "Lists" }];
+  s.profiles[2].collections = accounts()[0].profiles[0].collections;
+  const { plans, apply } = await s.run({ do: "tv", targets: [s.at(3)], off: true });
+  assert.deepEqual(plans[0].lines.filter((l) => l.section === "collections").map((l) => [l.what, l.name]).sort(), [["add", "Enfants"], ["remove", "Mine"], ["remove", "Studios"]]);
+  s.edge.state.old = true;
+  assert.deepEqual((await apply()).map((o) => o.error), ["edge-old"]);
+  assert.equal((s.profiles[2].collections as Kit[]).length, 2, "a Worker that would leave the address open gets nothing written");
+  s.edge.state.old = false;
+  assert.deepEqual((await apply()).map((o) => o.status), ["done"]);
+  assert.deepEqual((s.profiles[2].collections as Kit[]).map((c) => c.id), ["sectv:kids"]);
+  const [tenant] = [...s.edge.tenants.values()];
+  assert.equal(tenant.kids, true);
+  assert.deepEqual(s.profiles[2].addons!.map((a) => [a.url, a.enabled]), [["https://lists.example/USER-KEY/manifest.json", false], [`${EDGE}/a/${tenant.token}/manifest.json`, true]]);
+  assert.deepEqual((await s.admin.call<{ kids: unknown }>("GET", "/admin/tv")).body.kids, [s.at(3)]);
+
+  // Through profile 1's address everything would be open.
+  await s.admin.call("PUT", `/admin/tags/${linkId}/2`, { tags: ["kids"] });
+  assert.equal((await s.run({ do: "tv", targets: [s.at(1), s.at(2)], off: false })).plans.find((p) => p.profile === 2)!.error, "tv-kids-shares");
+});
+
+test("the Collections page does not write over the TV set-up", async () => {
+  const s = await ready({ tmdbKey: "KEY", metaFetch: fakeTmdb().fetch });
+  await (await s.run({ do: "tv", targets: [s.at(3)], off: false })).apply();
+  const before = structuredClone(s.profiles[2].collections);
+  const { plans, apply } = await s.run({ do: "collections", targets: [s.at(3)], presets: ["genres"] });
+  assert.deepEqual([plans[0].error, plans[0].token], ["tv-is-on", undefined]);
+  await apply();
+  assert.equal((await s.admin.call("POST", "/admin/rules", { scope: { type: "family" }, mode: "enforce", kind: "collection", preset: "genres", want: "required" })).status, 200);
+  await (await s.run({ do: "rules", targets: [s.at(3)] })).apply();
+  assert.deepEqual(s.profiles[2].collections, before);
+});
+
+test("a profile can have the films set, keeps its own collections, and can go back", async () => {
+  const s = await ready();
+  const key = `${s.at(1).linkId}/1`;
+  await (await s.run({ do: "tv", targets: [s.at(1)], off: false })).apply();
+  const ids = () => (s.profiles[0].collections as Kit[]).map((c) => c.id);
+  assert.equal((await s.admin.call("POST", "/plan", { order: { do: "tv", targets: [s.at(1)], kit: { [key]: "other" } } })).status, 400);
+  const films = { do: "tv", targets: [s.at(1)], off: false, kit: { [key]: "films" } };
+  const first = await s.run(films);
+  assert.equal((await s.admin.call<{ setUp: { kit: string }[] }>("GET", "/admin/tv")).body.setUp[0].kit, "anime", "a preview changes no choice");
+  await first.apply();
+  assert.deepEqual(ids(), ["sectv:discover", "sectv:directors", "own"]);
+  assert.equal([...s.edge.tenants.values()][0].kit, "films");
+  assert.equal((await s.admin.call<{ setUp: { kit: string }[] }>("GET", "/admin/tv")).body.setUp[0].kit, "films");
+  assert.equal((await s.run({ do: "tv", targets: [s.at(1)], off: false })).plans[0].token, undefined, "without a choice it keeps the set it has");
+  await (await s.run({ ...films, kit: { [key]: "anime" } })).apply();
+  assert.deepEqual(ids().sort(), ["kit-anime", "kit-studios", "own", "sectv:streaming"]);
+  assert.equal([...s.edge.tenants.values()][0].kit, "");
+  assert.equal((await s.run({ do: "tv", targets: [s.at(2)], off: false, kit: { [`${s.at(2).linkId}/2`]: "films" } })).plans[0].error, "tv-set-shares");
 });

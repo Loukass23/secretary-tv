@@ -18,7 +18,7 @@ import { type AccountView, createLinks, type Links } from "./links.ts";
 import { cleanName, createMembers, type Member, type Members, Refused, SESSION_MS } from "./members.ts";
 import { createPolicy, type Policy } from "./policy.ts";
 import { ADDON_PATH, COPY_SECTIONS, type CopySection } from "./rules.ts";
-import { createTv, type Tv } from "./tv.ts";
+import { createTv, isKit, type Kit, type Tv } from "./tv.ts";
 import type { Vault } from "./vault.ts";
 
 /** Set by the server from the connection, never taken from the request (main.ts drops it there). */
@@ -138,7 +138,9 @@ export function createApp({ db, config, services, now = Date.now }: {
     if (o?.do === "tv") {
       const given = (o.mdblist ?? {}) as Record<string, unknown>;
       if (typeof given !== "object" || Object.values(given).some((k) => typeof k !== "string" || !/^[\w-]{10,100}$/.test(k))) throw new Refused(400, "bad-key");
-      return { do: "tv", targets: targets(o.targets), off: o.off === true, mdblist: { ...given } as Record<string, string> };
+      const kit = (o.kit ?? {}) as Record<string, unknown>;
+      if (typeof kit !== "object" || !Object.values(kit).every(isKit)) throw new Refused(400, "bad-request");
+      return { do: "tv", targets: targets(o.targets), off: o.off === true, mdblist: { ...given } as Record<string, string>, kit: { ...kit } as Record<string, Kit> };
     }
     if (o?.do === "look") {
       if (o.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(o.color))) throw new Refused(400, "bad-request");
@@ -414,7 +416,7 @@ export function createApp({ db, config, services, now = Date.now }: {
     policy.setTags(c.req.param("link"), Number(c.req.param("profile")), (await body(c)).tags);
     return c.json({ ok: true });
   });
-  admin.get("/tv", (c) => c.json({ ready: tv.ready, setUp: links.list().flatMap((l) => [1, 2, 3, 4, 5, 6].filter((profile) => tv.isSetUp({ linkId: l.id, profile })).map((profile) => ({ linkId: l.id, profile }))) }));
+  admin.get("/tv", (c) => c.json({ ready: tv.ready, setUp: links.list().flatMap((l) => [1, 2, 3, 4, 5, 6].filter((profile) => tv.isSetUp({ linkId: l.id, profile })).map((profile) => ({ linkId: l.id, profile, kit: tv.kitAt({ linkId: l.id, profile }) }))), kids: policy.tags().filter((x) => x.tag === "kids").map(({ linkId, profile }) => ({ linkId, profile })) }));
   const historyTarget = (raw: unknown): Target => {
     const t = (raw ?? {}) as Partial<Target>;
     if (typeof t.linkId !== "string" || !links.get(t.linkId) || !Number.isInteger(t.profile) || t.profile! < 1 || t.profile! > 6) throw new Refused(400, "bad-request");
