@@ -30,3 +30,12 @@ test("title page label: Anime, not Series, for an anime opened as a series", () 
   assert.equal(typeLabel("anime", t("tt300"), ids), "Anime");
   assert.equal(typeLabel("movie", t("tt300"), ids), "Film");
 });
+
+test("without an Anime card, anime in progress is among the shows and films, once, and still opens as anime", async () => {
+  const { foldAnime } = await import("../src/lib/animeguard.ts");
+  const e = (type: "movie" | "series" | "anime", id: string) => ({ type, title: { id } });
+  const list = [e("anime", "kitsu:1"), e("series", "tt2"), e("series", "tt3"), e("movie", "tt4"), e("anime", "kitsu:1")];
+  const ids = new Set(["tt3", "tt4"]);
+  assert.deepEqual(foldAnime("series", list, ids), [e("anime", "kitsu:1"), e("series", "tt2"), e("anime", "tt3")]);
+  assert.deepEqual(foldAnime("movie", list, ids), [e("anime", "tt4")]);
+});

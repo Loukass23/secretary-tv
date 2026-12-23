@@ -76,6 +76,12 @@ const en = {
   "error-account-signed-out": "The account has to be linked again.", "error-changed-meanwhile": "It changed since you looked. Check again.", "error-would-empty": "This would empty a list, so it was not done.",
   "error-write-failed": "Nuvio stopped part-way. See Activity to undo it.", "error-not-kept": "Nuvio did not keep the change. See Activity.", "error-not-yours": "That is not yours to change.",
   "error-bad-url": "Enter a full address, starting with https://.", "error-bad-key": "Enter the key.", "error-bad-image": "That picture cannot be used. Try a JPEG, PNG or WebP under 5 MB.", "error-too-many-avatars": "You have 40 pictures. Delete one first.", "error-avatar-waiting": "An admin has to approve that picture first.",
+  home: "Home screen", "reason-home": "home screen", "tv-step-home": "4. Home screen",
+  "tv-home-text": "Which cards Secretary shows on the TV for each profile. A set without anime hides the Anime card by itself, and Films only hides Shows too. On the TV, the viewer can still add or remove a card, and that choice comes first.",
+  "home-cards": "Choose cards", "home-hidden": "Hidden: {list}", "home-all": "Every card is shown", "home-kids": "Kids: the TV home follows the children's collection, not these cards", "home-again": "Apply the collections again (step 1) to bring the TV home in line with the kids group", "home-no-pin": "{names} has no PIN: a child can switch to it. Set one in Nuvio.", "home-none": "Nuvio did not answer, or this server cannot keep TV settings.",
+  "home-kids-on": "Turn on the children's home", "home-kids-off": "Turn off the children's home", "home-show": "Show the {name} card", "home-hide": "Hide the {name} card",
+  "card-weather": "Weather", "card-calendar": "Calendar", "card-recent": "Recent", "card-cinema": "Cinema", "card-shows": "Shows", "card-anime": "Anime", "card-youtube": "YouTube", "card-home": "Smart home", "card-reminders": "Reminders", "card-apps": "Apps",
+  "error-no-settings-store": "This Nuvio server cannot keep settings for the TV. Update it first.",
   "tv-step-streams": "2. Streams", streams: "Streams", "reason-streams": "streams",
   "streams-text": "Gives a profile the family's own plugin at a private address, in its language, and keeps one of its stream addons on as a backup. The others are switched off, not removed. Everyone plays through the same debrid accounts.",
   "streams-set-up": "Set up", "streams-change": "Change", "streams-remove": "Remove", "streams-remove-text": "The plugin is taken away and its address stops working at once. The addons stay as they are: switch one on in Nuvio if you need it.",
@@ -190,6 +196,12 @@ const fr: Record<Key, string> = {
   "error-account-signed-out": "Le compte doit être lié de nouveau.", "error-changed-meanwhile": "Le profil a changé depuis la vérification. Vérifiez de nouveau.", "error-would-empty": "Cela viderait une liste, rien n'a donc été fait.",
   "error-write-failed": "Nuvio s'est arrêté en route. Voir Activité pour annuler.", "error-not-kept": "Nuvio n'a pas gardé la modification. Voir Activité.", "error-not-yours": "Vous ne pouvez pas modifier cela.",
   "error-bad-url": "Entrez une adresse complète, commençant par https://.", "error-bad-key": "Entrez la clé.", "error-bad-image": "Cette image ne convient pas. Essayez un JPEG, PNG ou WebP de moins de 5 Mo.", "error-too-many-avatars": "Vous avez 40 images. Supprimez-en une d'abord.", "error-avatar-waiting": "Un admin doit d'abord approuver cette image.",
+  home: "Accueil", "reason-home": "accueil de la TV", "tv-step-home": "4. Accueil",
+  "tv-home-text": "Les cartes que Secretary montre sur la TV pour chaque profil. Un ensemble sans anime cache de lui-même la carte Anime, et « Films seulement » cache aussi Séries. Sur la TV, on peut toujours ajouter ou retirer une carte, et ce choix passe avant.",
+  "home-cards": "Choisir les cartes", "home-hidden": "Cachées : {list}", "home-all": "Toutes les cartes sont montrées", "home-kids": "Enfant : l'accueil de la TV suit la collection des enfants, pas ces cartes", "home-again": "Appliquez de nouveau les collections (étape 1) pour accorder l'accueil de la TV au groupe enfants", "home-no-pin": "{names} n'a pas de code PIN : un enfant peut y passer. Mettez-en un dans Nuvio.", "home-none": "Nuvio n'a pas répondu, ou ce serveur ne peut pas garder de réglages TV.",
+  "home-kids-on": "Activer l'accueil des enfants", "home-kids-off": "Désactiver l'accueil des enfants", "home-show": "Montrer la carte {name}", "home-hide": "Cacher la carte {name}",
+  "card-weather": "Météo", "card-calendar": "Calendrier", "card-recent": "Récent", "card-cinema": "Cinéma", "card-shows": "Séries", "card-anime": "Anime", "card-youtube": "YouTube", "card-home": "Maison", "card-reminders": "Rappels", "card-apps": "Applis",
+  "error-no-settings-store": "Ce serveur Nuvio ne peut pas garder de réglages pour la TV. Mettez-le d'abord à jour.",
   "tv-step-streams": "2. Lecture", streams: "Lecture", "reason-streams": "lecture",
   "streams-text": "Donne à un profil le plugin de la famille à une adresse privée, dans sa langue, et garde un de ses addons de lecture en secours. Les autres sont désactivés, pas retirés. Tout le monde lit par les mêmes comptes debrid.",
   "streams-set-up": "Régler", "streams-change": "Modifier", "streams-remove": "Retirer", "streams-remove-text": "Le plugin est retiré et son adresse cesse aussitôt de fonctionner. Les addons restent comme ils sont : réactivez-en un dans Nuvio si besoin.",
@@ -240,6 +252,7 @@ export function translator(lang: Lang) {
     line({ section, what, name, to = "" }: Line): string {
       if (section === "look") return name === "avatar" ? t(what === "remove" ? "line-avatar-remove" : "line-avatar") : t(name === "color" ? "line-color" : "line-name", { to });
       if (section === "sharing") return t(`line-${what === "on" ? "share" : "own"}-${name === "plugins" ? "plugins" : "addons"}`);
+      if (section === "home") return name === "kids" ? t(what === "on" ? "home-kids-on" : "home-kids-off") : t(what === "on" ? "home-show" : "home-hide", { name: t(`card-${name}` as Key) });
       if (section === "keys") return t(`line-key-${what === "add" || what === "remove" ? what : "change"}`, { name });
       return what === "order" ? `${t(section)} : ${t("line-order")}`.replace(" :", lang === "fr" ? " :" : ":") : `${t(`line-${what}`, { name })} (${t(section).toLowerCase()})`;
     },

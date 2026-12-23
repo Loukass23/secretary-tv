@@ -68,6 +68,23 @@ What the TV keeps belongs to the profile that is watching (`catalog-kit/src/lib/
   again through `onOwner`, before anything else is asked of it: one profile's addons never answer for another.
 - An answer that arrives after a switch is dropped, or written for the profile that asked (`sameOwner`, `kvNow`).
 
+## Home settings
+Which cards the home shows is kept in Nuvio's settings store (`sync_pull_profile_settings_blob`,
+`sync_push_profile_settings_blob`): one JSON object for each profile and platform name, replaced whole at each write. So
+there are two, with one writer each (`packages/nuvio/src/settings.ts`), and the Nuvio apps' own (`tv`) is never touched:
+
+| Platform | Written by | Holds |
+|---|---|---|
+| `secretary` | the family manager (`docs/manager.md`) | `kids`, `cards` (on or off), `auto` (the cards that came with a set) |
+| `secretary-tv` | the TV | `cards`, `order`, `styles`, `rowLooks` as the viewer left them |
+
+- A card is shown as the viewer chose, else as the manager did, else it is shown (`launcher/src/home-prefs.ts`).
+- Both are read at start, on every wake and on a switch. A change on the TV goes up 1.5 s after the last one; offline it
+  waits, marked in `nest.homeUnsent`. Between two TVs, the last to change wins.
+- The first time, what the TV already had becomes the profile's.
+- A server without the store changes nothing: the TV keeps its own.
+- Tried against the fake server only, not yet on Nuvio Cloud.
+
 ## Mapping (phase 3)
 - Positions are stored in ms; ours are in seconds.
 - Movie: `content_type:"movie"`, `content_id:"tt…"`, `video_id` = `content_id`.

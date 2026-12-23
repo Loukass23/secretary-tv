@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import type { HomeCard } from "@secretary/manager/src/home.ts";
 import { type AccountView, api, type CollectionsInfo, type HistoryView, type Kit, type Lang, type Order, type ProfileView, type Target } from "./api.ts";
 import type { Key } from "./i18n.ts";
 import { Review } from "./plans.tsx";
@@ -52,6 +53,27 @@ function HistoryDialog({ one, onClose }: { one: One; onClose: () => void }) {
   );
 }
 
+const CARDS = ["weather", "calendar", "recent", "cinema", "shows", "anime", "youtube", "home", "reminders", "apps"] as const satisfies readonly HomeCard[];
+
+/** A switch for each card; what was changed is then shown and applied like any change. */
+function CardsDialog({ one, onClose, onOrder }: { one: One; onClose: () => void; onOrder: (o: Order) => void }) {
+  const { t } = useWords();
+  const shown = (k: HomeCard) => one.p.home?.cards[k] ?? true;
+  const [now, setNow] = useState(() => Object.fromEntries(CARDS.map((k) => [k, shown(k)])) as Record<HomeCard, boolean>);
+  const changed = CARDS.filter((k) => now[k] !== shown(k));
+  return (
+    <Dialog title={`${t("home")} · ${one.name}`} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); onOrder({ do: "home", targets: [{ linkId: one.linkId, profile: one.profile }], cards: { [one.key]: Object.fromEntries(changed.map((k) => [k, now[k]])) } }); }}>
+        <fieldset class="checks"><legend>{t("home-cards")}</legend>{CARDS.map((k) => <Check key={k} label={t(`card-${k}`)} checked={now[k]} onValue={(on) => setNow({ ...now, [k]: on })} />)}</fieldset>
+        <div class="actions">
+          <button type="button" onClick={onClose}>{t("cancel")}</button>
+          <button class="primary" disabled={!changed.length}>{t("check-apply")}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 export function Tv() {
   const { t } = useWords();
   const tv = useLoad(() => api<{ ready: boolean; setUp: (Target & { kit: Kit })[]; kids: Target[] }>("GET", "/admin/tv"));
@@ -64,6 +86,7 @@ export function Tv() {
   const [off, setOff] = useState(true);
   const [order, setOrder] = useState<Order | null>(null);
   const [history, setHistory] = useState<One | null>(null);
+  const [cards, setCards] = useState<One | null>(null);
 
   const all: One[] = (accounts.data ?? []).flatMap((x) => x.profiles.map((p) => ({ key: `${x.id}/${p.index}`, linkId: x.id, profile: p.index, name: `${x.label} · ${p.name}`, p })));
   const same = (x: Target) => (y: Target) => x.linkId === y.linkId && x.profile === y.profile;
@@ -87,8 +110,34 @@ export function Tv() {
 
   const problem = tv.error ?? info.error ?? accounts.error;
   const streams = accounts.data && !!all.length && <Streams accounts={accounts.data} kids={tv.data?.kids ?? []} onDone={() => void accounts.reload()} />;
-  // The streams step stands on its own.
-  if (tv.data && !tv.data.ready) return <main><header class="page"><h1>{t("nav-tv")}</h1></header><div class="empty"><h2>{t("no-edge-title")}</h2><p>{t("no-edge-text")}</p></div>{streams}</main>;
+  const homeLine = (o: One) => {
+    if (!o.p.home) return t("home-none");
+    if (isKids(o) !== o.p.home.kids) return t("home-again");
+    if (isKids(o)) {
+      const open = all.filter((x) => x.linkId === o.linkId && x.key !== o.key && !isKids(x) && !x.p.locked).map((x) => x.p.name);
+      return `${t("home-kids")}${open.length ? `. ${t("home-no-pin", { names: open.join(", ") })}` : ""}`;
+    }
+    const off = CARDS.filter((k) => o.p.home!.cards[k] === false).map((k) => t(`card-${k}`));
+    return off.length ? t("home-hidden", { list: off.join(", ") }) : t("home-all");
+  };
+  const home = tv.data && !!all.length && (
+    <>
+      <h2>{t("tv-step-home")}</h2>
+      <p>{t("tv-home-text")}</p>
+      <ul class="rows card">
+        {all.map((o) => (
+          <li key={o.key}>
+            <span class="grow">{o.name}<small>{homeLine(o)}</small></span>
+            {!isKids(o) && <button type="button" disabled={!o.p.home} aria-label={`${t("home-cards")} · ${o.name}`} onClick={() => setCards(o)}>{t("home-cards")}</button>}
+          </li>
+        ))}
+      </ul>
+      {cards && <CardsDialog one={cards} onClose={() => setCards(null)} onOrder={(o) => { setCards(null); setOrder(o); }} />}
+    </>
+  );
+  const review = order && <Review title={t("review-title")} order={order} onClose={() => setOrder(null)} onDone={() => { setKeys({}); void accounts.reload(); void tv.reload(); }} />;
+  // The streams and home steps stand on their own.
+  if (tv.data && !tv.data.ready) return <main><header class="page"><h1>{t("nav-tv")}</h1></header><div class="empty"><h2>{t("no-edge-title")}</h2><p>{t("no-edge-text")}</p></div>{streams}{home}{review}</main>;
   return (
     <main>
       <header class="page"><h1>{t("nav-tv")}</h1></header>
@@ -139,7 +188,8 @@ export function Tv() {
           </ul>
         </>
       )}
-      {order && <Review title={t("review-title")} order={order} onClose={() => setOrder(null)} onDone={() => { setKeys({}); void accounts.reload(); void tv.reload(); }} />}
+      {home}
+      {review}
       {history && <HistoryDialog one={history} onClose={() => setHistory(null)} />}
     </main>
   );

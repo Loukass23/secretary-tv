@@ -1,6 +1,7 @@
 // Which elements the home row holds, and which the viewer took off it (a long OK on a card, "Remove from home"). The
 // last card, "Add to home", lists the removed ones and puts them back. Pure, so it is unit tested; app.tsx builds the row.
 
+/** Where an older Secretary kept the removed cards; the choices are in home-prefs.ts now. */
 export const HIDDEN_KEY = "nest.hiddenCards";
 
 /** The elements the viewer can remove and add back, in row order. */
@@ -30,14 +31,6 @@ export function loadHidden(store: { getItem(k: string): string | null }): string
     return Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string" && canRemove(k)) : [];
   } catch {
     return [];
-  }
-}
-
-export function saveHidden(store: { setItem(k: string, v: string): void }, hidden: readonly string[]): void {
-  try {
-    store.setItem(HIDDEN_KEY, JSON.stringify(hidden));
-  } catch {
-    // the choice holds until the next start
   }
 }
 

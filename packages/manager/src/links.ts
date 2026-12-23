@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
-  avatarCatalog, avatarImage, createClient, credentialNames, type KV, listProfiles, type ListRow, memoryKv, type NuvioClient, type NuvioConfig,
-  type Profile, profileCounts, type ProfileCounts, pullAddons, pullCollections, pullPlugins, type QrLogin, signOut, startQrLogin, waitForQrLogin,
+  avatarCatalog, avatarImage, createClient, credentialNames, type HomeSettings, type KV, listProfiles, type ListRow, MANAGER_SETTINGS, memoryKv, type NuvioClient, type NuvioConfig,
+  type Profile, profileCounts, type ProfileCounts, pullAddons, pullCollections, pullPlugins, pullSettings, type QrLogin, signOut, startQrLogin, toHome, waitForQrLogin,
 } from "@secretary/nuvio";
 import { presetOf } from "@secretary/presets";
 import type { Db } from "./db.ts";
@@ -37,6 +37,8 @@ export interface ProfileView {
   collections: { title: string; folders: number; preset?: string }[] | null;
   keys: string[] | null;
   counts: ProfileCounts | null;
+  /** The TV home as the manager set it; null also when the server cannot keep one. */
+  home: Pick<HomeSettings, "kids" | "cards"> | null;
 }
 
 export interface AccountView extends Link {
@@ -115,11 +117,12 @@ export function createLinks({ db, vault, nuvio, publicUrl, fetch: f = fetch, now
   }
 
   async function readProfile(c: NuvioClient, p: Profile, avatars: ReadonlyMap<string, string>, counts: ((i: number) => ProfileCounts) | null): Promise<ProfileView> {
-    const [addons, plugins, collections, keys] = await Promise.all([
+    const [addons, plugins, collections, keys, home] = await Promise.all([
       orNull(pullAddons(c, p.index)),
       orNull(pullPlugins(c, p.index)),
       orNull(pullCollections(c, p.index)),
       orNull(credentialNames(c, p.index)),
+      orNull(pullSettings(c, p.index, MANAGER_SETTINGS).then((s) => (s === undefined ? null : toHome(s)))),
     ]);
     const avatar = avatarImage(p, avatars);
     return {
@@ -135,6 +138,7 @@ export function createLinks({ db, vault, nuvio, publicUrl, fetch: f = fetch, now
       collections: collections && collections.collections.map((x) => ({ title: x.title, folders: x.folders.length, ...(presetOf(x) ? { preset: presetOf(x)! } : {}) })),
       keys,
       counts: counts && counts(p.index),
+      home: home && { kids: home.kids, cards: home.cards },
     };
   }
 

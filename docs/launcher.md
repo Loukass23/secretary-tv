@@ -168,7 +168,8 @@ Left and Right move from card to card, a ring around the whole card. The card pi
 the viewer: 4% larger about its centre, on its own layer, while the other cards step back to 72% opacity and, behind a
 card of artwork, the glow moves with it (transform and opacity only). OK goes inside it, on its first item. A long OK on
 a card (`useOkHold`, 600 ms) opens its menu: on a media card the style menu with "Remove from home" as its last line, on
-the others a menu with that one line. Removed cards are kept for each profile under `nest.hiddenCards` (`src/home-cards.ts`);
+the others a menu with that one line. What the viewer removed or put back is kept with the profile, over what the family manager chose (`src/home-prefs.ts`,
+`docs/nuvio-cloud.md` "Home settings"). Without an Anime card, anime in progress or in My List shows under Shows or Cinema;
 the Assistant and Add to home cards stay. A card is removed or put back without restarting. Inside,
 the arrows move within the card; past its left or right edge they go on to the card beside it (a card that opens across
 the screen keeps its sides), Up from the top goes back to the card, and Back leaves it.

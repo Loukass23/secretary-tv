@@ -1,4 +1,4 @@
-import { canonical, type ProfileState, type Section, SECTIONS, type SourceRow } from "@secretary/nuvio";
+import { canonical, HOME_CARDS, type ProfileState, type Section, SECTIONS, type SourceRow, toHome } from "@secretary/nuvio";
 import { collectionIdOf } from "@secretary/presets";
 
 // What the family agreed on, worked out for one profile. Pure: nothing here reads or writes Nuvio.
@@ -185,6 +185,11 @@ export function linesOf(a: ProfileState, b: ProfileState): Line[] {
   for (const k of new Set([...Object.keys(a.keys), ...Object.keys(b.keys)])) {
     if (canonical(a.keys[k]) === canonical(b.keys[k])) continue;
     lines.push({ section: "keys", what: !(k in b.keys) ? "remove" : k in a.keys ? "change" : "add", name: k });
+  }
+  if (a.home !== undefined && b.home !== undefined) {
+    const [was, is] = [toHome(a.home), toHome(b.home)];
+    if (was.kids !== is.kids) lines.push({ section: "home", what: is.kids ? "on" : "off", name: "kids" });
+    for (const k of HOME_CARDS) if ((was.cards[k] ?? true) !== (is.cards[k] ?? true)) lines.push({ section: "home", what: is.cards[k] ?? true ? "on" : "off", name: k });
   }
   return lines.sort((x, y) => SECTIONS.indexOf(x.section) - SECTIONS.indexOf(y.section));
 }

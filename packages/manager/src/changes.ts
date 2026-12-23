@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { canonical, changedSections, listProfiles, type ProfileState, readState, type Section, writeState } from "@secretary/nuvio";
+import { canonical, changedSections, type HomeCard, listProfiles, type ProfileState, readState, type Section, writeState } from "@secretary/nuvio";
 import { presetOf } from "@secretary/presets";
 import type { Collections } from "./collections.ts";
 import type { Db } from "./db.ts";
@@ -7,6 +7,7 @@ import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
 import type { Policy } from "./policy.ts";
 import type { Streams } from "./streams.ts";
+import { homeByHand, homeForKit } from "./home.ts";
 import { type Kit, type Tv, withoutAnime } from "./tv.ts";
 import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, presetsWanted, type Rule, rulesFor } from "./rules.ts";
 import type { Vault } from "./vault.ts";
@@ -29,6 +30,8 @@ export type Order =
   /** The family's plugin at each profile's own address. `keep`: by `link/profile`, the one stream addon left on beside it.
    *  `remove`: takes the plugin away instead. */
   | { do: "streams"; targets: Target[]; keep: Record<string, string>; remove: boolean }
+  /** The cards of a profile's TV home, by `link/profile`: only those someone changed. */
+  | { do: "home"; targets: Target[]; cards: Record<string, Partial<Record<HomeCard, boolean>>> }
   /** `avatarUrl` null takes the picture away. */
   | { do: "look"; target: Target; name?: string; color?: string; avatarUrl?: string | null };
 
@@ -52,7 +55,7 @@ export interface Change extends Target {
   id: string;
   at: number;
   who: string;
-  reason: "rules" | "enforced" | "copy" | "undo" | "look" | "collections" | "streams";
+  reason: "rules" | "enforced" | "copy" | "undo" | "look" | "collections" | "streams" | "home";
   account: string;
   name: string;
   /** `failed`: Nuvio refused part-way. `not-kept`: it said yes, but the profile reads differently. */
@@ -187,10 +190,15 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
     if (order.do === "tv") {
       const firsts = new Set(order.targets.filter((t) => t.profile === 1).map((t) => t.linkId));
       const made = new Map<string, Edit>();
-      for (const t of order.targets) made.set(at(t), await tv.edit(t, localeAt(t), { off: order.off, mdblist: order.mdblist[at(t)], first: firsts.has(t.linkId), kids: isKids(t), kit: order.kit[at(t)] ?? tv.kitAt(t) }));
+      for (const t of order.targets) {
+        const kit = order.kit[at(t)] ?? tv.kitAt(t);
+        const lists = await tv.edit(t, localeAt(t), { off: order.off, mdblist: order.mdblist[at(t)], first: firsts.has(t.linkId), kids: isKids(t), kit });
+        made.set(at(t), (s) => homeForKit(lists(s), kit, isKids(t)));
+      }
       // Profile 1 first: others may read their lists through its addon.
       return { targets: [...order.targets].sort((a, b) => a.profile - b.profile), reason: "collections", mayEmpty: false, edit: (t) => made.get(at(t))! };
     }
+    if (order.do === "home") return { targets: order.targets, reason: "home", mayEmpty: true, edit: (t) => (s) => homeByHand(s, order.cards[at(t)] ?? {}, isKids(t)) };
     if (order.do === "streams") {
       const made = new Map<string, Edit>();
       for (const t of order.targets) {

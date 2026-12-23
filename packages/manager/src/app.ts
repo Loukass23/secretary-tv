@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { type HomeCard, isHomeCard } from "@secretary/nuvio";
 import { createMeta, type MetaSource } from "@secretary/meta";
 import { parseLocale, presetById, PRESETS, REGIONS } from "@secretary/presets";
 import { createAddon } from "./addon.ts";
@@ -152,6 +153,12 @@ export function createApp({ db, config, services, now = Date.now }: {
       const keep = (o.keep ?? {}) as Record<string, unknown>;
       if (typeof keep !== "object" || Object.values(keep).some((id) => typeof id !== "string" || id.length > 40)) throw new Refused(400, "bad-request");
       return { do: "streams", targets: targets(o.targets), keep: { ...keep } as Record<string, string>, remove: o.remove === true };
+    }
+    if (o?.do === "home") {
+      const given = o.cards;
+      const fine = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+      if (!fine(given) || Object.values(given as object).some((c) => !fine(c) || Object.entries(c as object).some(([k, on]) => !isHomeCard(k) || typeof on !== "boolean"))) throw new Refused(400, "bad-request");
+      return { do: "home", targets: targets(o.targets), cards: { ...(given as Record<string, Partial<Record<HomeCard, boolean>>>) } };
     }
     if (o?.do === "look") {
       if (o.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(o.color))) throw new Refused(400, "bad-request");

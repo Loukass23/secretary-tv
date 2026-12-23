@@ -83,7 +83,8 @@ import { onYoutubeAccount, youtubeAuth, youtubeSources } from "./youtube-account
 import { applyLook, loadSettings, onSettings, saveHome } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
 import { loadRowLooks, ROW_SHAPE_LABEL, type RowShape, rowShape, saveRowLooks, stepShape } from "./row-look.ts";
-import { canRemove, labelOf, loadHidden, removed, saveHidden } from "./home-cards.ts";
+import { canRemove, labelOf, removed } from "./home-cards.ts";
+import { type Choice, hiddenCards, loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "./home-prefs.ts";
 import { expandedRows, expands, type MediaItem, type MoreRow, type RowColumn, rowLayout, type TileTarget, targetAt } from "./cards.tsx";
 import { episodeLabel, timeLeft } from "./card-rows.ts";
 import { appIcon } from "./app-icons.ts";
@@ -138,7 +139,7 @@ import {
 import { saveHomeGrant } from "@secretary/catalog-kit/src/lib/home.ts";
 import { inLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
 import { currentOwner, onOwner, sameOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
-import { animeImdbIds, knownAnime, noteAnime, onlyKind } from "@secretary/catalog-kit/src/lib/animeguard.ts";
+import { animeImdbIds, foldAnime, knownAnime, noteAnime, onlyKind } from "@secretary/catalog-kit/src/lib/animeguard.ts";
 import { isTitleWatched, loadWatchedIds, removeResume, tickedIds, toggleTitleWatched, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { fetchMeta } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { defaultEpisode, episodesOf, nextEpisode, seasonsOf } from "@secretary/catalog-kit/src/lib/episodes.ts";
@@ -399,8 +400,11 @@ export function App() {
   // Each media card's look (a long OK on it), and the menu while it is open: the card previews the menu's choice.
   const [cardStyles, setCardStyles] = useState<Record<string, CardStyle>>(() => loadCardStyles(ownStore));
   const [styleMenu, setStyleMenu] = useState<StyleMenu | null>(null);
-  /** The cards taken off the home row (a long OK, "Remove from home"); the last card puts them back. */
-  const [hidden, setHidden] = useState<string[]>(() => loadHidden(ownStore));
+  /** The cards the viewer took off the home row (a long OK, "Remove from home") or put back with the last card. */
+  const [choice, setChoice] = useState<Choice>(() => loadChoice(ownStore));
+  /** Those that are off, by that choice or the family manager's (home-prefs.ts). */
+  const [managed, setManaged] = useState<Choice>(() => loadManaged(ownStore));
+  const hidden = useMemo(() => hiddenCards(choice, managed), [choice, managed]);
   /** Suggestions taken off the picks (title menu, "Remove from suggestions"): the next trending title takes their place. */
   const [dismissed, setDismissed] = useState<string[]>(() => loadDismissed(ownStore));
   /** How each row of an opened media card draws its tiles (title menu, "Row look"), by `<card>/<row>`. */
@@ -418,6 +422,8 @@ export function App() {
   // The card order the viewer set (card-order.ts), and the card being moved with the order it had, so Back can undo.
   const [order, setOrder] = useState<string[]>(() => loadOrder(ownStore));
   const [moving, setMoving] = useState<{ key: string; orig: string[] } | null>(null);
+  const movingNow = useRef(false);
+  movingNow.current = moving !== null;
   const [trending, setTrending] = useState<Trending>(() => {
     try {
       const c = JSON.parse(storage.getItem(TRENDING_KEY) ?? "null") as { at: number; v: Trending } | null;
@@ -983,6 +989,33 @@ export function App() {
     );
 
   /** Continue Watching from the Nuvio profile on this TV (every app's progress, and other devices'). */
+  /** The cards, their order and their looks, as the TV keeps them for this profile. */
+  const readHome = () => {
+    setChoice(loadChoice(ownStore));
+    setManaged(loadManaged(ownStore));
+    setOrder(loadOrder(ownStore));
+    setCardStyles(loadCardStyles(ownStore));
+    setRowLooks(loadRowLooks(ownStore));
+  };
+  const sendHome = useRef<ReturnType<typeof setTimeout>>();
+  /** One at a time: two would each send what the other is bringing. */
+  const homeSync = useRef<Promise<void>>(Promise.resolve());
+  const refreshHome = () => {
+    const owner = currentOwner();
+    if (!owner) return;
+    const [client, profile] = [cloud, cloud.session.profile()];
+    homeSync.current = homeSync.current
+      .then(() => syncHome(client, profile, ownedBy(owner)))
+      // A card being moved keeps its place in the hand.
+      .then(() => void (currentOwner() === owner && !movingNow.current && readHome()), () => {});
+  };
+  /** The viewer changed the home: kept with the profile once they stop. */
+  const homeChanged = () => {
+    markUnsent(ownStore);
+    clearTimeout(sendHome.current);
+    sendHome.current = setTimeout(refreshHome, 1500);
+  };
+
   const refreshCloud = async () => {
     if (!cloudEnabled || !cloud.session.signedIn()) {
       setCollectionCards([]);
@@ -991,6 +1024,7 @@ export function App() {
     }
     // The collections and My List come on their own: a failed pull keeps what is shown.
     const owner = collectionOwner();
+    refreshHome();
     if (owner) {
       void pullLibrary(cloud, cloud.session.profile()).then(
         (list) => {
@@ -1084,10 +1118,7 @@ export function App() {
         setCollectionCards(loadCards(ownStore, owner));
         setFolderTitles(loadFolderTitles(storage, owner));
         foldersAsked.current.clear();
-        setHidden(loadHidden(ownStore));
-        setOrder(loadOrder(ownStore));
-        setCardStyles(loadCardStyles(ownStore));
-        setRowLooks(loadRowLooks(ownStore));
+        readHome();
         setDismissed(loadDismissed(ownStore));
         setYoutubeFeed(loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
         setRecs({});
@@ -1511,7 +1542,9 @@ export function App() {
   /** The titles whose artwork is looked up: those the folded cards and Continue watching show. */
   const artWanted: { kind: CatalogKind; title: SlimTitle }[] = [];
   // One entry per title: a show synced from a phone under one id and played here under another is one tile.
-  const byKind = (k: CatalogKind) => oneEach(onlyKind(k, continueItems, animeIds), (e) => e.title);
+  // Without an Anime card, anime in progress or saved is among the shows and films; suggestions still leave it out.
+  const shelf = hidden.includes("anime") ? foldAnime : onlyKind;
+  const byKind = (k: CatalogKind) => oneEach(shelf(k, continueItems, animeIds), (e) => e.title);
   /** The titles the folded cards already show, so the next card shows others. */
   const onCovers = new Set<string>();
   const columns: RowColumn[] = [];
@@ -1620,7 +1653,7 @@ export function App() {
     });
     const pickTarget = (i: number): TileTarget | null =>
       picks[i] ? { type: picks[i].type, title: picks[i].title, resume: false, suggestion: !mine, row: `${m.key}/picks` } : null;
-    const listedHere = mylistItems(onlyKind(m.kind, myList, animeIds), MEDIA_MAX * 2).map((l) => ({ type: m.kind, title: l.item.title }));
+    const listedHere = mylistItems(shelf(m.kind, myList, animeIds), MEDIA_MAX * 2).map((l) => ({ type: l.item.type, title: l.item.title }));
     const rec = recs[m.key];
     const recHits = rec?.state.status === "ready" ? onlyKind(m.kind, rec.state.items, animeIds) : [];
     const rowsHere: { label: string; hits: SearchResult[] }[] = [
@@ -2118,20 +2151,23 @@ export function App() {
     if (col >= 0) setFocus({ area: "row", col, i: Math.max(0, Math.min(at, 2)), inside: true });
   }
 
+  function chooseCard(key: string, on: boolean) {
+    const next = { ...choice, [key]: on };
+    setChoice(next);
+    saveChoice(ownStore, next);
+    homeChanged();
+  }
+
   /** Takes a card off the home row (a long OK, "Remove from home"); the last card brings it back. */
   function removeCard(key: string) {
     if (!canRemove(key)) return;
-    const next = [...hidden, key];
-    setHidden(next);
-    saveHidden(ownStore, next);
+    chooseCard(key, false);
     flash(`${columns.find((c) => c.key === key)?.label ?? labelOf(key)} removed · the last card adds it back`);
     setFocus({ area: "row", col: Math.min(focus.col ?? 0, Math.max(0, columns.length - 2)), i: 0 });
   }
 
   function restoreCard(key: string) {
-    const next = hidden.filter((k) => k !== key);
-    setHidden(next);
-    saveHidden(ownStore, next);
+    chooseCard(key, true);
     flash(`${collectionCards.find((c) => c.key === key)?.title ?? labelOf(key)} is back on the home screen`);
     setGoto({ key, inside: false });
   }
@@ -2435,6 +2471,7 @@ export function App() {
     const looks = { ...rowLooks, [m.target.row]: next };
     setRowLooks(looks);
     saveRowLooks(ownStore, looks);
+    homeChanged();
     setTileMenu({ ...m, menu: { ...m.menu, lines: m.menu.lines.map((l) => (l.id === "look" ? lookLine(next) : l)) } });
   };
   /** One line of the tile menu. */
@@ -2477,6 +2514,7 @@ export function App() {
       if (key === "Left" || key === "Right") stepMove(moving.key, key === "Left" ? -1 : 1);
       else if (key === "Enter") {
         saveOrder(ownStore, order);
+        homeChanged();
         setMoving(null);
       } else if (key === "Back") {
         setOrder(moving.orig);
@@ -2505,6 +2543,7 @@ export function App() {
         const next = { ...cardStyles, [styleMenu.key]: styleMenu.style };
         setCardStyles(next);
         saveCardStyles(ownStore, next);
+        homeChanged();
         setStyleMenu(null);
       } else if (r === "undo") setStyleMenu(null);
       else if (r === "move") {
@@ -2512,6 +2551,7 @@ export function App() {
         const next = { ...cardStyles, [k]: styleMenu.style };
         setCardStyles(next);
         saveCardStyles(ownStore, next);
+        homeChanged();
         setStyleMenu(null);
         startMove(k);
       } else if (r === "remove") {
