@@ -54,7 +54,12 @@ export default {
         if (r.status === 404) return null;
         if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? "failed");
         return (await r.json()) as Meta;
-      });
+      }, (type, words, skip) => titles(async (n) => {
+        const r = await home(`/search/${type}/${n}`, `?t=${t}&q=${encodeURIComponent(words)}`);
+        if (r.status === 404) return { items: [], end: true };
+        if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? "failed");
+        return (await r.json()) as Page;
+      }, skip));
     }
     return missing();
   },

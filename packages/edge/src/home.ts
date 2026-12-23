@@ -5,7 +5,7 @@ import { createTmdb } from "@secretary/meta/src/tmdb.ts";
 import { fromMdblist, fromNuvio, gap } from "./compare.ts";
 import { createIds, type Ids, type IdRow } from "./ids.ts";
 import { forUnderSeven } from "./kids.ts";
-import { type Page, readFixed, readPage } from "./lists.ts";
+import { type Page, readFixed, readPage, readSearch } from "./lists.ts";
 import { createMdblist, type Mdblist } from "./mdblist.ts";
 import { removeEpisodes } from "./remove.ts";
 import { type Row, rowById } from "./rows.ts";
@@ -124,10 +124,18 @@ export class Home {
     });
   }
 
-  /** A title's page, on a child's or a set's address. A child's has them only for titles its lists could have. */
+  /** What a profile finds: a child only what its lists could have, a set of films only films. Kept for a day. */
+  private async search(type: Media, query: string, n: number, who: Tenant): Promise<Page | null> {
+    const films = who.kit === "films" && !who.kids;
+    if (films && type !== "movie") return null;
+    this.sql.exec("DELETE FROM pages WHERE key >= 'tmdb:/search/' AND key < 'tmdb:/search0' AND at < ?", Date.now() - 86_400_000);
+    return readSearch(type === "movie" ? "movie" : "tv", query, n, { kids: who.kids, noAnime: films }, { tmdb: this.tmdb, ids: await this.table(), language: who.language });
+  }
+
+  /** A title's page. A child's address has them only for titles its lists could have. */
   private async title(type: Media, imdb: string, who: Tenant): Promise<Meta | null> {
     const lang = who.language.startsWith("fr") ? "fr" : "en";
-    if (!who.kids) return who.kit ? this.meta.title(type, imdb, lang) : null;
+    if (!who.kids) return this.meta.title(type, imdb, lang);
     const found = await this.tmdb.find(imdb, who.language);
     if (!found || found.kind !== (type === "movie" ? "movie" : "tv")) return null;
     const { ratings } = await this.tmdb.ratingsOf(found.kind, found.item.id);
@@ -352,10 +360,15 @@ export class Home {
       const m = /^\/page\/([^/]+)\/(\d+)$/.exec(url.pathname);
       const row = m && rowById.get(m[1]);
       const page = /^\/title\/(movie|series)\/(tt\d+)$/.exec(url.pathname);
-      if (row || page || url.pathname === "/tenant") {
+      const find = /^\/search\/(movie|series)\/([1-9]\d?)$/.exec(url.pathname);
+      if (row || page || find || url.pathname === "/tenant") {
         const who = await this.tenant(url.searchParams.get("t") ?? "");
         // A child's address opens the children's lists only, whatever is asked of it.
         if (!who || (row && who.kids && !row.kids)) return Response.json({ error: "not found" }, { status: 404, headers });
+        if (find) {
+          const found = await this.search(find[1] as Media, (url.searchParams.get("q") ?? "").slice(0, 100), Number(find[2]), who);
+          return found ? Response.json(found, { headers }) : Response.json({ error: "not found" }, { status: 404, headers });
+        }
         if (page) {
           const title = await this.title(page[1] as Media, page[2], who);
           return title ? Response.json(title, { headers }) : Response.json({ error: "not found" }, { status: 404, headers });
