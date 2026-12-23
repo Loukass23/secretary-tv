@@ -58,9 +58,12 @@ const PARTS = { cards: CHOICE_KEY, order: ORDER_KEY, styles: STYLES_KEY, rowLook
 type Part = keyof typeof PARTS;
 
 function bundle(store: Store): Record<string, unknown> | null {
-  const cards = loadChoice(store);
-  const parts = Object.entries({ ...Object.fromEntries((Object.keys(PARTS) as Part[]).map((p) => [p, read(store, PARTS[p])])), cards }).filter(([, v]) => v && Object.keys(v as object).length);
-  return parts.length ? { v: 1, ...Object.fromEntries(parts) } : null;
+  const out: Record<string, unknown> = {};
+  for (const p of Object.keys(PARTS) as Part[]) {
+    const v = p === "cards" ? loadChoice(store) : read(store, PARTS[p]);
+    if (v && Object.keys(v).length) out[p] = v;
+  }
+  return Object.keys(out).length ? { v: 1, ...out } : null;
 }
 
 let marks = 0;

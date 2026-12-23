@@ -1131,8 +1131,13 @@ export function App() {
   // Another profile watches: the home is its own from this frame on, from what the TV keeps of it, then from Nuvio.
   // Nothing of the last one stays, also with no network.
   useEffect(
-    () =>
-      onOwner(() => {
+    () => {
+      const bringLists = () => {
+        listsIn.current = import("@secretary/catalog-kit").then((m) => m.syncLists(cloud)).catch(() => {});
+      };
+      // Watching since before lists were kept for each profile: this one's are not here yet.
+      if (currentOwner() && !ownStore.getItem("sectv.nuvio.addonSync")) bringLists();
+      return onOwner(() => {
         const owner = currentOwner();
         // A child's session ended: nobody watches, which is no reason to open the home to everyone.
         if (!owner && kidsLocked() && accounts.all().length) setView("profiles");
@@ -1149,8 +1154,9 @@ export function App() {
         setRecs({});
         setFound(null);
         setQuery("");
-        if (owner) listsIn.current = import("@secretary/catalog-kit").then((m) => m.syncLists(cloud)).catch(() => {});
-      }),
+        if (owner) bringLists();
+      });
+    },
     [],
   );
 

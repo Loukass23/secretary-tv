@@ -14,7 +14,7 @@ import {
 } from "@secretary/nuvio";
 import { getTvInputBridge, useKeys } from "@secretary/tv-kit";
 import { Glass } from "@secretary/tv-kit/src/glass/index.ts";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { accounts, leaveAccount } from "./cloud.ts";
 import { firstRow, type PickerAt, pickerStep, ROWS_SHOWN, tileWidth } from "./picker-nav.ts";
 import { QrCode } from "./qr.tsx";
@@ -168,11 +168,15 @@ export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut,
   const [images, setImages] = useState<ReadonlyMap<string, string>>(new Map());
   const active = accounts.activeId();
   const watching = (r: PickerRow, p: Profile) => r.id === active && p.index === accounts.client().session.profile();
-  const [at, setAt] = useState<PickerAt>(() => {
-    const row = Math.max(0, rows.findIndex((r) => r.id === (start ?? active ?? accounts.last)));
+  /** On who is watching, or watched last. */
+  const first = (list: PickerRow[]): PickerAt => {
+    const row = Math.max(0, list.findIndex((r) => r.id === (start ?? active ?? accounts.last)));
     const index = accounts.all()[row]?.client.session.profile();
-    return { row, col: Math.max(0, rows[row]?.profiles.findIndex((p) => p.index === index) ?? 0) };
-  });
+    return { row, col: Math.max(0, list[row]?.profiles.findIndex((p) => p.index === index) ?? 0) };
+  };
+  const [at, setAt] = useState<PickerAt>(() => first(rows));
+  /** Until a key moves it, focus follows the lists as they come. */
+  const moved = useRef(false);
   const [note, setNote] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   /** The account whose Sign out was pressed once. */
@@ -186,7 +190,10 @@ export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut,
       listProfiles(client).then(
         (list) => {
           accounts.keepProfiles(id, list);
-          if (live) setRows(readRows());
+          if (!live) return;
+          const next = readRows();
+          setRows(next);
+          if (!moved.current) setAt(first(next));
         },
         () => {
           if (!live) return;
@@ -243,6 +250,7 @@ export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut,
 
   useKeys(!typing, (key) => {
     if (key === "Left" || key === "Right" || key === "Up" || key === "Down") {
+      moved.current = true;
       setLeaving(null);
       if (leaving) setNote(null);
       return void setAt((a) => pickerStep(a, key, cols, !locked));
@@ -307,7 +315,7 @@ export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut,
         ];
       })}
       <div class="nest-signin-status nest-profiles-note">
-        {note ?? (rows.some((r) => !r.ended && !r.profiles.length) ? "Loading profiles…" : rows.length > ROWS_SHOWN ? `${Math.min(at.row + 1, rows.length)} of ${rows.length} accounts` : "")}
+        {note ?? (rows.some((r) => !r.ended && !r.profiles.length) ? "Loading profiles…" : "")}
       </div>
       {!locked && <Glass x={(panel.w - 400) / 2} y={panel.h - 96} w={400} h={64} page={[panel.x + (panel.w - 400) / 2, panel.y + panel.h - 96]} focused={at.row === rows.length} class="nest-button">
         <span>{rows.length ? "Add account" : "Sign in to Nuvio"}</span>

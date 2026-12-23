@@ -457,8 +457,8 @@ A profile the family manager marked as a child's (`docs/nuvio-cloud.md`, "Home s
   the assistant and the microphone, YouTube, Apps, reminders, Watch together, Settings and the control centre.
 - **The way out** is the avatar, which opens "Who's watching?" without Sign out and Add account. They come back once
   another profile is picked. When a child's session ends, that screen opens too, and Back does not leave it.
-- **It fails closed:** a profile new to this TV shows nothing until its settings are read, with Try again and Switch
-  profile when Nuvio does not answer. After that the last answer is kept, also offline.
+- **It fails closed:** a profile new to this TV shows nothing until its settings are read, and says so when
+  Nuvio does not answer (OK tries again, Back switches profile). After that the last answer is kept, also offline.
 
 It is not a lock. A profile without a PIN is one press away, the remote still opens the TV's other apps, and nothing
 checks a stream's age rating.
