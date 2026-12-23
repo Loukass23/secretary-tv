@@ -72,6 +72,23 @@ export async function readPage(ask: TmdbAsk, page: number, { tmdb, ids, language
   };
 }
 
+/** Past these a search has only near misses, and a child's would look each of them up. */
+const SEARCH_PAGES = 3;
+/** A page of what TMDB finds, in its order, under the same rules as the profile's lists. */
+export async function readSearch(kind: "tv" | "movie", query: string, page: number, only: { kids?: boolean; noAnime?: boolean }, { tmdb, ids, language }: Pick<Deps, "tmdb" | "ids" | "language">): Promise<Page> {
+  const r = await tmdb.page(`/search/${kind}`, { query, language, page, include_adult: "false" });
+  const list = ((r.results ?? []) as Found[]).filter((x) => !only.noAnime || !isAnime(x));
+  const imdb = await pooled(list, 6, async (x) => {
+    if (only.kids) {
+      const { imdb, ratings } = await tmdb.ratingsOf(kind, x.id);
+      return forUnderSeven(kind, ratings) ? imdb : null;
+    }
+    const id = await idOf(kind, x.id, { tmdb, ids });
+    return id && only.noAnime && ids.isAnime(id) ? null : id;
+  });
+  return { items: list.flatMap((x, i) => (imdb[i] ? preview(imdb[i], kind, x) : [])), end: page >= Math.min(SEARCH_PAGES, r.total_pages ?? page) };
+}
+
 function preview(id: string, kind: "tv" | "movie", x: Found): Preview[] {
   const name = x.title ?? x.name;
   if (!name) return [];

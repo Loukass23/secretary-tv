@@ -191,7 +191,7 @@ test("a child's address opens the children's lists and no other", async () => {
   const env = { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: { fetch: async () => new Response() }, HOME: { idFromName: (n: string) => n, get: () => home } };
   const go = (path: string, init?: RequestInit) => worker.fetch(new Request(`https://edge.example${path}`, init), env as never);
   const put = async (kids: boolean) => (await go("/admin/tenant", { method: "POST", headers: { authorization: "Bearer right" }, body: JSON.stringify({ id: "link:2", token: "c".repeat(32), language: "fr-FR", region: "FR", kids }) })).json() as Promise<{ kids: boolean }>;
-  const lists = async () => ((await (await go(`/a/${"c".repeat(32)}/manifest.json`)).json()) as { catalogs: { id: string }[] }).catalogs.map((c) => c.id);
+  const lists = async () => ((await (await go(`/a/${"c".repeat(32)}/manifest.json`)).json()) as { catalogs: { id: string }[] }).catalogs.map((c) => c.id).filter((id) => !id.startsWith("search."));
   assert.equal((await put(true)).kids, true);
   assert.ok((await lists()).every((id) => id.startsWith("kids.")));
   // Every other list is refused before anything is asked of TMDB.
@@ -225,11 +225,60 @@ test("a child's address has title pages, for titles that pass the same check", a
     assert.deepEqual([meta.description, meta.videos.map((v) => v.id)], ["About", ["tt0000011:1:1"]]);
     assert.equal((await go(`/a/${kid}/meta/series/tt0000012.json`)).status, 404, "a title for adults");
     assert.equal((await go(`/a/${kid}/meta/movie/tt0000011.json`)).status, 404, "asked as the other kind");
-    assert.equal((await go("/a/token/meta/series/tt0000011.json")).status, 404, "the others keep the pages they have");
+    assert.equal((await go("/a/token/meta/series/tt0000012.json")).status, 200, "the others have every title");
     const has = async (t: string) => JSON.stringify(((await (await go(`/a/${t}/manifest.json`)).json()) as { resources: unknown }).resources).includes("meta");
-    assert.deepEqual([await has(kid), await has("token")], [true, false]);
+    assert.deepEqual([await has(kid), await has("token")], [true, true]);
     down = true;
     assert.equal((await go(`/a/${kid}/meta/series/tt0000013.json`)).status, 502);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("a search follows the profile's rules", async () => {
+  const db = new DatabaseSync(":memory:");
+  const sql = { exec: (q: string, ...a: (string | number)[]) => { const s = db.prepare(q); const rows = /^SELECT/.test(q) ? (s.all(...a) as Record<string, unknown>[]) : (s.run(...a), []); return { toArray: () => rows }; } };
+  const real = globalThis.fetch;
+  const asked: string[] = [];
+  let down = false;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const u = new URL(String(input));
+    const id = u.pathname.split("/")[3];
+    if (down) return new Response("", { status: 500 });
+    if (u.pathname.startsWith("/3/search/")) {
+      asked.push(`${id} ${u.searchParams.get("query")} ${u.searchParams.get("include_adult")}`);
+      return Response.json({ total_pages: 1, results: [{ id: 1, title: "One", name: "One" }, { id: 2, title: "Two", name: "Two", genre_ids: [16], original_language: "ja" }] });
+    }
+    if (u.pathname.endsWith("/external_ids")) return Response.json({ imdb_id: `tt000090${id}` });
+    // The first is for children, the second is not.
+    const us = id === "1" ? ["G", "TV-Y"] : ["R", "TV-MA"];
+    return Response.json({ external_ids: { imdb_id: `tt000090${id}` }, ...(u.pathname.startsWith("/3/tv/") ? { content_ratings: { results: [{ iso_3166_1: "US", rating: us[1] }] } } : {}), release_dates: { results: [{ iso_3166_1: "US", release_dates: [{ certification: us[0] }] }] } });
+  }) as typeof fetch;
+  try {
+    const assets = { fetch: async () => Response.json([]) };
+    const home = new Home({ storage: { sql } } as never, { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: assets } as never);
+    const env = { ADMIN_KEY: "right", ADDON_TOKEN: "token", TMDB_API_KEY: "k", ASSETS: assets, HOME: { idFromName: (n: string) => n, get: () => home } };
+    const go = (path: string, init?: RequestInit) => worker.fetch(new Request(`https://edge.example${path}`, init), env as never);
+    const put = (id: string, token: string, more: object) => go("/admin/tenant", { method: "POST", headers: { authorization: "Bearer right" }, body: JSON.stringify({ id, token, language: "fr-FR", region: "FR", ...more }) });
+    const [kid, films, both] = ["k", "f", "b"].map((x) => x.repeat(32));
+    await put("link:1", kid, { kids: true });
+    await put("link:2", films, { kit: "films" });
+    await put("link:3", both, { kit: "balanced" });
+    const offered = async (t: string) => ((await (await go(`/a/${t}/manifest.json`)).json()) as { catalogs: { type: string; extra: { name: string; isRequired: boolean }[] }[] }).catalogs.filter((c) => c.extra.some((e) => e.name === "search" && e.isRequired)).map((c) => c.type);
+    assert.deepEqual([await offered(kid), await offered(films), await offered(both), await offered("token")], [["movie", "series"], ["movie"], ["movie", "series"], ["movie", "series"]]);
+    const find = async (t: string, type: string, words = "tom%20%26%20jerry") => ((await (await go(`/a/${t}/catalog/${type}/search.${type === "movie" ? "films" : "series"}/search=${words}.json`)).json()) as { metas: { id: string }[] }).metas.map((x) => x.id);
+    assert.deepEqual([await find(kid, "movie"), await find(kid, "series")], [["tt0000901"], ["tt0000901"]], "only what a child may see");
+    assert.deepEqual([await find(films, "movie"), await find(films, "series")], [["tt0000901"], []], "films, and no anime");
+    assert.deepEqual([await find(both, "movie"), await find("token", "series")], [["tt0000901", "tt0000902"], ["tt0000901", "tt0000902"]]);
+    assert.deepEqual([...new Set(asked)], ["movie tom & jerry false", "tv tom & jerry false"]);
+    const before = asked.length;
+    assert.deepEqual(await find(both, "movie", "%20"), []);
+    assert.equal(asked.length, before, "nothing typed, nothing asked");
+    assert.equal((await go("/a/wrong/catalog/movie/search.films/search=x.json")).status, 200);
+    assert.deepEqual(await find("wrong", "movie", "x"), []);
+    assert.equal(asked.length, before, "an unknown address asks nothing");
+    down = true;
+    assert.equal((await go(`/a/${kid}/catalog/movie/search.films/search=other.json`)).status, 502);
   } finally {
     globalThis.fetch = real;
   }

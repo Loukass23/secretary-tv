@@ -78,7 +78,7 @@ no other addon for them, which would bring its unfiltered lists and search along
 
 Beside the anime collections there are two sets, in `sets.ts`: `films` (films only, no anime: services, genres,
 directors, studios, sagas, decades, prizes) and `balanced` (films, series and some anime). The manager says which one a
-profile has. Its manifest then has only that set's lists, and it gets title pages too.
+profile has. Its manifest then has only that set's lists.
 
 `pnpm sets` checks every studio, saga and director number by name, then makes `public/kit-films.json`,
 `public/kit-balanced.json` and their covers. Deploy after it. TMDB cannot be asked to leave anime out, so Japanese
@@ -87,9 +87,16 @@ animation and whatever the id table calls anime is dropped title by title.
 With `TVDB_API_KEY` (and `TVDB_PIN`) among the secrets, episodes on title pages are numbered as TheTVDB does, which is
 what the watched history goes by. Without it, as TMDB does.
 
+## Search and title pages
+
+Every address serves title pages, so that what is found opens without another addon.
+Every address can be searched, in TMDB's order, under the rules of its lists: a child finds only what passes the
+ratings check, the films set finds films that are not anime, the others find films and series. A child's search reads at
+most three pages of matches, as each match is looked up. What was searched is kept for a day.
+
 ## The lists
 
-`/a/<ADDON_TOKEN>/manifest.json`, Stremio's protocol, lists only. `rows.ts` has them: discover, studios, genres and
+`/a/<ADDON_TOKEN>/manifest.json`, Stremio's protocol, lists and search only. `rows.ts` has them: discover, studios, genres and
 decades from TMDB (Japanese animation), the watchlist and what is being watched from MDBList. Answers are kept 6 hours,
 the two personal ones 5 minutes, and an old answer serves when the source is down.
 
