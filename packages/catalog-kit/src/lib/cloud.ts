@@ -36,6 +36,7 @@ import { manifestUrl } from "@secretary/plugins";
 import { addonManifestUrl } from "./addons.ts";
 import type { LibraryEntry, LibraryRemote } from "./library.ts";
 import type { CollectionsRemote } from "./nuviocollections.ts";
+import { isFirstOwner, readMine, writeMine } from "./owner.ts";
 import { createListSync, type ListSide } from "./listsync.ts";
 import type { ResumeRemote, UnifiedResumeEntry } from "./resume.ts";
 import { saveHomeGrant } from "./home.ts";
@@ -149,8 +150,9 @@ export function nuvioRemote(appType: CatalogType): ResumeRemote {
     },
     async finished(type: CatalogType, title: Title, episode?: Pick<Video, "season" | "episode">) {
       if (!live()) return;
+      const [c, p] = [cloud, profile()];
       try {
-        await pushWatched(cloud, profile(), [
+        await pushWatched(c, p, [
           {
             content_id: title.id,
             content_type: contentType(type),
@@ -159,7 +161,7 @@ export function nuvioRemote(appType: CatalogType): ResumeRemote {
             watched_at: Date.now(),
           },
         ]);
-        await deleteProgress(cloud, profile(), [progressKey(title.id, episode?.season, episode?.episode)]);
+        await deleteProgress(c, p, [progressKey(title.id, episode?.season, episode?.episode)]);
       } catch {
         // The next sync pushes the local state again.
       }
@@ -213,11 +215,11 @@ export function nuvioLibrary(): LibraryRemote {
     },
     async apply(changes) {
       if (!live()) return false;
-      const p = cloud.session.profile();
+      const [client, p] = [cloud, cloud.session.profile()];
       try {
         for (const c of changes) {
-          if (c.op === "add") await addToLibrary(cloud, p, [c.entry], installId());
-          else await removeFromLibrary(cloud, p, [{ type: c.type, title: { id: c.id, name: "", year: "", rating: "" } }], installId());
+          if (c.op === "add") await addToLibrary(client, p, [c.entry], installId());
+          else await removeFromLibrary(client, p, [{ type: c.type, title: { id: c.id, name: "", year: "", rating: "" } }], installId());
         }
         return true;
       } catch {
@@ -253,16 +255,18 @@ export function startListSync(plugins: ListSide, addons: ListSide): { sync(): Pr
   const pluginSync = createListSync({
     key: "sectv.nuvio.pluginSync",
     side: plugins,
-    kv,
+    kv: { get: readMine, set: writeMine },
     normalize: manifestUrl,
     cloud: {
       owner,
+      seeds: () => isFirstOwner(),
       readOnly: () => share.plugins,
       async pull() {
         if (!live()) return null;
         try {
-          share = await sharesPrimary(cloud, cloud.session.profile());
-          const got = await pullPlugins(cloud, share.plugins ? 1 : cloud.session.profile());
+          const [c, p] = [cloud, cloud.session.profile()];
+          share = await sharesPrimary(c, p);
+          const got = await pullPlugins(c, share.plugins ? 1 : p);
           foreign = got.foreign;
           return got.rows;
         } catch {
@@ -283,7 +287,7 @@ export function startListSync(plugins: ListSide, addons: ListSide): { sync(): Pr
   const addonSync = createListSync({
     key: "sectv.nuvio.addonSync",
     side: addons,
-    kv,
+    kv: { get: readMine, set: writeMine },
     normalize: (u) => {
       try {
         return addonManifestUrl(u);
@@ -293,6 +297,7 @@ export function startListSync(plugins: ListSide, addons: ListSide): { sync(): Pr
     },
     cloud: {
       owner,
+      seeds: () => isFirstOwner(),
       readOnly: () => share.addons,
       async pull() {
         if (!live()) return null;
@@ -322,4 +327,14 @@ export function startListSync(plugins: ListSide, addons: ListSide): { sync(): Pr
       addonSync.stop();
     },
   };
+}
+
+/** Brings the profile's lists here once, without a screen: Secretary asks for it when another profile starts watching. */
+export async function syncListsOnce(plugins: ListSide, addons: ListSide): Promise<void> {
+  const lists = startListSync(plugins, addons);
+  try {
+    await lists.sync();
+  } finally {
+    lists.stop();
+  }
 }

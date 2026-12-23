@@ -6,7 +6,7 @@ import { createListSync, type ListCloud } from "../src/lib/listsync.ts";
 const norm = (u: string) => (/\.json$/.test(u) ? u : `${u.replace(/\/+$/, "")}/manifest.json`);
 const row = (url: string, sort_order: number, enabled = true): ListRow => ({ url, name: url, enabled, sort_order });
 
-function setup(localUrls: string[], cloudRows: ListRow[], opts: { count?: number | null; readOnly?: boolean; owner?: string } = {}) {
+function setup(localUrls: string[], cloudRows: ListRow[], opts: { count?: number | null; readOnly?: boolean; owner?: string; seeds?: boolean } = {}) {
   let list = localUrls.map((u, i) => row(u, i));
   const listeners = new Set<() => void>();
   const side = {
@@ -30,6 +30,7 @@ function setup(localUrls: string[], cloudRows: ListRow[], opts: { count?: number
     pull: async () => state.cloud,
     push: async (rows) => (state.pushes.push(rows), (state.cloud = rows), true),
     count: async () => (state.count === undefined ? state.cloud.length : state.count),
+    seeds: () => opts.seeds !== false,
     readOnly: () => opts.readOnly === true,
   };
   const timers: (() => void)[] = [];
@@ -37,11 +38,38 @@ function setup(localUrls: string[], cloudRows: ListRow[], opts: { count?: number
   return { side, state, sync, list: () => list.map((r) => r.url), flush: () => timers.splice(0).forEach((f) => f()) };
 }
 
-test("first sync on a TV: both lists kept, the cloud's first, sent back in the cloud's own URL form", async () => {
+test("first sync on a TV: the cloud's list is taken, and what the TV had is not sent to the profile", async () => {
   const t = setup(["https://mine/manifest.json"], [row("https://theirs", 0)]);
   await t.sync.sync();
-  assert.deepEqual(t.list(), ["https://theirs/manifest.json", "https://mine/manifest.json"]);
-  assert.deepEqual(t.state.pushes.at(-1)!.map((r) => r.url), ["https://theirs", "https://mine/manifest.json"]);
+  assert.deepEqual(t.list(), ["https://theirs/manifest.json"]);
+  assert.equal(t.state.pushes.length, 0);
+  // Changes go up in the form the cloud stores.
+  t.side.edit([row("https://theirs/manifest.json", 0, false)]);
+  t.flush();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(t.state.pushes.at(-1)!.map((r) => [r.url, r.enabled]), [["https://theirs", false]]);
+});
+
+test("first sync on a TV: only a list known to be empty is filled, and only by the TV's first profile", async () => {
+  const t = setup(["https://mine/manifest.json"], []);
+  await t.sync.sync();
+  assert.deepEqual(t.state.pushes.at(-1)!.map((r) => r.url), ["https://mine/manifest.json"]);
+
+  const unsure = setup(["https://mine/manifest.json"], [], { count: null });
+  await unsure.sync.sync();
+  assert.deepEqual([unsure.list(), unsure.state.pushes.length], [["https://mine/manifest.json"], 0]);
+
+  const other = setup(["https://mine/manifest.json"], [], { seeds: false });
+  await other.sync.sync();
+  assert.deepEqual([other.list(), other.state.pushes.length], [[], 0]);
+});
+
+test("a list that arrives after a switch is dropped", async () => {
+  const t = setup(["https://hers/manifest.json"], [row("https://his", 0)]);
+  const going = t.sync.sync();
+  t.state.owner = "u2:1";
+  await going;
+  assert.deepEqual([t.list(), t.state.pushes.length], [["https://hers/manifest.json"], 0]);
 });
 
 test("after that: the cloud's list is taken; a change on the TV is pushed, debounced, and wins at the next sync", async () => {

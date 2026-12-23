@@ -1,7 +1,7 @@
 // The app's own curated sagas and timelines (story and release order), kept for the upcoming Discover page. They no
 // longer have home rows: the home shows the profile's Nuvio collections (lib/nuviocollections.ts). The detail page
 // still links a title to its saga, which opens ui/SagaTimeline.tsx. Stored keys keep their old names.
-import { readJson, writeJson } from "@secretary/tv-kit";
+import { readMine as readJson, writeMine as writeJson } from "./owner.ts";
 import { getTmdbKey } from "./cinemeta.ts";
 import { loadWatchedIds } from "./resume.ts";
 import type { CatalogType, HomeRow, Title } from "./types.ts";

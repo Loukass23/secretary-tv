@@ -3,7 +3,7 @@
 // the real home page; "Subscriptions" signs in with the viewer's Google Cloud client (google.com/device) and reads the
 // official Data API. Either way the phone types a code; the TV checks until it is used.
 import type { HostSettingRow } from "@secretary/catalog-kit/src/host.ts";
-import { readJson, writeJson } from "@secretary/tv-kit";
+import { currentOwner, kvNow, onOwner, readMine as readJson, writeMine as writeJson } from "@secretary/catalog-kit/src/lib/owner.ts";
 import {
   createAuth,
   dataGet,
@@ -38,10 +38,12 @@ const pickedWay = (): YoutubeWay => {
   return w && ways().includes(w) ? w : "tv";
 };
 
-let auth: YoutubeAuth | null = null;
+let auth: { owner: string | null; a: YoutubeAuth } | null = null;
+/** The YouTube sign-in of the profile that is watching. */
 export function youtubeAuth(): YoutubeAuth {
-  auth ??= createAuth({ kv: { get: readJson, set: writeJson } });
-  return auth;
+  const owner = currentOwner();
+  if (auth?.owner !== owner) auth = { owner, a: createAuth({ kv: kvNow() }) };
+  return auth!.a;
 }
 
 /** What the home card reads with (youtube.ts refreshFeed). */
@@ -68,6 +70,11 @@ export function onYoutubeAccount(fn: () => void): () => void {
 type Sign = { phase: "idle" } | { phase: "asking" } | { phase: "waiting"; code: DeviceCode } | { phase: "failed"; why: string };
 let sign: Sign = { phase: "idle" };
 let stop: AbortController | null = null;
+onOwner(() => {
+  stop?.abort();
+  sign = { phase: "idle" };
+  signedInListeners.forEach((l) => l());
+});
 
 async function profileFor(way: YoutubeWay): Promise<GoogleProfile | null> {
   return way === "official" ? officialProfile(ownId(), ownSecret()) : discoverTvProfile();

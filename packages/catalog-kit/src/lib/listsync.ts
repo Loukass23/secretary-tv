@@ -1,6 +1,7 @@
 // Keeps a list on the TV (plugin repositories, addons) and the profile's list on Nuvio Cloud the same
 // (docs/nuvio-cloud.md). Both lists are full-replace on the server, so the rules guard against wiping either side:
-// - the first sync ever on this TV merges the two lists and sends the result (nothing set up before is lost);
+// - a profile's first sync on this TV takes the cloud's list: what a build or a signed-out TV had is not added to it;
+// - only an empty cloud list, confirmed by the server's count, gets this TV's own list (`seeds`: the first profile);
 // - another account or profile later takes its own cloud list as it is;
 // - after that the cloud's list is taken, unless the TV's list changed since the last agreed one, which is sent;
 // - an empty cloud list only empties the TV once the server's own count confirms it.
@@ -21,6 +22,8 @@ export interface ListCloud {
   push(rows: ListRow[]): Promise<boolean>;
   /** The server's count for the list, or null when unknown. */
   count(): Promise<number | null>;
+  /** Whether this TV's list may fill the profile's empty one (yes by default). */
+  seeds?(): boolean;
   /** The profile uses profile 1's list: read it, never write it. */
   readOnly?(): boolean;
 }
@@ -77,7 +80,8 @@ export function createListSync({
   async function send(rows: ListRow[], st: State): Promise<boolean> {
     if (cloud.readOnly?.()) return false;
     const ok = await cloud.push(outgoing(rows, st));
-    if (ok) kv.set(key, { ...st, base: rows });
+    // After a switch `kv` holds another profile's state.
+    if (ok && cloud.owner() === st.owner) kv.set(key, { ...st, base: rows });
     return ok;
   }
 
@@ -85,7 +89,7 @@ export function createListSync({
     const owner = cloud.owner();
     if (!owner) return;
     const remote = await cloud.pull();
-    if (!remote) return;
+    if (!remote || cloud.owner() !== owner) return;
     const st = load();
     const urls = owner === st.owner ? { ...st.urls } : {};
     const fromCloud = ordered(
@@ -99,12 +103,16 @@ export function createListSync({
     const next: State = { owner, base: st.owner === owner ? st.base : [], urls };
 
     if (st.owner === null) {
-      // The first sync on this TV: keep both sides, the cloud's first.
-      const extra = mine.filter((r) => !fromCloud.some((c) => c.url === r.url));
-      const union = ordered([...fromCloud, ...extra.map((r, i) => ({ ...r, sort_order: fromCloud.length + i }))]);
-      apply(union);
+      if (!fromCloud.length && mine.length && cloud.seeds?.() !== false) {
+        const count = await cloud.count();
+        // Not known to be empty: ask again at the next sync.
+        if (count !== 0 || cloud.owner() !== owner) return;
+        kv.set(key, { ...next, base: [] });
+        await send(mine, next);
+        return;
+      }
+      apply(fromCloud);
       kv.set(key, { ...next, base: fromCloud });
-      if (extra.length) await send(union, { ...next, base: fromCloud });
       return;
     }
     if (st.owner !== owner) {
@@ -117,7 +125,7 @@ export function createListSync({
       await send(mine, next);
       return;
     }
-    if (!fromCloud.length && mine.length && (await cloud.count()) !== 0) return;
+    if (!fromCloud.length && mine.length && ((await cloud.count()) !== 0 || cloud.owner() !== owner)) return;
     apply(fromCloud);
     kv.set(key, { ...next, base: fromCloud });
   }

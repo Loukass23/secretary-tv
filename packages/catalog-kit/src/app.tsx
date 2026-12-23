@@ -9,15 +9,14 @@ import {
 import { contentApp, normalizeCode, partyErrorText } from "@secretary/party/src/client.ts";
 import { targetPos, type Timeline } from "@secretary/party/src/protocol.ts";
 import { setPartyRoom } from "./lib/presence.ts";
-import { checkOwner, cloud, cloudEnabled, nuvioCollections, nuvioLibrary, nuvioRemote, partyApi, shareCloud, startListSync } from "./lib/cloud.ts";
+import { cloud, cloudEnabled, nuvioCollections, nuvioLibrary, nuvioRemote, partyApi, shareCloud, startListSync } from "./lib/cloud.ts";
 import { playbackLights, playerRoom, runMovieScene } from "./lib/home.ts";
 import { createPartySession, LEAVE_TEXT, type PartySession, releaseOf, type SocketLike, streamFor } from "./lib/party.ts";
-import { clearLocalLibrary, loadLibrary, setLibraryRemote, syncLibrary } from "./lib/library.ts";
+import { loadLibrary, setLibraryRemote, syncLibrary } from "./lib/library.ts";
 import { episodeHint } from "@secretary/core";
 import { episodeLabel, fileHintFor, nextEpisode } from "./lib/episodes.ts";
 import { type CardShape, loadRowStyles, saveRowStyle } from "./lib/collectionlayout.ts";
 import {
-  clearLocalNuvioCollections,
   collectionRows,
   collectionsFor,
   findFolder,
@@ -37,7 +36,6 @@ import {
   tickedIds,
   setResumeServer,
   syncAllResume,
-  clearLocalResume,
   setResumeRemote,
   toContinueTitle,
   type UnifiedResumeEntry,
@@ -272,14 +270,6 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   useEffect(() => {
     const wake = () => {
       if (document.visibilityState === "hidden") return;
-      // The catalog checks for itself that its lists are the signed-in profile's (another profile resets them).
-      if (cloudEnabled)
-        checkOwner(() => {
-          clearLocalResume();
-          clearLocalLibrary();
-          clearLocalNuvioCollections();
-          setNuvioCols([]);
-        });
       void syncAllResume().then(setResume);
       if (cloudEnabled) {
         void syncLibrary().then(() => setWatchedRev((n) => n + 1));

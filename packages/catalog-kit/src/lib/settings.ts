@@ -1,6 +1,7 @@
 import { type BootAnimationMode, readJson, writeJson } from "@secretary/tv-kit";
 import { applyFont, applyType, isDisplayFont, isTextSize, isTypeStyle } from "@secretary/tv-kit/src/glass/type.ts";
 import { type AccentName, ACCENTS, DISPLAY_FONTS, type DisplayFont, TEXT_SIZES, type TextSize, TYPE_STYLES, type TypeStyle } from "@secretary/tv-kit/src/glass/tokens.ts";
+import { onOwner, readMine, storeFor, currentOwner, writeMine } from "./owner.ts";
 import { START_AFTER, type StartAfter, startAfterLabel } from "./autoplay.ts";
 import type { SheetOrder } from "../ui/sheet.ts";
 import { patternLabel, SIZE_STEPS_GB, sizeLabel } from "./rules.ts";
@@ -270,6 +271,9 @@ export function applyMotion(reduced: boolean): void {
 }
 
 const SETTINGS_KEY = "sectv:settings:v1";
+/** The lights and the background belong to the room: the same for every profile. */
+const DEVICE_SETTINGS_KEY = "sectv:settings:device:v1";
+const mine = storeFor(currentOwner);
 /** Spoken replies before they were a setting: "0" was off. Still written, so an older build reads the same choice. */
 export const LEGACY_SPEAK_KEY = "nest.speak";
 const LOCAL_REMINDERS_KEY = "sectv:reminders:local:v1";
@@ -279,7 +283,7 @@ const MAX_RECENT_SEARCHES = 8;
 const DEFAULT_RECENT_SEARCHES = ["Dune", "Severance", "The Matrix", "Attack on Titan"];
 
 export function loadRecentSearches(): string[] {
-  const list = readJson<string[]>(RECENT_SEARCHES_KEY);
+  const list = readMine<string[]>(RECENT_SEARCHES_KEY);
   if (!Array.isArray(list)) return [...DEFAULT_RECENT_SEARCHES];
   return list.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, MAX_RECENT_SEARCHES);
 }
@@ -289,12 +293,12 @@ export function saveRecentSearch(query: string): string[] {
   if (clean.length < 2) return loadRecentSearches();
   const existing = loadRecentSearches().filter((x) => x.toLowerCase() !== clean.toLowerCase());
   const next = [clean, ...existing].slice(0, MAX_RECENT_SEARCHES);
-  writeJson(RECENT_SEARCHES_KEY, next);
+  writeMine(RECENT_SEARCHES_KEY, next);
   return next;
 }
 
 export function clearRecentSearches(): string[] {
-  writeJson(RECENT_SEARCHES_KEY, []);
+  writeMine(RECENT_SEARCHES_KEY, []);
   return [];
 }
 
@@ -372,17 +376,26 @@ export function mergeSettings(partial?: Partial<DashboardSettings> | null, legac
 
 function readLegacy(): LegacyPrefs {
   try {
-    return { speak: localStorage.getItem(LEGACY_SPEAK_KEY) };
+    return { speak: mine.getItem(LEGACY_SPEAK_KEY) };
   } catch {
     return {};
   }
 }
 
 export function loadSettings(): DashboardSettings {
-  return mergeSettings(readJson<Partial<DashboardSettings>>(SETTINGS_KEY), readLegacy());
+  const own = readMine<Partial<DashboardSettings>>(SETTINGS_KEY);
+  let domotics = readJson<DashboardSettings["domotics"]>(DEVICE_SETTINGS_KEY);
+  if (!domotics && own?.domotics) writeJson(DEVICE_SETTINGS_KEY, (domotics = own.domotics));
+  const s = mergeSettings(own, readLegacy());
+  return { ...s, domotics: mergeSettings({ domotics: domotics ?? undefined }).domotics };
 }
 
 const listeners = new Set<(s: DashboardSettings) => void>();
+// Another profile's settings take over the page at once.
+onOwner(() => {
+  const s = loadSettings();
+  listeners.forEach((l) => l(s));
+});
 
 /** Calls `cb` with the settings after every save, from Settings or from Secretary's home (Blue mutes the replies). */
 export function onSettings(cb: (s: DashboardSettings) => void): () => void {
@@ -392,9 +405,10 @@ export function onSettings(cb: (s: DashboardSettings) => void): () => void {
 
 export function saveSettings(next: DashboardSettings): DashboardSettings {
   const merged = mergeSettings(next);
-  writeJson(SETTINGS_KEY, merged);
+  writeMine(SETTINGS_KEY, merged);
+  writeJson(DEVICE_SETTINGS_KEY, merged.domotics);
   try {
-    localStorage.setItem(LEGACY_SPEAK_KEY, merged.home.spokenReplies ? "1" : "0");
+    mine.setItem(LEGACY_SPEAK_KEY, merged.home.spokenReplies ? "1" : "0");
   } catch {
     // The setting above is what this build reads.
   }

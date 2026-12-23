@@ -5,7 +5,7 @@ import { episodeLabel } from "@secretary/catalog-kit/src/lib/episodes.ts";
 import { onPresence, presence, setWatching } from "@secretary/catalog-kit/src/lib/presence.ts";
 import type { ResumeTracker } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { type FriendsAnswer, friendErrorText, PartyHttpError } from "@secretary/party/src/client.ts";
-import { readJson, writeJson } from "@secretary/tv-kit";
+import { onOwner, readMine as readJson, sameOwner, writeMine as writeJson } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { cloud, partyApi } from "./cloud.ts";
 
 const ON = "nest.friends.on";
@@ -33,6 +33,15 @@ function set(next: FriendsState) {
   for (const l of listeners) l();
 }
 
+// Friends know a person by their profile: another one has its own, or has not turned them on.
+onOwner(() => {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  shown = 0;
+  set({ phase: readJson<boolean>(ON) ? "loading" : "off" });
+  void syncFriends();
+});
+
 /** The player tells friends what plays: the title (and episode) while playing, nothing once it stops. */
 export const presenceTracker: ResumeTracker = {
   progress(_type, title, episode, _pos, _dur, s) {
@@ -52,8 +61,10 @@ export async function syncFriends(seen?: number): Promise<void> {
   timer = setTimeout(() => void syncFriends(), EVERY_MS);
   if (seen) writeJson(SEEN_INVITES, seen);
   const p = presence();
+  const still = sameOwner();
   try {
     const data = await partyApi.friends(cloud.session.profile(), { ...p, seenInvites: readJson<number>(SEEN_INVITES) ?? 0 });
+    if (!still()) return;
     set({ phase: "ready", data });
     const fresh = data.invites.filter((i) => i.at > shown);
     if (fresh.length) {
@@ -61,6 +72,7 @@ export async function syncFriends(seen?: number): Promise<void> {
       inviteToast?.(`${fresh[0].name} invites you to watch ${fresh[0].title || "together"} · Profile to join`);
     }
   } catch (e) {
+    if (!still()) return;
     const why = e instanceof PartyHttpError && e.status === 404 ? "not set up on the party service yet" : friendErrorText(e);
     set({ phase: "failed", why, data: state.phase === "ready" ? state.data : state.phase === "failed" ? state.data : undefined });
   }

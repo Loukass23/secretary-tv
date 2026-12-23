@@ -47,6 +47,21 @@ server's own `/tv-login` page (`loginUrl` in `nuvioConfig`), because nuvio.tv on
 - **Two apps never share a refresh token.** Refresh tokens rotate, and reusing one can revoke the whole session. Each Tizen
   app is its own package with its own localStorage, so each holds its own session (see phase 0).
 
+## Whose state
+What the TV keeps belongs to the profile that is watching (`catalog-kit/src/lib/owner.ts`): a key is stored as
+`<key>@<user>:<profile>`, and under its plain name while nobody is signed in.
+
+- **Per profile:** Settings, the home cards (removed, order, looks), dismissed suggestions, recent searches, progress,
+  ticks, My List and its queue, pinned sagas, the source last used, plugin repositories and addons, friends, and the
+  Simkl, AniList and YouTube sign-ins.
+- **Per TV:** SmartThings, lights, moods and picture modes, day or night, the weather, reminders, debrid keys, the art
+  caches and the providers' scripts.
+- **The first profile** to use the TV takes what an older Secretary, or a signed-out one, kept under the plain names. The
+  lists go to the profile that had them, and never to another account.
+- `launcher/src/cloud.ts` says who is watching on every session change. A store that holds a list in memory reads its own
+  again through `onOwner`, before anything else is asked of it: one profile's addons never answer for another.
+- An answer that arrives after a switch is dropped, or written for the profile that asked (`sameOwner`, `kvNow`).
+
 ## Mapping (phase 3)
 - Positions are stored in ms; ours are in seconds.
 - Movie: `content_type:"movie"`, `content_id:"tt…"`, `video_id` = `content_id`.
@@ -167,7 +182,7 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
   change is therefore neither lost nor undone by the next pull.
 - `nuvioLibrary` (`lib/cloud.ts`) uses `sync_pull_library` (paged by 500), `sync_push_library_items` and
   `sync_delete_library_items`. Writes carry a per-install `p_origin_client_id`.
-- Anime comes back as anime only for `kitsu:` ids, as with progress. Another account or profile clears the local list.
+- Anime comes back as anime only for `kitsu:` ids, as with progress. Each profile has a list of its own on the TV.
 - A title saved without a poster URL (shown with IMDb-id artwork) gets the metahub poster address, so the official
   apps have art for it too.
 - **Checked on the TV (profile 3):**
@@ -180,8 +195,9 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
 ## Plugins and addons (phase 5)
 - `catalog-kit/src/lib/listsync.ts` keeps a TV list and the profile's cloud list the same. Both are full-replace on
   the server. The rules are:
-  - **First sync ever on the TV:** merge the two lists, the cloud's first, and send the result. Nothing set up
-    before is lost.
+  - **A profile's first sync on the TV:** take its cloud list. When that list is empty, and the server's count says so
+    too, the TV's first profile sends its own; any other profile stays empty. A build's own repositories are therefore
+    never added to a list someone set up.
   - **Another account or profile:** take its cloud list as it is.
   - **Otherwise:** take the cloud's list, unless the TV's list changed since the last agreed one (kept in
     `sectv.nuvio.pluginSync` / `sectv.nuvio.addonSync`). In that case the TV's list is sent.

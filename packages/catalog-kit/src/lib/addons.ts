@@ -176,7 +176,8 @@ export function createAddonStore({
   fetch?: typeof fetch;
   now?: () => number;
 }) {
-  let addons: AddonState[] = kv.get<AddonState[]>(STATE) ?? [];
+  const saved = () => kv.get<AddonState[]>(STATE) ?? [];
+  let addons: AddonState[] = saved();
   const listeners = new Set<() => void>();
   const save = () => {
     addons = [...addons].sort((a, b) => a.sort_order - b.sort_order);
@@ -215,6 +216,11 @@ export function createAddonStore({
   return {
     /** Installed addons in the user's order. */
     list: (): readonly AddonState[] => addons,
+    /** Another profile's list is behind `kv` now: that one from here on. */
+    reload() {
+      addons = saved();
+      for (const l of listeners) l();
+    },
     /** Enabled addons with a manifest, in order: the ones requests go to. */
     active: (): AddonState[] => addons.filter((a) => a.enabled && a.manifest),
     subscribe(fn: () => void) {

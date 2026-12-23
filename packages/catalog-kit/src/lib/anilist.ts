@@ -1,5 +1,6 @@
 import { type AniListClient, type AniListStats, recordWatched, stats, viewer, watchedEntries } from "@secretary/anilist";
 import { readJson, writeJson } from "@secretary/tv-kit";
+import { kvNow, readMine, writeMine } from "./owner.ts";
 import type { ResumeTracker } from "./resume.ts";
 
 /** Kitsu, AniList and IMDb ids of one anime (the same mapping service the skip times use). */
@@ -85,6 +86,8 @@ async function inBatches<T, R>(items: readonly T[], size: number, fn: (x: T) => 
  * moves the list's progress forward, a title marked watched completes it, and the lists come back as watched marks.
  */
 export function anilistTracker(c: AniListClient, ids: IdMap = createIdMap(), { now = Date.now }: { now?: () => number } = {}): ResumeTracker {
+  // Made again for each profile (Secretary, startTrackers): what comes back late still lands with its own.
+  const kv = kvNow();
   const isAnime = (id: string, type?: string) => type === "anime" || id.startsWith("kitsu:") || id.startsWith("anilist:") || id.startsWith("mal:");
   return {
     progress() {
@@ -94,22 +97,22 @@ export function anilistTracker(c: AniListClient, ids: IdMap = createIdMap(), { n
       if (!c.signedIn() || !isAnime(title.id, type)) return;
       const media = await ids.toAniList(title.id);
       if (!media) return;
-      if (await recordWatched(c, media, episode?.episode ?? null)) writeJson(LAST_SYNC, now());
+      if (await recordWatched(c, media, episode?.episode ?? null)) kv.set(LAST_SYNC, now());
     },
     async watched(id, watched, type) {
       if (!c.signedIn() || !watched || !isAnime(id, type)) return;
       const media = await ids.toAniList(id);
       if (!media) return;
-      if (await recordWatched(c, media, null)) writeJson(LAST_SYNC, now());
+      if (await recordWatched(c, media, null)) kv.set(LAST_SYNC, now());
     },
     async pullWatched() {
       if (!c.signedIn()) return null;
-      if (now() - (readJson<number>(LAST_PULL) ?? 0) < PULL_EVERY_MS) return null;
+      if (now() - (kv.get<number>(LAST_PULL) ?? 0) < PULL_EVERY_MS) return null;
       try {
-        let me = readJson<{ id: number }>(VIEWER);
+        let me = kv.get<{ id: number }>(VIEWER);
         if (!me?.id) {
           me = await viewer(c);
-          writeJson(VIEWER, me);
+          kv.set(VIEWER, me);
         }
         const entries = (await watchedEntries(c, me.id)).slice(0, PULL_MAX);
         const mapped = await inBatches(entries, 4, async (e) => ({ e, id: await ids.toCatalog(e.mediaId) }));
@@ -122,8 +125,8 @@ export function anilistTracker(c: AniListClient, ids: IdMap = createIdMap(), { n
           const n = e.status === "COMPLETED" && e.episodes ? e.episodes : e.progress;
           if (id.startsWith("kitsu:") && n > 0) episodes[id] = Array.from({ length: n }, (_, k) => `1:${k + 1}`);
         }
-        writeJson(LAST_PULL, now());
-        writeJson(LAST_SYNC, now());
+        kv.set(LAST_PULL, now());
+        kv.set(LAST_SYNC, now());
         return { titles, episodes };
       } catch {
         return null;
@@ -134,21 +137,22 @@ export function anilistTracker(c: AniListClient, ids: IdMap = createIdMap(), { n
 
 /** Makes the next sync pull the lists again (Settings › Accounts › Sync now). */
 export function anilistPullSoon(): void {
-  writeJson(LAST_PULL, 0);
+  writeMine(LAST_PULL, 0);
 }
 
 export function anilistLastSync(): number {
-  return readJson<number>(LAST_SYNC) ?? 0;
+  return readMine<number>(LAST_SYNC) ?? 0;
 }
 
 /** The viewer's AniList numbers for the profile page, kept for a day; the cached ones while offline. */
 export async function anilistStats(c: AniListClient, { now = Date.now }: { now?: () => number } = {}): Promise<AniListStats | null> {
+  const kv = kvNow();
   if (!c.signedIn()) return null;
-  const cached = readJson<{ at: number; stats: AniListStats }>(STATS);
+  const cached = kv.get<{ at: number; stats: AniListStats }>(STATS);
   if (cached && now() - cached.at < 86_400_000) return cached.stats;
   try {
     const s = await stats(c);
-    writeJson(STATS, { at: now(), stats: s });
+    kv.set(STATS, { at: now(), stats: s });
     return s;
   } catch {
     return cached?.stats ?? null;
@@ -160,7 +164,7 @@ export async function anilistSignIn(c: AniListClient, token: string): Promise<st
   try {
     const me = await viewer(c, token);
     c.setToken(token);
-    writeJson(VIEWER, { id: me.id });
+    writeMine(VIEWER, { id: me.id });
     anilistPullSoon();
     return me.name || "AniList";
   } catch {
@@ -170,8 +174,8 @@ export async function anilistSignIn(c: AniListClient, token: string): Promise<st
 
 export function anilistSignOut(c: AniListClient): void {
   c.setToken(null);
-  writeJson(VIEWER, null);
-  writeJson(STATS, null);
-  writeJson(LAST_PULL, 0);
-  writeJson(LAST_SYNC, 0);
+  writeMine(VIEWER, null);
+  writeMine(STATS, null);
+  writeMine(LAST_PULL, 0);
+  writeMine(LAST_SYNC, 0);
 }

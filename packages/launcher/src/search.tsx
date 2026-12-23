@@ -6,6 +6,7 @@
 import { getTvInputBridge, useKeys } from "@secretary/tv-kit";
 import { Glass, Header, type HeaderButton, type HeaderPerson, InfoPanel, ListCard, POSTER, PosterTile, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { currentOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { badgeFor, posterUrl, type SearchResult } from "./apps.ts";
 import { HEADER_ORDER } from "./home.tsx";
@@ -29,13 +30,14 @@ const ROW_STRIDE = POSTER.h + POSTER.gap;
 const COL_STRIDE = POSTER.w + POSTER.gap;
 const RECENT = { y: 278, w: 680, h: 80, stride: 94 } as const;
 
+const mine = storeFor(currentOwner);
 const RECENT_KEY = "sectv:recent-searches:v1";
 const MAX_RECENT = 7;
 const SEARCH_BUTTON = HEADER_ORDER.indexOf(HEADER_SEARCH);
 
 function loadRecent(): string[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as unknown;
+    const parsed = JSON.parse(mine.getItem(RECENT_KEY) ?? "[]") as unknown;
     return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string" && x.trim().length > 1).slice(0, MAX_RECENT) : [];
   } catch {
     return [];
@@ -43,8 +45,8 @@ function loadRecent(): string[] {
 }
 function saveRecent(list: string[]): string[] {
   try {
-    if (list.length) localStorage.setItem(RECENT_KEY, JSON.stringify(list));
-    else localStorage.removeItem(RECENT_KEY);
+    if (list.length) mine.setItem(RECENT_KEY, JSON.stringify(list));
+    else mine.removeItem(RECENT_KEY);
   } catch {
     // Private storage: recent searches live for this visit only.
   }

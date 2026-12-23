@@ -13,6 +13,7 @@ import { createAddonClient, createAddonStore, hasResource } from "./addons.ts";
 import { type RawMeta, setAddonMeta } from "./cinemeta.ts";
 import { deviceCaps } from "./device.ts";
 import { createPlayable } from "./playable.ts";
+import { isFirstOwner, onOwner, readMine, writeMine } from "./owner.ts";
 import { langPref, loadSettings } from "./settings.ts";
 import { checkSource } from "./verify.ts";
 
@@ -70,10 +71,24 @@ const defaults = built(typeof __PLUGIN_REPOS__ !== "undefined" ? __PLUGIN_REPOS_
   .split(/[\s,]+/)
   .filter(Boolean);
 
-export const pluginStore = createPluginStore({ kv: { get: readJson, set: writeJson }, defaults });
+/** Each profile's own list; the providers' scripts are the same for all. */
+const LIST_KEY = "sectv.plugins";
+export const pluginStore = createPluginStore({
+  kv: {
+    get: (k) => (k === LIST_KEY ? readMine(k) : readJson(k)),
+    set: (k, v) => (k === LIST_KEY ? writeMine(k, v) : writeJson(k, v)),
+  },
+  // The build's own are for the TV's first profile; another one has what its Nuvio profile lists.
+  defaults: () => (isFirstOwner() ? defaults : []),
+});
 
 /** Stremio addons installed on this TV (lib/addons.ts, docs/addons.md): streams, subtitles, meta, catalogs. */
-export const addonStore = createAddonStore({ kv: { get: readJson, set: writeJson } });
+export const addonStore = createAddonStore({ kv: { get: readMine, set: writeMine } });
+// A switch swaps both lists before anything is asked of them: an adult's addons never answer for a child.
+onOwner(() => {
+  pluginStore.reload();
+  addonStore.reload();
+});
 export const addons = createAddonClient(addonStore);
 // Addon meta first in fetchMeta, Cinemeta/Kitsu after; anime metas are "anime" or "series" depending on the addon.
 setAddonMeta((type, id) => addons.meta<RawMeta>(type === "anime" ? ["anime", "series"] : [type], id));

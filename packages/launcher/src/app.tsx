@@ -137,6 +137,7 @@ import {
 } from "./home-control.ts";
 import { saveHomeGrant } from "@secretary/catalog-kit/src/lib/home.ts";
 import { inLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
+import { currentOwner, onOwner, sameOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { animeImdbIds, knownAnime, noteAnime, onlyKind } from "@secretary/catalog-kit/src/lib/animeguard.ts";
 import { isTitleWatched, loadWatchedIds, removeResume, tickedIds, toggleTitleWatched, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { fetchMeta } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
@@ -286,16 +287,25 @@ const storage = {
       // kept in memory
     }
   },
+  removeItem(k: string) {
+    memory.delete(k);
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      // it was only in memory
+    }
+  },
 };
+/** What belongs to the profile that is watching: its cards and their looks, its lists, what it dismissed. */
+const ownStore = storeFor(currentOwner, storage);
+/** The same for one profile, for an answer that may come back after a switch. */
+const ownedBy = (owner: string | null) => storeFor(() => owner, storage);
 const localRem = localReminders(storage);
 
 const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
-/** "user:profile" of the signed-in Nuvio profile (the collections cache is kept per profile), or null. */
-function collectionOwner(): string | null {
-  const s = cloudEnabled ? cloud.session.get() : null;
-  return s && !s.anonymous ? `${s.userId}:${cloud.session.profile()}` : null;
-}
+/** "user:profile" of the signed-in Nuvio profile, or null. */
+const collectionOwner = currentOwner;
 
 /**
  * One search request for the search screen, to the catalogs straight from the TV: aborted with `signal` (a newer
@@ -316,15 +326,15 @@ export function App() {
   // The home cards' artwork (catalog-kit titleArt: Fanart.tv thumbs and logos), by `kind:id`; the cache's art until then.
   const [arts, setArts] = useState<Record<string, TitleArt>>({});
   // The profile's My List (mylist.ts), for its card; the last pull shows at once.
-  const [myList, setMyList] = useState<LibraryItem[]>(() => loadMylist(storage, collectionOwner()));
+  const [myList, setMyList] = useState<LibraryItem[]>(() => loadMylist(ownStore, collectionOwner()));
   // Genre rows after My List (discover.ts); the last pull shows at once.
   const [discover, setDiscover] = useState<DiscoverData>(() => loadDiscover(storage).data);
   // The YouTube card's feed (youtube.ts): the viewer's home feed or subscriptions once signed in (youtube-account.tsx),
   // else what is popular; the last pull shows at once. Its first row is the folded card.
-  const [youtubeFeed, setYoutubeFeed] = useState<YoutubeFeed>(() => loadFeed(storage, youtubeAuth().signedIn() ?? "").feed);
+  const [youtubeFeed, setYoutubeFeed] = useState<YoutubeFeed>(() => loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
   const youtube: Video[] = youtubeFeed.rows[0]?.videos ?? [];
   // The profile's Nuvio collections, one home card each (collections.ts); the last pull shows at once.
-  const [collectionCards, setCollectionCards] = useState<CollectionCard[]>(() => loadCards(storage, collectionOwner()));
+  const [collectionCards, setCollectionCards] = useState<CollectionCard[]>(() => loadCards(ownStore, collectionOwner()));
   // Each folder's first titles, for its row in the opened collection card; the last load shows at once.
   const [folderTitles, setFolderTitles] = useState<Record<string, FolderTitle[]>>(() => loadFolderTitles(storage, collectionOwner()));
   // Secretary's own settings (Settings › Home screen and Apps): the features switched off and the apps hidden.
@@ -377,18 +387,22 @@ export function App() {
     }, COVER_EVERY_MS);
     return () => clearInterval(t);
   }, []);
+  /** The folders whose titles were asked for this visit. */
+  const foldersAsked = useRef(new Set<string>());
+  /** The addons of a profile that just started watching, on their way: its folders are read through them. */
+  const listsIn = useRef<Promise<void>>(Promise.resolve());
   const [menuOpen, setMenuOpen] = useState(false);
   /** The mood strip under the lights button (mood-strip.tsx), while it is open. */
   const [stripOpen, setStripOpen] = useState(false);
   // Each media card's look (a long OK on it), and the menu while it is open: the card previews the menu's choice.
-  const [cardStyles, setCardStyles] = useState<Record<string, CardStyle>>(() => loadCardStyles(storage));
+  const [cardStyles, setCardStyles] = useState<Record<string, CardStyle>>(() => loadCardStyles(ownStore));
   const [styleMenu, setStyleMenu] = useState<StyleMenu | null>(null);
   /** The cards taken off the home row (a long OK, "Remove from home"); the last card puts them back. */
-  const [hidden, setHidden] = useState<string[]>(() => loadHidden(storage));
+  const [hidden, setHidden] = useState<string[]>(() => loadHidden(ownStore));
   /** Suggestions taken off the picks (title menu, "Remove from suggestions"): the next trending title takes their place. */
-  const [dismissed, setDismissed] = useState<string[]>(() => loadDismissed(storage));
+  const [dismissed, setDismissed] = useState<string[]>(() => loadDismissed(ownStore));
   /** How each row of an opened media card draws its tiles (title menu, "Row look"), by `<card>/<row>`. */
-  const [rowLooks, setRowLooks] = useState<Record<string, RowShape>>(() => loadRowLooks(storage));
+  const [rowLooks, setRowLooks] = useState<Record<string, RowShape>>(() => loadRowLooks(ownStore));
   /** "Recommend me" on each media card's end bar, by card key: where the assistant's answer is, and how often it was asked. */
   const [recs, setRecs] = useState<Record<string, { state: RecState; n: number }>>({});
   /** The card whose picks just arrived, so focus can move onto them once the row is drawn. */
@@ -400,7 +414,7 @@ export function App() {
   /** The remove menu on a card without a style menu: that card's key. */
   const [removeMenu, setRemoveMenu] = useState<CardMenu | null>(null);
   // The card order the viewer set (card-order.ts), and the card being moved with the order it had, so Back can undo.
-  const [order, setOrder] = useState<string[]>(() => loadOrder(storage));
+  const [order, setOrder] = useState<string[]>(() => loadOrder(ownStore));
   const [moving, setMoving] = useState<{ key: string; orig: string[] } | null>(null);
   const [trending, setTrending] = useState<Trending>(() => {
     try {
@@ -978,8 +992,8 @@ export function App() {
     if (owner) {
       void pullLibrary(cloud, cloud.session.profile()).then(
         (list) => {
-          saveMylist(storage, owner, list);
-          setMyList(collectionOwner() === owner ? list : []);
+          saveMylist(ownedBy(owner), owner, list);
+          if (collectionOwner() === owner) setMyList(list);
         },
         () => {},
       );
@@ -987,15 +1001,16 @@ export function App() {
         (got) => {
           if (!got) return;
           const cards = toCards(got.collections);
-          saveCards(storage, owner, cards);
-          setCollectionCards(collectionOwner() === owner ? cards : []);
+          saveCards(ownedBy(owner), owner, cards);
+          if (collectionOwner() === owner) setCollectionCards(cards);
         },
         () => {},
       );
     }
     try {
       const items = toItems(await pullProgress(cloud, cloud.session.profile())).slice(0, 20);
-      setContinueItems((await withMeta(items, { get: readJson, set: writeJson })) as UnifiedResumeEntry[]);
+      const shown = (await withMeta(items, { get: readJson, set: writeJson })) as UnifiedResumeEntry[];
+      if (collectionOwner() === owner) setContinueItems(shown);
     } catch {
       // Offline: keep what is shown.
     }
@@ -1043,17 +1058,48 @@ export function App() {
   /** The profile on this TV, for the avatar; a fresh account shows as "Main". */
   const refreshMe = async () => {
     if (!cloudEnabled || !cloud.session.signedIn()) return setMe(null);
+    const still = sameOwner();
     try {
       const [list, images] = await Promise.all([listProfiles(cloud), avatarCatalog(cloud)]);
+      if (!still()) return;
       const p = list.find((x) => x.index === cloud.session.profile()) ?? list[0];
       setMe({ name: p.name, color: p.color, img: avatarImage(p, images) });
     } catch {
-      setMe((m) => m ?? { name: "Nuvio" });
+      if (still()) setMe((m) => m ?? { name: "Nuvio" });
     }
   };
 
+  // Another profile watches: the home is its own from this frame on, from what the TV keeps of it, then from Nuvio.
+  // Nothing of the last one stays, also with no network.
+  useEffect(
+    () =>
+      onOwner(() => {
+        const owner = currentOwner();
+        lastSearch = "";
+        setContinueItems([]);
+        setMe(null);
+        setMyList(loadMylist(ownStore, owner));
+        setCollectionCards(loadCards(ownStore, owner));
+        setFolderTitles(loadFolderTitles(storage, owner));
+        foldersAsked.current.clear();
+        setHidden(loadHidden(ownStore));
+        setOrder(loadOrder(ownStore));
+        setCardStyles(loadCardStyles(ownStore));
+        setRowLooks(loadRowLooks(ownStore));
+        setDismissed(loadDismissed(ownStore));
+        setYoutubeFeed(loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
+        setRecs({});
+        setFound(null);
+        setQuery("");
+        if (owner) listsIn.current = import("@secretary/catalog-kit").then((m) => m.syncLists()).catch(() => {});
+      }),
+    [],
+  );
+
   const picked = (p: Profile) => {
+    // Set first: the card looks, lists and settings follow it (onOwner above).
     cloud.session.setProfile(p.index);
+    setMe({ name: p.name, color: p.color });
     void refreshCloud();
     setView("home");
     setFocus({ area: "header", i: HEADER_PROFILE });
@@ -1159,8 +1205,10 @@ export function App() {
 
   // The YouTube feed, once an hour (a pull is good for that long), and at once after a sign-in or sign-out.
   useEffect(() => {
-    const get = () =>
-      void refreshFeed(storage, youtubeSources()).then(({ feed }) => feed.rows.length && setYoutubeFeed(feed), () => undefined);
+    const get = () => {
+      const owner = currentOwner();
+      void refreshFeed(ownedBy(owner), youtubeSources()).then(({ feed }) => currentOwner() === owner && feed.rows.length && setYoutubeFeed(feed), () => undefined);
+    };
     get();
     const t = setInterval(get, 60 * 60_000);
     const off = onYoutubeAccount(get);
@@ -1810,7 +1858,6 @@ export function App() {
   // catalog-kit lib/folder-titles.ts, in the catalog chunk, imported only now so the addon client stays out of the
   // first bundle.
   const pickedCollection = colAt >= 0 && isCollectionKey(columns[colAt]?.key ?? "") ? columns[colAt].key : null;
-  const foldersAsked = useRef(new Set<string>());
   useEffect(() => {
     const c = collectionCards.find((k) => k.key === pickedCollection);
     const owner = collectionOwner();
@@ -1819,6 +1866,7 @@ export function App() {
     if (!todo.length) return;
     for (const f of todo) foldersAsked.current.add(folderTitlesKey(c.id, f.id));
     void import("@secretary/catalog-kit").then(async ({ folderTitles: load }) => {
+      await listsIn.current;
       const got = await Promise.all(
         todo.map(async (f) => {
           const list = await load(f.sources ?? [], FOLDER_TITLES).catch(() => []);
@@ -2072,7 +2120,7 @@ export function App() {
     if (!canRemove(key)) return;
     const next = [...hidden, key];
     setHidden(next);
-    saveHidden(storage, next);
+    saveHidden(ownStore, next);
     flash(`${columns.find((c) => c.key === key)?.label ?? labelOf(key)} removed · the last card adds it back`);
     setFocus({ area: "row", col: Math.min(focus.col ?? 0, Math.max(0, columns.length - 2)), i: 0 });
   }
@@ -2080,7 +2128,7 @@ export function App() {
   function restoreCard(key: string) {
     const next = hidden.filter((k) => k !== key);
     setHidden(next);
-    saveHidden(storage, next);
+    saveHidden(ownStore, next);
     flash(`${collectionCards.find((c) => c.key === key)?.title ?? labelOf(key)} is back on the home screen`);
     setGoto({ key, inside: false });
   }
@@ -2383,7 +2431,7 @@ export function App() {
     const next = stepShape(lookOf(m.target.row), dir);
     const looks = { ...rowLooks, [m.target.row]: next };
     setRowLooks(looks);
-    saveRowLooks(storage, looks);
+    saveRowLooks(ownStore, looks);
     setTileMenu({ ...m, menu: { ...m.menu, lines: m.menu.lines.map((l) => (l.id === "look" ? lookLine(next) : l)) } });
   };
   /** One line of the tile menu. */
@@ -2396,7 +2444,7 @@ export function App() {
     if (id === "dismiss") {
       const next = dismiss(dismissed, t.title.id);
       setDismissed(next);
-      saveDismissed(storage, next);
+      saveDismissed(ownStore, next);
       return flash(`${t.title.name} removed from suggestions`);
     }
     if (id === "details") return openHit({ type: t.type, title: t.title });
@@ -2425,7 +2473,7 @@ export function App() {
       if (key === "Enter" && hold.holding()) return;
       if (key === "Left" || key === "Right") stepMove(moving.key, key === "Left" ? -1 : 1);
       else if (key === "Enter") {
-        saveOrder(storage, order);
+        saveOrder(ownStore, order);
         setMoving(null);
       } else if (key === "Back") {
         setOrder(moving.orig);
@@ -2453,14 +2501,14 @@ export function App() {
       if (r === "keep") {
         const next = { ...cardStyles, [styleMenu.key]: styleMenu.style };
         setCardStyles(next);
-        saveCardStyles(storage, next);
+        saveCardStyles(ownStore, next);
         setStyleMenu(null);
       } else if (r === "undo") setStyleMenu(null);
       else if (r === "move") {
         const k = styleMenu.key;
         const next = { ...cardStyles, [k]: styleMenu.style };
         setCardStyles(next);
-        saveCardStyles(storage, next);
+        saveCardStyles(ownStore, next);
         setStyleMenu(null);
         startMove(k);
       } else if (r === "remove") {

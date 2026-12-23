@@ -1,7 +1,7 @@
 // My List: titles the viewer saved, kept per app on the TV and synced with the Nuvio profile's library
 // (lib/cloud.ts). Changes made here wait in a queue until the cloud has them, so an add or a removal made offline
 // is neither lost nor undone by the next pull.
-import { readJson, writeJson } from "@secretary/tv-kit";
+import { kvNow, readMine as readJson, sameOwner, writeMine as writeJson } from "./owner.ts";
 import type { CatalogType, Title } from "./types.ts";
 
 export interface LibraryEntry {
@@ -72,18 +72,21 @@ export function toggleLibrary(type: CatalogType, title: Title, now = Date.now())
 }
 
 async function flush(r: LibraryRemote): Promise<boolean> {
-  const pending = readJson<LibraryChange[]>(PENDING) ?? [];
+  const kv = kvNow();
+  const pending = kv.get<LibraryChange[]>(PENDING) ?? [];
   if (!pending.length) return true;
   if (!(await r.apply(pending))) return false;
   // Changes queued while these were on their way stay for the next flush.
-  writeJson(PENDING, (readJson<LibraryChange[]>(PENDING) ?? []).slice(pending.length));
+  kv.set(PENDING, (kv.get<LibraryChange[]>(PENDING) ?? []).slice(pending.length));
   return true;
 }
 
 /** The cloud's library with this TV's queued changes on top, then the queue sent. Returns the list. */
 export async function syncLibrary(): Promise<LibraryEntry[]> {
   if (!remote) return loadLibrary();
+  const still = sameOwner();
   const cloudList = await remote.pull();
+  if (!still()) return loadLibrary();
   if (cloudList) {
     const pending = readJson<LibraryChange[]>(PENDING) ?? [];
     const merged = pending.reduce(applyChange, [...cloudList].sort((a, b) => b.addedAt - a.addedAt));

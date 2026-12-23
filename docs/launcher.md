@@ -168,7 +168,7 @@ Left and Right move from card to card, a ring around the whole card. The card pi
 the viewer: 4% larger about its centre, on its own layer, while the other cards step back to 72% opacity and, behind a
 card of artwork, the glow moves with it (transform and opacity only). OK goes inside it, on its first item. A long OK on
 a card (`useOkHold`, 600 ms) opens its menu: on a media card the style menu with "Remove from home" as its last line, on
-the others a menu with that one line. Removed cards are kept in `localStorage["nest.hiddenCards"]` (`src/home-cards.ts`);
+the others a menu with that one line. Removed cards are kept for each profile under `nest.hiddenCards` (`src/home-cards.ts`);
 the Assistant and Add to home cards stay. A card is removed or put back without restarting. Inside,
 the arrows move within the card; past its left or right edge they go on to the card beside it (a card that opens across
 the screen keeps its sides), Up from the top goes back to the card, and Back leaves it.
@@ -182,7 +182,7 @@ the open transition. The Settings row comes with the Settings work of wave 3; th
 Both long-OK menus have a **Move** line (before "Remove from home"). OK on it lifts the card (a small scale on its own
 layer) and the others step back; Left and Right swap it with its neighbour, and the row slides by transform as when a
 card opens. OK keeps the order, Back puts the old one back. The Assistant stays first and Add to home last. The order is
-saved in `localStorage["nest.cardOrder"]` (`src/card-order.ts`): cards it does not know keep their default place, and
+saved for each profile under `nest.cardOrder` (`src/card-order.ts`): cards it does not know keep their default place, and
 the saved keys of removed cards are kept so a card put back finds its place.
 
 ### Opening a media card

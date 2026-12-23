@@ -4,8 +4,12 @@
 import type { CollectionSource } from "@secretary/nuvio";
 import { getTmdbKey } from "./cinemeta.ts";
 import { interleave, loadSourcePage, resolveSources, type SourceKeys } from "./nuviocollections.ts";
-import { addonStore } from "./plugins.ts";
+import { syncListsOnce } from "./cloud.ts";
+import { addonStore, pluginStore } from "./plugins.ts";
 import type { Title } from "./types.ts";
+
+/** The plugins and addons of the profile that just started watching, read from Nuvio (launcher app.tsx). */
+export const syncLists = () => syncListsOnce(pluginStore, addonStore);
 
 declare const __TRAKT_CLIENT_ID__: string | undefined;
 
