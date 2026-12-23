@@ -145,8 +145,8 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
 
 1. **Collections.** Puts one kit on the chosen profiles: anime, studios, genres, decades and streaming services. It goes
    the way of every change here: shown, applied only if nothing moved, undone from Activity.
-   - **Each profile has a set**: anime first, films only, or a balance of films, series and anime. Another set takes the
-     place of the one before; the family's own collections stay. The two last ones need the profile's own addons.
+   - **Each profile has a set**: anime first, films only, a balance of films, series and anime, or that without anime. Another set takes the
+     place of the one before; the family's own collections stay. The three last ones need the profile's own addons.
    - **A profile in the kids group** gets one collection instead, for under sevens, and loses every other. Its address
      opens no other list. It needs addons of its own: profile 1's would open everything. Set the profile up again after
      changing its group. Search and other addons are not limited by this.
@@ -166,7 +166,7 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
      removed. One that does not answer, or that fills a collection of the profile, is left as it is.
    - The streams are in French, in French and English, or in English. Until one is chosen here they follow the language of
      the profile's titles. The choice is saved at once, apart from the change to the profile, so Undo does not touch it.
-   - A profile with the films set gets no anime. The server is told of every such change, at the same address.
+   - A profile with a set without anime gets none in its streams. The server is told of every such change, at the same address.
    - The address opens just before the profile is written, and closes when the profile loses it: by Remove, by undoing
      the set-up, or when the account is deleted here. Unlinking alone leaves it open. Undoing a removal, or copying the
      plugin to another profile, makes a new address.

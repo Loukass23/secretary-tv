@@ -1,7 +1,7 @@
-// Makes public/kit-films.json and public/kit-balanced.json, both languages each, with each folder's backdrop and cover in
+// Makes public/kit-<set>.json for each set, or only for the ones named, both languages each, with each folder's backdrop and cover in
 // public/art/: a picture from the folder's own list, and on the cover its name, or the logo of its studio or service. It
 // first checks that every studio, saga and director number, and every title of the timelines, is who it should be.
-//   pnpm --filter @secretary/edge sets
+//   pnpm --filter @secretary/edge sets [set ...]
 import { mkdir, writeFile } from "node:fs/promises";
 import sharp, { type OverlayOptions } from "sharp";
 import { createCached, memoryCache, pooled } from "@secretary/meta/src/http.ts";
@@ -10,8 +10,11 @@ import { LISTS_ID } from "../src/addon.ts";
 import { createIds } from "../src/ids.ts";
 import { type Folder, kitOf, type Lang } from "../src/kit.ts";
 import { rowById } from "../src/rows.ts";
-import { DIRECTORS, SAGAS, SETS, STUDIOS } from "../src/sets.ts";
+import { DIRECTORS, isSet, SAGAS, SETS, STUDIOS } from "../src/sets.ts";
 import { card, checkTimelines, createHeroes, H, known, lettering, load, save, secret, shade, W } from "./pictures.ts";
+
+const only = process.argv.slice(2);
+if (!only.every(isSet)) throw new Error(`the sets are ${Object.keys(SETS).join(", ")}`);
 
 const tmdb = createTmdb({ key: await secret("TMDB_API_KEY"), cached: createCached(memoryCache(), Date.now), fetch });
 const deps = { tmdb, ids: createIds([]), language: "en-US", today: new Date().toISOString().slice(0, 10), region: "FR" };
@@ -68,6 +71,7 @@ async function draw(set: string, collection: string, f: Folder, used: Set<string
 }
 
 for (const [set, list] of Object.entries(SETS)) {
+  if (only.length && !only.includes(set)) continue;
   const drawings = new Map<string, Awaited<ReturnType<typeof draw>>>();
   // A picture is used once in a set, as long as a folder's list has another.
   const used = new Set<string>();

@@ -11,6 +11,7 @@ import { removeEpisodes } from "./remove.ts";
 import { type Row, rowById } from "./rows.ts";
 import { apply, type Saved, type Shape, shapeOf } from "./apply.ts";
 import { type Base, type Entry, type MdbSide, mdbSide, type NuvioSide, nuvioSide, type Plan, plan, remember, type Resume, resumeOfMdblist, resumeOfNuvio } from "./sync.ts";
+import { withoutAnime } from "./sets.ts";
 import { createTenants, type Tenant } from "./tenants.ts";
 import { chunks, historyBody, nuvioRows, pauseBody, progressRows, tickRows } from "./writes.ts";
 import { addTick, addTicks, removeTick, type Tick, type TickLog } from "./ticks.ts";
@@ -129,7 +130,7 @@ export class Home {
     const films = who.kit === "films" && !who.kids;
     if (films && type !== "movie") return null;
     this.sql.exec("DELETE FROM pages WHERE key >= 'tmdb:/search/' AND key < 'tmdb:/search0' AND at < ?", Date.now() - 86_400_000);
-    return readSearch(type === "movie" ? "movie" : "tv", query, n, { kids: who.kids, noAnime: films }, { tmdb: this.tmdb, ids: await this.table(), language: who.language });
+    return readSearch(type === "movie" ? "movie" : "tv", query, n, { kids: who.kids, noAnime: withoutAnime(who.kit) }, { tmdb: this.tmdb, ids: await this.table(), language: who.language });
   }
 
   /** A title's page. A child's address has them only for titles its lists could have. */

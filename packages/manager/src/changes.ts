@@ -7,7 +7,7 @@ import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
 import type { Policy } from "./policy.ts";
 import type { Streams } from "./streams.ts";
-import type { Kit, Tv } from "./tv.ts";
+import { type Kit, type Tv, withoutAnime } from "./tv.ts";
 import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, presetsWanted, type Rule, rulesFor } from "./rules.ts";
 import type { Vault } from "./vault.ts";
 
@@ -105,8 +105,8 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
 
   const isKids = (t: Target) => policy.place(t.linkId, t.profile).tags.has("kids");
 
-  /** The TV set-up gave it films only: no anime in its streams either. */
-  const filmsOnly = (t: Target) => !isKids(t) && tv.isSetUp(t) && tv.kitAt(t) === "films";
+  /** The TV set-up gave it a set without anime: none in its streams either. */
+  const noAnime = (t: Target) => !isKids(t) && tv.isSetUp(t) && withoutAnime(tv.kitAt(t));
 
   /** Puts these presets on a profile, in its language, with the addon that fills them. A profile with the TV set-up has
    *  collections by the same ids, which these would replace: a rule leaves it alone. */
@@ -223,7 +223,7 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
 
   /** Writes one change: keeps what was there, writes, and reads it back. */
   async function commit(t: Target, before: ProfileState, after: ProfileState, who: string, reason: Change["reason"]): Promise<string> {
-    await streams.follow(t, before, after, localeAt(t), filmsOnly(t));
+    await streams.follow(t, before, after, localeAt(t), noAnime(t));
     const id = randomUUID();
     db.run("DELETE FROM changes WHERE at < ?", now() - KEEP_MS);
     db.run(
@@ -253,13 +253,13 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
 
   return {
     /** The profile's language was changed outside of a change to Nuvio. */
-    localeChanged: (t: Target) => streams.refresh(t, localeAt(t), filmsOnly(t)),
+    localeChanged: (t: Target) => streams.refresh(t, localeAt(t), noAnime(t)),
 
     streamsView: (t: Target) => streams.view(t, localeAt(t)),
-    setStreamsLang: (t: Target, lang: unknown) => alone(t.linkId, () => streams.setLang(t, lang, localeAt(t), filmsOnly(t))),
+    setStreamsLang: (t: Target, lang: unknown) => alone(t.linkId, () => streams.setLang(t, lang, localeAt(t), noAnime(t))),
     /** Every address again, for one the server was not told about in time, or was told in other words. */
     async refreshStreams(): Promise<void> {
-      for (const l of links.list()) for (const profile of [1, 2, 3, 4, 5, 6]) await streams.refresh({ linkId: l.id, profile }, localeAt({ linkId: l.id, profile }), filmsOnly({ linkId: l.id, profile }));
+      for (const l of links.list()) for (const profile of [1, 2, 3, 4, 5, 6]) await streams.refresh({ linkId: l.id, profile }, localeAt({ linkId: l.id, profile }), noAnime({ linkId: l.id, profile }));
     },
 
     async plan(order: Order): Promise<Plan[]> {

@@ -109,7 +109,7 @@ export function Tv() {
                 </label>
                 {who.has(o.key) && !o.p.sharesAddons && (
                   <div class="settings">
-                    {!isKids(o) && <select aria-label={t("kit-of", { name: o.name })} value={kitOf(o)} onChange={(e) => setKits((old) => ({ ...old, [o.key]: e.currentTarget.value as Kit }))}>{(["anime", "films", "balanced"] as const).map((k) => <option key={k} value={k}>{t(`kit-${k}`)}</option>)}</select>}
+                    {!isKids(o) && <select aria-label={t("kit-of", { name: o.name })} value={kitOf(o)} onChange={(e) => setKits((old) => ({ ...old, [o.key]: e.currentTarget.value as Kit }))}>{(["anime", "films", "balanced", "general"] as const).map((k) => <option key={k} value={k}>{t(`kit-${k}`)}</option>)}</select>}
                     <select aria-label={t("language-of", { name: o.name })} value={localeOf(o).lang} onChange={(e) => save(o, { lang: e.currentTarget.value as Lang })}><option value="fr">Français</option><option value="en">English</option></select>
                     <select aria-label={t("region-of", { name: o.name })} value={localeOf(o).region} onChange={(e) => save(o, { region: e.currentTarget.value })}>{info.data!.regions.map((r) => <option key={r} value={r}>{t(`region-${r}` as Key)}</option>)}</select>
                     {!hasKey(o) && <Field label={t("mdblist-key")} hint={t("mdblist-key-hint")} optional value={keys[o.key] ?? ""} onValue={(v) => setKeys((old) => ({ ...old, [o.key]: v }))} autocomplete="off" />}

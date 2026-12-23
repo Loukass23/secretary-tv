@@ -106,7 +106,7 @@ test("timelines keep their order, with series only where they belong", async () 
 });
 
 test("each profile's lists hold its rankings and timelines", () => {
-  for (const set of ["films", "balanced"] as const) for (const id of ["sectv:rankings", "sectv:timelines"]) assert.ok(SETS[set].some((c) => c.id === id), `${set} ${id}`);
+  for (const set of ["films", "balanced", "general"] as const) for (const id of ["sectv:rankings", "sectv:timelines"]) assert.ok(SETS[set].some((c) => c.id === id), `${set} ${id}`);
   assert.ok(!listsOf("films").some((id) => /^(show|world|anime)\./.test(id)));
   for (const c of ANIME_EXTRA) for (const f of c.folders) for (const [id] of f.rows) assert.ok(rowById.has(id), id);
 });

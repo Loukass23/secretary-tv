@@ -35,6 +35,7 @@ export function fakeEdge(url: string, key: string, mdblist: Record<string, FakeM
       if (u.pathname === "/kit.json") return json(KIT);
       if (u.pathname === "/kit-kids.json") return json(KIDS_KIT);
       if (u.pathname === "/kit-films.json") return json(FILMS_KIT);
+      if (u.pathname === "/kit-general.json") return json(FILMS_KIT);
       if (u.pathname === "/idmap.json") return json(idmap);
       if ((init.headers as Record<string, string>)?.authorization !== `Bearer ${key}`) return json({ error: "wrong key" }, 401);
       if (u.pathname === "/admin/tenant") return tenants.set(body.id, body), json({ id: body.id, ...(state.old ? {} : { kids: body.kids, kit: body.kit }) });

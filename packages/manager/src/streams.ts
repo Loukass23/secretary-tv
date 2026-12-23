@@ -119,11 +119,11 @@ export function createStreams({ db, vault, links, server, fetch: f = fetch, now 
     const lang = row && Buffer.from(row.value).toString();
     return isLang(lang) ? lang : locale.lang;
   }
-  const settingsOf = (at: At, locale: Locale, films: boolean) => ({ lang: langAt(at, locale), scope: films ? "general" : "" });
+  const settingsOf = (at: At, locale: Locale, noAnime: boolean) => ({ lang: langAt(at, locale), scope: noAnime ? "general" : "" });
   const registered = (at: At) => db.get<{ settings: string }>("SELECT settings FROM stream_tokens WHERE link_id = ? AND profile = ?", at.linkId, at.profile)?.settings ?? "";
 
-  async function register(at: At, locale: Locale, films: boolean): Promise<void> {
-    const settings = settingsOf(at, locale, films);
+  async function register(at: At, locale: Locale, noAnime: boolean): Promise<void> {
+    const settings = settingsOf(at, locale, noAnime);
     await remote.admin("tenant", { id: `${at.linkId}:${at.profile}`, token: tokens.for(at), ...settings });
     db.run("UPDATE stream_tokens SET settings = ? WHERE link_id = ? AND profile = ?", JSON.stringify(settings), at.linkId, at.profile);
   }
@@ -191,15 +191,15 @@ export function createStreams({ db, vault, links, server, fetch: f = fetch, now 
 
     /** Opens or closes the profile's address, just before a change is written. When the server does not answer, a change
      *  that is not about plugins goes on: the next one tells it. */
-    async follow(at: At, before: ProfileState, after: ProfileState, locale: Locale, films: boolean): Promise<void> {
+    async follow(at: At, before: ProfileState, after: ProfileState, locale: Locale, noAnime: boolean): Promise<void> {
       if (!remote.ready) return;
       const had = holds(before, at), has = holds(after, at);
-      if (has && (!had || registered(at) !== JSON.stringify(settingsOf(at, locale, films)))) await (had ? register(at, locale, films).catch(() => {}) : register(at, locale, films));
+      if (has && (!had || registered(at) !== JSON.stringify(settingsOf(at, locale, noAnime)))) await (had ? register(at, locale, noAnime).catch(() => {}) : register(at, locale, noAnime));
       if (had && !has) await close(at);
     },
     /** Keeps the choice, and tells the server at once when the profile is set up. The language of the titles is no choice:
      *  the streams then go on following it. */
-    async setLang(at: At, raw: unknown, locale: Locale, films: boolean): Promise<void> {
+    async setLang(at: At, raw: unknown, locale: Locale, noAnime: boolean): Promise<void> {
       if (!isLang(raw)) throw new Refused(400, "bad-request");
       if (raw === langAt(at, locale)) return;
       const old = db.get<{ value: Uint8Array }>("SELECT value FROM meta WHERE key = ?", langKey(at))?.value;
@@ -210,15 +210,15 @@ export function createStreams({ db, vault, links, server, fetch: f = fetch, now 
       keep(raw === locale.lang ? undefined : Buffer.from(raw));
       if (!registered(at)) return;
       try {
-        await register(at, locale, films);
+        await register(at, locale, noAnime);
       } catch (e) {
         keep(old);
         throw e;
       }
     },
     /** Tells the server when the language or set is no longer what it was told. */
-    async refresh(at: At, locale: Locale, films: boolean): Promise<void> {
-      if (remote.ready && registered(at) && registered(at) !== JSON.stringify(settingsOf(at, locale, films))) await register(at, locale, films).catch(() => {});
+    async refresh(at: At, locale: Locale, noAnime: boolean): Promise<void> {
+      if (remote.ready && registered(at) && registered(at) !== JSON.stringify(settingsOf(at, locale, noAnime))) await register(at, locale, noAnime).catch(() => {});
     },
     /** Before an account is forgotten: nothing here would know its addresses any more. */
     async closeAll(linkId: string): Promise<void> {
