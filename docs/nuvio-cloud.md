@@ -82,7 +82,8 @@ there are two, with one writer each (`packages/nuvio/src/settings.ts`), and the 
 - Both are read at start, on every wake and on a switch. A change on the TV goes up 1.5 s after the last one; offline it
   waits, marked in `nest.homeUnsent`. Between two TVs, the last to change wins.
 - The first time, what the TV already had becomes the profile's.
-- A server without the store changes nothing: the TV keeps its own.
+- `kids` turns on kids mode (`docs/launcher.md`). A profile whose settings were never read on this TV waits for them.
+- A server without the store changes nothing: the TV keeps its own, and no profile is a child's.
 - Tried against the fake server only, not yet on Nuvio Cloud.
 
 ## Mapping (phase 3)

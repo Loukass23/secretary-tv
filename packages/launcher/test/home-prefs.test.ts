@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type NuvioClient, NuvioError } from "@secretary/nuvio";
+import { HOME_CARDS, type NuvioClient, NuvioError } from "@secretary/nuvio";
 import { loadOrder } from "../src/card-order.ts";
 import { HIDDEN_KEY } from "../src/home-cards.ts";
-import { hiddenCards, loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "../src/home-prefs.ts";
+import { hiddenCards, kidsCard, loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "../src/home-prefs.ts";
 
 function memory(init: Record<string, unknown> = {}) {
   const data = new Map(Object.entries(init).map(([k, v]) => [k, JSON.stringify(v)]));
@@ -103,6 +103,20 @@ test("a choice made while another is on its way is not lost", async () => {
   markUnsent(s);
   await syncHome(n.client, 1, s);
   assert.deepEqual(off(s), ["apps"]);
+});
+
+test("a child's home has no card that shows or leads to everyone's titles", () => {
+  const all = [...HOME_CARDS, "assistant", "add", "nuvio:sectv:kids", "nuvio:sectv:discover", "nuvio:mine"];
+  assert.deepEqual(all.filter(kidsCard), ["weather", "cinema", "shows", "nuvio:sectv:kids"]);
+});
+
+test("a server without the settings store has answered: no profile waits for ever", async () => {
+  const n = nuvio();
+  n.state.gone = true;
+  const s = memory();
+  assert.equal(s.getItem("nest.managedHome"), null);
+  await syncHome(n.client, 1, s);
+  assert.equal(s.getItem("nest.managedHome"), "null");
 });
 
 test("odd objects are read for what they are worth", async () => {

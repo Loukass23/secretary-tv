@@ -150,11 +150,13 @@ interface PickerRow {
 
 const readRows = (): PickerRow[] => accounts.all().map((a) => ({ id: a.id, profiles: a.profiles, ended: !a.client.session.signedIn() }));
 
-export function Profiles({ start, must, onPicked, onSignIn, onSignedOut, onClose }: {
+export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut, onClose }: {
   /** The account to start on: the one just signed in. */
   start?: string;
   /** Asked at start: Back does not leave without a choice. */
   must?: boolean;
+  /** A child watched last: no Sign out and no Add account until someone else is picked. */
+  locked?: boolean;
   onPicked: (account: string, p: Profile) => void;
   /** Another account, or one whose session ended. */
   onSignIn: () => void;
@@ -199,7 +201,7 @@ export function Profiles({ start, must, onPicked, onSignIn, onSignedOut, onClose
     };
   }, []);
 
-  const cols = rows.map((r) => (r.ended ? 1 : r.profiles.length) + 1);
+  const cols = rows.map((r) => (r.ended ? 1 : r.profiles.length) + (locked ? 0 : 1));
   const pick = (r: PickerRow, p: Profile) => {
     if (!p.locked || watching(r, p)) return onPicked(r.id, p);
     const client = accounts.all().find((a) => a.id === r.id)?.client;
@@ -243,13 +245,13 @@ export function Profiles({ start, must, onPicked, onSignIn, onSignedOut, onClose
     if (key === "Left" || key === "Right" || key === "Up" || key === "Down") {
       setLeaving(null);
       if (leaving) setNote(null);
-      return void setAt((a) => pickerStep(a, key, cols));
+      return void setAt((a) => pickerStep(a, key, cols, !locked));
     }
     if (key === "Back") return must && !accounts.activeId() && rows.length ? void setNote("Pick who's watching") : void onClose();
     if (key === "Enter") {
       const r = rows[at.row];
       if (!r) return void onSignIn();
-      if (at.col === cols[at.row] - 1) return void leave(r);
+      if (!locked && at.col === cols[at.row] - 1) return void leave(r);
       return void (r.ended ? onSignIn() : r.profiles[at.col] && pick(r, r.profiles[at.col]));
     }
     return false;
@@ -297,7 +299,7 @@ export function Profiles({ start, must, onPicked, onSignIn, onSignedOut, onClose
                   </div>
                 );
               })),
-          <div key={`${r.id}:out`} class={`nest-profile is-action${on(cols[y] - 1)}`} style={place(cols[y] - 1)}>
+          !locked && <div key={`${r.id}:out`} class={`nest-profile is-action${on(cols[y] - 1)}`} style={place(cols[y] - 1)}>
             <span class="nest-profile-disc">⎋</span>
             <b>Sign out</b>
             <small>of this TV</small>
@@ -307,9 +309,9 @@ export function Profiles({ start, must, onPicked, onSignIn, onSignedOut, onClose
       <div class="nest-signin-status nest-profiles-note">
         {note ?? (rows.some((r) => !r.ended && !r.profiles.length) ? "Loading profiles…" : rows.length > ROWS_SHOWN ? `${Math.min(at.row + 1, rows.length)} of ${rows.length} accounts` : "")}
       </div>
-      <Glass x={(panel.w - 400) / 2} y={panel.h - 96} w={400} h={64} page={[panel.x + (panel.w - 400) / 2, panel.y + panel.h - 96]} focused={at.row === rows.length} class="nest-button">
+      {!locked && <Glass x={(panel.w - 400) / 2} y={panel.h - 96} w={400} h={64} page={[panel.x + (panel.w - 400) / 2, panel.y + panel.h - 96]} focused={at.row === rows.length} class="nest-button">
         <span>{rows.length ? "Add account" : "Sign in to Nuvio"}</span>
-      </Glass>
+      </Glass>}
     </Glass>
   );
 }

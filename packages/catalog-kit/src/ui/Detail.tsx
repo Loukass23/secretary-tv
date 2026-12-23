@@ -19,6 +19,7 @@ import {
   Tabs,
 } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { kidsMode } from "../lib/profilemode.ts";
 import { fetchMeta, fetchRow, mergeMeta, pickSimilar, posterUrl, ratingLabel, similarUrl } from "../lib/cinemeta.ts";
 import { cachedTitleArt, titleArt } from "../lib/fanart.ts";
 import { searchSummary } from "../lib/searchsummary.ts";
@@ -402,9 +403,9 @@ export function Detail({
   }, []);
   // The loading screen fades out rather than vanishing (LOADER_OUT_MS).
   const [loaderOut, setLoaderOut] = useState(false);
-  const [sagaCol, setSagaCol] = useState<SagaDef | undefined>(() =>
-    findSagaForTitle(title.id, type),
-  );
+  // A story's other films, like "More like this" below, are not checked for children.
+  const kids = kidsMode();
+  const [sagaCol, setSagaCol] = useState<SagaDef | undefined>(() => (kids ? undefined : findSagaForTitle(title.id, type)));
 
   const series = isSeries(type);
   // The title's full-size art (lib/fanart.ts): the cache's at once, the lookup's if it answers before the art is up.
@@ -498,7 +499,7 @@ export function Detail({
 
   useEffect(() => {
     let live = true;
-    const curated = findSagaForTitle(title.id, type);
+    const curated = kids ? undefined : findSagaForTitle(title.id, type);
     setSagaCol(curated);
 
     fetchMeta(type, title.id).then(
@@ -507,7 +508,7 @@ export function Detail({
         if (!m) return setMetaState("failed");
         setMeta(mergeMeta(title, m));
         setMetaState("done");
-        if (!curated && m.tmdbCollection?.id) {
+        if (!curated && !kids && m.tmdbCollection?.id) {
           void fetchTmdbCollection(m.tmdbCollection.id, m.tmdbCollection.name).then((dynCol) => {
             if (live && dynCol) setSagaCol(dynCol);
           });
@@ -762,7 +763,7 @@ export function Detail({
   const [similar, setSimilar] = useState<Title[]>([]);
   const genre0 = meta.genre?.[0];
   useEffect(() => {
-    if (series || !genre0) return setSimilar([]);
+    if (series || kids || !genre0) return setSimilar([]);
     let live = true;
     fetchRow(similarUrl(type, genre0)).then(
       (l) => live && setSimilar(pickSimilar(l, meta.id)),

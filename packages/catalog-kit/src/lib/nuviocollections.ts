@@ -4,6 +4,7 @@
 import type { AddonSource, CollectionFolder, CollectionSource, NuvioCollection, TileShape, TmdbSource } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
 import { type AddonCatalog, type AddonState, catalogPath, resourceUrl } from "./addons.ts";
+import { KIDS_COLLECTION, kidsMode } from "./profilemode.ts";
 import { toTitle, type RawMeta } from "./cinemeta.ts";
 import type { CatalogType, HomeRow, Title } from "./types.ts";
 
@@ -30,7 +31,7 @@ export function setCollectionsRemote(r: CollectionsRemote | null): void {
 export function loadNuvioCollections(): NuvioCollection[] {
   const c = readJson<Cached>(CACHE);
   const owner = remote?.owner();
-  return c && owner && c.owner === owner && Array.isArray(c.collections) ? c.collections : [];
+  return c && owner && c.owner === owner && Array.isArray(c.collections) ? c.collections.filter((x) => !kidsMode() || x.id === KIDS_COLLECTION) : [];
 }
 
 /** Pulls the profile's collections; a failed pull keeps the cached copy. */

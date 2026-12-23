@@ -14,6 +14,7 @@ import { type RawMeta, setAddonMeta } from "./cinemeta.ts";
 import { deviceCaps } from "./device.ts";
 import { createPlayable } from "./playable.ts";
 import { isFirstOwner, onOwner, readMine, writeMine } from "./owner.ts";
+import { listsAllowed } from "./profilemode.ts";
 import { langPref, loadSettings } from "./settings.ts";
 import { checkSource } from "./verify.ts";
 
@@ -89,7 +90,7 @@ onOwner(() => {
   pluginStore.reload();
   addonStore.reload();
 });
-export const addons = createAddonClient(addonStore);
+export const addons = createAddonClient(addonStore, undefined, undefined, listsAllowed);
 // Addon meta first in fetchMeta, Cinemeta/Kitsu after; anime metas are "anime" or "series" depending on the addon.
 setAddonMeta((type, id) => addons.meta<RawMeta>(type === "anime" ? ["anime", "series"] : [type], id));
 

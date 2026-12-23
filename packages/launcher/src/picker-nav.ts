@@ -7,9 +7,9 @@ export interface PickerAt {
   col: number;
 }
 
-/** `cols`: how many tiles each row holds, in order. */
-export function pickerStep(at: PickerAt, key: string, cols: readonly number[]): PickerAt {
-  const row = key === "Up" ? Math.max(0, at.row - 1) : key === "Down" ? Math.min(cols.length, at.row + 1) : at.row;
+/** `cols`: how many tiles each row holds, in order. `button`: whether Add account is under them. */
+export function pickerStep(at: PickerAt, key: string, cols: readonly number[], button = true): PickerAt {
+  const row = key === "Up" ? Math.max(0, at.row - 1) : key === "Down" ? Math.min(cols.length - (button ? 0 : 1), at.row + 1) : at.row;
   const col = at.col + (key === "Left" ? -1 : key === "Right" ? 1 : 0);
   return { row, col: Math.max(0, Math.min((cols[row] ?? 1) - 1, col)) };
 }

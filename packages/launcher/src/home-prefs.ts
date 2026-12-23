@@ -2,6 +2,7 @@
 // family manager writes one object on Nuvio, this TV writes another: a card is shown as the viewer chose, else as the
 // manager did, else it is shown. Pure apart from the store and the client it is handed, so it is unit tested.
 import { HOME_CARDS, MANAGER_SETTINGS, type NuvioClient, pullSettings, pushSettings, toHome, TV_SETTINGS } from "@secretary/nuvio";
+import { KIDS_COLLECTION, MANAGED_KEY } from "@secretary/catalog-kit/src/lib/profilemode.ts";
 import { ORDER_KEY } from "./card-order.ts";
 import { STYLES_KEY } from "./card-style.ts";
 import { canRemove, HIDDEN_KEY, loadHidden } from "./home-cards.ts";
@@ -16,8 +17,6 @@ interface Store {
 export type Choice = Record<string, boolean>;
 
 export const CHOICE_KEY = "nest.cardChoice";
-/** The manager's object as last read. */
-export const MANAGED_KEY = "nest.managedHome";
 /** Set while this TV has choices Nuvio has not got: a mark that changes with each choice. */
 export const UNSENT_KEY = "nest.homeUnsent";
 
@@ -51,6 +50,9 @@ export function hiddenCards(choice: Choice, managed: Choice): string[] {
   return [...off, ...Object.keys(choice).filter((k) => k.startsWith("nuvio:") && !choice[k])];
 }
 
+/** What a child's home may hold: the children's collection, what is in progress and My List. */
+export const kidsCard = (key: string): boolean => key === "weather" || key === "cinema" || key === "shows" || key === `nuvio:${KIDS_COLLECTION}`;
+
 /** What this TV keeps on Nuvio, and the key each part has here. */
 const PARTS = { cards: CHOICE_KEY, order: ORDER_KEY, styles: STYLES_KEY, rowLooks: ROW_LOOKS_KEY } as const;
 type Part = keyof typeof PARTS;
@@ -71,7 +73,8 @@ export const markUnsent = (store: Store): void => store.setItem(UNSENT_KEY, `${D
  */
 export async function syncHome(client: NuvioClient, profile: number, store: Store): Promise<void> {
   const [managed, kept] = await Promise.all([pullSettings(client, profile, MANAGER_SETTINGS), pullSettings(client, profile, TV_SETTINGS)]);
-  if (managed !== undefined) store.setItem(MANAGED_KEY, JSON.stringify(managed));
+  // A server without the store has no children's profiles either: that is an answer too.
+  store.setItem(MANAGED_KEY, JSON.stringify(managed ?? null));
   if (kept === undefined) return;
   const mark = store.getItem(UNSENT_KEY);
   const mine = bundle(store);

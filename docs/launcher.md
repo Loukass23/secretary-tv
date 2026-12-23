@@ -443,3 +443,22 @@ node ../tv-kit/scripts/cdp.mjs <port> eval "navigator.mediaDevices.getUserMedia(
 
 A list with the speakerphone's name means Nest can use it. A rejection (NotAllowedError, NotFoundError or no
 `mediaDevices`) means that TV keeps the microphone to itself: use the Desk button instead.
+
+## Kids mode
+
+A profile the family manager marked as a child's (`docs/nuvio-cloud.md`, "Home settings") gets a home of its own.
+`catalog-kit/src/lib/profilemode.ts` is the one place that says so; `kidsMode()` is also true while it is not known.
+
+- **Home:** the children's collection (`sectv:kids`), Cinema and Shows with what is in progress and My List only, and the
+  weather. Cards cannot be moved or taken off.
+- **Lists, search and title pages** come from the addon on the profile's own Secretary Edge address and from no other,
+  even when the profile has more. A title it does not know has no page text. Streams come from every source as before.
+- **Not there:** the day's titles and genre rows, the catalogs' own rows, "More like this", story timelines, Recommend me,
+  the assistant and the microphone, YouTube, Apps, reminders, Watch together, Settings and the control centre.
+- **The way out** is the avatar, which opens "Who's watching?" without Sign out and Add account. They come back once
+  another profile is picked. When a child's session ends, that screen opens too, and Back does not leave it.
+- **It fails closed:** a profile new to this TV shows nothing until its settings are read, with Try again and Switch
+  profile when Nuvio does not answer. After that the last answer is kept, also offline.
+
+It is not a lock. A profile without a PIN is one press away, the remote still opens the TV's other apps, and nothing
+checks a stream's age rating.

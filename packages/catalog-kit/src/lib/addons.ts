@@ -323,7 +323,7 @@ export interface AddonJob {
 }
 
 /** Stremio resource requests over the store's enabled addons. */
-export function createAddonClient(store: Pick<AddonStore, "active">, f: typeof fetch = fetch, timeoutMs = 10_000) {
+export function createAddonClient(store: Pick<AddonStore, "active">, f: typeof fetch = fetch, timeoutMs = 10_000, lists: (a: AddonState) => boolean = () => true) {
   async function call<T>(a: AddonState, path: string, ms = timeoutMs): Promise<T> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), ms);
@@ -378,7 +378,7 @@ export function createAddonClient(store: Pick<AddonStore, "active">, f: typeof f
      * type, each in install order. Null when none answers; the caller falls back to Cinemeta/Kitsu.
      */
     async meta<T = Record<string, unknown>>(types: readonly string[], id: string): Promise<T | null> {
-      const tries = store.active().flatMap((a) => {
+      const tries = store.active().filter(lists).flatMap((a) => {
         const type = types.find((t) => supportsResource(a.manifest!, "meta", t, id));
         return type ? [{ a, type, own: ownsId(a.manifest!, "meta", id) }] : [];
       });
@@ -392,14 +392,16 @@ export function createAddonClient(store: Pick<AddonStore, "active">, f: typeof f
       }
       return null;
     },
-    /** Every catalog of the enabled addons for this type that takes these extras: home rows, search. */
+    /** Every catalog of the enabled addons for this type that takes these extras: home rows, search. One kept off the
+     *  home is still searched. */
     catalogs(type: string, extra: CatalogExtra = {}): { addon: AddonState; catalog: AddonCatalog }[] {
       return store
         .active()
+        .filter(lists)
         .flatMap((addon) =>
           // Each catalog names its own type, so only the resource itself is checked.
           hasResource(addon.manifest!, "catalog")
-            ? addon.manifest!.catalogs.filter((c) => c.type === type && !c.hidden && catalogTakes(c, extra)).map((catalog) => ({ addon, catalog }))
+            ? addon.manifest!.catalogs.filter((c) => c.type === type && (!c.hidden || extra.search) && catalogTakes(c, extra)).map((catalog) => ({ addon, catalog }))
             : [],
         );
     },

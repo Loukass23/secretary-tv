@@ -12,6 +12,10 @@ test("the picker: along a row, between accounts, and down to Add account", () =>
   assert.deepEqual(pickerStep({ row: 0, col: 0 }, "Up", []), { row: 0, col: 0 });
 });
 
+test("the picker: after a child there is nothing under the accounts", () => {
+  assert.deepEqual(pickerStep({ row: 1, col: 1 }, "Down", [4, 2], false), { row: 1, col: 1 });
+});
+
 test("the picker: the row in focus shows, and a full account fits", () => {
   assert.deepEqual([0, 1, 2, 3, 4].map((r) => firstRow(r, 4)), [0, 0, 1, 2, 2]);
   assert.equal(firstRow(1, 1), 0);

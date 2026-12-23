@@ -2,17 +2,18 @@
 // first page of each source the TV can read, taken in turn (as the folder page's All tab). Secretary imports this
 // lazily when a collection card opens, so the addon client stays out of its first bundle.
 import type { CollectionSource, NuvioClient } from "@secretary/nuvio";
-import { getTmdbKey } from "./cinemeta.ts";
+import { getTmdbKey, type RawMeta, toTitle } from "./cinemeta.ts";
 import { interleave, loadSourcePage, resolveSources, type SourceKeys } from "./nuviocollections.ts";
 import { shareCloud, syncListsOnce } from "./cloud.ts";
-import { addonStore, pluginStore } from "./plugins.ts";
-import type { Title } from "./types.ts";
+import { addons, addonStore, pluginStore } from "./plugins.ts";
+import type { CatalogType, Title } from "./types.ts";
 
 /** The plugins and addons of the profile that just started watching, read from Nuvio (launcher app.tsx). */
 export const syncLists = (client: NuvioClient) => {
   // Before the catalog ever opened, this chunk only has a client of its own, signed out.
   shareCloud(client);
-  return syncListsOnce(pluginStore, addonStore);
+  // Read before anything is asked of them: a list just brought here has no manifests yet.
+  return syncListsOnce(pluginStore, addonStore).then(() => addonStore.refresh());
 };
 
 declare const __TRAKT_CLIENT_ID__: string | undefined;
@@ -27,4 +28,13 @@ export async function folderTitles(sources: readonly CollectionSource[], max = 2
   const resolved = resolveSources(sources, active, k).slice(0, 6);
   const pages = await Promise.all(resolved.map((r) => loadSourcePage(r, 1, 0, k).then((p) => p.items, () => [] as Title[])));
   return interleave(pages).slice(0, max);
+}
+
+/** The search of a child's profile: its own addon's, and no other catalog. Throws when none of it answers. */
+export async function searchLists(query: string): Promise<{ type: CatalogType; title: Title }[]> {
+  const asked = (["movie", "series"] as const).flatMap((type) => addons.catalogs(type, { search: query }).map((c) => ({ type, ...c })));
+  const got = await Promise.allSettled(asked.map(({ addon, catalog }) => addons.catalog<RawMeta>(addon, catalog, { search: query })));
+  if (!got.some((r) => r.status === "fulfilled")) throw new Error("search is not answering");
+  const seen = new Set<string>();
+  return got.flatMap((r, i) => (r.status === "fulfilled" ? r.value.map(toTitle) : []).flatMap((title) => (title && !seen.has(title.id) && seen.add(title.id) ? [{ type: asked[i].type, title }] : [])));
 }
