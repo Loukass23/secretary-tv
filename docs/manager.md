@@ -159,7 +159,19 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
    - The streaming services are numbered for France: another country does not get that collection. Titles follow the
      profile's language; studio and genre folders keep their names, which are in the pictures too.
    - The profile's address and its MDBList key are given to Secretary Edge when the change is applied, not before.
-2. **Watched history.** Needs an MDBList key on the profile. Shows what Nuvio and MDBList lack of each other, then writes
+2. **Streams.** Gives a profile the family's own plugin at a private address (`STREAMS_URL` and `STREAMS_KEY`), and keeps
+   one stream addon beside it.
+   - Another address of the same server in the profile's list is replaced in its place.
+   - The manager reads each addon's manifest to see which give streams. All but the chosen one are switched off, not
+     removed. One that does not answer, or that fills a collection of the profile, is left as it is.
+   - The address says the profile's language, and that a profile with the films set wants no anime. Changing either
+     tells the server.
+   - The address opens just before the profile is written, and closes when the profile loses it: by Remove, by undoing
+     the set-up, or when the account is deleted here. Unlinking alone leaves it open. Undoing a removal, or copying the
+     plugin to another profile, makes a new address.
+   - A profile that uses profile 1's plugins is refused. One that uses profile 1's addons gets the plugin only.
+   - Every address plays through the server's own debrid accounts, and nothing in it looks at age ratings.
+3. **Watched history.** Needs an MDBList key on the profile. Shows what Nuvio and MDBList lack of each other, then writes
    exactly that. The rules are those of `packages/edge/src/sync.ts`. Nothing is deleted, and what someone took away is
    listed, not put back. The ticks are dated now in Nuvio only; the manager remembers those dates so that they never
    reach MDBList. There is no undo, and nothing runs it by itself.
@@ -188,7 +200,8 @@ account every day and kept 14 days; the ones made by hand stay. A failure is in 
 
 - `packages/manager`: the server (Hono, sharp, `node:sqlite`; Node 24, no build). `app.ts` has the routes, `members.ts` the
   logins, `links.ts` the accounts, `rules.ts` what rules and copies mean (pure), `policy.ts` the stored rules, `changes.ts`
-  every write to a profile, `avatars.ts`, `backups.ts`, `tv.ts` and `history.ts` the TV set-up, `vault.ts` the encryption, `db.ts` the migrations.
+  every write to a profile, `avatars.ts`, `backups.ts`, `tv.ts`, `streams.ts` and `history.ts` the TV set-up, `remote.ts`
+  the calls and private addresses the first two share, `vault.ts` the encryption, `db.ts` the migrations.
 - `packages/meta`: TMDB and TheTVDB, with their cache. `packages/presets`: the collections and their compiler.
   `collections.ts` and `addon.ts` in the manager put them on profiles and serve their rows.
 - `packages/nuvio/src/state.ts`: reads a whole profile, and writes back the parts that differ.

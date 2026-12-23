@@ -6,6 +6,7 @@ import type { Db } from "./db.ts";
 import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
 import type { Policy } from "./policy.ts";
+import type { Streams } from "./streams.ts";
 import type { Kit, Tv } from "./tv.ts";
 import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, presetsWanted, type Rule, rulesFor } from "./rules.ts";
 import type { Vault } from "./vault.ts";
@@ -25,6 +26,9 @@ export type Order =
   /** The TV set-up. `off`: switch off the addons these lists take the place of. `mdblist`: a key to put on a profile, `kit`:
    *  its set of collections (else the one it has); both by `link/profile`. */
   | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string>; kit: Record<string, Kit> }
+  /** The family's plugin at each profile's own address. `keep`: by `link/profile`, the one stream addon left on beside it.
+   *  `remove`: takes the plugin away instead. */
+  | { do: "streams"; targets: Target[]; keep: Record<string, string>; remove: boolean }
   /** `avatarUrl` null takes the picture away. */
   | { do: "look"; target: Target; name?: string; color?: string; avatarUrl?: string | null };
 
@@ -48,7 +52,7 @@ export interface Change extends Target {
   id: string;
   at: number;
   who: string;
-  reason: "rules" | "enforced" | "copy" | "undo" | "look" | "collections";
+  reason: "rules" | "enforced" | "copy" | "undo" | "look" | "collections" | "streams";
   account: string;
   name: string;
   /** `failed`: Nuvio refused part-way. `not-kept`: it said yes, but the profile reads differently. */
@@ -69,7 +73,7 @@ const codeOf = (e: unknown) => (e instanceof Refused ? e.code : "nuvio");
 type Edit = (now: ProfileState) => ProfileState;
 const usual: Edit = (s) => s;
 
-export function createChanges({ db, vault, links, policy, collections, tv, now = Date.now }: { db: Db; vault: Vault; links: Links; policy: Policy; collections: Collections; tv: Tv; now?: () => number }) {
+export function createChanges({ db, vault, links, policy, collections, tv, streams, now = Date.now }: { db: Db; vault: Vault; links: Links; policy: Policy; collections: Collections; tv: Tv; streams: Streams; now?: () => number }) {
   /** One change at a time per account, so two never read the same "before". */
   const queues = new Map<string, Promise<unknown>>();
   function alone<T>(linkId: string, f: () => Promise<T>): Promise<T> {
@@ -100,6 +104,9 @@ export function createChanges({ db, vault, links, policy, collections, tv, now =
   const localeAt = (t: Target) => collections.localeOf(t.linkId, t.profile, policy.place(t.linkId, t.profile).tags);
 
   const isKids = (t: Target) => policy.place(t.linkId, t.profile).tags.has("kids");
+
+  /** The TV set-up gave it films only: no anime in its streams either. */
+  const filmsOnly = (t: Target) => !isKids(t) && tv.isSetUp(t) && tv.kitAt(t) === "films";
 
   /** Puts these presets on a profile, in its language, with the addon that fills them. A profile with the TV set-up has
    *  collections by the same ids, which these would replace: a rule leaves it alone. */
@@ -151,14 +158,14 @@ export function createChanges({ db, vault, links, policy, collections, tv, now =
       return { targets: order.targets.filter((t) => at(t) !== at(order.from)), reason: "copy", mayEmpty: false,
         // The other profile's copy of the manager's addon becomes this one's own.
         edit: (t) => (s) => {
-          const next = applyCopy(from, s, order.sections, order.how);
+          const next = streams.own(applyCopy(from, s, order.sections, order.how), t);
           return collections.withAddon(next, t, order.sections.includes("collections") && collections.usesAddon(next), localeAt(t).details);
         },
       };
     }
     if (order.do === "undo") {
       const { target, sections, before } = sealed(order.change);
-      return { targets: [target], reason: "undo", mayEmpty: true, edit: () => (s) => ({ ...s, ...Object.fromEntries(sections.map((k) => [k, before[k]])) }) };
+      return { targets: [target], reason: "undo", mayEmpty: true, edit: () => (s) => streams.own({ ...s, ...Object.fromEntries(sections.map((k) => [k, before[k]])) }, target) };
     }
     if (order.do === "collections") {
       const made = new Map<string, Edit>();
@@ -184,6 +191,14 @@ export function createChanges({ db, vault, links, policy, collections, tv, now =
       // Profile 1 first: others may read their lists through its addon.
       return { targets: [...order.targets].sort((a, b) => a.profile - b.profile), reason: "collections", mayEmpty: false, edit: (t) => made.get(at(t))! };
     }
+    if (order.do === "streams") {
+      const made = new Map<string, Edit>();
+      for (const t of order.targets) {
+        // What is wrong with one profile is said on its own line.
+        made.set(at(t), order.remove ? streams.without : await read(t).then((s) => streams.edit(t, s, order.keep[at(t)] ?? "")).catch((e): Edit => () => { throw e; }));
+      }
+      return { targets: order.targets, reason: "streams", mayEmpty: order.remove, edit: (t) => made.get(at(t))! };
+    }
     const { name, color, avatarUrl } = order;
     return {
       targets: [order.target], reason: "look", mayEmpty: true,
@@ -208,6 +223,7 @@ export function createChanges({ db, vault, links, policy, collections, tv, now =
 
   /** Writes one change: keeps what was there, writes, and reads it back. */
   async function commit(t: Target, before: ProfileState, after: ProfileState, who: string, reason: Change["reason"]): Promise<string> {
+    await streams.follow(t, before, after, localeAt(t), filmsOnly(t));
     const id = randomUUID();
     db.run("DELETE FROM changes WHERE at < ?", now() - KEEP_MS);
     db.run(
@@ -236,6 +252,9 @@ export function createChanges({ db, vault, links, policy, collections, tv, now =
   const label = (linkId: string) => links.get(linkId)?.label ?? "";
 
   return {
+    /** The profile's language was changed outside of a change to Nuvio. */
+    localeChanged: (t: Target) => streams.refresh(t, localeAt(t), filmsOnly(t)),
+
     async plan(order: Order): Promise<Plan[]> {
       const { targets, edit, mayEmpty } = await edits(order);
       const out: Plan[] = [];
