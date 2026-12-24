@@ -681,7 +681,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     only: "tizen",
     section: "Home screen",
     label: "Come back after an app",
-    description: "Secretary returns when an app opened from it is closed. On some TVs also on Home; others stay on Smart Hub",
+    description: "Home pressed in an app opened from Secretary, or closing it, brings Secretary back. In Secretary, Home opens Smart Hub",
     getValue: (s) => (s.home.returnHome ? "On" : "Off"),
     on: (s) => s.home.returnHome,
     cycle: (s) => ({ ...s, home: { ...s.home, returnHome: !s.home.returnHome } }),

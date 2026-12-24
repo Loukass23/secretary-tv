@@ -61,32 +61,33 @@ Settings > General (or Smart Features) > Start-up options, and choose "Autorun L
 was running when it was switched off; leave Secretary running when you turn the TV off. Turn
 "Autorun Smart Hub" off if it is separate. To undo, set the option back. I did not change this on your TV.
 
-## Coming back after an app (on Home: unfinished)
+## Coming back after an app
 
-Samsung lets no app take the Home key. After an app that Secretary opened, Secretary brings itself to the front instead
-(`src/home-return.ts`). **When the app is left or closed this works. When Home is pressed it does not yet on every TV**, the
-one it was tried on included. Settings › Home screen › "Come back after an app" switches it off.
+Samsung lets no app take the Home key. Pressed in an app that Secretary opened, it brings Secretary back all the same
+(`src/home-return.ts`): Smart Hub shows for a second or two, then Secretary. So does closing the app. Pressed in Secretary it
+opens Smart Hub, as before. Settings › Home screen › "Come back after an app" switches it off.
 
-- While that app is in front, the page asks the TV's own service (`http://127.0.0.1:8001/api/v2/applications/<id>`) about
-  once a second whether it still shows, and looks for `com.samsung.tv.homeupdateview`, which starts at a press of Home on
-  2024 TVs with Tizen 9. Both are findings of [free-my-tv](https://github.com/simbasjungles/free-my-tv) (its issues 498 and
-  566); neither is documented by Samsung.
+- **Home** is told by `webapis.appcommon.getForegroundAppId()`: the app on the screen, `com.samsung.tv.csfs` for Smart Hub.
+  Samsung does not document it; it needs no privilege on a TU50CU7025 (2023, Tizen 8). Only Smart Hub coming up *after* the
+  app counts, on two readings some 50 ms apart.
+- A TV that does not answer that is watched for `com.samsung.tv.homeupdateview` instead, which starts at a press of Home on
+  2024 TVs with Tizen 9. That is a finding of [free-my-tv](https://github.com/simbasjungles/free-my-tv) (its issues 498 and
+  566), as is the next one; neither has been tried here on such a TV.
+- **An app that was closed** is told by the TV's own service (`http://127.0.0.1:8001/api/v2/applications/<id>`). It says
+  nothing about Home: on the TU50CU7025 YouTube goes on counting as visible behind Smart Hub.
 - Another input picked with the remote ends the watch: the viewer stays there.
+- The TV is asked once a second, by a worker's clock. Behind another app the page's own timers run 2 to 6 s late there, and
+  one return took 12 s for it; a worker's are on time.
 - The page has to keep running behind the app: `background-support="enable"` and an app control with `reload="disable"` in
   `tizen/config.xml.tpl`. What it does on a timer waits while it is hidden.
 - The TV refuses `undefined` where it takes a callback (`TypeMismatchError`): pass `null`.
+- Not a signal, though it looked like one: `30IKH0OX8U.cwservice` (Prime Video's Continue Watching) and
+  `com.samsung.tv.tvPlusDeeplinker` start and stop by themselves, Home or not.
 
-Tried on a TU50CU7025 (2023, Tizen 8) on 2026-12-24. Apps closed from outside: Secretary was back 0.4 s (Netflix) and 0.6 s
-(YouTube) after they were gone, on the same tile and without loading again. HDMI 2 opened from the shelf and stayed. A film
-played before and after YouTube was open.
-
-**What is missing.** On that TV Home left Smart Hub on the screen. The service goes on saying that YouTube shows,
-`com.samsung.tv.homeupdateview` is not installed, and Smart Hub's own parts (`com.samsung.tv.csfs`,
-`com.samsung.tv.home.media`) always run. Two helpers started once, after seven quiet minutes and most likely at a press of
-Home: `30IKH0OX8U.cwservice` (Prime Video's Continue Watching) and, 11 s later, `com.samsung.tv.tvPlusDeeplinker`. Before
-either is used, it has to start at every press and never during a video, and not count while Prime Video or Samsung TV Plus is
-the app in front. If neither holds up, the watch for Home should be off on such TVs, and Settings should say so. Not tried
-yet on a 2024 TV or on the reference TV.
+Tried on the TU50CU7025 on 2026-12-24, with the TV's remote: Home from YouTube five times, back each time, 1.7 to 1.8 s after
+Smart Hub came up with the worker's clock; a video of about a minute was not interrupted. Closed from outside, Netflix and
+YouTube gave way to Secretary in 0.4 to 1.5 s, on the same tile and without loading again. HDMI 2 opened from the shelf and
+stayed. A film played before and after YouTube was open. **Not tried:** a TV with Tizen 9, the reference TV among them.
 
 ## Home button redirect: not done
 
@@ -113,7 +114,7 @@ launcher, and have a way back that does not depend on the launcher (a second `sd
   button), zero Tizen lock-in, and no app switch. CH+ goes back to the home screen.
 - **Boot into Secretary**: Workable with Autorun Last App, no system changes.
 - **Home key to the launcher**: rewriting the TV's settings is unproven on this TV and risky. Coming back from the apps
-  Secretary opened needs none of that, but does not work for Home everywhere yet ("Coming back after an app").
+  Secretary opened needs none of that ("Coming back after an app").
 
 ## Search
 
