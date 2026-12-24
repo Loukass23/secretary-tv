@@ -18,6 +18,8 @@ export interface FakeProfile {
   progress?: Record<string, unknown>[];
   /** The settings store, by platform name. */
   settings?: Record<string, unknown>;
+  /** When each was written, once it was. */
+  settingsAt?: Record<string, string>;
   counts?: { library: number; inProgress: number; watched: number };
 }
 export interface FakeAccount {
@@ -36,7 +38,7 @@ export function fakeNuvio(url: string, accounts: FakeAccount[], now: () => numbe
   const logins = new Map<string, string | null>();
   const calls: { path: string; bearer: string }[] = [];
   /** `fail`: calls whose path has this in it are refused. `onWrite`: runs after a write, as another device might act. */
-  const state: { down: boolean; fail: string; lying: boolean; noSettings: boolean; onWrite: () => void } = { down: false, fail: "", lying: false, noSettings: false, onWrite: () => {} };
+  const state: { down: boolean; fail: string; lying: boolean; noSettings: boolean; noGuard: boolean; onWrite: () => void } = { down: false, fail: "", lying: false, noSettings: false, noGuard: false, onWrite: () => {} };
   const writes: { rpc: string; body: Record<string, unknown> }[] = [];
 
   const session = (user: string) => {
@@ -98,7 +100,12 @@ export function fakeNuvio(url: string, accounts: FakeAccount[], now: () => numbe
     if (rpc === "sync_pull_watched_items") return json([...(p?.watched ?? [])].sort((a, b) => Number(b.watched_at) - Number(a.watched_at)).slice((body.p_page - 1) * body.p_page_size, body.p_page * body.p_page_size));
     if (rpc === "sync_pull_watch_progress") return json(p?.progress ?? []);
     if (state.noSettings && rpc.includes("profile_settings_blob")) return json({ code: "PGRST202", message: "Could not find the function" }, 404);
-    if (rpc === "sync_pull_profile_settings_blob") return json(p?.settings?.[body.p_platform] === undefined ? [] : [{ profile_id: p.index, settings_json: p.settings[body.p_platform] }]);
+    const written = (x: FakeProfile | undefined) => (x?.settings?.[body.p_platform] === undefined ? null : (x.settingsAt?.[body.p_platform] ?? "2026-01-01T00:00:00+00:00"));
+    if (rpc === "sync_pull_profile_settings_blob") return json(p?.settings?.[body.p_platform] === undefined ? [] : [{ profile_id: p.index, settings_json: p.settings[body.p_platform], updated_at: written(p) }]);
+    if (rpc === "sync_push_profile_settings_blob_guarded") {
+      if (state.noGuard) return json({ code: "PGRST202", message: "Could not find the function" }, 404);
+      if (p && written(p) !== body.p_expected_updated_at) return json({ code: "PT409", message: "Settings changed on another device. Reload and try again." }, 409);
+    }
     if (rpc === "sync_pull_collections") return json(p?.collections ? [{ profile_id: p.index, collections_json: p.collections }] : []);
     if (rpc === "sync_pull_provider_credentials") return json(Object.entries(p?.keys ?? {}).map(([provider, api_key]) => ({ provider, credential_json: { [provider === "animeskip" ? "client_id" : "api_key"]: api_key } })));
     if (rpc.startsWith("sync_push_") || rpc.startsWith("sync_delete_") || rpc === "sync_patch_profile") {
@@ -121,7 +128,10 @@ export function fakeNuvio(url: string, accounts: FakeAccount[], now: () => numbe
       }
       // jsonb gives keys back in its own order.
       const shuffle = (v: unknown): unknown => (Array.isArray(v) ? v.map(shuffle) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, shuffle(x)])) : v);
-      if (rpc === "sync_push_profile_settings_blob") p.settings = { ...p.settings, [body.p_platform]: shuffle(body.p_settings_json) };
+      if (rpc.startsWith("sync_push_profile_settings_blob")) {
+        p.settings = { ...p.settings, [body.p_platform]: shuffle(body.p_settings_json) };
+        p.settingsAt = { ...p.settingsAt, [body.p_platform]: `write-${writes.length}` };
+      }
       if (rpc === "sync_push_collections") p.collections = shuffle(body.p_collections_json) as unknown[];
       if (rpc === "sync_push_provider_credentials") for (const k of body.p_credentials) p.keys = { ...p.keys, [k.provider]: String(Object.values(k.credential_json)[0]) };
       if (rpc === "sync_delete_provider_credentials") delete p.keys?.[body.p_provider];

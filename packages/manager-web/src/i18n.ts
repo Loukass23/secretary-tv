@@ -76,6 +76,17 @@ const en = {
   "error-account-signed-out": "The account has to be linked again.", "error-changed-meanwhile": "It changed since you looked. Check again.", "error-would-empty": "This would empty a list, so it was not done.",
   "error-write-failed": "Nuvio stopped part-way. See Activity to undo it.", "error-not-kept": "Nuvio did not keep the change. See Activity.", "error-not-yours": "That is not yours to change.",
   "error-bad-url": "Enter a full address, starting with https://.", "error-bad-key": "Enter the key.", "error-bad-image": "That picture cannot be used. Try a JPEG, PNG or WebP under 5 MB.", "error-too-many-avatars": "You have 40 pictures. Delete one first.", "error-avatar-waiting": "An admin has to approve that picture first.",
+  apps: "Nuvio apps", "reason-apps": "Nuvio apps", "tv-step-apps": "5. Nuvio apps",
+  "apps-text": "Languages, playback and title details of the Nuvio TV and phone apps. Choose a preset for a profile; everything else in the apps stays as it is.",
+  "apps-where": "Change them on", "apps-note": "An app takes the new settings when it is opened again. What someone changes on a device later stays.",
+  "app-preset-of": "Settings for {name}", "app-preset-none": "Leave as it is", "app-preset-french": "French, plays by itself", "app-preset-french-child": "French, for a child", "app-preset-english-dub": "English dub first, pick sources",
+  "app-on-tv": "TV", "app-on-mobile": "Phone", "app-on-native": "Nuvio Native Legacy", "app-untouched": "nothing chosen yet", "line-app": "{name}: {from} → {to} ({on})",
+  "app-audio": "Audio", "app-audio2": "Audio, second choice", "app-subtitles": "Subtitles", "app-subtitles2": "Subtitles, second choice", "app-forced": "Only forced subtitles when the audio is in that language",
+  "app-source": "Source", "app-fallback": "Try the next source when one fails", "app-next": "Next episode by itself", "app-skip": "Skip intro button", "app-suggestions": "Suggestions at the end of a film",
+  "app-tmdb": "Details from TMDB", "app-titles": "Titles", "app-texts": "Titles and descriptions from TMDB", "app-artwork": "Artwork from TMDB", "app-similar": "Similar titles", "app-cast": "Cast", "app-studios": "Studios", "app-networks": "Networks", "app-sagas": "Sagas",
+  "app-comments": "Trakt comments", "app-social": "Friends and activity", "app-polls": "Polls", "app-p2p": "P2P",
+  "value-": "not set", "value-true": "on", "value-false": "off", "value-FIRST_STREAM": "the first one, by itself", "value-MANUAL": "picked by hand", "value-REGEX_MATCH": "by a rule, by itself", "value-original": "original", "value-default": "the file's", "value-device": "the device's", "value-none": "none", "value-forced": "forced only",
+  "error-apps-kids": "A profile in the kids group takes the settings for a child only.",
   home: "Home screen", "reason-home": "home screen", "tv-step-home": "4. Home screen",
   "tv-home-text": "Which cards Secretary shows on the TV for each profile. A set without anime hides the Anime card by itself, and Films only hides Shows too. On the TV, the viewer can still add or remove a card, and that choice comes first.",
   "home-cards": "Choose cards", "home-hidden": "Hidden: {list}", "home-all": "Every card is shown", "home-kids": "Kids: the TV home follows the children's collection, not these cards", "home-again": "Apply the collections again (step 1) to bring the TV home in line with the kids group", "home-no-pin": "{names} has no PIN: a child can switch to it. Set one in Nuvio.", "home-none": "Nuvio did not answer, or this server cannot keep TV settings.",
@@ -196,6 +207,17 @@ const fr: Record<Key, string> = {
   "error-account-signed-out": "Le compte doit être lié de nouveau.", "error-changed-meanwhile": "Le profil a changé depuis la vérification. Vérifiez de nouveau.", "error-would-empty": "Cela viderait une liste, rien n'a donc été fait.",
   "error-write-failed": "Nuvio s'est arrêté en route. Voir Activité pour annuler.", "error-not-kept": "Nuvio n'a pas gardé la modification. Voir Activité.", "error-not-yours": "Vous ne pouvez pas modifier cela.",
   "error-bad-url": "Entrez une adresse complète, commençant par https://.", "error-bad-key": "Entrez la clé.", "error-bad-image": "Cette image ne convient pas. Essayez un JPEG, PNG ou WebP de moins de 5 Mo.", "error-too-many-avatars": "Vous avez 40 images. Supprimez-en une d'abord.", "error-avatar-waiting": "Un admin doit d'abord approuver cette image.",
+  apps: "Applis Nuvio", "reason-apps": "applis Nuvio", "tv-step-apps": "5. Applis Nuvio",
+  "apps-text": "Langues, lecture et fiches dans les applis Nuvio de la TV et du téléphone. Choisissez un réglage par profil ; tout le reste des applis ne change pas.",
+  "apps-where": "Les changer sur", "apps-note": "Une appli prend les nouveaux réglages quand on la rouvre. Ce que quelqu'un change ensuite sur un appareil reste.",
+  "app-preset-of": "Réglages pour {name}", "app-preset-none": "Laisser tel quel", "app-preset-french": "Français, lecture automatique", "app-preset-french-child": "Français, pour un enfant", "app-preset-english-dub": "Doublage anglais d'abord, sources au choix",
+  "app-on-tv": "TV", "app-on-mobile": "Téléphone", "app-on-native": "Nuvio Native Legacy", "app-untouched": "rien de choisi", "line-app": "{name} : {from} → {to} ({on})",
+  "app-audio": "Audio", "app-audio2": "Audio, second choix", "app-subtitles": "Sous-titres", "app-subtitles2": "Sous-titres, second choix", "app-forced": "Seulement les sous-titres forcés quand l'audio est dans cette langue",
+  "app-source": "Source", "app-fallback": "Essayer la source suivante en cas d'échec", "app-next": "Épisode suivant automatique", "app-skip": "Bouton passer l'intro", "app-suggestions": "Suggestions à la fin d'un film",
+  "app-tmdb": "Fiches de TMDB", "app-titles": "Titres", "app-texts": "Titres et descriptions de TMDB", "app-artwork": "Images de TMDB", "app-similar": "Titres similaires", "app-cast": "Distribution", "app-studios": "Studios", "app-networks": "Chaînes", "app-sagas": "Sagas",
+  "app-comments": "Commentaires Trakt", "app-social": "Amis et activité", "app-polls": "Sondages", "app-p2p": "P2P",
+  "value-": "non réglé", "value-true": "oui", "value-false": "non", "value-FIRST_STREAM": "la première, automatiquement", "value-MANUAL": "choisie à la main", "value-REGEX_MATCH": "par une règle, automatiquement", "value-original": "version originale", "value-default": "celui du fichier", "value-device": "celui de l'appareil", "value-none": "aucun", "value-forced": "forcés seulement",
+  "error-apps-kids": "Un profil du groupe enfants ne prend que les réglages pour un enfant.",
   home: "Accueil", "reason-home": "accueil de la TV", "tv-step-home": "4. Accueil",
   "tv-home-text": "Les cartes que Secretary montre sur la TV pour chaque profil. Un ensemble sans anime cache de lui-même la carte Anime, et « Films seulement » cache aussi Séries. Sur la TV, on peut toujours ajouter ou retirer une carte, et ce choix passe avant.",
   "home-cards": "Choisir les cartes", "home-hidden": "Cachées : {list}", "home-all": "Toutes les cartes sont montrées", "home-kids": "Enfant : l'accueil de la TV suit la collection des enfants, pas ces cartes", "home-again": "Appliquez de nouveau les collections (étape 1) pour accorder l'accueil de la TV au groupe enfants", "home-no-pin": "{names} n'a pas de code PIN : un enfant peut y passer. Mettez-en un dans Nuvio.", "home-none": "Nuvio n'a pas répondu, ou ce serveur ne peut pas garder de réglages TV.",
@@ -245,13 +267,25 @@ export function translator(lang: Lang) {
   const t = (key: Key, values: Record<string, string | number> = {}) => TEXTS[lang][key].replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
   const locale = lang === "fr" ? "fr-FR" : "en-GB";
   const known = (key: string): key is Key => key in en;
+  const languages = new Intl.DisplayNames([locale], { type: "language", fallback: "code" });
+  /** A setting of the Nuvio apps, in words: a choice, or a language by its code. */
+  const value = (v: string): string => {
+    if (known(`value-${v}`)) return t(`value-${v}` as Key);
+    try {
+      return languages.of(v) ?? v;
+    } catch {
+      return v;
+    }
+  };
   return {
     t,
     lang,
+    value,
     /** One line of a change, in words. */
-    line({ section, what, name, to = "" }: Line): string {
+    line({ section, what, name, to = "", from = "", on = [] }: Line): string {
       if (section === "look") return name === "avatar" ? t(what === "remove" ? "line-avatar-remove" : "line-avatar") : t(name === "color" ? "line-color" : "line-name", { to });
       if (section === "sharing") return t(`line-${what === "on" ? "share" : "own"}-${name === "plugins" ? "plugins" : "addons"}`);
+      if (section === "apps") return t("line-app", { name: t(`app-${name}` as Key), from: value(from), to: value(to), on: on.map((x) => t(`app-on-${x}`)).join(", ") });
       if (section === "home") return name === "kids" ? t(what === "on" ? "home-kids-on" : "home-kids-off") : t(what === "on" ? "home-show" : "home-hide", { name: t(`card-${name}` as Key) });
       if (section === "keys") return t(`line-key-${what === "add" || what === "remove" ? what : "change"}`, { name });
       return what === "order" ? `${t(section)} : ${t("line-order")}`.replace(" :", lang === "fr" ? " :" : ":") : `${t(`line-${what}`, { name })} (${t(section).toLowerCase()})`;

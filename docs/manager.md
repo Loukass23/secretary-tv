@@ -186,6 +186,15 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
      (`docs/launcher.md`). Taking it out of the group counts once step 1 is applied again.
    - Profiles set up before this step need step 1 or this one once. Undo works as for any change.
    - An older self-hosted Nuvio without the settings store still gets its collections, but no cards.
+5. **Nuvio apps.** Languages, playback and title details of Nuvio's own TV and phone apps (`docs/nuvio-cloud.md`, "The Nuvio
+   apps' settings"). It needs neither Secretary Edge nor the steps above.
+   - **Three presets**: French that plays by itself, the same for a child, and English dubs first with sources picked by
+     hand. All of them turn off comments, friends, polls and P2P. The last one keeps titles in the profile's language.
+   - A profile in the kids group takes the child's preset only: it also turns off similar titles, cast, studios, networks,
+     sagas and the suggestions at the end of a film, which lead to titles nobody checked.
+   - Only these settings change. Undo puts back what the change made of them, and leaves what someone chose since.
+   - An app takes them when it is opened again. Nothing puts them back later: what a viewer changes on a device stays.
+   - The official apps keep their P2P switch on the device, off at first: only nuvio-native-legacy's can be changed here.
 
 ## Pictures
 
@@ -211,7 +220,7 @@ account every day and kept 14 days; the ones made by hand stay. A failure is in 
 
 - `packages/manager`: the server (Hono, sharp, `node:sqlite`; Node 24, no build). `app.ts` has the routes, `members.ts` the
   logins, `links.ts` the accounts, `rules.ts` what rules and copies mean (pure), `policy.ts` the stored rules, `changes.ts`
-  every write to a profile, `avatars.ts`, `backups.ts`, `tv.ts`, `home.ts`, `streams.ts` and `history.ts` the TV set-up, `remote.ts`
+  every write to a profile, `avatars.ts`, `backups.ts`, `tv.ts`, `home.ts`, `apps.ts`, `streams.ts` and `history.ts` the TV set-up, `remote.ts`
   the calls and private addresses the first two share, `vault.ts` the encryption, `db.ts` the migrations.
 - `packages/meta`: TMDB and TheTVDB, with their cache. `packages/presets`: the collections and their compiler.
   `collections.ts` and `addon.ts` in the manager put them on profiles and serve their rows.

@@ -1,4 +1,4 @@
-import { canonical, HOME_CARDS, type ProfileState, type Section, SECTIONS, type SourceRow, toHome } from "@secretary/nuvio";
+import { APP_SETTING_NAMES, type AppPlace, canonical, HOME_CARDS, type ProfileState, readable, type Section, SECTIONS, type SourceRow, toHome } from "@secretary/nuvio";
 import { collectionIdOf } from "@secretary/presets";
 
 // What the family agreed on, worked out for one profile. Pure: nothing here reads or writes Nuvio.
@@ -140,6 +140,9 @@ export interface Line {
   host?: string;
   /** The new value, when it is fit to show. */
   to?: string;
+  /** Settings of the Nuvio apps: the value before, and which apps it changes in. */
+  from?: string;
+  on?: AppPlace[];
 }
 
 export const hostOf = (url: string) => {
@@ -185,6 +188,21 @@ export function linesOf(a: ProfileState, b: ProfileState): Line[] {
   for (const k of new Set([...Object.keys(a.keys), ...Object.keys(b.keys)])) {
     if (canonical(a.keys[k]) === canonical(b.keys[k])) continue;
     lines.push({ section: "keys", what: !(k in b.keys) ? "remove" : k in a.keys ? "change" : "add", name: k });
+  }
+  if (a.apps !== undefined && b.apps !== undefined) {
+    const [was, is] = [readable(a.apps), readable(b.apps)];
+    for (const name of APP_SETTING_NAMES) {
+      // One line for the places that go from the same to the same.
+      const lined = new Map<string, Line>();
+      for (const x of is[name]) {
+        const old = was[name].find((y) => y.path === x.path)?.value ?? null;
+        if (old === x.value) continue;
+        const line = lined.get(`${old}\n${x.value}`) ?? { section: "apps", what: "change", name, from: String(old ?? ""), to: String(x.value ?? ""), on: [] };
+        if (!line.on!.includes(x.place)) line.on!.push(x.place);
+        lined.set(`${old}\n${x.value}`, line);
+      }
+      lines.push(...lined.values());
+    }
   }
   if (a.home !== undefined && b.home !== undefined) {
     const [was, is] = [toHome(a.home), toHome(b.home)];

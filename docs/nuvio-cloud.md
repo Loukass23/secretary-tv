@@ -71,7 +71,7 @@ What the TV keeps belongs to the profile that is watching (`catalog-kit/src/lib/
 ## Home settings
 Which cards the home shows is kept in Nuvio's settings store (`sync_pull_profile_settings_blob`,
 `sync_push_profile_settings_blob`): one JSON object for each profile and platform name, replaced whole at each write. So
-there are two, with one writer each (`packages/nuvio/src/settings.ts`), and the Nuvio apps' own (`tv`) is never touched:
+there are two, with one writer each (`packages/nuvio/src/settings.ts`), beside the Nuvio apps' own (next section):
 
 | Platform | Written by | Holds |
 |---|---|---|
@@ -85,6 +85,21 @@ there are two, with one writer each (`packages/nuvio/src/settings.ts`), and the 
 - `kids` turns on kids mode (`docs/launcher.md`). A profile whose settings were never read on this TV waits for them.
 - A server without the store changes nothing: the TV keeps its own, and no profile is a child's.
 - Tried against the fake server only, not yet on Nuvio Cloud.
+
+## The Nuvio apps' settings
+Nuvio's TV apps keep their settings in the same store as `tv`, its phone app as `mobile`. The family manager changes a few
+of them (`packages/nuvio/src/apps.ts`). Read in the apps' source on 2026-12-24:
+
+- An entry is `{version, features: {<section>: {<key>: {type, value}}}}`. The phone app has version 4 and also plain text
+  sections. Some keys differ: `subtitle_preferred_language` on TV is `preferred_subtitle_language` on a phone.
+- **The phone app resets every section that is missing** from what it reads, and the TV app every key missing from a
+  section. So an entry is read, changed in place and sent back whole.
+- `sync_push_profile_settings_blob_guarded` takes the `updated_at` that was read and refuses when a device wrote since. A
+  server without it gets the plain call.
+- nuvio-native-legacy adds `c_settings_v1` and, for each TV, `c_devices_v1.<id>`, which that TV takes back. Its switches are
+  numbers, 0 for on. They are changed where they exist and never added.
+- A TV's part can hold files with keys. The manager reads out only the settings it changes and keeps nothing else.
+- P2P is in none of the official apps' entries: they keep it on the device.
 
 ## Mapping (phase 3)
 - Positions are stored in ms; ours are in seconds.

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
-  avatarCatalog, avatarImage, createClient, credentialNames, type HomeSettings, type KV, listProfiles, type ListRow, MANAGER_SETTINGS, memoryKv, type NuvioClient, type NuvioConfig,
-  type Profile, profileCounts, type ProfileCounts, pullAddons, pullCollections, pullPlugins, pullSettings, type QrLogin, signOut, startQrLogin, toHome, waitForQrLogin,
+  type AppPlace, type AppSetting, type AppValue, avatarCatalog, avatarImage, createClient, credentialNames, type HomeSettings, type KV, listProfiles, type ListRow, MANAGER_SETTINGS, memoryKv, type NuvioClient, type NuvioConfig,
+  type Profile, profileCounts, type ProfileCounts, pullAddons, pullApps, pullCollections, pullPlugins, pullSettings, type QrLogin, readable, signOut, startQrLogin, toHome, waitForQrLogin,
 } from "@secretary/nuvio";
 import { presetOf } from "@secretary/presets";
 import type { Db } from "./db.ts";
@@ -39,6 +39,8 @@ export interface ProfileView {
   counts: ProfileCounts | null;
   /** The TV home as the manager set it; null also when the server cannot keep one. */
   home: Pick<HomeSettings, "kids" | "cards"> | null;
+  /** What the Nuvio apps are set to, and where; a value is null where nothing was chosen. */
+  apps: Record<AppSetting, { place: AppPlace; value: AppValue | null }[]> | null;
 }
 
 export interface AccountView extends Link {
@@ -117,12 +119,13 @@ export function createLinks({ db, vault, nuvio, publicUrl, fetch: f = fetch, now
   }
 
   async function readProfile(c: NuvioClient, p: Profile, avatars: ReadonlyMap<string, string>, counts: ((i: number) => ProfileCounts) | null): Promise<ProfileView> {
-    const [addons, plugins, collections, keys, home] = await Promise.all([
+    const [addons, plugins, collections, keys, home, apps] = await Promise.all([
       orNull(pullAddons(c, p.index)),
       orNull(pullPlugins(c, p.index)),
       orNull(pullCollections(c, p.index)),
       orNull(credentialNames(c, p.index)),
       orNull(pullSettings(c, p.index, MANAGER_SETTINGS).then((s) => (s === undefined ? null : toHome(s)))),
+      orNull(pullApps(c, p.index)),
     ]);
     const avatar = avatarImage(p, avatars);
     return {
@@ -139,6 +142,8 @@ export function createLinks({ db, vault, nuvio, publicUrl, fetch: f = fetch, now
       keys,
       counts: counts && counts(p.index),
       home: home && { kids: home.kids, cards: home.cards },
+      // Without the paths: one names a TV by its id.
+      apps: apps ? (Object.fromEntries(Object.entries(readable(apps)).map(([k, list]) => [k, list.map(({ place, value }) => ({ place, value }))])) as ProfileView["apps"]) : null,
     };
   }
 
