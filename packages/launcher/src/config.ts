@@ -13,6 +13,7 @@ declare const __GEMINI_KEY__: string | undefined;
 declare const __GROQ_KEY__: string | undefined;
 declare const __YOUTUBE_KEY__: string | undefined;
 declare const __YOUTUBE_ID__: string | undefined;
+declare const __YOUTUBE_PLAYER_URL__: string | undefined;
 declare const __WEATHER_LAT__: string | undefined;
 declare const __WEATHER_LON__: string | undefined;
 declare const __WEATHER_CITY__: string | undefined;
@@ -53,6 +54,8 @@ export const GROQ_KEY = typeof __GROQ_KEY__ !== "undefined" ? __GROQ_KEY__ : "";
 export const YOUTUBE_API_KEY = typeof __YOUTUBE_KEY__ !== "undefined" ? __YOUTUBE_KEY__ : "";
 /** NEST_YOUTUBE_APP_ID is a Samsung id; Android's is always the same. */
 export const YOUTUBE_APP_ID = isAndroid() ? "com.google.android.youtube.tv" : typeof __YOUTUBE_ID__ !== "undefined" && __YOUTUBE_ID__ ? __YOUTUBE_ID__ : "111299001912";
+/** The hosted page YouTube's player runs in (packages/edge/player); only https, as YouTube asks. Empty: videos open in the YouTube app. */
+export const YOUTUBE_PLAYER_URL = typeof __YOUTUBE_PLAYER_URL__ !== "undefined" && __YOUTUBE_PLAYER_URL__.startsWith("https://") ? __YOUTUBE_PLAYER_URL__ : "";
 
 /**
  * How the side lights follow the poster in focus (docs/smartthings.md): ms between the three moves of a colour change

@@ -18,6 +18,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@secretary/manager", "demo"],
       "port": 7101
+    },
+    {
+      "name": "edge",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["packages/edge/scripts/pages.mjs", "5181"],
+      "port": 5181
     }
   ]
 }

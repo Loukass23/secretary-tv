@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var surface: SurfaceView
     private lateinit var web: WebView
     private lateinit var player: Player
+    private lateinit var youtube: YoutubeView
     private lateinit var buttons: Buttons
     private var typing = false
 
@@ -54,6 +55,7 @@ class MainActivity : Activity() {
             key("keyup", code)
         }
         player = Player(this, root, surface, buttons) { send(it) }
+        youtube = YoutubeView(this, root) { send(it) }
         addWeb()
         setContentView(root)
         window.insetsController?.apply {
@@ -70,7 +72,8 @@ class MainActivity : Activity() {
     }
 
     // The page is Secretary's own, from the package. File access is what lets it read from any host, as a Tizen widget
-    // does; nothing else is ever loaded in this WebView (shouldOverrideUrlLoading).
+    // does; nothing else is ever loaded in this WebView (shouldOverrideUrlLoading), in a frame neither: the bridge would be
+    // open to it. YouTube's player has a WebView of its own (YoutubeView.kt).
     @Suppress("DEPRECATION", "SetJavaScriptEnabled")
     private fun addWeb() {
         web = WebView(this).apply {
@@ -112,6 +115,7 @@ class MainActivity : Activity() {
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w(TAG, "page process gone, crashed=${detail.didCrash()}")
             player.close()
+            youtube.close()
             root.removeView(view)
             view.destroy()
             addWeb()
@@ -140,6 +144,7 @@ class MainActivity : Activity() {
     private fun handle(m: JSONObject) {
         when (m.getString("m")) {
             "player" -> player.handle(m)
+            "ytpage" -> youtube.handle(m)
             "keyboard" -> keyboard(m.getBoolean("open"))
             "exit" -> finishAndRemoveTask()
             "apps" -> thread { reply(m) { Apps.list(this) } }
@@ -198,16 +203,19 @@ class MainActivity : Activity() {
         super.onStart()
         web.onResume()
         player.show()
+        youtube.show()
     }
 
     override fun onStop() {
         player.hide()
+        youtube.hide()
         web.onPause()
         super.onStop()
     }
 
     override fun onDestroy() {
         player.close()
+        youtube.close()
         buttons.release()
         root.removeView(web)
         web.destroy()

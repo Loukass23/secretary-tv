@@ -17,7 +17,8 @@
     "heroes": "node --experimental-strip-types scripts/heroes.ts",
     "kit": "node --experimental-strip-types scripts/kit.ts",
     "check": "pnpm dlx wrangler@4 deploy --dry-run",
-    "ship": "pnpm dlx wrangler@4 deploy"
+    "ship": "pnpm dlx wrangler@4 deploy",
+    "player": "pnpm dlx wrangler@4 deploy --config player/wrangler.toml"
   },
   "dependencies": {
     "@secretary/meta": "workspace:*",

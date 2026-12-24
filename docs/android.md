@@ -12,6 +12,7 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | Player | `Player.kt`, and `catalog-kit/src/player/android.ts` on the page's side |
 | What the device, screen and sound output play | `Device.kt`, read by `catalog-kit/src/lib/device.ts` |
 | Earphone buttons | `Buttons.kt` |
+| YouTube's player, in a WebView without the bridge | `YoutubeView.kt`, and `launcher/src/youtube/player.ts` on the page's side (`docs/youtube.md`) |
 | Other apps | `Apps.kt`, read by `launcher/src/apps.ts` |
 | The bridge between them | `tv-kit/src/android.ts`, the only file that touches it |
 

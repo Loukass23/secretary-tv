@@ -18,7 +18,19 @@ try {
 } catch {
   // no storage: normal launcher
 }
-if (lab) {
+// The proof of YouTube's player on this TV (src/lab/youtube.tsx), likewise.
+let proof = false;
+try {
+  proof = new URLSearchParams(location.search).has("yt") || localStorage.getItem("nest.yt") !== null;
+} catch {
+  // no storage: normal launcher
+}
+if (proof) {
+  void import("./lab/youtube.tsx").then(({ YoutubeProof, proofVideo }) => {
+    const id = proofVideo();
+    render(id ? <YoutubeProof initial={id} /> : <App />, root);
+  });
+} else if (lab) {
   void import("./lab/lab.tsx").then(({ Lab, labMode }) => {
     const mode = labMode();
     render(mode ? <Lab initial={mode} /> : <App />, root);

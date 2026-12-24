@@ -1,0 +1,4 @@
+/* The YouTube proof (youtube.tsx). On Android the video is behind the page, so the page lets it through. */
+html.yt-behind, html.yt-behind body { background: transparent !important; }
+.ytp, .ytp-host { position: absolute; inset: 0; }
+.ytp-lines { position: absolute; left: 60px; bottom: 50px; padding: 18px 26px; border-radius: 18px; background: rgba(10, 12, 18, 0.8); color: #fff; font-size: 28px; line-height: 1.5; }

@@ -29,6 +29,11 @@ refresh tokens change at each use, so two users of one would sign each other out
 
 A deploy takes a minute or so to reach the Durable Object, which answers with the old code until then.
 
+**Deploy from the checkout that has `public/art`, `public/idmap.json` and `public/kit.json`.** They are not in git, and a deploy
+from a fresh clone or worktree takes them off the live Worker.
+
+`player/` is another Worker, for YouTube's player page (`docs/youtube.md`). `pnpm player` deploys it from anywhere.
+
 ## Comparing
 
 `pnpm snapshot https://<worker> [profile]` prints the counts and keeps everything read in `.edge/` (not in git: addon
