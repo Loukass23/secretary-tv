@@ -2,6 +2,7 @@
 // values with the one set lit. Plain DOM and flat fills only, no images: the mocks cost a few nodes each and move only
 // by transform and opacity (hub.css), and nothing moves under Reduce motion (`data-sg-motion="reduced"`).
 import { DISPLAY_FONTS, type DisplayFont, TEXT_SIZES, type TextSize, TYPE_STYLES, type TypeStyle } from "@secretary/tv-kit/src/glass/tokens.ts";
+import { tr } from "@secretary/tv-kit";
 import type { ComponentChildren, JSX } from "preact";
 import { ACCENT_THEMES, type DashboardSettings, type SpoilerMode } from "../lib/settings.ts";
 
@@ -40,11 +41,11 @@ function Caption({ style, size, vars }: { style?: TypeStyle; size?: TextSize; va
     <div class="set-cap" style={vars ?? (style ? typeVars(style) : undefined)}>
       {/* The face itself, large: Studio and Bold set titles in the display face, Classic in the TV's own. */}
       {(style || vars) && <b class="set-cap-aa">Aa 12</b>}
-      <span class="set-cap-kicker" style={px(21)}>Drama · Show</span>
+      <span class="set-cap-kicker" style={px(21)}>{tr("Drama · Show")}</span>
       {/* Three faces side by side leave a narrow column: the short name there, so it reads on one line. */}
-      <b class="set-cap-title" style={px(38)}>{style || vars ? "Harbour" : SHOW}</b>
-      <span class="set-cap-num" style={px(24)}>8.4 · 2019 · 3 seasons</span>
-      <span class="set-cap-btn" style={px(24)}>Play</span>
+      <b class="set-cap-title" style={px(38)}>{style || vars ? tr("Harbour") : tr(SHOW)}</b>
+      <span class="set-cap-num" style={px(24)}>{tr("8.4 · 2019 · 3 seasons")}</span>
+      <span class="set-cap-btn" style={px(24)}>{tr("Play")}</span>
     </div>
   );
 }
@@ -65,9 +66,9 @@ function Episode({ n, name, look, tone }: { n: number; name: string; look: "clea
     <div class={`set-ep is-${look}`}>
       {look === "hide" ? <i class="set-still set-still-none">{n}</i> : look === "blur" ? <i class={`set-still set-still-soft set-tone-${tone}`} /> : <Still tone={tone} />}
       <b>
-        E{n} · {name}
+        E{n} · {tr(name)}
       </b>
-      {look === "clear" && <small>A storm keeps the ferry in port for the night.</small>}
+      {look === "clear" && <small>{tr("A storm keeps the ferry in port for the night.")}</small>}
       {look === "blur" && (
         <small class="set-ep-bars">
           <i />
@@ -97,7 +98,7 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
           {(Object.keys(TYPE_STYLES) as TypeStyle[]).map((t) => (
             <div key={t} class={`set-col${t === g.typeStyle ? " is-on" : ""}`}>
               <Caption style={t} />
-              <em>{TYPE_STYLES[t].label}</em>
+              <em>{tr(TYPE_STYLES[t].label)}</em>
             </div>
           ))}
         </div>
@@ -109,7 +110,7 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
           {(Object.keys(DISPLAY_FONTS) as DisplayFont[]).map((f) => (
             <div key={f} class={`set-col${f === g.displayFont ? " is-on" : ""}`}>
               <Caption vars={fontVars(g.typeStyle, f)} />
-              <em>{DISPLAY_FONTS[f].label}</em>
+              <em>{tr(DISPLAY_FONTS[f].label)}</em>
             </div>
           ))}
         </div>
@@ -120,7 +121,7 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
           {(Object.keys(TEXT_SIZES) as TextSize[]).map((t) => (
             <div key={t} class={`set-col${t === g.textSize ? " is-on" : ""}`}>
               <Caption size={t} />
-              <em>{TEXT_SIZES[t].label}</em>
+              <em>{tr(TEXT_SIZES[t].label)}</em>
             </div>
           ))}
         </div>
@@ -134,7 +135,7 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
           {[0, 1, 2, 3].map((k) => (
             <i key={k} class={`set-card set-tone-${k}`} style={{ animationDelay: `${k * 1.2}s` }} />
           ))}
-          <em>{g.reduceMotion ? "Focus shows by its ring; nothing grows or slides" : "Cards push in as focus reaches them"}</em>
+          <em>{g.reduceMotion ? tr("Focus shows by its ring; nothing grows or slides") : tr("Cards push in as focus reaches them")}</em>
         </div>
       );
     case "playback.spoilerProtection": {
@@ -145,14 +146,14 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
           <Episode n={1} name="Landfall" look="clear" tone={1} />
           <Episode n={2} name="The Long Night" look={look} tone={2} />
           <Episode n={3} name="Low Tide" look={look} tone={3} />
-          <em>Episode 1 watched; 2 and 3 not yet</em>
+          <em>{tr("Episode 1 watched; 2 and 3 not yet")}</em>
         </div>
       );
     }
     case "general.accentTheme":
       return (
         <div class="set-accent">
-          <span class="set-cap-btn is-lit">Play</span>
+          <span class="set-cap-btn is-lit">{tr("Play")}</span>
           <i class="set-bar">
             <i />
           </i>
@@ -161,7 +162,7 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
             {Object.entries(ACCENT_THEMES).map(([k, a]) => (
               <span key={k} class={k === g.accentTheme ? "is-on" : ""}>
                 <i style={{ background: a.hex }} />
-                {a.label}
+                {tr(a.label)}
               </span>
             ))}
           </div>
@@ -171,31 +172,31 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
       return (
         <div class="set-clock">
           <b>{g.clockFormat === "24h" ? "21:45" : "9:45 PM"}</b>
-          <em>In the header, at the right</em>
+          <em>{tr("In the header, at the right")}</em>
         </div>
       );
     case "general.bootAnimation":
       return (
         <div class={`set-boot is-${g.bootAnimation}`}>
-          {g.bootAnimation === "instant" ? <em>Opens straight on the home screen</em> : <b class="set-boot-mark">Secretary</b>}
+          {g.bootAnimation === "instant" ? <em>{tr("Opens straight on the home screen")}</em> : <b class="set-boot-mark">Secretary</b>}
         </div>
       );
     case "domotics.moodBackground":
       return (
         <div class={`set-mood${s.domotics.moodBackground ? " is-on" : ""}`}>
           <i class="set-card set-tone-3" />
-          <em>{s.domotics.moodBackground ? "The background takes the poster's colour" : "The background stays neutral"}</em>
+          <em>{s.domotics.moodBackground ? tr("The background takes the poster's colour") : tr("The background stays neutral")}</em>
         </div>
       );
     case "playback.autoSkip":
-      return <Player>{s.playback.autoSkip ? <span class="set-toast">Intro skipped</span> : <span class="set-pill">Skip intro</span>}</Player>;
+      return <Player>{s.playback.autoSkip ? <span class="set-toast">{tr("Intro skipped")}</span> : <span class="set-pill">{tr("Skip intro")}</span>}</Player>;
     case "playback.pausePanel":
       return (
         <Player>
           {s.playback.pausePanel ? (
             <div class="set-pause">
-              <b>{SHOW}</b>
-              <small>S1 · E3 · 18 min left</small>
+              <b>{tr(SHOW)}</b>
+              <small>{tr("S1 · E3 · 18 min left")}</small>
             </div>
           ) : (
             <span class="set-pill">❚❚</span>
@@ -209,27 +210,27 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
           <div class="set-flow-tile">
             <Still tone={1} />
             <i class="set-flow-bar" />
-            <small>Continue watching · OK</small>
+            <small>{tr("Continue watching")} · OK</small>
           </div>
           <b class="set-flow-arrow">→</b>
           {s.playback.resumeAtOnce ? (
             <div class="set-flow-to">
               <Player>
                 <div class="set-upnext">
-                  <small>Playing from 23:14</small>
-                  <b>E3 · Night Ferry</b>
+                  <small>{tr("Playing from {time}", { time: "23:14" })}</small>
+                  <b>E3 · {tr("Night Ferry")}</b>
                 </div>
               </Player>
-              <small>Plays at once</small>
+              <small>{tr("Plays at once")}</small>
             </div>
           ) : (
             <div class="set-flow-to">
               <div class="set-flow-page">
-                <b>{SHOW}</b>
-                <i class="set-flow-btn">▶ Resume E3</i>
-                <i class="set-flow-btn is-dim">Start over</i>
+                <b>{tr(SHOW)}</b>
+                <i class="set-flow-btn">▶ {tr("Resume E{n}", { n: 3 })}</i>
+                <i class="set-flow-btn is-dim">{tr("Start over")}</i>
               </div>
-              <small>Opens the page first</small>
+              <small>{tr("Opens the page first")}</small>
             </div>
           )}
         </div>
@@ -238,9 +239,9 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
       return (
         <Player>
           <div class="set-upnext">
-            <small>Up next</small>
-            <b>E4 · Low Tide</b>
-            <small>{line.value === "Off" ? "OK starts it" : `Starts in ${line.value}`}</small>
+            <small>{tr("Up next")}</small>
+            <b>E4 · {tr("Low Tide")}</b>
+            <small>{s.playback.upNextCountdown === "off" ? tr("OK starts it") : tr("Starts in {time}", { time: line.value })}</small>
           </div>
         </Player>
       );
@@ -261,7 +262,7 @@ export function previewKey(line: PreviewLine): string {
 
 /** The preview panel's content for one line. */
 export function SettingPreview({ line, settings }: { line: PreviewLine; settings: DashboardSettings }) {
-  const choices = line.choices ?? (line.on != null ? { items: ["Off", "On"], at: line.on ? 1 : 0 } : undefined);
+  const choices = line.choices ?? (line.on != null ? { items: [tr("Off"), tr("On")], at: line.on ? 1 : 0 } : undefined);
   return (
     <div class="set-pv">
       <div class="set-stage">

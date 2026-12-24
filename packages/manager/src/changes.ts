@@ -203,12 +203,12 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
       for (const t of order.targets) {
         const kit = order.kit[at(t)] ?? tv.kitAt(t);
         const lists = await tv.edit(t, localeAt(t), { off: order.off, mdblist: order.mdblist[at(t)], first: firsts.has(t.linkId), kids: isKids(t), kit });
-        made.set(at(t), (s) => homeForKit(lists(s), kit, isKids(t)));
+        made.set(at(t), (s) => homeForKit(lists(s), kit, isKids(t), localeAt(t).lang));
       }
       // Profile 1 first: others may read their lists through its addon.
       return { targets: [...order.targets].sort((a, b) => a.profile - b.profile), reason: "collections", mayEmpty: false, edit: (t) => made.get(at(t))! };
     }
-    if (order.do === "home") return { targets: order.targets, reason: "home", mayEmpty: true, edit: (t) => (s) => homeByHand(s, order.cards[at(t)] ?? {}, isKids(t)) };
+    if (order.do === "home") return { targets: order.targets, reason: "home", mayEmpty: true, edit: (t) => (s) => homeByHand(s, order.cards[at(t)] ?? {}, isKids(t), localeAt(t).lang) };
     if (order.do === "apps") {
       const lang = (t: Target) => localeAt(t).lang;
       return { targets: order.targets, reason: "apps", mayEmpty: true, edit: (t) => (s) => appsWith(s, order.preset[at(t)], order.apps, { kids: isKids(t), lang: lang(t) }) };

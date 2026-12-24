@@ -1,5 +1,6 @@
 import { installBackAdapter } from "@secretary/tv-kit";
 import { render } from "preact";
+import { startLanguage } from "@secretary/launcher/src/language.ts";
 import { App } from "./app.tsx";
 import { installDesktopRemote } from "./remote.tsx";
 import "./design.css";
@@ -8,4 +9,4 @@ import "./design.css";
 installBackAdapter(window);
 installDesktopRemote(window);
 
-render(<App />, document.getElementById("root")!);
+void startLanguage().then(() => render(<App />, document.getElementById("root")!));

@@ -2,6 +2,7 @@ import { installBackAdapter, registerMediaKeys, runBootAnimation } from "@secret
 import { render } from "preact";
 import { App } from "./app.tsx";
 import { isHome } from "./home-button.ts";
+import { startLanguage } from "./language.ts";
 import "./style.css";
 
 try {
@@ -37,7 +38,8 @@ if (proof) {
     render(mode ? <Lab initial={mode} /> : <App />, root);
   });
 } else {
-  render(<App />, root);
+  // app.tsx has said by now who is watching, so the first frame is in their language already.
+  void startLanguage().then(() => render(<App />, root));
 }
 
 // With the splash on, the bird gets its time (any key skips it); off, the boot screen leaves as quickly as before. As the

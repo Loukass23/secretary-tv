@@ -311,7 +311,7 @@ the next category, Down goes into its lines, and only the lines around focus are
 | Sources | How a source is picked (start after, remember my source, file sizes, list order), then the repositories, debrid keys and addons |
 | Home screen | Secretary's feature switches (below) |
 | Apps | One line per app the shelf could show; OK hides or shows it |
-| Appearance | Accent colour, clock, boot animation, poster colour and the collection looks |
+| Appearance | Accent colour, language (`docs/language.md`), clock, boot animation, poster colour and the collection looks |
 | SmartThings (Secretary's, when set up) | Light effects, routines and lights (`launcher/src/smartthings-settings.tsx`) |
 | Accounts (Secretary's) | Simkl and AniList: connect from the phone, sync now, disconnect (`launcher/src/accounts-settings.tsx`, `docs/simkl.md`, `docs/anilist.md`) |
 | Advanced | The autoplay patterns and "Restore default settings" (a second OK confirms) |

@@ -1,3 +1,4 @@
+import { tr } from "@secretary/tv-kit";
 import type { ProviderStatus } from "@secretary/plugins";
 import { inLimits, inScope, pickIndex, devicePlays, type Rules } from "./rules.ts";
 import { parseStreamInfo, type Stream } from "./streams.ts";
@@ -8,7 +9,7 @@ export type StartAfter = "instant" | "3" | "5" | "10" | "all";
 export const START_AFTER: readonly StartAfter[] = ["instant", "3", "5", "10", "all"];
 
 export const startAfterLabel = (v: StartAfter) =>
-  v === "instant" ? "Instantly" : v === "all" ? "When every provider has answered" : `${v} seconds`;
+  v === "instant" ? tr("Instantly") : v === "all" ? tr("When every provider has answered") : tr("{n} seconds", { n: v });
 
 /** The wait in ms, or null to wait for every provider. */
 export const waitMs = (v: StartAfter): number | null => (v === "all" ? null : v === "instant" ? 0 : Number(v) * 1000);

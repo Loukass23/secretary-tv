@@ -1,3 +1,4 @@
+import { tr } from "@secretary/tv-kit";
 import { type DeviceCaps, defaultCaps, playsCodec, playsSound } from "@secretary/core";
 import { parseStreamInfo, type Stream } from "./streams.ts";
 import { titleMatch, type TitleRef } from "./titlematch.ts";
@@ -67,7 +68,7 @@ export function compilePattern(src: string | null | undefined): RegExp | null | 
 
 export const patternLabel = (src: string | null | undefined) => {
   const p = compilePattern(src);
-  return p === null ? "None" : p === "invalid" ? `“${src}” is not a valid pattern, ignored` : `“${src}”`;
+  return p === null ? tr("None") : p === "invalid" ? tr("“{text}” is not a valid pattern, ignored", { text: src ?? "" }) : `“${src}”`;
 };
 
 const textOf = (s: Stream) => `${s.name} ${s.title}`;
@@ -75,7 +76,7 @@ const textOf = (s: Stream) => `${s.name} ${s.title}`;
 export const inScope = (s: Stream, rules: Rules = {}) => !s.notice && (!rules.require || rules.require.test(textOf(s)));
 
 export const SIZE_STEPS_GB: readonly (number | null)[] = [null, 2, 4, 8, 15, 30];
-export const sizeLabel = (gb: number | null | undefined) => (gb == null ? "None" : `${gb} GB`);
+export const sizeLabel = (gb: number | null | undefined) => (gb == null ? tr("None [size]") : tr("{n} GB", { n: gb }));
 
 /** Whether the device plays a source, as far as its text says: its codec, its 4K picture and its sound. */
 export function devicePlays(s: Stream, { caps = defaultCaps, uhd = true, sound }: Rules = {}): boolean {

@@ -211,6 +211,7 @@ export function linesOf(a: ProfileState, b: ProfileState): Line[] {
   if (a.home !== undefined && b.home !== undefined) {
     const [was, is] = [toHome(a.home), toHome(b.home)];
     if (was.kids !== is.kids) lines.push({ section: "home", what: is.kids ? "on" : "off", name: "kids" });
+    if (was.lang !== is.lang) lines.push({ section: "home", what: is.lang ? "change" : "remove", name: "lang", ...(is.lang && { to: is.lang }) });
     for (const k of HOME_CARDS) if ((was.cards[k] ?? true) !== (is.cards[k] ?? true)) lines.push({ section: "home", what: is.cards[k] ?? true ? "on" : "off", name: k });
   }
   if (a.youtube !== undefined && b.youtube !== undefined) {

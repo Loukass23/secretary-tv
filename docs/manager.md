@@ -184,6 +184,8 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
    - Applying a set in step 1 does it too: *Balanced, no anime* hides Anime, *Films only* hides Anime and Shows, and
      another set shows them again. A card chosen by hand here stays as chosen.
    - The viewer can still add or remove a card on the TV, and that comes first. The page does not show it.
+   - The profile's language goes with it, for Secretary's own texts (`docs/language.md`). After choosing another language on
+     the Collections page, apply this step or step 1 again: the page says when the TV was told another one.
    - A profile in the kids group is marked as a child's when step 1 is applied, which turns on Secretary's kids mode
      (`docs/launcher.md`). Taking it out of the group counts once step 1 is applied again.
    - Profiles set up before this step need step 1 or this one once. Undo works as for any change.

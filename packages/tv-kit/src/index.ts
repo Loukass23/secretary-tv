@@ -1,6 +1,7 @@
 export * from "./android.ts";
 export * from "./boot.ts";
 export * from "./grid.ts";
+export * from "./i18n.ts";
 export * from "./keys.ts";
 export * from "./perf.ts";
 export * from "./storage.ts";

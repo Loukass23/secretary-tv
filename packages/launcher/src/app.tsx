@@ -168,6 +168,7 @@ import { allApps, APP_ORDER_KEY, APPS_ACROSS, loadAppOrder, moveApp, orderApps, 
 import { startFriends } from "./friends.ts";
 import { contentApp, partyErrorText } from "@secretary/party/src/client.ts";
 import { SearchScreen } from "./search.tsx";
+import { applyLanguage } from "./language.ts";
 import { getAudioRouteState, play, record, refreshAudioDevices, stopPlayback, watchAudioDevices, type AudioRouteState, type Recording } from "./voice.ts";
 import { cachedWeather, refreshWeather } from "./weather.ts";
 import { homeAction, homeAlerts, pictureTv, roomLux, type StDevice, type StRoom, type StScene } from "@secretary/smartthings";
@@ -1056,6 +1057,8 @@ export function App() {
   const readHome = () => {
     setChoice(loadChoice(ownStore));
     setManaged(loadManaged(ownStore));
+    // The manager may have another language for this profile.
+    void applyLanguage();
     const now = profileMode();
     setMode(now);
     keepKidsLock();
