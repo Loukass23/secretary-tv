@@ -216,3 +216,32 @@ test("the mood strip: Left and Right along its stops, and closed it gives the li
   assert.deepEqual(clamp({ area: "moods", i: 7 }, open), { area: "moods", i: 4 });
   assert.deepEqual(clamp({ area: "moods", i: 2 }, full), { area: "header", i: HEADER_LIGHTS });
 });
+
+test("the shelf is between the cards and the assistant, and keeps to its ends", () => {
+  const len: Layout = { ...full, shelf: 4 };
+  assert.deepEqual(step(card(1), "Down", len), { area: "shelf", i: 0 });
+  assert.deepEqual(step({ area: "row", col: 5, i: 2, inside: true }, "Down", len), { area: "shelf", i: 0 });
+  assert.deepEqual(step({ area: "shelf", i: 3 }, "Right", len), { area: "shelf", i: 3 });
+  assert.deepEqual(step({ area: "shelf", i: 1 }, "Left", len), { area: "shelf", i: 0 });
+  assert.deepEqual(step({ area: "shelf", i: 1 }, "Down", len), { area: "ask", i: 0 });
+  assert.deepEqual(step({ area: "ask", i: 0 }, "Up", len), { area: "shelf", i: 0 });
+  assert.equal(step({ area: "shelf", i: 1 }, "Up", len).area, "row");
+  // A child's home has neither: Down stays on the card.
+  assert.deepEqual(step(card(1), "Down", { ...full, ask: 0 }), card(1));
+  assert.deepEqual(clamp({ area: "shelf", i: 3 }, { ...full, shelf: 2 }), { area: "shelf", i: 1 });
+  assert.equal(clamp({ area: "shelf", i: 3 }, full).area, "row");
+});
+
+test("All apps is a grid that keeps the arrows, down to a short last line", () => {
+  const len: Layout = { ...full, shelf: 4, apps: 8, appsAcross: 6 };
+  const at = (i: number) => ({ area: "apps" as const, i });
+  assert.deepEqual(step(at(5), "Right", len), at(5));
+  assert.deepEqual(step(at(6), "Left", len), at(6));
+  assert.deepEqual(step(at(4), "Down", len), at(7));
+  assert.deepEqual(step(at(7), "Down", len), at(7));
+  assert.deepEqual(step(at(7), "Up", len), at(1));
+  assert.deepEqual(step(at(2), "Up", len), at(2));
+  // An app uninstalled from here, and the grid closed under the remote.
+  assert.deepEqual(clamp(at(7), { ...len, apps: 7 }), at(6));
+  assert.deepEqual(clamp(at(7), { ...len, apps: 0 }), { area: "shelf", i: 3 });
+});

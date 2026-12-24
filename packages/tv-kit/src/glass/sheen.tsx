@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { androidInfo } from "../android.ts";
 import type { Palette, Rgb } from "./palette.ts";
 import { blob, canvas } from "./wallpaper.ts";
 
@@ -8,6 +9,8 @@ const GOLD: Rgb = [232, 176, 79];
 const WARM = 0.35;
 /** After this long without a key the bands start sliding again. */
 const REST_MS = 1200;
+/** And after this long they stand still: a screen nobody touches should cost nothing (docs/performance.md, "At rest"). */
+const STILL_MS = 60_000;
 /** A new colour fades in over the old for this long (matches sgSheenIn in glass.css). */
 const FADE_MS = 2400;
 const BANDS = 2;
@@ -51,7 +54,8 @@ export function sheenColour(palette: Palette | null): Rgb {
  * Slow metallic light sliding across the backdrop: two soft diagonal bands on their own layers, moved by transform
  * alone (docs/lessons.md: opacity and transform only, nothing animated that has to be repainted). The bands never
  * restart: a new poster colour fades in on a second picture inside each band, and the old one is removed after. The
- * bands stop while keys are being pressed, so a walk along a row pays nothing, and start again once focus rests.
+ * bands fade out while keys are being pressed and come back once focus rests: standing still was not enough, as two
+ * bands this large cost frames for being there at all (docs/performance.md).
  */
 export function MetalSheen({ palette }: { palette: Palette | null }) {
   const [pics, setPics] = useState<{ id: number; url: string; fade: boolean }[]>([]);
@@ -81,15 +85,27 @@ export function MetalSheen({ palette }: { palette: Palette | null }) {
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
     const el = root.current;
+    let still: ReturnType<typeof setTimeout> | undefined;
+    // On a small device the bands never slide: each of their frames is the whole screen blended again, over a core and a
+    // half of a Chromecast HD for as long as the home is up.
+    const slides = !androidInfo()?.lowRam;
+    const rest = () => {
+      el?.classList.toggle("is-still", !slides);
+      clearTimeout(still);
+      if (slides) still = setTimeout(() => el?.classList.add("is-still"), STILL_MS);
+    };
     const onKey = () => {
       el?.classList.add("is-paused");
       clearTimeout(t);
       t = setTimeout(() => el?.classList.remove("is-paused"), REST_MS);
+      rest();
     };
+    rest();
     document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("keydown", onKey, true);
       clearTimeout(t);
+      clearTimeout(still);
     };
   }, []);
 

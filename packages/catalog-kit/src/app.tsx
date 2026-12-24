@@ -93,7 +93,7 @@ export interface EmbeddedHost {
   person?: import("@secretary/tv-kit/src/glass/Header.tsx").HeaderPerson;
   /** Secretary's header, which title pages draw collapsed to the clock (host.ts). Absent: the clock alone. */
   header?: import("./host.ts").HostHeader;
-  /** The TV's apps, for Settings › Apps to pick which the Apps card shows (`settings.home.hiddenApps`). */
+  /** The TV's apps, for Settings › Apps to pick which the app shelf shows (`settings.home.hiddenApps`). */
   apps?: readonly import("./host.ts").HostApp[];
   /** Categories Secretary adds to Settings (SmartThings), after Home screen. */
   settingsTabs?: readonly import("./host.ts").HostSettingsTab[];

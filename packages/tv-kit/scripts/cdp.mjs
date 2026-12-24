@@ -4,6 +4,7 @@
 //   node scripts/cdp.mjs <port> keys Right Right Enter [--wait ms]   (named remote keys)
 //   node scripts/cdp.mjs <port> logs <ms>                            (console output for a while)
 //   node scripts/cdp.mjs <port> layers                               (what covers the video plane)
+//   node scripts/cdp.mjs <port> walk|frames|profile <ms> Key,Key,... (the page's frames, the screen's, and where time goes)
 // Node 22 has a global WebSocket, so there are no dependencies.
 const KEYS = {
   Enter: 13,
@@ -39,12 +40,15 @@ const ws = new WebSocket(target.webSocketDebuggerUrl);
 let id = 0;
 const pending = new Map();
 const logs = [];
+const trace = [];
+let traced = () => {};
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.id && pending.has(m.id)) pending.get(m.id)(m);
   else if (m.method === "Runtime.consoleAPICalled") {
     logs.push(`[${m.params.type}] ${m.params.args.map((a) => a.value ?? a.description ?? "").join(" ")}`);
-  }
+  } else if (m.method === "Tracing.dataCollected") trace.push(...m.params.value);
+  else if (m.method === "Tracing.tracingComplete") traced();
 };
 await new Promise((r) => (ws.onopen = r));
 const send = (method, params = {}) =>
@@ -54,6 +58,13 @@ const send = (method, params = {}) =>
     ws.send(JSON.stringify({ id: i, method, params }));
   });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// A TV that stops answering (asleep, the app gone) ends the command instead of holding it for ever.
+if (command !== "soak" && command !== "logs") {
+  setTimeout(() => {
+    console.error("no answer from the TV for 45 s");
+    process.exit(1);
+  }, 45_000).unref();
+}
 await send("Runtime.enable");
 
 if (command === "eval") {
@@ -97,6 +108,77 @@ if (command === "eval") {
   });
   const heap = await send("Runtime.getHeapUsage");
   console.log(res.result.result.value, "heapMB", (heap.result.usedSize / 1048576).toFixed(1));
+} else if (command === "frames") {
+  // The frames that reach the screen over a key walk: `frames <ms> Key,Key,...`. `walk` times the page's own thread,
+  // which the compositor does not wait for: a card can slide at 60 fps while the page is busy, and this sees it. Also
+  // the time from each press to the first new frame after the page handled it.
+  const names = (rest[1] ?? "Right,Right,Right,Left,Left,Left,Right,Right,Right,Left,Left,Left").split(",");
+  const bad = names.filter((name) => !KEYS[name]);
+  if (bad.length) throw new Error(`unknown key ${bad.join(", ")}`);
+  const res = await send("Tracing.start", { transferMode: "ReportEvents", traceConfig: { includedCategories: ["viz", "cc", "devtools.timeline"] } });
+  if (res.error) throw new Error(`no tracing here: ${res.error.message}`);
+  for (const name of names) {
+    const code = KEYS[name];
+    for (const type of ["keyDown", "keyUp"]) {
+      await send("Input.dispatchKeyEvent", { type, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, key: name });
+    }
+    await sleep(Number(rest[0] ?? 250));
+  }
+  const end = new Promise((r) => (traced = r));
+  await send("Tracing.end");
+  await end;
+  const at = (name) => trace.filter((e) => e.name === name && (e.ph === "X" || e.ph === "B")).map((e) => e.ts / 1000).sort((a, b) => a - b);
+  const drawn = at("DirectRenderer::DrawFrame");
+  const keys = trace.filter((e) => e.name === "EventDispatch" && e.args?.data?.type === "keydown").map((e) => e.ts / 1000).sort((a, b) => a - b);
+  const activated = at("LayerTreeHostImpl::ActivateSyncTree");
+  // Gaps count within 200 ms of a press, while something moves; a still screen draws nothing and is no lost frame.
+  const gaps = drawn.slice(1).map((t, i) => [t - drawn[i], drawn[i]]).filter(([, from]) => keys.some((k) => from >= k && from < k + 200)).map(([g]) => g).sort((a, b) => a - b);
+  const late = keys.flatMap((k) => {
+    const ready = activated.find((t) => t > k);
+    const shown = ready && drawn.find((t) => t >= ready);
+    return shown ? [shown - k] : [];
+  }).sort((a, b) => a - b);
+  const pick = (l, q) => Math.round(l[Math.min(l.length - 1, Math.floor(l.length * q))] ?? 0);
+  const fps = gaps.length ? Math.round(1000 / (gaps.reduce((s, g) => s + g, 0) / gaps.length)) : 0;
+  console.log(JSON.stringify({ shown: gaps.length, fps, medianMs: pick(gaps, 0.5), p95Ms: pick(gaps, 0.95), maxMs: Math.round(gaps.at(-1) ?? 0), over34: gaps.filter((g) => g > 34).length, over50: gaps.filter((g) => g > 50).length, pressToFrameMs: pick(late, 0.5), pressToFrameP95: pick(late, 0.95) }));
+} else if (command === "profile") {
+  // Where the page's thread goes over a key walk: `profile <ms> Key,Key,...`, the busiest functions by their own time.
+  const names = (rest[1] ?? "Right,Right,Right,Left,Left,Left,Right,Right,Right,Left,Left,Left").split(",");
+  const bad = names.filter((name) => !KEYS[name]);
+  if (bad.length) throw new Error(`unknown key ${bad.join(", ")}`);
+  await send("Profiler.enable");
+  await send("Profiler.setSamplingInterval", { interval: 500 });
+  await send("Profiler.start");
+  for (const name of names) {
+    const code = KEYS[name];
+    for (const type of ["keyDown", "keyUp"]) {
+      await send("Input.dispatchKeyEvent", { type, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, key: name });
+    }
+    await sleep(Number(rest[0] ?? 250));
+  }
+  const { nodes, samples, timeDeltas, startTime, endTime } = (await send("Profiler.stop")).result.profile;
+  const own = new Map();
+  samples.forEach((s, i) => own.set(s, (own.get(s) ?? 0) + timeDeltas[i] / 1000));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const parent = new Map(nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.id])));
+  const nameOf = (n) => `${n.callFrame.functionName || "(anonymous)"} ${n.callFrame.url.split("/").at(-1)}:${n.callFrame.lineNumber + 1}:${n.callFrame.columnNumber + 1}`;
+  const self = new Map();
+  const total = new Map();
+  for (const [sid, ms] of own) {
+    self.set(nameOf(byId.get(sid)), (self.get(nameOf(byId.get(sid))) ?? 0) + ms);
+    // Each function once a stack, so recursion does not count twice.
+    const seen = new Set();
+    for (let k = sid; k != null; k = parent.get(k)) seen.add(nameOf(byId.get(k)));
+    for (const f of seen) total.set(f, (total.get(f) ?? 0) + ms);
+  }
+  const top = (m, n) => [...m].filter(([f]) => !/^\((root|idle)\)/.test(f)).sort((a, b) => b[1] - a[1]).slice(0, n);
+  const idle = [...self].filter(([f]) => f.startsWith("(idle)")).reduce((s, [, ms]) => s + ms, 0);
+  const all = (endTime - startTime) / 1000;
+  console.log(`${names.length} keys in ${Math.round(all)} ms, page thread busy ${Math.round(all - idle)} ms (${((all - idle) / names.length).toFixed(1)} ms a key)`);
+  console.log("own time");
+  for (const [f, ms] of top(self, 18)) console.log(`  ${ms.toFixed(1).padStart(7)} ms  ${f}`);
+  console.log("with what it calls");
+  for (const [f, ms] of top(total, 18)) console.log(`  ${ms.toFixed(1).padStart(7)} ms  ${f}`);
 } else if (command === "soak") {
   // Browses for <minutes>, sampling heap, DOM nodes and images. Resolve calls are blocked in the page so
   // opening titles never adds torrents to the TorBox account, and prepare-ahead is off for the same reason.

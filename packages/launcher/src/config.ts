@@ -74,6 +74,11 @@ export const WEATHER_ENV = {
 export const ANDROID_SETTINGS = "android:settings";
 // Ids shown first, in order, even when the filters would drop them: the TV's Settings.
 export const PINS: readonly string[] = [isAndroid() ? ANDROID_SETTINGS : "com.samsung.tv.coba.setting.networksettings"];
-// Ids never shown.
-export const HIDE: readonly string[] = ["w2VwCK465D.OTApp"];
+/**
+ * Apps a Samsung TV's list may leave out (Netflix, Prime Video and Disney+ on the reference TV): asked for by id, and
+ * shown when the TV has them.
+ */
+export const KNOWN: readonly string[] = isAndroid() ? [] : ["org.tizen.netflix-app", "org.tizen.primevideo", "MCmYXNxgcu.DisneyPlus"];
+// Ids never shown (on Android the settings app: "TV settings" in All apps and the profile menu opens it).
+export const HIDE: readonly string[] = isAndroid() ? ["com.android.tv.settings"] : ["w2VwCK465D.OTApp"];
 export const COLUMNS = 6;
