@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import type { HomeCard } from "@secretary/manager/src/home.ts";
+import { Apps } from "./apps.tsx";
 import { type AccountView, api, type CollectionsInfo, type HistoryView, type Kit, type Lang, type Order, type ProfileView, type Target } from "./api.ts";
 import type { Key } from "./i18n.ts";
 import { Review } from "./plans.tsx";
@@ -135,9 +136,10 @@ export function Tv() {
       {cards && <CardsDialog one={cards} onClose={() => setCards(null)} onOrder={(o) => { setCards(null); setOrder(o); }} />}
     </>
   );
+  const apps = tv.data && accounts.data && !!all.length && <Apps accounts={accounts.data} kids={tv.data.kids} onOrder={setOrder} />;
   const review = order && <Review title={t("review-title")} order={order} onClose={() => setOrder(null)} onDone={() => { setKeys({}); void accounts.reload(); void tv.reload(); }} />;
   // The streams and home steps stand on their own.
-  if (tv.data && !tv.data.ready) return <main><header class="page"><h1>{t("nav-tv")}</h1></header><div class="empty"><h2>{t("no-edge-title")}</h2><p>{t("no-edge-text")}</p></div>{streams}{home}{review}</main>;
+  if (tv.data && !tv.data.ready) return <main><header class="page"><h1>{t("nav-tv")}</h1></header><div class="empty"><h2>{t("no-edge-title")}</h2><p>{t("no-edge-text")}</p></div>{streams}{home}{apps}{review}</main>;
   return (
     <main>
       <header class="page"><h1>{t("nav-tv")}</h1></header>
@@ -189,6 +191,7 @@ export function Tv() {
         </>
       )}
       {home}
+      {apps}
       {review}
       {history && <HistoryDialog one={history} onClose={() => setHistory(null)} />}
     </main>

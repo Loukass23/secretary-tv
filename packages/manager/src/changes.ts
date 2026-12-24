@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { canonical, changedSections, type HomeCard, listProfiles, type ProfileState, readState, type Section, writeState } from "@secretary/nuvio";
+import { canonical, changedSections, type HomeCard, listProfiles, type NuvioApp, type ProfileState, putBack, readState, type Section, writeState } from "@secretary/nuvio";
 import { presetOf } from "@secretary/presets";
 import type { Collections } from "./collections.ts";
 import type { Db } from "./db.ts";
@@ -7,6 +7,7 @@ import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
 import type { Policy } from "./policy.ts";
 import type { Streams } from "./streams.ts";
+import { type AppPreset, appsWith } from "./apps.ts";
 import { homeByHand, homeForKit } from "./home.ts";
 import { type Kit, type Tv, withoutAnime } from "./tv.ts";
 import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, presetsWanted, type Rule, rulesFor } from "./rules.ts";
@@ -32,6 +33,8 @@ export type Order =
   | { do: "streams"; targets: Target[]; keep: Record<string, string>; remove: boolean }
   /** The cards of a profile's TV home, by `link/profile`: only those someone changed. */
   | { do: "home"; targets: Target[]; cards: Record<string, Partial<Record<HomeCard, boolean>>> }
+  /** What the Nuvio apps are set to, by `link/profile`, and in which of them. */
+  | { do: "apps"; targets: Target[]; preset: Record<string, AppPreset>; apps: NuvioApp[] }
   /** `avatarUrl` null takes the picture away. */
   | { do: "look"; target: Target; name?: string; color?: string; avatarUrl?: string | null };
 
@@ -55,7 +58,7 @@ export interface Change extends Target {
   id: string;
   at: number;
   who: string;
-  reason: "rules" | "enforced" | "copy" | "undo" | "look" | "collections" | "streams" | "home";
+  reason: "rules" | "enforced" | "copy" | "undo" | "look" | "collections" | "streams" | "home" | "apps";
   account: string;
   name: string;
   /** `failed`: Nuvio refused part-way. `not-kept`: it said yes, but the profile reads differently. */
@@ -101,7 +104,7 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
   function sealed(id: string) {
     const row = db.get<{ link_id: string; profile: number; sections: string; before: Uint8Array; after: Uint8Array }>("SELECT link_id, profile, sections, before, after FROM changes WHERE id = ?", id);
     if (!row) throw new Refused(404, "not-found");
-    return { target: { linkId: row.link_id, profile: row.profile }, sections: JSON.parse(row.sections) as Section[], before: JSON.parse(vault.open(row.before, `change:${id}:before`).toString()) as ProfileState };
+    return { target: { linkId: row.link_id, profile: row.profile }, sections: JSON.parse(row.sections) as Section[], before: JSON.parse(vault.open(row.before, `change:${id}:before`).toString()) as ProfileState, after: JSON.parse(vault.open(row.after, `change:${id}:after`).toString()) as ProfileState };
   }
 
   const localeAt = (t: Target) => collections.localeOf(t.linkId, t.profile, policy.place(t.linkId, t.profile).tags);
@@ -167,8 +170,10 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
       };
     }
     if (order.do === "undo") {
-      const { target, sections, before } = sealed(order.change);
-      return { targets: [target], reason: "undo", mayEmpty: true, edit: () => (s) => streams.own({ ...s, ...Object.fromEntries(sections.map((k) => [k, before[k]])) }, target) };
+      const { target, sections, before, after } = sealed(order.change);
+      // The apps write their settings too: only what this change made of them goes back.
+      const back = (s: ProfileState, k: Section) => (k === "apps" && s.apps && before.apps && after.apps ? putBack(s.apps, before.apps, after.apps) : before[k]);
+      return { targets: [target], reason: "undo", mayEmpty: true, edit: () => (s) => streams.own({ ...s, ...Object.fromEntries(sections.map((k) => [k, back(s, k)])) }, target) };
     }
     if (order.do === "collections") {
       const made = new Map<string, Edit>();
@@ -199,6 +204,10 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
       return { targets: [...order.targets].sort((a, b) => a.profile - b.profile), reason: "collections", mayEmpty: false, edit: (t) => made.get(at(t))! };
     }
     if (order.do === "home") return { targets: order.targets, reason: "home", mayEmpty: true, edit: (t) => (s) => homeByHand(s, order.cards[at(t)] ?? {}, isKids(t)) };
+    if (order.do === "apps") {
+      const lang = (t: Target) => localeAt(t).lang;
+      return { targets: order.targets, reason: "apps", mayEmpty: true, edit: (t) => (s) => appsWith(s, order.preset[at(t)], order.apps, { kids: isKids(t), lang: lang(t) }) };
+    }
     if (order.do === "streams") {
       const made = new Map<string, Edit>();
       for (const t of order.targets) {

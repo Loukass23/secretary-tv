@@ -2,10 +2,11 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { type HomeCard, isHomeCard } from "@secretary/nuvio";
+import { type HomeCard, isHomeCard, NUVIO_APPS, type NuvioApp } from "@secretary/nuvio";
 import { createMeta, type MetaSource } from "@secretary/meta";
 import { parseLocale, presetById, PRESETS, REGIONS } from "@secretary/presets";
 import { createAddon } from "./addon.ts";
+import { type AppPreset, isAppPreset } from "./apps.ts";
 import { AVATAR_MAX_BYTES, type Avatars, createAvatars } from "./avatars.ts";
 import { type Backups, createBackups } from "./backups.ts";
 import { type Changes, createChanges, type Order, type Target } from "./changes.ts";
@@ -159,6 +160,13 @@ export function createApp({ db, config, services, now = Date.now }: {
       const fine = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
       if (!fine(given) || Object.values(given as object).some((c) => !fine(c) || Object.entries(c as object).some(([k, on]) => !isHomeCard(k) || typeof on !== "boolean"))) throw new Refused(400, "bad-request");
       return { do: "home", targets: targets(o.targets), cards: { ...(given as Record<string, Partial<Record<HomeCard, boolean>>>) } };
+    }
+    if (o?.do === "apps") {
+      const list = targets(o.targets);
+      const preset = (o.preset ?? {}) as Record<string, unknown>;
+      const apps = Array.isArray(o.apps) ? NUVIO_APPS.filter((x) => (o.apps as NuvioApp[]).includes(x)) : [];
+      if (typeof preset !== "object" || !apps.length || list.some((t) => !Object.hasOwn(preset, `${t.linkId}/${t.profile}`)) || !Object.values(preset).every(isAppPreset)) throw new Refused(400, "bad-request");
+      return { do: "apps", targets: list, preset: { ...preset } as Record<string, AppPreset>, apps };
     }
     if (o?.do === "look") {
       if (o.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(o.color))) throw new Refused(400, "bad-request");

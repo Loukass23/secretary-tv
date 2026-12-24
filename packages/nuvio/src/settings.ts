@@ -10,8 +10,9 @@ export const TV_SETTINGS = "secretary-tv";
 
 type Obj = Record<string, unknown>;
 
-/** The object, null when there is none, undefined when the server has no such store. Throws when it cannot be read. */
-export async function pullSettings(c: NuvioClient, profile: number, platform: string): Promise<Obj | null | undefined> {
+/** An entry and when it was written, null for none; undefined when the server has no such store. Throws when it cannot
+ *  be read. */
+export async function pullEntry(c: NuvioClient, profile: number, platform: string): Promise<{ value: Obj | null; updatedAt: string | null } | undefined> {
   let raw: unknown;
   try {
     raw = await c.rpc<unknown>("sync_pull_profile_settings_blob", { p_profile_id: profile, p_platform: platform });
@@ -19,11 +20,18 @@ export async function pullSettings(c: NuvioClient, profile: number, platform: st
     if (e instanceof NuvioError && (e.status === 404 || e.code === "PGRST202")) return undefined;
     throw e;
   }
-  const row = (Array.isArray(raw) ? raw[0] : raw) as { settings_json?: unknown } | null | undefined;
+  const row = (Array.isArray(raw) ? raw[0] : raw) as { settings_json?: unknown; updated_at?: unknown } | null | undefined;
   const v = row?.settings_json;
+  if (v !== undefined && v !== null && (typeof v !== "object" || Array.isArray(v))) throw new Error(`the ${platform} settings are not an object`);
   // There is no call to take one away: an empty one says the same.
-  return v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length ? (v as Obj) : null;
+  return { value: v && Object.keys(v).length ? (v as Obj) : null, updatedAt: typeof row?.updated_at === "string" ? row.updated_at : null };
 }
+
+/** The object alone. */
+export const pullSettings = async (c: NuvioClient, profile: number, platform: string): Promise<Obj | null | undefined> => {
+  const entry = await pullEntry(c, profile, platform);
+  return entry && entry.value;
+};
 
 export const pushSettings = (c: NuvioClient, profile: number, platform: string, value: Obj | null) =>
   c.rpc<void>("sync_push_profile_settings_blob", { p_profile_id: profile, p_platform: platform, p_settings_json: value ?? {} });
