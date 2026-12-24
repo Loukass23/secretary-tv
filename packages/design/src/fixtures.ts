@@ -253,22 +253,6 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
       ],
       add: "Add a reminder",
     },
-    {
-      key: "apps",
-      label: "Apps",
-      run: noop,
-      kind: "apps",
-      apps: [
-        // The TV's other apps. Cinema, Shows and Anime are cards inside Secretary, never apps here.
-        { icon: art.icons[0], label: "Music" },
-        { icon: art.icons[1], label: "Browser" },
-        { icon: art.icons[2], label: "Gallery" },
-        { icon: art.icons[3], label: "User Guide" },
-        // Their own icons (launcher app-icons.ts): the TV reports a placeholder for these two.
-        { icon: appIcon({ id: YOUTUBE_APP_ID, name: "YouTube" }), label: "YouTube" },
-        { icon: appIcon({ id: "dz.workspace", name: "Workspace" }), label: "Workspace" },
-      ],
-    },
     // Last, as on the TV: it puts back the cards taken off the home row (none here).
     { key: "add", label: "Add to home", run: noop, kind: "list", items: [], add: "Everything is on the home screen" },
   ];

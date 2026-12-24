@@ -1,4 +1,4 @@
-import { type BootAnimationMode, isAndroid, readJson, tr, writeJson } from "@secretary/tv-kit";
+import { androidInfo, askAndroid, type BootAnimationMode, isAndroid, postAndroid, readJson, tr, writeJson } from "@secretary/tv-kit";
 import { applyFont, applyType, isDisplayFont, isTextSize, isTypeStyle } from "@secretary/tv-kit/src/glass/type.ts";
 import { type AccentName, ACCENTS, DISPLAY_FONTS, type DisplayFont, TEXT_SIZES, type TextSize, TYPE_STYLES, type TypeStyle } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { onOwner, readMine, storeFor, currentOwner, writeMine } from "./owner.ts";
@@ -46,7 +46,7 @@ export function spoilerModeOf(v: unknown): SpoilerMode {
 }
 
 /**
- * Settings' categories, as its tabs show them (ui/HubOverlay.tsx). "Apps" lists the TV's apps for the Apps card, and
+ * Settings' categories, as its tabs show them (ui/HubOverlay.tsx). "Apps" lists the TV's apps for the app shelf, and
  * "Sources" ends with the plugin repositories, debrid keys and addons (ui/sources.ts).
  */
 export const SETTING_TABS = ["Watching", "Sources", "Home screen", "Apps", "Appearance", "Advanced"] as const;
@@ -57,10 +57,15 @@ export const SETTING_TAB_BLURB: Record<SettingTab, string> = {
   Watching: "How titles start, play and end, the languages you watch in, spoilers and the lights.",
   Sources: "How a source is picked, then the repositories, debrid keys and addons streams come from.",
   "Home screen": "Turn Secretary's features on or off.",
-  Apps: "The apps the Apps card shows. A new app shows until you hide it.",
+  Apps: "The apps on the shelf under the home cards. A new app shows until you hide it.",
   Appearance: "Colours, fonts, the clock, the boot animation and how collections look.",
   Advanced: "Patterns that steer autoplay, and restoring the defaults.",
 };
+
+/** How much Secretary's own screens are darkened (launcher/src/dim.ts). */
+export type DimMode = "off" | "low" | "medium" | "high" | "auto";
+const DIM_ORDER: readonly DimMode[] = ["off", "low", "medium", "high", "auto"];
+const DIM_LABEL: Record<DimMode, string> = { off: "Off", low: "Low", medium: "Medium", high: "High", auto: "Automatic" };
 
 export interface DashboardSettings {
   general: {
@@ -79,6 +84,8 @@ export interface DashboardSettings {
      * page as `data-sg-motion="reduced"` (applyLook). In Settings › Appearance.
      */
     reduceMotion: boolean;
+    /** Darker screens for a dark room, never the film. In Settings › Appearance. */
+    dim: DimMode;
   };
   domotics: {
     cinemaAutoDim: boolean;
@@ -124,11 +131,11 @@ export interface DashboardSettings {
     spoilerProtection: SpoilerMode;
   };
   /**
-   * Secretary's own home screen (launcher/src/features.ts): what the Apps card leaves out, and the features a viewer can
+   * Secretary's own home screen (launcher/src/features.ts): what the app shelf leaves out, and the features a viewer can
    * switch off. Each is on by default, as before these switches.
    */
   home: {
-    /** Apps taken off the Apps card, by id. Only hidden ids are kept, so an app installed later shows. */
+    /** Apps taken off the shelf, by id. Only hidden ids are kept, so an app installed later shows. */
     hiddenApps: string[];
     /** The Reminders card, the bell's count, and reminders in the assistant's greeting. */
     reminders: boolean;
@@ -138,6 +145,10 @@ export interface DashboardSettings {
     spokenReplies: boolean;
     /** The microphone opens as soon as focus reaches the assistant; off, OK or the mic key starts it. */
     listenOnFocus: boolean;
+    /** On a Samsung TV: Secretary comes back after an app it opened (launcher/src/home-return.ts). */
+    returnHome: boolean;
+    /** On Android: what was left halfway in other apps is in Continue watching (launcher/src/other-apps.ts). */
+    otherApps: boolean;
   };
 }
 
@@ -203,6 +214,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
     textSize: "normal",
     displayFont: "grotesk",
     reduceMotion: false,
+    dim: "off",
   },
   domotics: {
     cinemaAutoDim: false,
@@ -231,6 +243,8 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
     homeAlerts: true,
     spokenReplies: true,
     listenOnFocus: true,
+    returnHome: true,
+    otherApps: true,
   },
 };
 
@@ -342,6 +356,7 @@ export function mergeSettings(partial?: Partial<DashboardSettings> | null, legac
       textSize: isTextSize(g.textSize) ? g.textSize : DEFAULT_SETTINGS.general.textSize,
       displayFont: isDisplayFont(g.displayFont) ? g.displayFont : DEFAULT_SETTINGS.general.displayFont,
       reduceMotion: typeof g.reduceMotion === "boolean" ? g.reduceMotion : DEFAULT_SETTINGS.general.reduceMotion,
+      dim: DIM_ORDER.includes(g.dim as DimMode) ? (g.dim as DimMode) : DEFAULT_SETTINGS.general.dim,
     },
     domotics: {
       cinemaAutoDim: d.cinemaAutoDim ?? DEFAULT_SETTINGS.domotics.cinemaAutoDim,
@@ -375,6 +390,8 @@ export function mergeSettings(partial?: Partial<DashboardSettings> | null, legac
       homeAlerts: bool(h.homeAlerts, DEFAULT_SETTINGS.home.homeAlerts),
       spokenReplies: bool(h.spokenReplies, legacySpeak),
       listenOnFocus: bool(h.listenOnFocus, DEFAULT_SETTINGS.home.listenOnFocus),
+      returnHome: bool(h.returnHome, DEFAULT_SETTINGS.home.returnHome),
+      otherApps: bool(h.otherApps, DEFAULT_SETTINGS.home.otherApps),
     },
   };
 }
@@ -427,7 +444,7 @@ export const saveHome = (patch: Partial<DashboardSettings["home"]>) => {
   return saveSettings({ ...s, home: { ...s.home, ...patch } });
 };
 
-/** Shows or hides one app on the Apps card. */
+/** Shows or hides one app on the shelf. */
 export function toggleApp(s: DashboardSettings, id: string): DashboardSettings {
   const hidden = s.home.hiddenApps.includes(id) ? s.home.hiddenApps.filter((x) => x !== id) : [...s.home.hiddenApps, id];
   return { ...s, home: { ...s.home, hiddenApps: hidden } };
@@ -435,6 +452,8 @@ export function toggleApp(s: DashboardSettings, id: string): DashboardSettings {
 
 export interface SettingItemDef {
   id: string;
+  /** A line of one kind of device only. */
+  only?: "tizen" | "android";
   /** The tab it is under. */
   section: SettingTab;
   label: string;
@@ -450,6 +469,9 @@ export interface SettingItemDef {
   /** A setting typed with the TV keyboard: OK opens it with the current text, Left clears it. */
   text?: { get(s: DashboardSettings): string; set(s: DashboardSettings, value: string): DashboardSettings };
 }
+
+/** The lines of a tab on this device. */
+export const settingItems = (tab: string): SettingItemDef[] => SETTING_ITEMS.filter((it) => it.section === tab && (!it.only || (it.only === "android") === isAndroid()));
 
 /** The languages to cycle through, with the current one in it when it is not one of ours. */
 const withCurrent = (code: string | undefined) => (code && !LANGUAGES.includes(code) ? [code, ...LANGUAGES] : [...LANGUAGES]);
@@ -626,6 +648,52 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     getValue: (s) => (s.home.listenOnFocus ? "On" : "Off"),
     on: (s) => s.home.listenOnFocus,
     cycle: (s) => ({ ...s, home: { ...s.home, listenOnFocus: !s.home.listenOnFocus } }),
+  },
+  {
+    id: "home.button",
+    only: "android",
+    section: "Home screen",
+    label: "Home button",
+    description: "Opens Secretary; hold it for the device's own home. OK opens the switch: Accessibility, Secretary",
+    getValue: () => (androidInfo()?.home ? "Secretary" : "The device's own home"),
+    on: () => androidInfo()?.home === true,
+    cycle: (s) => {
+      void askAndroid("accessibility").catch(() => {});
+      return s;
+    },
+  },
+  {
+    id: "home.otherApps",
+    only: "android",
+    section: "Home screen",
+    label: "Continue watching from other apps",
+    description: "What was left halfway in the apps that share it with the TV",
+    getValue: (s) => (!s.home.otherApps ? "Off" : androidInfo()?.watching ? "On" : "Needs your permission · OK asks"),
+    on: (s) => s.home.otherApps && androidInfo()?.watching === true,
+    cycle: (s) => {
+      if (androidInfo()?.watching) return { ...s, home: { ...s.home, otherApps: !s.home.otherApps } };
+      postAndroid("allow-watching");
+      return { ...s, home: { ...s.home, otherApps: true } };
+    },
+  },
+  {
+    id: "home.returnHome",
+    only: "tizen",
+    section: "Home screen",
+    label: "Come back after an app",
+    description: "Secretary returns when an app opened from it is closed. On some TVs also on Home; others stay on Smart Hub",
+    getValue: (s) => (s.home.returnHome ? "On" : "Off"),
+    on: (s) => s.home.returnHome,
+    cycle: (s) => ({ ...s, home: { ...s.home, returnHome: !s.home.returnHome } }),
+  },
+  {
+    id: "general.dim",
+    section: "Appearance",
+    label: "Dim",
+    description: "Darker screens for a dark room, never the film. Automatic follows the room's light sensor, else 22:00 to 07:00",
+    getValue: (s) => DIM_LABEL[s.general.dim],
+    choices: (s) => ({ items: DIM_ORDER.map((d) => DIM_LABEL[d]), at: DIM_ORDER.indexOf(s.general.dim) }),
+    cycle: (s, dir) => ({ ...s, general: { ...s.general, dim: cycleOption(DIM_ORDER, s.general.dim, dir) } }),
   },
   {
     id: "general.accentTheme",

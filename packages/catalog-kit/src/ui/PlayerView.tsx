@@ -245,8 +245,12 @@ export function PlayerView({
     lastPlayed.current = { pos, dur };
     reportPlayback(type, title, episode, pos, dur, p.isPlaying() ? "playing" : "paused");
   };
+  // Closed from outside (the Home button) the place is kept too, not only on Back; 0 is a source that never played.
+  const place = useRef(persist);
+  place.current = persist;
   useEffect(
     () => () => {
+      if (player.current && player.current.position() > 0) place.current();
       const l = lastPlayed.current;
       if (l) reportPlayback(type, title, episode, l.pos, l.dur, "stopped");
     },

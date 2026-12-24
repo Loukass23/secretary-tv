@@ -1,4 +1,4 @@
-import { exitApp, getTvInputBridge, isAndroid, useKeys, useOkHold } from "@secretary/tv-kit";
+import { exitApp, getTvInputBridge, isAndroid, onAndroid, useKeys, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
 import { avatarCatalog, avatarImage, type LibraryItem, listProfiles, type Profile, pullCollections, pullLibrary, deleteProgress, progressKey, pullProgress, toItems, withMeta } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Profiles, SignIn } from "./account.tsx";
 import {
   addReminder,
+  appDetails,
   type AppEntry,
   appsOnCard,
   backdropUrl,
@@ -16,6 +17,7 @@ import {
   onBeforeLaunch,
   openApp,
   openYoutube,
+  setReturns,
   orderReminders,
   ownId,
   posterUrl,
@@ -85,6 +87,7 @@ import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
 import { loadRowLooks, ROW_SHAPE_LABEL, type RowShape, rowShape, saveRowLooks, stepShape } from "./row-look.ts";
 import { canRemove, labelOf, removed } from "./home-cards.ts";
 import { KidsGate } from "./kids-gate.tsx";
+import { isHome, onHomeButton, tellKids } from "./home-button.ts";
 import { keepKidsLock, kidsLocked, kidsMode, profileMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
 import { type Choice, hiddenCards, kidsCard, loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "./home-prefs.ts";
 import { expandedRows, expands, type MediaItem, type MoreRow, type RowColumn, rowLayout, type TileTarget, targetAt } from "./cards.tsx";
@@ -157,6 +160,11 @@ import { settled, SMARTTHINGS_TAB, smartThingsTab } from "./smartthings-settings
 import type { PanelHeader } from "./panel-header.tsx";
 import { WatchTogether } from "./party.tsx";
 import { ProfilePage } from "./profile.tsx";
+import { dimLevel } from "./dim.ts";
+import { listOthers, mergeGoing, openOther, otherEpisode, type OtherTitle } from "./other-apps.ts";
+import { saverItems, sendSaver } from "./saver.ts";
+import { listInputs, openInput } from "./tv-inputs.ts";
+import { allApps, APP_ORDER_KEY, APPS_ACROSS, loadAppOrder, moveApp, orderApps, type ShelfItem, shelfItems, type TvInput } from "./shelf.ts";
 import { startFriends } from "./friends.ts";
 import { contentApp, partyErrorText } from "@secretary/party/src/client.ts";
 import { SearchScreen } from "./search.tsx";
@@ -194,7 +202,7 @@ function loadThemePref(): ThemePref {
   }
 }
 
-/** The TV's settings have their own place (the profile menu), not the Apps card. */
+/** The TV's settings have their own place (the profile menu, the end of All apps), not the shelf. */
 const OWN_PLACES: readonly string[] = [PINS[PINS.length - 1]];
 const SETTINGS_ID = PINS[PINS.length - 1];
 /** Trending titles for the empty Cinema, Shows and Anime cards, fetched from the TV once a day. */
@@ -324,6 +332,23 @@ const NOT_FOR_KIDS = "Not on a child's profile";
 /** What was typed in the search when it was last left: the next visit opens on it. */
 let lastSearch = "";
 
+/** What the cards of the row can do (app.tsx `act`). */
+interface RowActions {
+  flash(msg: string): void;
+  browse(entry: CatalogEntry): void;
+  openHit(r: SearchResult): void;
+  resume(e: UnifiedResumeEntry): void;
+  openRecent(card: RecentCard): unknown;
+  focusReminders(at?: number): void;
+  toggleReminderAt(r: Reminder): void;
+  newReminder(): unknown;
+  restoreCard(key: string): void;
+  askRecommend(key: string, kind: CatalogKind, shown: ReadonlySet<string>): void;
+  runScene(id: Scene, label: string): void;
+  applyMood(m: Mood): Promise<void>;
+  launchYoutube(payload?: string): void;
+}
+
 export function App() {
   const [backdrop, setBackdrop] = useState<Backdrop | null>(null);
   /** The light effects (Lights panel) and the focused poster's mood, which tints the background. */
@@ -347,6 +372,7 @@ export function App() {
   const [folderTitles, setFolderTitles] = useState<Record<string, FolderTitle[]>>(() => loadFolderTitles(storage, collectionOwner()));
   // Secretary's own settings (Settings › Home screen and Apps): the features switched off and the apps hidden.
   const [prefs, setPrefs] = useState(() => loadSettings().home);
+  const [dim, setDim] = useState(() => loadSettings().general.dim);
   // The one accent and the type (glass tokens.ts) come from the settings, from the first frame and on every change.
   useMemo(() => applyLook(loadSettings().general), []);
   // The watch trackers the viewer connected (Settings › Accounts: Simkl), told what plays from the first frame.
@@ -356,6 +382,7 @@ export function App() {
     () =>
       onSettings((s) => {
         setPrefs(s.home);
+        setDim(s.general.dim);
         applyLook(s.general);
       }),
     [],
@@ -393,7 +420,7 @@ export function App() {
   const mediaFocused = useRef(false);
   useEffect(() => {
     const t = setInterval(() => {
-      if (!mediaFocused.current) setCoverTurn((n) => n + 1);
+      if (!mediaFocused.current && document.visibilityState !== "hidden") setCoverTurn((n) => n + 1);
     }, COVER_EVERY_MS);
     return () => clearInterval(t);
   }, []);
@@ -416,6 +443,8 @@ export function App() {
   const kids = mode !== "open";
   const [homeFailed, setHomeFailed] = useState(false);
   const hidden = useMemo(() => hiddenCards(choice, managed), [choice, managed]);
+  /** Moves on when a title is marked from its menu, so the row shows its tick. */
+  const [marks, setMarks] = useState(0);
   /** Suggestions taken off the picks (title menu, "Remove from suggestions"): the next trending title takes their place. */
   const [dismissed, setDismissed] = useState<string[]>(() => loadDismissed(ownStore));
   /** How each row of an opened media card draws its tiles (title menu, "Row look"), by `<card>/<row>`. */
@@ -435,6 +464,16 @@ export function App() {
   const [moving, setMoving] = useState<{ key: string; orig: string[] } | null>(null);
   const movingNow = useRef(false);
   movingNow.current = moving !== null;
+  // The app shelf (shelf.ts): the viewer's order, the TV's inputs, the menu on an app, and the app being moved.
+  const [appOrder, setAppOrder] = useState<string[]>(() => loadAppOrder(ownStore));
+  const [inputs, setInputs] = useState<TvInput[]>([]);
+  useEffect(() => setReturns(prefs.returnHome), [prefs.returnHome]);
+  /** What was left halfway in the device's other apps (other-apps.ts). */
+  const [others, setOthers] = useState<OtherTitle[]>([]);
+  const [appMenu, setAppMenu] = useState<{ menu: TileMenu; app: ShelfItem } | null>(null);
+  const [movingApp, setMovingApp] = useState<{ id: string; orig: string[] } | null>(null);
+  const lastShelf = useRef(0);
+  if (focus.area === "shelf") lastShelf.current = focus.i;
   const [trending, setTrending] = useState<Trending>(() => {
     try {
       const c = JSON.parse(storage.getItem(TRENDING_KEY) ?? "null") as { at: number; v: Trending } | null;
@@ -992,7 +1031,8 @@ export function App() {
   const refreshApps = () =>
     listApps().then(
       (raw) => {
-        setApps(visibleApps(raw, { pins: PINS, hide: HIDE, self: ownId(), trusted: isAndroid() }));
+        const next = visibleApps(raw, { pins: PINS, hide: HIDE, self: ownId(), trusted: isAndroid() });
+        setApps((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
         (globalThis as { __sectv?: Record<string, unknown> }).__sectv = {
           ...(globalThis as { __sectv?: Record<string, unknown> }).__sectv,
           rawApps: raw,
@@ -1001,6 +1041,15 @@ export function App() {
       },
       (e) => setError(String((e as Error)?.message ?? e)),
     );
+
+  const refreshInputs = () => listInputs().then((next) => setInputs((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)));
+  const refreshOthers = () =>
+    listOthers().then(
+      (next) => setOthers((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)),
+      () => {},
+    );
+  // Allowed just now, in Settings.
+  useEffect(() => onAndroid("watching", () => void refreshOthers()), []);
 
   /** Continue Watching from the Nuvio profile on this TV (every app's progress, and other devices'). */
   const wasKids = useRef(mode === "kids");
@@ -1022,6 +1071,7 @@ export function App() {
     }
     wasKids.current = now === "kids";
     setOrder(loadOrder(ownStore));
+    setAppOrder(loadAppOrder(ownStore));
     setCardStyles(loadCardStyles(ownStore));
     setRowLooks(loadRowLooks(ownStore));
   };
@@ -1181,20 +1231,29 @@ export function App() {
   useEffect(() => {
     void refreshMe();
     void refreshApps();
+    void refreshInputs();
+    void refreshOthers();
     void refreshServer();
     // The remote changes the picture mode without Secretary knowing: the TV is read again when Secretary comes back to
     // the screen or gets the window back (the TV's own menu took it), and with the clock.
     const readPicture = () => setTvPicture(readTvPicture());
     const onWake = () => {
       if (document.visibilityState === "hidden") return;
+      setTime(clock());
       void refreshServer();
+      // An app installed or taken off meanwhile.
+      void refreshApps();
+      void refreshInputs();
+      void refreshOthers();
       readPicture();
     };
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("focus", readPicture);
+    // Nothing to draw behind another app: on a Samsung TV the page runs on there (home-return.ts).
     const t = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
       setTime(clock());
-      if (document.visibilityState !== "hidden") readPicture();
+      readPicture();
     }, 30_000);
     return () => {
       document.removeEventListener("visibilitychange", onWake);
@@ -1311,7 +1370,7 @@ export function App() {
         }
         noteStatus(next);
         lastDevices.current = next;
-        setDevices(next);
+        setDevices((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
         // Scenes once per run, after the first poll that works (the sign-in may come after Nest started).
         if (!scenesLoaded.current) {
           scenesLoaded.current = true;
@@ -1498,6 +1557,40 @@ export function App() {
     void refreshCloud();
   };
 
+  // The Home button (home-button.ts): from a film, a title page or a menu here, or from another app, the first card.
+  const goHome = () => {
+    recording.current?.cancel();
+    stopPlayback();
+    getTvInputBridge().close();
+    setStyleMenu(null);
+    setRemoveMenu(null);
+    setTileMenu(null);
+    if (moving) setOrder(moving.orig);
+    setMoving(null);
+    setAppMenu(null);
+    if (movingApp) setAppOrder(movingApp.orig);
+    setMovingApp(null);
+    lastShelf.current = 0;
+    setMenuOpen(false);
+    setStripOpen(false);
+    setExtAssistant(null);
+    // Nobody watches yet: that screen is the way in.
+    if (view === "profiles" || view === "signin") return;
+    settingsFrom.current = null;
+    setSearchFrom(null);
+    if (catalog) {
+      setCatalog(null);
+      // A film closed by it is only now sending its place: read back after that.
+      setTimeout(() => void refreshCloud(), 1500);
+    }
+    setView("home");
+    setFocus({ area: "row", col: 0, i: 0 });
+  };
+  const goHomeNow = useRef(goHome);
+  goHomeNow.current = goHome;
+  useEffect(() => onHomeButton(() => goHomeNow.current()), []);
+  useEffect(() => tellKids(kids), [kids]);
+
   const openExternalAssistant = (how: "voice" | "dock" | "chat") => {
     if (kids) return;
     if (how === "voice") {
@@ -1575,188 +1668,367 @@ export function App() {
     noteAnime([...trending.anime, ...DISCOVER.filter((d) => d.kind === "anime").flatMap((d) => discover[d.key] ?? [])].map((r) => r.title.id));
     return new Set(knownAnime());
   }, [animeRev, trending, discover]);
-  const progressOf = (e: UnifiedResumeEntry) => (e.durSec > 0 ? e.posSec / e.durSec : undefined);
-  /** A title's card artwork: what the lookup brought, else the cache's (or the catalog's own) art, for the first frame. */
-  const artOf = (kind: CatalogKind, t: SlimTitle): TitleArt => arts[`${kind}:${t.id}`] ?? cachedTitleArt(kind, t, "card");
-  /** The titles whose artwork is looked up: those the folded cards and Continue watching show. */
-  const artWanted: { kind: CatalogKind; title: SlimTitle }[] = [];
-  // One entry per title: a show synced from a phone under one id and played here under another is one tile.
-  // Without an Anime card, anime in progress or saved is among the shows and films; suggestions still leave it out.
-  const shelf = kids || hidden.includes("anime") ? foldAnime : onlyKind;
-  const byKind = (k: CatalogKind) => oneEach(shelf(k, continueItems, animeIds), (e) => e.title);
-  /** The titles the folded cards already show, so the next card shows others. */
-  const onCovers = new Set<string>();
-  const columns: RowColumn[] = [];
-  /** The artwork behind each column's items, for the glow. */
-  const art: ({ src: string; type: CatalogKind } | undefined)[][] = [];
-  const push = (col: RowColumn, pics: ({ src: string; type: CatalogKind } | undefined)[] = []) => {
-    if (kids ? !kidsCard(col.key) : hidden.includes(col.key)) return;
-    columns.push(col);
-    art.push(pics);
-  };
-  // The assistant's own card leads the row: OK opens the full chat. The weather and the calendar follow it.
-  const brief = briefing(new Date(), me?.name, reminders.filter((r) => !r.completed));
-  push({
-    kind: "assistant",
-    key: "assistant",
-    label: "Assistant",
-    greeting: brief.greeting,
-    lines: brief.lines,
-    run: () => {
-      setConvFocus({ zone: "controls", i: 0 });
-      setFocus({ area: "chat", i: 0 });
-    },
-  });
-  push({
-    kind: "weather",
-    key: "weather",
-    label: "Weather",
-    weather,
-    // OK opens the forecast across the screen (cards.tsx); inside it there is nothing more to do.
-    run: () => undefined,
-  });
-  push({ kind: "calendar", key: "calendar", label: "Calendar", date: new Date(), run: () => focusReminders(0) });
-  if (recent.length) {
-    const shown = recent.slice(0, 3);
+  const launchYoutube = (payload?: string) =>
+    void rippleBeforeLaunch()
+      .catch(() => undefined)
+      .then(() => openYoutube(payload))
+      .catch(failed("YouTube"));
+  // The row is built again only when what it shows changes, never for a key press: moving the remote built and drew every
+  // card anew, 88 ms a press on a Chromecast (docs/performance.md). What a card does goes through `act`, the latest
+  // render's functions, so a card built a while ago never acts on old state.
+  const act = useRef<RowActions>(null!);
+  const lights = useMemo(() => lightCount(devices), [devices]);
+  // The day for the calendar, and the hour for the greeting.
+  const hourNow = new Date().toDateString() + new Date().getHours();
+  const today = useMemo(() => new Date(), [hourNow]);
+  const buildRow = () => {
+    const progressOf = (e: UnifiedResumeEntry) => (e.durSec > 0 ? e.posSec / e.durSec : undefined);
+    /** A title's card artwork: what the lookup brought, else the cache's (or the catalog's own) art, for the first frame. */
+    const artOf = (kind: CatalogKind, t: SlimTitle): TitleArt => arts[`${kind}:${t.id}`] ?? cachedTitleArt(kind, t, "card");
+    /** The titles whose artwork is looked up: those the folded cards and Continue watching show. */
+    const artWanted: { kind: CatalogKind; title: SlimTitle }[] = [];
+    // One entry per title: a show synced from a phone under one id and played here under another is one tile.
+    // Without an Anime card, anime in progress or saved is among the shows and films; suggestions still leave it out.
+    const shelf = kids || hidden.includes("anime") ? foldAnime : onlyKind;
+    const byKind = (k: CatalogKind) => oneEach(shelf(k, continueItems, animeIds), (e) => e.title);
+    /** The titles the folded cards already show, so the next card shows others. */
+    const onCovers = new Set<string>();
+    const columns: RowColumn[] = [];
+    /** The artwork behind each column's items, for the glow. */
+    const art: ({ src: string; type: CatalogKind } | undefined)[][] = [];
+    const push = (col: RowColumn, pics: ({ src: string; type: CatalogKind } | undefined)[] = []) => {
+      if (kids ? !kidsCard(col.key) : hidden.includes(col.key)) return;
+      columns.push(col);
+      art.push(pics);
+    };
+    // The assistant's own card leads the row: OK opens the full chat. The weather and the calendar follow it.
+    const brief = briefing(today, me?.name, reminders.filter((r) => !r.completed));
+    push({
+      kind: "assistant",
+      key: "assistant",
+      label: "Assistant",
+      greeting: brief.greeting,
+      lines: brief.lines,
+      run: () => {
+        setConvFocus({ zone: "controls", i: 0 });
+        setFocus({ area: "chat", i: 0 });
+      },
+    });
+    push({
+      kind: "weather",
+      key: "weather",
+      label: "Weather",
+      weather,
+      // OK opens the forecast across the screen (cards.tsx); inside it there is nothing more to do.
+      run: () => undefined,
+    });
+    push({ kind: "calendar", key: "calendar", label: "Calendar", date: today, run: () => act.current.focusReminders(0) });
+    if (recent.length) {
+      const shown = recent.slice(0, 3);
+      push({
+        kind: "list",
+        key: "recent",
+        label: "Recent",
+        items: shown.map((c) =>
+          c.kind === "alert"
+            ? { title: c.text, sub: "Home" }
+            : { title: `“${c.prompt}”`, sub: c.reply },
+        ),
+        run: (i) => act.current.openRecent(shown[i]),
+      });
+    }
+    // Cinema, Shows and Anime: what is in progress first, then tonight's picks. The card shows as many as its style
+    // holds; OK opens it into its rows, Continue watching first, then the picks (card-rows.ts, cards.tsx).
+    // Titles watched whole and shows caught up carry the tick on their tiles (not on Continue watching).
+    const ticked = tickedIds();
+    for (const m of MEDIA) {
+      // What the assistant just recommended takes the card's place until it is left.
+      const mine = !kids && found?.kind === m.kind ? found : null;
+      const going = mine ? [] : byKind(m.kind).slice(0, MEDIA_MAX);
+      // With them, what was left halfway in the device's other apps; not on a child's profile, whoever watched it.
+      const mixed = mergeGoing(going, mine || kids || !prefs.otherApps ? [] : others.filter((o) => o.kind === m.kind), MEDIA_MAX);
+      // Titles without a poster would be blank slots, so a recommendation keeps only those that have one.
+      // A child has My List in their place: the day's titles are for everyone.
+      const picks: SearchResult[] = kids
+        ? shelf(m.kind, myList, animeIds).filter((l) => l.title.poster && !going.some((e) => e.title.id === l.title.id)).map((l) => ({ type: l.type, title: l.title })).slice(0, MEDIA_MAX)
+        : mine
+        ? (mine.items.some((r) => r.title.poster) ? mine.items.filter((r) => r.title.poster) : mine.items).slice(0, MEDIA_MAX)
+        : onlyKind(m.kind, trending[m.kind], animeIds).filter((r) => !going.some((e) => e.title.id === r.title.id) && !dismissed.includes(r.title.id)).slice(0, MEDIA_MAX);
+      if (!mixed.length && !picks.length) continue;
+      // Under the first row (Down in the opened card): tonight's picks when Continue watching leads, the profile's My List
+      // for this kind, its genre rows, then what "Recommend me" brought.
+      const tile = (r: SearchResult): MediaItem => ({
+        poster: posterUrl(r.title),
+        still: backdropUrl(r),
+        title: r.title.name,
+        sub: r.title.year || undefined,
+        rating: r.title.rating || undefined,
+        about: r.title.description,
+        watched: ticked.has(r.title.id) || undefined,
+      });
+      // On the folded card and Continue watching: the lookup's landscape thumb and logo (Fanart.tv, else the catalog's).
+      const styled = (it: MediaItem, kind: CatalogKind, t: SlimTitle): MediaItem => {
+        const a = artOf(kind, t);
+        // A Fanart.tv thumb has the title's logo painted in: the tile shows it whole, or the textless art under the
+        // logo when its shape would crop it (cards.tsx stillArt).
+        return { ...it, still: a.thumb, plain: a.plain, stillHasLogo: a.thumbHasLogo, logo: a.logo };
+      };
+      const goingItems: MediaItem[] = mixed.map(({ own: e, other: o }) =>
+        o ? {
+          poster: o.picture ?? "",
+          still: o.picture,
+          title: o.title,
+          sub: [otherEpisode(o), o.app].filter(Boolean).join(" · "),
+          episode: otherEpisode(o) ?? o.app,
+          left: o.durMs > 0 && o.posMs > 0 ? timeLeft(o.posMs / 1000, o.durMs / 1000) : undefined,
+          resume: true,
+          progress: o.durMs > 0 ? o.posMs / o.durMs : undefined,
+          about: `In ${o.app}`,
+        } : styled(
+          {
+            poster: posterUrl(e.title),
+            still: backdropUrl(e),
+            title: e.title.name,
+            // The row is named Continue watching already: a film's line is its year.
+            sub: episodeLabel(e.episode) ?? (e.title.year || undefined),
+            episode: episodeLabel(e.episode),
+            left: timeLeft(e.posSec, e.durSec),
+            resume: true,
+            progress: progressOf(e),
+            rating: e.title.rating || undefined,
+            about: e.title.description,
+          },
+          e.type,
+          e.title,
+        ),
+      );
+      // The day's list ranks the picks; the assistant's own picks have no ranking.
+      const ranked = mine || kids ? [] : onlyKind(m.kind, trending[m.kind], animeIds);
+      const pickItems: MediaItem[] = picks.map((r, k) => {
+        const place = ranked.findIndex((t) => t.title.id === r.title.id);
+        return {
+          ...(k < ART_PER_CARD ? styled(tile(r), r.type, r.title) : tile(r)),
+          badge: k === 0 && !mixed.length && !mine && !kids ? m.pickBadge : undefined,
+          rank: place >= 0 ? `No. ${place + 1} in ${m.list}` : undefined,
+        };
+      });
+      const pickTarget = (i: number): TileTarget | null =>
+        picks[i] ? { type: picks[i].type, title: picks[i].title, resume: false, suggestion: !mine && !kids, row: `${m.key}/picks` } : null;
+      const listedHere = mylistItems(shelf(m.kind, myList, animeIds), MEDIA_MAX * 2).map((l) => ({ type: l.item.type, title: l.item.title }));
+      const rec = recs[m.key];
+      const recHits = rec?.state.status === "ready" ? onlyKind(m.kind, rec.state.items, animeIds) : [];
+      const rowsHere: { label: string; hits: SearchResult[] }[] = (kids ? [] : [
+        { label: "My List", hits: listedHere },
+        ...DISCOVER.filter((d) => d.kind === m.kind).map((d) => ({ label: d.label, hits: onlyKind(m.kind, discover[d.key] ?? [], animeIds).filter((r) => r.title.poster).slice(0, MEDIA_MAX) })),
+        { label: PICKED_ROW, hits: recHits },
+      ]).filter((r) => r.hits.length);
+      const more: MoreRow[] = [
+        // With Continue watching first, the picks get a row of their own under it.
+        ...(mixed.length && picks.length
+          ? [{ label: kids ? "My List" : "Tonight's picks", items: pickItems, shape: rowLooks[`${m.key}/picks`], run: (i: number) => picks[i] && act.current.openHit(picks[i]), target: pickTarget }]
+          : []),
+        ...rowsHere.map((r) => ({
+          label: r.label,
+          items: r.hits.map(tile),
+          shape: rowLooks[`${m.key}/${r.label}`],
+          run: (i: number) => r.hits[i] && act.current.openHit(r.hits[i]),
+          target: (i: number): TileTarget | null => (r.hits[i] ? { type: r.hits[i].type, title: r.hits[i].title, resume: false, row: `${m.key}/${r.label}` } : null),
+        })),
+      ];
+      const items = mixed.length ? goingItems : pickItems;
+      const style = shownStyle(styleMenu, m.key, styleFor(cardStyles, m.key));
+      // Folded, the card shows a few of what is in progress and the picks, moving on each turn (card-covers.ts).
+      const coverPool = [...mixed.map((g, k) => ({ it: goingItems[k], t: g.own ? g.own.title : { id: g.other.key, name: g.other.title } })).filter((c) => c.it.poster), ...picks.slice(0, ART_PER_CARD).map((r, k) => ({ it: pickItems[k], t: r.title }))];
+      const covers = coverPicks(coverPool, collapsedShape(style).count, coverTurn, onCovers, (c) => c.t).map((c) => c.it);
+      for (const t of [...going, ...picks].slice(0, ART_PER_CARD + going.length)) artWanted.push({ kind: t.type, title: t.title });
+      // Everything the card already shows, so the assistant's picks bring something new.
+      const shownIds = new Set([...going.map((e) => e.title.id), ...picks.map((r) => r.title.id), ...rowsHere.flatMap((r) => r.hits.map((h) => h.title.id))]);
+      push(
+        {
+          kind: "media",
+          key: m.key,
+          name: m.name,
+          unit: m.unit,
+          label: m.name,
+          items,
+          small: covers,
+          style,
+          heading: mine ? "For you" : mixed.length ? "Continue watching" : kids ? "My List" : "Tonight's picks",
+          // Continue watching draws landscape stills unless the viewer picked another look for it.
+          shape: rowLooks[mixed.length ? `${m.key}/continue` : `${m.key}/picks`],
+          wide: mixed.length > 0,
+          // Shows and Anime list episodes in Continue watching: the bigger tiles.
+          episodes: m.kind !== "movie",
+          more,
+          note: mine ? { prompt: mine.prompt, reply: mine.reply } : undefined,
+          run: (i) => {
+            const g = mixed[i];
+            if (!mixed.length) return void (picks[i] && act.current.openHit(picks[i]));
+            if (g?.own) act.current.resume(g.own);
+            else if (g?.other) void openOther(g.other).catch(() => act.current.flash(`Couldn't open ${g.other.app}`));
+          },
+          recommend: kids ? undefined : () => act.current.askRecommend(m.key, m.kind, shownIds),
+          recs: rec?.state,
+          seeAll: () => act.current.browse({ type: m.kind }),
+          target: (i) =>
+            mixed.length
+              ? mixed[i]?.own
+                ? { type: mixed[i].own!.type, title: mixed[i].own!.title, resume: true, row: `${m.key}/continue` }
+                : null
+              : pickTarget(i),
+        },
+        // The opened card's art runs across all its rows (the picks, then My List and the genres), like focus.i does.
+        [...items, ...more.flatMap((r) => r.items)].map((it) => ({ src: it.poster, type: m.kind })),
+      );
+    }
+    // The YouTube card: a media card of wide thumbnails (what is popular, with a key), or one way into the app. Opened,
+    // its videos are a row of landscape tiles, with rows under it once the feed has more; OK opens the video in the app,
+    // after the lights' ripple, and "Open YouTube" on the end bar opens the app itself.
+    const videoItem = (v: Video): MediaItem => ({ poster: v.thumb, still: v.thumb, title: v.title, sub: v.channel });
+    const videoRow = (label: string, videos: Video[]): MoreRow => ({
+      label,
+      items: videos.map(videoItem),
+      shape: "landscape",
+      run: (i) => videos[i] && act.current.launchYoutube(watchPayload(videos[i].id)),
+    });
+    // Rows under the first: the rest of the feed (YouTube's other shelves, Watch again, Liked).
+    const videoRows = youtubeFeed.rows.slice(1);
+    const shownVideos = youtube.slice(0, CARD_VIDEOS);
+    if (shownVideos.length) {
+      push({
+        kind: "media",
+        key: "youtube",
+        name: "YouTube",
+        unit: "videos",
+        label: "YouTube",
+        // Folded, the first three; opened, the whole first row (the same videos first, so `run` reads either).
+        items: youtube.map(videoItem),
+        small: shownVideos.map(videoItem),
+        style: THUMBS_STYLE,
+        heading: youtubeFeed.rows[0]?.label ?? "Popular",
+        shape: "landscape",
+        more: videoRows.map((r) => videoRow(r.label, r.videos)),
+        run: (i) => youtube[i] && act.current.launchYoutube(watchPayload(youtube[i].id)),
+        target: () => null,
+        seeAll: () => act.current.launchYoutube(),
+        allLabel: "Open YouTube",
+      });
+    } else {
+      push({
+        kind: "list",
+        key: "youtube",
+        label: "YouTube",
+        items: [{ title: "YouTube", sub: "Open the app" }],
+        run: () => act.current.launchYoutube(),
+      });
+    }
+    // Each Nuvio collection is a card like Cinema's (collections.ts): folded, its folders' covers in the style picked for
+    // it; opened, the folders as the first row (OK opens that folder's page) and each folder's titles as a row under it.
+    // The end bar's "Open collection" opens the folder page at the first folder.
+    for (const c of collectionCards) {
+      const folderItems: MediaItem[] = c.folders.map((f) => ({ poster: f.cover ?? "", still: f.cover, emoji: f.emoji, title: f.title, named: true }));
+      const rowsHere = folderRows(c, folderTitles);
+      const titleItem = (t: FolderTitle): MediaItem => ({
+        poster: posterUrl(t),
+        still: t.background,
+        title: t.name,
+        sub: t.year || undefined,
+        rating: t.rating || undefined,
+        about: t.description,
+        watched: ticked.has(t.id) || undefined,
+      });
+      const slim = (t: FolderTitle): SlimTitle => ({ id: t.id, name: t.name, year: t.year ?? "", rating: t.rating ?? "", poster: t.poster, background: t.background, description: t.description });
+      const more: MoreRow[] = rowsHere.map(({ folder, titles }) => ({
+        label: folder.title,
+        items: titles.map(titleItem),
+        shape: rowLooks[folderRowKey(c, folder.id)],
+        run: (i: number) => titles[i] && act.current.openHit({ type: titles[i].kind, title: slim(titles[i]) }),
+        target: (i: number): TileTarget | null => (titles[i] ? { type: titles[i].kind, title: slim(titles[i]), resume: false, row: folderRowKey(c, folder.id) } : null),
+      }));
+      const openFolder = (k: number) => c.folders[k] && act.current.browse({ type: c.folders[k].kind, folder: { collectionId: c.id, folderId: c.folders[k].id } });
+      push(
+        {
+          kind: "media",
+          key: c.key,
+          name: c.title,
+          unit: "titles",
+          label: c.title,
+          items: folderItems,
+          style: shownStyle(styleMenu, c.key, cardStyles[c.key] ?? collectionStyle(c.folders)),
+          heading: "Folders",
+          shape: rowLooks[foldersRowKey(c)] ?? foldersShape(c.folders),
+          more,
+          run: openFolder,
+          seeAll: () => openFolder(0),
+          allLabel: "Open collection",
+          endLine: collectionLine(c),
+        },
+        [...c.folders.map((f) => (f.cover ? { src: f.cover, type: f.kind } : undefined)), ...rowsHere.flatMap((r) => r.titles.map((t) => ({ src: posterUrl(t), type: t.kind })))],
+      );
+    }
+    push({
+      kind: "home",
+      key: "home",
+      label: "Home",
+      title: lights.total ? lightsOnLabel(lights) : "Lights",
+      sub: lux !== null ? `${Math.round(lux)} lux in the room` : homeConfigured() ? `${lights.total} lights` : SERVER_URL ? "Through Secretary Server" : "SmartThings not set up",
+      // With SmartThings on the TV, the card's buttons are the Mood panel's four moods (moods.ts); through the server,
+      // its scenes as before.
+      actions: homeConfigured() ? mainMoods(scenes).map((m) => ({ icon: m.icon, label: m.label })) : SCENES.map(([id]) => CARD_ACTION[id]),
+      run: (i) => {
+        if (!homeConfigured()) return act.current.runScene(SCENES[i][0], SCENES[i][1]);
+        const m = mainMoods(scenes)[i];
+        act.current.applyMood(m).then(
+          () => act.current.flash(`${m.label} is on`),
+          (e) => act.current.flash(e instanceof NestError ? e.message : "Couldn't reach the lights"),
+        );
+      },
+    });
+    const shownReminders = reminders.slice(0, 3);
+    if (prefs.reminders) push({
+      kind: "list",
+      key: "reminders",
+      label: "Reminders",
+      items: shownReminders.map((r) => {
+        const [, color] = SOURCE_LABEL[r.source] ?? SOURCE_LABEL.local;
+        return { title: r.text, sub: reminderLine(r, reminders), meta: r.completed ? "✓" : r.due ? `⏰ ${r.due}` : undefined, color: r.completed ? "#6d6c68" : color, done: r.completed };
+      }),
+      add: "+ Add reminder",
+      run: (i) => (i < shownReminders.length ? act.current.toggleReminderAt(shownReminders[i]) : act.current.newReminder()),
+    });
+    // The last card puts back what was taken off the home row.
+    const gone = removed(hidden, [...collectionCards.map((c) => ({ key: c.key, label: c.title }))]);
     push({
       kind: "list",
-      key: "recent",
-      label: "Recent",
-      items: shown.map((c) =>
-        c.kind === "alert"
-          ? { title: c.text, sub: "Home" }
-          : { title: `“${c.prompt}”`, sub: c.reply },
-      ),
-      run: (i) => openRecent(shown[i]),
+      key: "add",
+      label: "Add to home",
+      items: gone.map((e) => ({ title: e.label, sub: "Put it back on the home screen" })),
+      add: gone.length ? undefined : "Everything is on the home screen",
+      run: (i) => (i < gone.length ? act.current.restoreCard(gone[i].key) : act.current.flash("Everything is on the home screen")),
     });
-  }
-  // Cinema, Shows and Anime: what is in progress first, then tonight's picks. The card shows as many as its style
-  // holds; OK opens it into its rows, Continue watching first, then the picks (card-rows.ts, cards.tsx).
-  // Titles watched whole and shows caught up carry the tick on their tiles (not on Continue watching).
-  const ticked = tickedIds();
-  for (const m of MEDIA) {
-    // What the assistant just recommended takes the card's place until it is left.
-    const mine = !kids && found?.kind === m.kind ? found : null;
-    const going = mine ? [] : byKind(m.kind).slice(0, MEDIA_MAX);
-    // Titles without a poster would be blank slots, so a recommendation keeps only those that have one.
-    // A child has My List in their place: the day's titles are for everyone.
-    const picks: SearchResult[] = kids
-      ? shelf(m.kind, myList, animeIds).filter((l) => l.title.poster && !going.some((e) => e.title.id === l.title.id)).map((l) => ({ type: l.type, title: l.title })).slice(0, MEDIA_MAX)
-      : mine
-      ? (mine.items.some((r) => r.title.poster) ? mine.items.filter((r) => r.title.poster) : mine.items).slice(0, MEDIA_MAX)
-      : onlyKind(m.kind, trending[m.kind], animeIds).filter((r) => !going.some((e) => e.title.id === r.title.id) && !dismissed.includes(r.title.id)).slice(0, MEDIA_MAX);
-    if (!going.length && !picks.length) continue;
-    // Under the first row (Down in the opened card): tonight's picks when Continue watching leads, the profile's My List
-    // for this kind, its genre rows, then what "Recommend me" brought.
-    const tile = (r: SearchResult): MediaItem => ({
-      poster: posterUrl(r.title),
-      still: backdropUrl(r),
-      title: r.title.name,
-      sub: r.title.year || undefined,
-      rating: r.title.rating || undefined,
-      about: r.title.description,
-      watched: ticked.has(r.title.id) || undefined,
-    });
-    // On the folded card and Continue watching: the lookup's landscape thumb and logo (Fanart.tv, else the catalog's).
-    const styled = (it: MediaItem, kind: CatalogKind, t: SlimTitle): MediaItem => {
-      const a = artOf(kind, t);
-      // A Fanart.tv thumb has the title's logo painted in: the tile shows it whole, or the textless art under the
-      // logo when its shape would crop it (cards.tsx stillArt).
-      return { ...it, still: a.thumb, plain: a.plain, stillHasLogo: a.thumbHasLogo, logo: a.logo };
-    };
-    const goingItems: MediaItem[] = going.map((e) =>
-      styled(
-        {
-          poster: posterUrl(e.title),
-          still: backdropUrl(e),
-          title: e.title.name,
-          // The row is named Continue watching already: a film's line is its year.
-          sub: episodeLabel(e.episode) ?? (e.title.year || undefined),
-          episode: episodeLabel(e.episode),
-          left: timeLeft(e.posSec, e.durSec),
-          resume: true,
-          progress: progressOf(e),
-          rating: e.title.rating || undefined,
-          about: e.title.description,
-        },
-        e.type,
-        e.title,
-      ),
-    );
-    // The day's list ranks the picks; the assistant's own picks have no ranking.
-    const ranked = mine || kids ? [] : onlyKind(m.kind, trending[m.kind], animeIds);
-    const pickItems: MediaItem[] = picks.map((r, k) => {
-      const place = ranked.findIndex((t) => t.title.id === r.title.id);
-      return {
-        ...(k < ART_PER_CARD ? styled(tile(r), r.type, r.title) : tile(r)),
-        badge: k === 0 && !going.length && !mine && !kids ? m.pickBadge : undefined,
-        rank: place >= 0 ? `No. ${place + 1} in ${m.list}` : undefined,
-      };
-    });
-    const pickTarget = (i: number): TileTarget | null =>
-      picks[i] ? { type: picks[i].type, title: picks[i].title, resume: false, suggestion: !mine && !kids, row: `${m.key}/picks` } : null;
-    const listedHere = mylistItems(shelf(m.kind, myList, animeIds), MEDIA_MAX * 2).map((l) => ({ type: l.item.type, title: l.item.title }));
-    const rec = recs[m.key];
-    const recHits = rec?.state.status === "ready" ? onlyKind(m.kind, rec.state.items, animeIds) : [];
-    const rowsHere: { label: string; hits: SearchResult[] }[] = (kids ? [] : [
-      { label: "My List", hits: listedHere },
-      ...DISCOVER.filter((d) => d.kind === m.kind).map((d) => ({ label: d.label, hits: onlyKind(m.kind, discover[d.key] ?? [], animeIds).filter((r) => r.title.poster).slice(0, MEDIA_MAX) })),
-      { label: PICKED_ROW, hits: recHits },
-    ]).filter((r) => r.hits.length);
-    const more: MoreRow[] = [
-      // With Continue watching first, the picks get a row of their own under it.
-      ...(going.length && picks.length
-        ? [{ label: kids ? "My List" : "Tonight's picks", items: pickItems, shape: rowLooks[`${m.key}/picks`], run: (i: number) => picks[i] && openHit(picks[i]), target: pickTarget }]
-        : []),
-      ...rowsHere.map((r) => ({
-        label: r.label,
-        items: r.hits.map(tile),
-        shape: rowLooks[`${m.key}/${r.label}`],
-        run: (i: number) => r.hits[i] && openHit(r.hits[i]),
-        target: (i: number): TileTarget | null => (r.hits[i] ? { type: r.hits[i].type, title: r.hits[i].title, resume: false, row: `${m.key}/${r.label}` } : null),
-      })),
-    ];
-    const items = going.length ? goingItems : pickItems;
-    const style = shownStyle(styleMenu, m.key, styleFor(cardStyles, m.key));
-    // Folded, the card shows a few of what is in progress and the picks, moving on each turn (card-covers.ts).
-    const coverPool = [...going.map((e, k) => ({ it: goingItems[k], t: e.title })), ...picks.slice(0, ART_PER_CARD).map((r, k) => ({ it: pickItems[k], t: r.title }))];
-    const covers = coverPicks(coverPool, collapsedShape(style).count, coverTurn, onCovers, (c) => c.t).map((c) => c.it);
-    for (const t of [...going, ...picks].slice(0, ART_PER_CARD + going.length)) artWanted.push({ kind: t.type, title: t.title });
-    // Everything the card already shows, so the assistant's picks bring something new.
-    const shownIds = new Set([...going.map((e) => e.title.id), ...picks.map((r) => r.title.id), ...rowsHere.flatMap((r) => r.hits.map((h) => h.title.id))]);
-    push(
-      {
-        kind: "media",
-        key: m.key,
-        name: m.name,
-        unit: m.unit,
-        label: m.name,
-        items,
-        small: covers,
-        style,
-        heading: mine ? "For you" : going.length ? "Continue watching" : kids ? "My List" : "Tonight's picks",
-        // Continue watching draws landscape stills unless the viewer picked another look for it.
-        shape: rowLooks[going.length ? `${m.key}/continue` : `${m.key}/picks`],
-        wide: going.length > 0,
-        // Shows and Anime list episodes in Continue watching: the bigger tiles.
-        episodes: m.kind !== "movie",
-        more,
-        note: mine ? { prompt: mine.prompt, reply: mine.reply } : undefined,
-        run: (i) => (going.length ? going[i] && resume(going[i]) : picks[i] && openHit(picks[i])),
-        recommend: kids ? undefined : () => askRecommend(m.key, m.kind, shownIds),
-        recs: rec?.state,
-        seeAll: () => browse({ type: m.kind }),
-        target: (i) =>
-          going.length
-            ? going[i]
-              ? { type: going[i].type, title: going[i].title, resume: true, row: `${m.key}/continue` }
-              : null
-            : pickTarget(i),
-      },
-      // The opened card's art runs across all its rows (the picks, then My List and the genres), like focus.i does.
-      [...items, ...more.flatMap((r) => r.items)].map((it) => ({ src: it.poster, type: m.kind })),
-    );
-  }
+    // The viewer's order (card-order.ts): the Assistant stays first and "Add to home" last; the art follows its column.
+    {
+      const was = columns.map((c, i) => ({ key: c.key, c, a: art[i] }));
+      applyOrder(was, order).forEach((w, n) => {
+        columns[n] = w.c;
+        art[n] = w.a;
+      });
+    }
+    return { columns, art, artWanted };
+  };
+  // The app shelf under the cards; none on a child's home, or with it taken off (the "apps" card key, as the manager's).
+  const shelfOn = !kids && !hidden.includes("apps");
+  const ownApps = useMemo(() => appsOnCard(apps, [], OWN_PLACES), [apps]);
+  const shelf = useMemo(() => (shelfOn ? shelfItems(ownApps, appOrder, prefs.hiddenApps, inputs, appIcon) : []), [shelfOn, ownApps, appOrder, prefs.hiddenApps, inputs]);
+  const everyApp = useMemo(
+    () => (focus.area === "apps" ? allApps(ownApps, appOrder, prefs.hiddenApps, [{ id: SETTINGS_ID, name: "TV settings", ...apps.find((a) => a.id === SETTINGS_ID) }], appIcon) : null),
+    [focus.area === "apps", ownApps, appOrder, prefs.hiddenApps, apps],
+  );
+  const { columns, art, artWanted } = useMemo(buildRow, [
+    // What the viewer changes in the catalog and in Settings (watched ticks, moods, artwork) is read again on return.
+    view, marks, today, kids, hidden, me?.name, reminders, weather, recent, found, continueItems, others, animeIds, myList, trending, dismissed, arts,
+    rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeFeed, collectionCards, folderTitles, devices, scenes, prefs, order,
+  ]);
   // Back from the catalog is a new visit to the home: the covers move on.
   const inCatalog = catalog !== null;
   const wasInCatalog = useRef(inCatalog);
@@ -1777,156 +2049,6 @@ export function App() {
       live = false;
     };
   }, [artKey]);
-  // The YouTube card: a media card of wide thumbnails (what is popular, with a key), or one way into the app. Opened,
-  // its videos are a row of landscape tiles, with rows under it once the feed has more; OK opens the video in the app,
-  // after the lights' ripple, and "Open YouTube" on the end bar opens the app itself.
-  const launchYoutube = (payload?: string) =>
-    void rippleBeforeLaunch()
-      .catch(() => undefined)
-      .then(() => openYoutube(payload))
-      .catch(failed("YouTube"));
-  const videoItem = (v: Video): MediaItem => ({ poster: v.thumb, still: v.thumb, title: v.title, sub: v.channel });
-  const videoRow = (label: string, videos: Video[]): MoreRow => ({
-    label,
-    items: videos.map(videoItem),
-    shape: "landscape",
-    run: (i) => videos[i] && launchYoutube(watchPayload(videos[i].id)),
-  });
-  // Rows under the first: the rest of the feed (YouTube's other shelves, Watch again, Liked).
-  const videoRows = youtubeFeed.rows.slice(1);
-  const shownVideos = youtube.slice(0, CARD_VIDEOS);
-  if (shownVideos.length) {
-    push({
-      kind: "media",
-      key: "youtube",
-      name: "YouTube",
-      unit: "videos",
-      label: "YouTube",
-      // Folded, the first three; opened, the whole first row (the same videos first, so `run` reads either).
-      items: youtube.map(videoItem),
-      small: shownVideos.map(videoItem),
-      style: THUMBS_STYLE,
-      heading: youtubeFeed.rows[0]?.label ?? "Popular",
-      shape: "landscape",
-      more: videoRows.map((r) => videoRow(r.label, r.videos)),
-      run: (i) => youtube[i] && launchYoutube(watchPayload(youtube[i].id)),
-      target: () => null,
-      seeAll: () => launchYoutube(),
-      allLabel: "Open YouTube",
-    });
-  } else {
-    push({
-      kind: "list",
-      key: "youtube",
-      label: "YouTube",
-      items: [{ title: "YouTube", sub: "Open the app" }],
-      run: () => launchYoutube(),
-    });
-  }
-  // Each Nuvio collection is a card like Cinema's (collections.ts): folded, its folders' covers in the style picked for
-  // it; opened, the folders as the first row (OK opens that folder's page) and each folder's titles as a row under it.
-  // The end bar's "Open collection" opens the folder page at the first folder.
-  for (const c of collectionCards) {
-    const folderItems: MediaItem[] = c.folders.map((f) => ({ poster: f.cover ?? "", still: f.cover, emoji: f.emoji, title: f.title, named: true }));
-    const rowsHere = folderRows(c, folderTitles);
-    const titleItem = (t: FolderTitle): MediaItem => ({
-      poster: posterUrl(t),
-      still: t.background,
-      title: t.name,
-      sub: t.year || undefined,
-      rating: t.rating || undefined,
-      about: t.description,
-      watched: ticked.has(t.id) || undefined,
-    });
-    const slim = (t: FolderTitle): SlimTitle => ({ id: t.id, name: t.name, year: t.year ?? "", rating: t.rating ?? "", poster: t.poster, background: t.background, description: t.description });
-    const more: MoreRow[] = rowsHere.map(({ folder, titles }) => ({
-      label: folder.title,
-      items: titles.map(titleItem),
-      shape: rowLooks[folderRowKey(c, folder.id)],
-      run: (i: number) => titles[i] && openHit({ type: titles[i].kind, title: slim(titles[i]) }),
-      target: (i: number): TileTarget | null => (titles[i] ? { type: titles[i].kind, title: slim(titles[i]), resume: false, row: folderRowKey(c, folder.id) } : null),
-    }));
-    const openFolder = (k: number) => c.folders[k] && browse({ type: c.folders[k].kind, folder: { collectionId: c.id, folderId: c.folders[k].id } });
-    push(
-      {
-        kind: "media",
-        key: c.key,
-        name: c.title,
-        unit: "titles",
-        label: c.title,
-        items: folderItems,
-        style: shownStyle(styleMenu, c.key, cardStyles[c.key] ?? collectionStyle(c.folders)),
-        heading: "Folders",
-        shape: rowLooks[foldersRowKey(c)] ?? foldersShape(c.folders),
-        more,
-        run: openFolder,
-        seeAll: () => openFolder(0),
-        allLabel: "Open collection",
-        endLine: collectionLine(c),
-      },
-      [...c.folders.map((f) => (f.cover ? { src: f.cover, type: f.kind } : undefined)), ...rowsHere.flatMap((r) => r.titles.map((t) => ({ src: posterUrl(t), type: t.kind })))],
-    );
-  }
-  // The same count as the Lights panel's (light-count.ts).
-  const lights = lightCount(devices);
-  push({
-    kind: "home",
-    key: "home",
-    label: "Home",
-    title: lights.total ? lightsOnLabel(lights) : "Lights",
-    sub: lux !== null ? `${Math.round(lux)} lux in the room` : homeConfigured() ? `${lights.total} lights` : SERVER_URL ? "Through Secretary Server" : "SmartThings not set up",
-    // With SmartThings on the TV, the card's buttons are the Mood panel's four moods (moods.ts); through the server,
-    // its scenes as before.
-    actions: homeConfigured() ? mainMoods(scenes).map((m) => ({ icon: m.icon, label: m.label })) : SCENES.map(([id]) => CARD_ACTION[id]),
-    run: (i) => {
-      if (!homeConfigured()) return runScene(SCENES[i][0], SCENES[i][1]);
-      const m = mainMoods(scenes)[i];
-      applyMood(m).then(
-        () => flash(`${m.label} is on`),
-        (e) => flash(e instanceof NestError ? e.message : "Couldn't reach the lights"),
-      );
-    },
-  });
-  const shownReminders = reminders.slice(0, 3);
-  if (prefs.reminders) push({
-    kind: "list",
-    key: "reminders",
-    label: "Reminders",
-    items: shownReminders.map((r) => {
-      const [, color] = SOURCE_LABEL[r.source] ?? SOURCE_LABEL.local;
-      return { title: r.text, sub: reminderLine(r, reminders), meta: r.completed ? "✓" : r.due ? `⏰ ${r.due}` : undefined, color: r.completed ? "#6d6c68" : color, done: r.completed };
-    }),
-    add: "+ Add reminder",
-    run: (i) => (i < shownReminders.length ? toggleReminderAt(shownReminders[i]) : newReminder()),
-  });
-  const otherApps = appsOnCard(apps, prefs.hiddenApps, OWN_PLACES).slice(0, 6);
-  if (otherApps.length) {
-    push({
-      kind: "apps",
-      key: "apps",
-      label: "Apps",
-      apps: otherApps.map((a) => ({ icon: appIcon(a), label: a.name.replace(/^Secretary\s+/, "") })),
-      run: (i) => void openApp(otherApps[i].id).catch(failed(otherApps[i].name)),
-    });
-  }
-  // The last card puts back what was taken off the home row.
-  const gone = removed(hidden, [...collectionCards.map((c) => ({ key: c.key, label: c.title }))]);
-  push({
-    kind: "list",
-    key: "add",
-    label: "Add to home",
-    items: gone.map((e) => ({ title: e.label, sub: "Put it back on the home screen" })),
-    add: gone.length ? undefined : "Everything is on the home screen",
-    run: (i) => (i < gone.length ? restoreCard(gone[i].key) : flash("Everything is on the home screen")),
-  });
-  // The viewer's order (card-order.ts): the Assistant stays first and "Add to home" last; the art follows its column.
-  {
-    const was = columns.map((c, i) => ({ key: c.key, c, a: art[i] }));
-    applyOrder(was, order).forEach((w, n) => {
-      columns[n] = w.c;
-      art[n] = w.a;
-    });
-  }
   const colAt = focus.area === "row" ? (focus.col ?? 0) : -1;
   const homeColIdx = Math.min(lastHomeCol.current, Math.max(0, columns.length - 1));
   mediaFocused.current = columns[colAt]?.kind === "media";
@@ -2090,10 +2212,13 @@ export function App() {
       ask: dockCount,
       cols: rowLayout(columns, openCol).nav,
       menu: menuOpen ? menuItems.length : 0,
+      shelf: shelf.length,
+      apps: everyApp?.length ?? 0,
+      appsAcross: APPS_ACROSS,
       moods: stripOpen ? stripMoods.length + 1 : 0,
       header: HEADER_ITEMS,
     }),
-    [navKey, menuOpen, stripOpen, stripMoods.length],
+    [navKey, menuOpen, stripOpen, stripMoods.length, shelf.length, everyApp?.length],
   );
 
   const inHomeDock = view === "home" && focus.area === "ask";
@@ -2425,8 +2550,52 @@ export function App() {
     return true;
   });
 
+  /** The app, input or All apps the remote is on, on the shelf or in All apps. */
+  const appAt = focus.area === "shelf" ? shelf[focus.i] : focus.area === "apps" ? everyApp?.[focus.i] : undefined;
+  const runShelf = (it: ShelfItem | undefined) => {
+    if (!it) return;
+    if (it.kind === "all") return setFocus({ area: "apps", i: 0 });
+    void (it.kind === "input" ? openInput(it.id) : openApp(it.id)).catch(failed(it.label));
+  };
+  const keepAppOrder = (next: string[]) => {
+    setAppOrder(next);
+    ownStore.setItem(APP_ORDER_KEY, JSON.stringify(next));
+    homeChanged();
+  };
+  const appIds = () => orderApps(ownApps, appOrder).map((a) => a.id);
+  /** One line of the menu on an app. */
+  const runAppLine = (id: string, app: ShelfItem) => {
+    if (id === "move") return setMovingApp({ id: app.id, orig: appOrder });
+    if (id === "details") return void appDetails(app.id).catch(failed(app.label));
+    if (id === "shelf-off") {
+      setFocus({ area: "row", col: homeColIdx, i: 0 });
+      return removeCard("apps");
+    }
+    const others = prefs.hiddenApps.filter((x) => x !== app.id);
+    if (id === "hide") {
+      saveHome({ hiddenApps: [...others, app.id] });
+      return flash(`${app.label} is off the shelf · All apps still has it`);
+    }
+    // First on the shelf.
+    saveHome({ hiddenApps: others });
+    keepAppOrder([app.id, ...appIds().filter((x) => x !== app.id), ...appOrder.filter((x) => !ownApps.some((a) => a.id === x))]);
+    flash(`${app.label} is first on the shelf`);
+  };
+  const appPicked = view === "home" && !chatOpen && !appMenu && !movingApp && appAt?.kind === "app";
+  const appHold = useOkHold(appPicked, () => runShelf(appAt), () => {
+    if (!appAt) return;
+    const lines = [
+      ...(focus.area === "shelf" ? [{ id: "move", label: "Move" }] : [{ id: "first", label: "First on the shelf" }]),
+      ...(appAt.hidden ? [] : [{ id: "hide", label: "Hide from the shelf" }]),
+      ...(isAndroid() ? [{ id: "details", label: "App details" }] : []),
+      ...(focus.area === "shelf" ? [{ id: "shelf-off", label: "Remove the shelf" }] : []),
+    ];
+    setAppMenu({ menu: { name: appAt.label, lines, at: 0 }, app: appAt });
+  }, undefined, setHoldSince);
+
   const activate = () => {
     const { area, i } = focus;
+    if (area === "shelf" || area === "apps") return runShelf(appAt);
     if (area === "menu") return runMenu(i);
     if (area === "moods") return runStrip(i);
     if (area === "header") return pressHeader(i);
@@ -2537,12 +2706,47 @@ export function App() {
     }
     if (id === "details") return openHit({ type: t.type, title: t.title });
     if (id === "play") return playTitle(t.type, t.title);
-    if (id === "watched") return flash(toggleTitleWatched(t.title.id, t.type) ? `${t.title.name} marked watched` : `${t.title.name} marked not watched`);
+    if (id === "watched") {
+      setMarks((n) => n + 1);
+      return flash(toggleTitleWatched(t.title.id, t.type) ? `${t.title.name} marked watched` : `${t.title.name} marked not watched`);
+    }
     if (id === "mylist") return flash(toggleLibrary(t.type, t.title) ? `${t.title.name} added to My List` : `${t.title.name} removed from My List`);
   };
 
   const waiting = view === "home" && cloudEnabled && mode === "unknown";
   useKeys(view === "home" && !chatOpen && !waiting, (key) => {
+    // The menu on an app, as the tile menu under it.
+    if (appMenu) {
+      if (key === "Enter" && appHold.holding()) return;
+      const r = stepTitleMenu(appMenu.menu.at, appMenu.menu.lines.length, key);
+      if (r === "close") setAppMenu(null);
+      else if (r === "run") {
+        const line = appMenu.menu.lines[appMenu.menu.at];
+        setAppMenu(null);
+        if (line) runAppLine(line.id, appMenu.app);
+      } else if (r !== appMenu.menu.at) setAppMenu({ ...appMenu, menu: { ...appMenu.menu, at: r } });
+      return;
+    }
+    // Moving an app along the shelf: OK keeps the order, Back puts the old one back.
+    if (movingApp) {
+      if (key === "Enter" && appHold.holding()) return;
+      const shown = shelf.filter((s) => s.kind === "app").map((s) => s.id);
+      if (key === "Left" || key === "Right") {
+        const dir = key === "Left" ? -1 : 1;
+        const at = shown.indexOf(movingApp.id);
+        if (shown[at + dir] === undefined) return;
+        setAppOrder(moveApp(appIds(), shown, movingApp.id, dir, appOrder));
+        setFocus({ area: "shelf", i: at + dir });
+      } else if (key === "Enter") {
+        keepAppOrder(appOrder);
+        setMovingApp(null);
+      } else if (key === "Back") {
+        setAppOrder(movingApp.orig);
+        setFocus({ area: "shelf", i: Math.max(0, orderApps(ownApps.filter((a) => !prefs.hiddenApps.includes(a.id)), movingApp.orig).findIndex((a) => a.id === movingApp.id)) });
+        setMovingApp(null);
+      }
+      return;
+    }
     // The tile menu takes every key while it is open: Up and Down pick, OK does it, Back leaves it.
     if (tileMenu) {
       if (key === "Enter" && tileHold.holding()) return;
@@ -2623,15 +2827,18 @@ export function App() {
       setFocus({ area: "header", i: HEADER_SEARCH });
       return;
     }
-    if (key === "Enter") return pickedCard || hold.holding() || tilePicked || tileHold.holding() ? undefined : void activate();
+    if (key === "Enter") return pickedCard || hold.holding() || tilePicked || tileHold.holding() || appPicked || appHold.holding() ? undefined : void activate();
     if (menuOpen && key === "Back") return closeMenu();
     if (stripOpen && (key === "Back" || key === "Up" || key === "Down")) return closeStrip();
     if (menuOpen && (key === "Left" || key === "Right")) return;
     if (key === "Back" && focus.area === "row" && focus.inside) return setFocus(leave(focus));
-    if (key === "Back" && focus.area === "ask") {
+    if (key === "Back" && focus.area === "apps") return setFocus({ area: "shelf", i: shelf.length - 1 });
+    if (key === "Back" && (focus.area === "ask" || focus.area === "shelf")) {
       recording.current?.cancel();
       return setFocus({ area: "row", col: homeColIdx, i: 0 });
     }
+    // Secretary is the device's home: Back goes to its first card, there is nowhere to leave to.
+    if (key === "Back" && isHome()) return setFocus({ area: "row", col: 0, i: 0 });
     if (key === "Back") {
       const now = performance.now();
       if (now - lastBack.current < EXIT_WINDOW_MS) return void playFarewell().finally(() => exitApp());
@@ -2642,9 +2849,12 @@ export function App() {
     if (key === "Left" || key === "Right" || key === "Up" || key === "Down") {
       if (focus.area === "ask" && key === "Up") {
         recording.current?.cancel();
-        return setFocus({ area: "row", col: homeColIdx, i: 0 });
+        if (!shelf.length) return setFocus({ area: "row", col: homeColIdx, i: 0 });
       }
-      const next = step(focus, key, layout);
+      if (focus.area === "shelf" && key === "Up") return setFocus({ area: "row", col: homeColIdx, i: 0 });
+      const to = step(focus, key, layout);
+      // Back onto the shelf where the remote last was on it.
+      const next = to.area === "shelf" && focus.area !== "shelf" ? { ...to, i: Math.min(lastShelf.current, shelf.length - 1) } : to;
       if (focus.area === "ask" && next.area === "ask" && next.i > 0 && recording.current && !recording.current.heard) {
         recording.current.cancel();
       }
@@ -2657,6 +2867,29 @@ export function App() {
   // Under the name, only what needs doing (an error, signing in); what the TV is connected to is a pair of icons,
   // and the words for it open with the profile menu.
   const status = error ?? (cloudEnabled && !me ? "Not signed in to Nuvio" : "");
+
+  // The device's screensaver shows this profile's titles (saver.ts); a child's, only the children's collection.
+  useEffect(
+    () => sendSaver(saverItems(kids, continueItems, [...trending.movie, ...trending.series], collectionCards.filter((c) => kidsCard(c.key)).flatMap((c) => folderRows(c, folderTitles).flatMap((r) => r.titles)))),
+    [kids, continueItems, trending, collectionCards, folderTitles],
+  );
+  const dark = dimLevel(dim, new Date().getHours(), lux);
+
+  act.current = {
+    flash,
+    browse,
+    openHit,
+    resume,
+    openRecent,
+    focusReminders,
+    toggleReminderAt,
+    newReminder,
+    restoreCard,
+    askRecommend,
+    runScene,
+    applyMood,
+    launchYoutube,
+  };
 
   /** The one header over a panel (Lights, Watch together): picture and sound act in place, the rest leave for home. */
   const panelHeader: PanelHeader = {
@@ -2831,6 +3064,10 @@ export function App() {
           pictureMode={pictureMode}
           soundOn={soundOn}
           mood={moodKey}
+          shelf={shelf}
+          apps={everyApp}
+          appMenu={appMenu?.menu}
+          movingApp={movingApp?.id}
           moodStrip={stripOpen ? { moods: stripMoods, active: moodKey } : null}
         />
       )}
@@ -2842,7 +3079,7 @@ export function App() {
           tailored={tailored}
           focused={dockFocused}
           focusIndex={activeDockIndex}
-          compact={view !== "home" || openCol >= 0}
+          compact={view !== "home" || openCol >= 0 || shelf.length > 0}
           hidden={chatOpen || (view === "home" && openCol >= 0)}
           listening={listening}
           canListen={!isAndroid()}
@@ -2870,6 +3107,7 @@ export function App() {
           <span>{toast}</span>
         </Glass>
       )}
+      <i class="nest-dim" style={{ opacity: dark }} />
     </GlassRoot>
   );
 }

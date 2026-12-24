@@ -10,7 +10,7 @@ import {
   type DashboardSettings,
   DEFAULT_SETTINGS,
   saveSettings,
-  SETTING_ITEMS,
+  settingItems,
   SETTING_TAB_BLURB,
   SETTING_TABS,
   type SettingTab,
@@ -196,7 +196,7 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
 
   // The shown category's lines: its settings, then what only that category has (sources, apps, the reset).
   const rows: Row[] = [
-    ...SETTING_ITEMS.filter((it) => it.section === tab).map((item): Row => {
+    ...settingItems(tab).map((item): Row => {
       const locked = voiceSettingNote(item.id, voice);
       if (locked) return { key: item.id, title: tr(item.label), sub: tr(locked.sub), value: tr(locked.value) };
       return {
