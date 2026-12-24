@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Secretary</string>
+    <string name="home_service">The Home button opens Secretary. Hold it for the device\'s own home. Secretary sees the remote\'s buttons and which app opens, not what is on the screen.</string>
 </resources>

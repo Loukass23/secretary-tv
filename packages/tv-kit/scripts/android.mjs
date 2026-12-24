@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Android TV pipeline, the counterpart of tizen.mjs. Run from packages/launcher:
-//   node ../tv-kit/scripts/android.mjs <key|build|package|install|launch|debug|deploy...> [--on <device>]
+//   node ../tv-kit/scripts/android.mjs <key|build|package|install|launch|debug|deploy...|home on|home off> [--on <device>]
 // Setup is in docs/android.md. The APK carries the owner's API keys, as the .wgt does: never share it.
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -61,6 +61,10 @@ const adb = (...args) => execFileSync(adbPath(), args, { encoding: "utf8" });
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--on");
 const wanted = at >= 0 ? argv.splice(at, 2)[1] : undefined;
+/** `home on` and `home off`: the word after it. */
+const how = argv.includes("home") ? argv.splice(argv.indexOf("home") + 1, 1)[0] : undefined;
+/** Functions keep their names, for `cdp.mjs profile`; larger and a little slower, so not for `walk` or for use. */
+const readable = argv.includes("--readable") && argv.splice(argv.indexOf("--readable"), 1).length > 0;
 
 /** `SECRETARY_ANDROID_DEVICES=shield=192.0.2.10:5555,chromecast=192.0.2.11:5555`; `--on shield` picks one. */
 function serial() {
@@ -100,8 +104,8 @@ function key() {
 function build() {
   // Voice is not in the Android version, so its key does not travel in the package.
   const env = { ...process.env, SECRETARY_TV_TARGET: "android", SECRETARY_TV_SERVER_URL: process.env.SECRETARY_TV_SERVER_URL ?? "", NEST_GROQ_API_KEY: "" };
-  run("pnpm", ["exec", "vite", "build"], { env, shell: WIN });
-  run(process.execPath, [join(KIT, "scripts/check-budget.mjs"), "dist-android"]);
+  run("pnpm", ["exec", "vite", "build", ...(readable ? ["--minify", "false"] : [])], { env, shell: WIN });
+  if (!readable) run(process.execPath, [join(KIT, "scripts/check-budget.mjs"), "dist-android"]);
 }
 
 function pack() {
@@ -125,6 +129,55 @@ function pack() {
 const install = () => run(adbPath(), ["-s", serial(), "install", "-r", APK]);
 const launch = () => run(adbPath(), ["-s", serial(), "shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`]);
 
+const SERVICE = `${PACKAGE}/.HomeService`;
+const LONG = `${PACKAGE}/${PACKAGE}.HomeService`;
+const ours = (s) => s === SERVICE || s === LONG;
+const get = (target, table, name) => {
+  const v = adb("-s", target, "shell", `settings get ${table} ${name}`).trim();
+  return v === "null" ? "" : v;
+};
+/** The device's shell reads the value: only what a component list is made of goes there. */
+const put = (target, table, name, value) => {
+  if (!/^[\w./:$]*$/.test(value)) throw new Error(`${name} holds something unexpected; nothing changed`);
+  adb("-s", target, "shell", value ? `settings put ${table} ${name} '${value}'` : `settings delete ${table} ${name}`);
+};
+
+/** Where the device keeps the screensaver it had, while Secretary's is on. */
+const SAVER_BEFORE = "secretary_screensaver_before";
+const SAVER = `${PACKAGE}/${PACKAGE}.Screensaver`;
+
+/**
+ * `home on`: the Home button opens Secretary (HomeService.kt), by adding its service to the accessibility services that
+ * are on; its screensaver is the device's; and it may read what other apps left halfway (WatchNext.kt). `home off` takes
+ * the service out, puts the screensaver back and takes the permission away. Every other service, and every app of the
+ * device, stays as it is.
+ */
+function home(how) {
+  if (how !== "on" && how !== "off") throw new Error("home on, or home off");
+  const target = serial();
+  if (how === "on" && !adb("-s", target, "shell", `pm list packages ${PACKAGE}`).includes(PACKAGE)) throw new Error("Secretary is not installed there; run deploy first");
+  const others = get(target, "secure", "enabled_accessibility_services").split(":").filter((s) => s && !ours(s));
+  const next = how === "on" ? [...others, LONG] : others;
+  put(target, "secure", "enabled_accessibility_services", next.join(":"));
+  put(target, "secure", "accessibility_enabled", next.length ? "1" : "0");
+  const saver = get(target, "secure", "screensaver_components");
+  if (how === "on") {
+    if (saver !== SAVER) {
+      put(target, "global", SAVER_BEFORE, saver);
+      put(target, "secure", "screensaver_components", SAVER);
+    }
+    adb("-s", target, "shell", `pm grant ${PACKAGE} android.permission.READ_TV_LISTINGS`);
+  } else {
+    // Only when it is still Secretary's: one picked since then stays.
+    if (saver === SAVER) put(target, "secure", "screensaver_components", get(target, "global", SAVER_BEFORE));
+    put(target, "global", SAVER_BEFORE, "");
+    adb("-s", target, "shell", `pm revoke ${PACKAGE} android.permission.READ_TV_LISTINGS`);
+  }
+  const on = get(target, "secure", "enabled_accessibility_services").split(":").some(ours);
+  if (on !== (how === "on")) throw new Error("the device did not keep the change");
+  console.log(on ? "Home opens Secretary. Hold it for the device's own home." : "Home is the device's own again.");
+}
+
 function debug() {
   const target = serial();
   const pid = adb("-s", target, "shell", `pidof ${PACKAGE} || true`).trim();
@@ -140,6 +193,7 @@ const commands = {
   install,
   launch,
   debug,
+  home: () => home(how),
   deploy() {
     build();
     pack();
@@ -149,7 +203,7 @@ const commands = {
 };
 
 if (!argv.length || argv.some((c) => !Object.hasOwn(commands, c))) {
-  console.error(`usage: node android.mjs <${Object.keys(commands).join("|")}>... [--on <device>]`);
+  console.error(`usage: node android.mjs <${Object.keys(commands).join("|")}>... [--on <device>] [--readable]`);
   process.exit(1);
 }
 try {

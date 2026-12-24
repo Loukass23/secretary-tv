@@ -2,8 +2,8 @@
 
 `packages/launcher` is **Secretary**, the one TV app. Its home screen is in the glass style (below): a clock, cards for
 Continue watching, films, shows and anime, the installed TV apps it opens through `tizen.application`, reminders, the
-weather, the lights, the assistant and **Raptor Hunt** unified search. It is a normal app on the TV. It does not replace
-Smart Hub and does not change any TV setting. ("Nest" is the home screen's name in the code: `nest-nav.ts`, `NEST_*`.)
+weather, the lights, the assistant and **Raptor Hunt** unified search. On a Samsung TV it is a normal app that does not
+replace Smart Hub and changes no TV setting; on Android TV it can be the device's home (`android.md`, "Home button"). ("Nest" is the home screen's name in the code: `nest-nav.ts`, `NEST_*`.)
 
 Films, shows and anime open inside Secretary (`docs/embedding-catalog.md`). The catalog's top bar
 (`Home | Cinema | Shows | Anime`, Search, Settings) follows the home screen's header. **Home** and CH+ go back to the
@@ -61,6 +61,33 @@ Settings > General (or Smart Features) > Start-up options, and choose "Autorun L
 was running when it was switched off; leave Secretary running when you turn the TV off. Turn
 "Autorun Smart Hub" off if it is separate. To undo, set the option back. I did not change this on your TV.
 
+## Coming back after an app (on Home: unfinished)
+
+Samsung lets no app take the Home key. After an app that Secretary opened, Secretary brings itself to the front instead
+(`src/home-return.ts`). **When the app is left or closed this works. When Home is pressed it does not yet on every TV**, the
+one it was tried on included. Settings › Home screen › "Come back after an app" switches it off.
+
+- While that app is in front, the page asks the TV's own service (`http://127.0.0.1:8001/api/v2/applications/<id>`) about
+  once a second whether it still shows, and looks for `com.samsung.tv.homeupdateview`, which starts at a press of Home on
+  2024 TVs with Tizen 9. Both are findings of [free-my-tv](https://github.com/simbasjungles/free-my-tv) (its issues 498 and
+  566); neither is documented by Samsung.
+- Another input picked with the remote ends the watch: the viewer stays there.
+- The page has to keep running behind the app: `background-support="enable"` and an app control with `reload="disable"` in
+  `tizen/config.xml.tpl`. What it does on a timer waits while it is hidden.
+- The TV refuses `undefined` where it takes a callback (`TypeMismatchError`): pass `null`.
+
+Tried on a TU50CU7025 (2023, Tizen 8) on 2026-12-24. Apps closed from outside: Secretary was back 0.4 s (Netflix) and 0.6 s
+(YouTube) after they were gone, on the same tile and without loading again. HDMI 2 opened from the shelf and stayed. A film
+played before and after YouTube was open.
+
+**What is missing.** On that TV Home left Smart Hub on the screen. The service goes on saying that YouTube shows,
+`com.samsung.tv.homeupdateview` is not installed, and Smart Hub's own parts (`com.samsung.tv.csfs`,
+`com.samsung.tv.home.media`) always run. Two helpers started once, after seven quiet minutes and most likely at a press of
+Home: `30IKH0OX8U.cwservice` (Prime Video's Continue Watching) and, 11 s later, `com.samsung.tv.tvPlusDeeplinker`. Before
+either is used, it has to start at every press and never during a video, and not count while Prime Video or Samsung TV Plus is
+the app in front. If neither holds up, the watch for Home should be off on such TVs, and Settings should say so. Not tried
+yet on a 2024 TV or on the reference TV.
+
 ## Home button redirect: not done
 
 Pressing the remote's Home key still opens Smart Hub. The only public project that redirects it is
@@ -85,7 +112,8 @@ launcher, and have a way back that does not depend on the launcher (a second `sd
 - **One search**: from the home screen and from inside the catalog (CH-, the Search key or the header's search
   button), zero Tizen lock-in, and no app switch. CH+ goes back to the home screen.
 - **Boot into Secretary**: Workable with Autorun Last App, no system changes.
-- **Home key to the launcher**: Unproven on this TV and risky; keep using CH+ and "Autorun Last App" instead.
+- **Home key to the launcher**: rewriting the TV's settings is unproven on this TV and risky. Coming back from the apps
+  Secretary opened needs none of that, but does not work for Home everywhere yet ("Coming back after an app").
 
 ## Search
 
@@ -161,8 +189,21 @@ in two modes (below). `src/nest-nav.ts` moves focus between them and is unit tes
 | Nuvio collections | one card per collection of the profile, drawn as a media card: its folders' covers in the card style picked for it (a 3×2 grid by default, two stills when most covers are landscape), each folder's name on its cover (`src/collections.ts`, pulled with the Nuvio session, cached per profile) | opens the card in place, as Cinema does (see "Collection cards"). Cards are `nuvio:<id>`, so they can be styled, moved and removed like the others |
 | Home | the lights, the room's lux, then Cinema / Warm / Off | runs that scene (SmartThings from the TV, else through the server) |
 | Reminders | up to three cards and "+ Add reminder"; under each, where it came from only when the reminders came from more than one place (or not from the TV) | marks it done or open again; adds one with the TV keyboard. Left and Right at the card's edges go on to the cards beside it (the bell lands inside it) |
-| Apps | the TV's other apps, two to a line; YouTube and Workspace with their own icons (`src/app-icons.ts`: the TV reports a placeholder for them), an app whose icon is a placeholder with its initial | opens the app |
 | Add to home | the last card, listing what was removed | puts that element back on the home screen; with nothing removed it says so |
+
+### The app shelf
+
+Under the cards (`src/shelf.ts`, `src/shelf.tsx`): the TV's apps, its connected HDMI inputs (Samsung, `src/tv-inputs.ts`),
+and **All apps**, eight tiles in all. Down from a card goes there, Down again to the assistant; it fades out while a card is
+open or the assistant has the remote.
+
+- The apps are in the viewer's order; without one, those most people open come first. On Android a tile is the app's own
+  banner, on a Samsung TV its icon and name (YouTube and Workspace with their own icons, `src/app-icons.ts`).
+- **A long OK** opens the app's menu: Move, Hide from the shelf, App details (Android) and Remove the shelf (Add to home
+  brings it back). In All apps, "First on the shelf" puts an app there. The order is the profile's (`nest.appOrder`,
+  `src/home-prefs.ts`); what is hidden is the TV's (Settings › Apps).
+- The `apps` card key now stands for the shelf, so the family manager's switch still works. A child's profile has none.
+- The tiles are flat, on one layer: a frosted surface each would be eight more layers to blend under every move.
 
 Left and Right move from card to card, a ring around the whole card. The card picked as a whole moves a little towards
 the viewer: 4% larger about its centre, on its own layer, while the other cards step back to 72% opacity and, behind a
@@ -269,7 +310,7 @@ the next category, Down goes into its lines, and only the lines around focus are
 | Watching | Resume from Continue watching, spoiler protection (off by default: the still and synopsis of unwatched episodes are blurred, titles stay readable), skipping intros, the pause panel, Up next, audio and subtitle languages, movie lights |
 | Sources | How a source is picked (start after, remember my source, file sizes, list order), then the repositories, debrid keys and addons |
 | Home screen | Secretary's feature switches (below) |
-| Apps | One line per app the Apps card could show; OK hides or shows it |
+| Apps | One line per app the shelf could show; OK hides or shows it |
 | Appearance | Accent colour, clock, boot animation, poster colour and the collection looks |
 | SmartThings (Secretary's, when set up) | Light effects, routines and lights (`launcher/src/smartthings-settings.tsx`) |
 | Accounts (Secretary's) | Simkl and AniList: connect from the phone, sync now, disconnect (`launcher/src/accounts-settings.tsx`, `docs/simkl.md`, `docs/anilist.md`) |
@@ -285,7 +326,7 @@ through `launcher/src/features.ts` and kept in step with `onSettings`:
   still read until the setting is saved, and still written, so an older build agrees.
 - **Listen when the assistant is focused**: off, the microphone waits for OK or the mic key. Needs `NEST_GEMINI_API_KEY` or
   `NEST_GROQ_API_KEY` in `.env.tizen`; without either key, voice is off and Settings says why.
-- **Apps**: only the ids hidden are stored (`home.hiddenApps`), so an app installed later shows on the Apps card.
+- **Apps**: only the ids hidden are stored (`home.hiddenApps`), so an app installed later shows on the shelf.
 
 "Resume from Continue watching" decides whether OK on a title in progress plays it at once or opens its page first; the
 Nest menu's "Play" always plays.
