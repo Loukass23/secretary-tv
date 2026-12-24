@@ -1,4 +1,4 @@
-import { exitApp, getTvInputBridge, useKeys, useOkHold } from "@secretary/tv-kit";
+import { exitApp, getTvInputBridge, isAndroid, useKeys, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
 import { avatarCatalog, avatarImage, type LibraryItem, listProfiles, type Profile, pullCollections, pullLibrary, deleteProgress, progressKey, pullProgress, toItems, withMeta } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
@@ -168,7 +168,8 @@ import { AssistantUnavailable, discoverCatalog, findCatalogs, type FocusedTitleC
 const EXIT_WINDOW_MS = 2000;
 const REMINDER_TOAST_MS = 6000;
 const THEME_KEY = "nest.theme";
-const VOICE_KEYS = { listen: Boolean(GEMINI_KEY || GROQ_KEY), speak: Boolean(GEMINI_KEY) };
+/** No voice on Android yet (docs/android.md): the assistant is typed to. */
+const VOICE_KEYS = { listen: !isAndroid() && Boolean(GEMINI_KEY || GROQ_KEY), speak: !isAndroid() && Boolean(GEMINI_KEY) };
 /** Open-Meteo updates every 15 min; the header has no need to be fresher than half an hour. */
 const WEATHER_POLL_MS = 30 * 60_000;
 /** Answers and home alerts in the Recent row, newest first. */
@@ -633,8 +634,10 @@ export function App() {
   };
 
   // Detect Bluetooth / room audio devices connected after Secretary started, and keep media/movies on TV speakers.
+  // Not on Android: the sound is the device's own there, and the film should follow the viewer's earphones.
   const prevBluetooth = useRef(false);
   useEffect(() => {
+    if (isAndroid()) return;
     const off = watchAudioDevices((next) => {
       setAudioRoute(next);
       if (next.hasMic) keyboardOnly.current = false;
@@ -674,8 +677,8 @@ export function App() {
       recording.current?.cancel();
       stopPlayback();
       setExtAssistant(null);
-      void ensureTvSoundForMedia(live.current.devices, live.current.scenes, audioRouteRef.current.bluetooth);
-    } else if (wasPlayingMedia.current) {
+      if (!isAndroid()) void ensureTvSoundForMedia(live.current.devices, live.current.scenes, audioRouteRef.current.bluetooth);
+    } else if (wasPlayingMedia.current && !isAndroid()) {
       void restoreAiSoundAfterMedia(live.current.scenes);
       void refreshAudioDevices();
     }
@@ -988,7 +991,7 @@ export function App() {
   const refreshApps = () =>
     listApps().then(
       (raw) => {
-        setApps(visibleApps(raw, { pins: PINS, hide: HIDE, self: ownId() }));
+        setApps(visibleApps(raw, { pins: PINS, hide: HIDE, self: ownId(), trusted: isAndroid() }));
         (globalThis as { __sectv?: Record<string, unknown> }).__sectv = {
           ...(globalThis as { __sectv?: Record<string, unknown> }).__sectv,
           rawApps: raw,
@@ -2115,7 +2118,8 @@ export function App() {
     () => ({
       resultRows: turnsWithResults.map((t) => Math.min(MAX_INLINE_RESULTS, t.results!.length)),
       chips: tailored.chatChips.length,
-      controls: VOICE_KEYS.speak ? 3 : 2,
+      // Without voice one button is left, and listen() opens the keyboard for it.
+      controls: isAndroid() ? 1 : VOICE_KEYS.speak ? 3 : 2,
     }),
     [turnsWithResults, tailored.chatChips.length],
   );
@@ -2838,6 +2842,7 @@ export function App() {
           compact={view !== "home" || openCol >= 0}
           hidden={chatOpen || (view === "home" && openCol >= 0)}
           listening={listening}
+          canListen={!isAndroid()}
           audio={audioRoute}
         />
       )}
@@ -2854,6 +2859,7 @@ export function App() {
         audio={audioRoute}
         speakOn={speakReplies}
         canSpeak={VOICE_KEYS.speak}
+        canListen={!isAndroid()}
       />
       <HoldPill since={holdSince} />
       {toast && (

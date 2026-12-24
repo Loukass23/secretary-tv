@@ -37,10 +37,12 @@ export interface AssistantDockProps {
   compact: boolean;
   hidden: boolean;
   listening: boolean;
+  /** The build can listen; without it the first button opens the keyboard. */
+  canListen: boolean;
   audio: AudioRouteState;
 }
 
-export function AssistantDock({ wave, status, reply, tailored, focused, focusIndex, compact, hidden, listening, audio }: AssistantDockProps) {
+export function AssistantDock({ wave, status, reply, tailored, focused, focusIndex, compact, hidden, listening, canListen, audio }: AssistantDockProps) {
   const busy = wave !== "idle";
   const active = focused || busy;
   const chips = tailored.dockChips;
@@ -65,7 +67,7 @@ export function AssistantDock({ wave, status, reply, tailored, focused, focusInd
         <div class="nest-dock-items">
           <Chip on={focusIndex === 0} kind="primary">
             <Orb cls="nest-chip-dot" cool={listening} />
-            {listening ? "Stop listening" : "Speak"}
+            {!canListen ? "Type" : listening ? "Stop listening" : "Speak"}
           </Chip>
           {chips.map((c, idx) => (
             <Chip key={c} on={focusIndex === idx + 1}>{c}</Chip>
@@ -90,9 +92,10 @@ export interface ConversationOverlayProps {
   audio: AudioRouteState;
   speakOn: boolean;
   canSpeak: boolean;
+  canListen: boolean;
 }
 
-export function ConversationOverlay({ open, turns, wave, status, listening, asking, pendingPrompt, tailored, focus, audio, speakOn, canSpeak }: ConversationOverlayProps) {
+export function ConversationOverlay({ open, turns, wave, status, listening, asking, pendingPrompt, tailored, focus, audio, speakOn, canSpeak, canListen }: ConversationOverlayProps) {
   const scrollInner = useRef<HTMLDivElement>(null);
   const [scrollY, setScrollY] = useState(0);
 
@@ -223,9 +226,9 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
         <div class="nest-conv-controls">
           <Chip on={focus.zone === "controls" && focus.i === 0} kind="primary">
             <Orb cls="nest-chip-dot" cool={listening} />
-            {listening ? (status || "Listening · OK to finish") : "Speak"}
+            {!canListen ? "Type question" : listening ? (status || "Listening · OK to finish") : "Speak"}
           </Chip>
-          <Chip on={focus.zone === "controls" && focus.i === 1}>Type question</Chip>
+          {canListen && <Chip on={focus.zone === "controls" && focus.i === 1}>Type question</Chip>}
           {canSpeak && (
             <Chip on={focus.zone === "controls" && focus.i === 2}>
               {speakOn ? "🔊 Voice replies: On" : "🔇 Voice replies: Off"}

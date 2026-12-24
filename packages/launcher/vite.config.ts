@@ -5,10 +5,14 @@ import { tizenBuild, tizenHtml } from "../tv-kit/src/vite.ts";
 // The catalog and its player run inside Secretary (docs/embedding-catalog.md), so the catalog's keys travel in this build.
 const key = (name: string) => JSON.stringify(process.env[name] ?? "");
 
+const target = process.env.SECRETARY_TV_TARGET === "android" ? "android" : "tizen";
+
 export default defineConfig({
   ...tizenBuild,
-  plugins: [preact(), tizenHtml()],
+  build: { ...tizenBuild.build, outDir: target === "android" ? "dist-android" : tizenBuild.build.outDir },
+  plugins: [preact(), tizenHtml(target)],
   define: {
+    __TV_TARGET__: JSON.stringify(target),
     __SERVER_URL__: JSON.stringify(process.env.SECRETARY_TV_SERVER_URL ?? ""),
     // Empty: the public Nuvio Cloud. SYNC_BACKEND=secretary keeps the home server as the only backend (dev and tests).
     __NUVIO_URL__: JSON.stringify(process.env.NUVIO_URL ?? ""),

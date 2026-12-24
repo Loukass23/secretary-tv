@@ -439,6 +439,7 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
 .sg-user { position: absolute; display: flex; align-items: center; gap: 22px; font-size: var(--sg-t-l); }
 .sg-user small { font-size: var(--sg-t-s); }
 .sg-avatar {
+  flex: none;
   width: 76px;
   height: 76px;
   border-radius: 50%;

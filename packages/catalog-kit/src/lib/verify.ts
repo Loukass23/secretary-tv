@@ -31,6 +31,13 @@ const isWarningPath = (path: string) =>
     .filter(Boolean)
     .some((seg) => WARNING_NAME.test(seg.replace(/\.[a-z0-9]{2,4}$/i, "")));
 const NOT_VIDEO = /^(?:text\/|application\/(?:json|xml|xhtml))/i;
+/**
+ * An HLS or DASH playlist is a few kilobytes of text that name the video's parts, so its size says nothing. Its type
+ * tells, or its extension when the server calls it plain text or XML.
+ */
+const PLAYLIST_TYPE = /mpegurl|dash\+xml/i;
+const PLAYLIST_PATH = /\.(?:m3u8|mpd)$/i;
+const VAGUE_TYPE = /^(?:text\/(?:plain|xml)|application\/xml)\b/i;
 
 /** The verdict for one answer, from what its headers say. */
 export function classify(res: { status: number; url: string; headers: { get(name: string): string | null } }): {
@@ -41,12 +48,15 @@ export function classify(res: { status: number; url: string; headers: { get(name
   const total = /\/(\d+)\s*$/.exec(res.headers.get("content-range") ?? "")?.[1];
   const length = res.status === 200 ? res.headers.get("content-length") : null;
   const size = total ? Number(total) : length ? Number(length) : undefined;
-  if (NOT_VIDEO.test(res.headers.get("content-type") ?? "")) return { verdict: "not video", size };
+  const type = res.headers.get("content-type") ?? "";
   let path = res.url;
   try {
     path = new URL(res.url).pathname;
   } catch {}
-  if (isWarningPath(path) || (size != null && size < MIN_VIDEO_BYTES)) return { verdict: "warning clip", size };
+  const named = PLAYLIST_PATH.test(path);
+  if (NOT_VIDEO.test(type) && !(named && VAGUE_TYPE.test(type))) return { verdict: "not video", size };
+  const playlist = named || PLAYLIST_TYPE.test(type);
+  if (isWarningPath(path) || (!playlist && size != null && size < MIN_VIDEO_BYTES)) return { verdict: "warning clip", size };
   return { verdict: "ok", size };
 }
 

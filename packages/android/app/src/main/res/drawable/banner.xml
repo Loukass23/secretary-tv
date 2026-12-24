@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's tile on the TV's home screen: the splash's bird, centred on the banner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#0B0807" android:pathData="M0,0h320v180h-320z" />
+    <group android:translateX="160" android:translateY="90">
+        <path android:fillColor="#FF7A1A" android:pathData="M0,-72a72,72 0,1 0,0.01 0z" />
+        <path android:fillColor="#FFB52E" android:pathData="M0,-62a62,62 0,1 0,0.01 0z" />
+        <path android:fillColor="#FFF0C4" android:pathData="M0,-50a50,50 0,1 0,0.01 0z" />
+        <path android:fillColor="#E4E8EF" android:pathData="M-32,-18L-18,-36L18,-36L32,-18L26,18L0,45L-26,18Z" />
+        <path android:fillColor="#FF5A26" android:pathData="M-26,-6a12,9 0,1 0,24 0a12,9 0,1 0,-24 0z" />
+        <path android:fillColor="#FF5A26" android:pathData="M2,-6a12,9 0,1 0,24 0a12,9 0,1 0,-24 0z" />
+        <path android:fillColor="#14161E" android:pathData="M-16,-6a4,4 0,1 0,8 0a4,4 0,1 0,-8 0z" />
+        <path android:fillColor="#14161E" android:pathData="M8,-6a4,4 0,1 0,8 0a4,4 0,1 0,-8 0z" />
+        <path android:fillColor="#F0B13A" android:pathData="M-9,8L9,8L6,26L0,36L-6,26Z" />
+    </group>
+</vector>

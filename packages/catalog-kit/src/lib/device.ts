@@ -1,8 +1,10 @@
+import { androidInfo, isAndroid } from "@secretary/tv-kit";
 import { DEFAULT_CAPS, type DeviceCaps, parseCaps } from "@secretary/core";
 
 // What this TV plays, as the DEVICE_CAPS list providers read (packages/plugins sandbox.ts) and the ranking uses
 // (core/caps.ts): "avc,hevc,hdr10,hdr10+,4k,aac,ac3,eac3,atmos". Probed once per launch; the panel does not change
-// while it runs.
+// while it runs. On Android the shell answers (packages/android, Device.kt), and again every few seconds: earphones or a
+// receiver change what the sound output takes.
 
 /** The parts of Samsung's webapis this reads; every call may be missing or throw on an older firmware. */
 interface ProbeWebapis {
@@ -64,9 +66,15 @@ export function probeCaps(env: ProbeEnv): string {
 }
 
 let cached: string | null = null;
+const ANDROID_FRESH_MS = 5000;
+let androidAt = Number.NEGATIVE_INFINITY;
 
 /** This TV's caps list, probed on first use. */
 export function deviceCaps(): string {
+  if (isAndroid() && performance.now() - androidAt > ANDROID_FRESH_MS) {
+    cached = androidInfo()?.caps.join(",") ?? cached;
+    androidAt = performance.now();
+  }
   if (cached == null) {
     const g = globalThis as { webapis?: ProbeWebapis; MediaSource?: { isTypeSupported?(t: string): boolean } };
     const isTypeSupported = g.MediaSource?.isTypeSupported?.bind(g.MediaSource);
@@ -76,3 +84,12 @@ export function deviceCaps(): string {
 }
 
 export const deviceCapSet = (): DeviceCaps => parseCaps(deviceCaps());
+
+/** What the sound output in use plays, for the source order; undefined on a Samsung TV, where the order ignores sound. */
+export const soundCaps = (): DeviceCaps | undefined => (isAndroid() ? deviceCapSet() : undefined);
+
+/**
+ * Whether 4K sources are worth playing. No on an Android device without a 4K output or decoder (the Chromecast HD);
+ * a Samsung TV plays them whatever its panel.
+ */
+export const playsUhd = (): boolean => !isAndroid() || deviceCapSet().has("4k");

@@ -164,7 +164,7 @@ function pageDefaults(ctx: AssistantPageContext) {
   return pack(
     "Secretary",
     `Ask Secretary — “${chips[0]}”, “Movie night” or “${WEATHER_NOW}”`,
-    `At your service${who}. Speak or pick a suggestion below for recommendations, title answers, lights, or reminders.`,
+    `At your service${who}. Ask or pick a suggestion below for recommendations, title answers, lights, or reminders.`,
     chips,
   );
 }

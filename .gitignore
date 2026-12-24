@@ -1,11 +1,17 @@
 node_modules/
 dist/
+dist-android/
 .env*
 !.env.example
 !.env.tizen.example
+!.env.android.example
 !.env.manager.example
 .manager-data/
 .vscode/
+*.apk
+*.aab
+*.jks
+*.keystore
 .secretary-state.json
 .dev.vars
 .wrangler/

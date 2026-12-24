@@ -1,0 +1,70 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { voiceSettingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
+import { exitApp } from "@secretary/tv-kit";
+import { tizenHtml } from "../../tv-kit/src/vite.ts";
+import { launchApp, listApps, openYoutube, visibleApps } from "../src/apps.ts";
+import { ANDROID_SETTINGS } from "../src/config.ts";
+import { HEADER_PARTY, HEADER_PICTURE, headerItems } from "../src/nest-nav.ts";
+
+const g = globalThis as { SecretaryAndroid?: unknown; __secretaryAndroid?: (e: unknown) => void };
+afterEach(() => void delete g.SecretaryAndroid);
+
+type Msg = { m: string; id?: number; app?: string; video?: string };
+function shell(answer: (m: Msg) => object) {
+  const sent: Msg[] = [];
+  g.SecretaryAndroid = {
+    info: () => "{}",
+    post(raw: string) {
+      const m = JSON.parse(raw) as Msg;
+      sent.push(m);
+      if (m.id) queueMicrotask(() => g.__secretaryAndroid!({ t: "reply", id: m.id, ...answer(m) }));
+    },
+  };
+  return sent;
+}
+
+test("android: apps are listed, opened and left through the shell", async () => {
+  const apps = [{ id: "com.example.tv", name: "Example Service" }];
+  const sent = shell((m) => ({ value: m.m === "apps" ? apps : [] }));
+  assert.deepEqual(await listApps(), apps);
+  await launchApp("com.example.tv");
+  await launchApp(ANDROID_SETTINGS);
+  exitApp();
+  assert.deepEqual(sent.map((m) => [m.m, m.app]), [["apps", undefined], ["launch", "com.example.tv"], ["settings", undefined], ["exit", undefined]]);
+});
+
+test("android: an app that cannot be opened rejects with the shell's reason, and YouTube falls back to its app", async () => {
+  const sent = shell((m) => (m.m === "launch" && m.app !== "com.example.gone" ? { value: [] } : { error: "cannot be opened" }));
+  await assert.rejects(launchApp("com.example.gone"), /cannot be opened/);
+  await openYoutube("v=abc%2D1");
+  assert.deepEqual(sent.slice(1).map((m) => [m.m, m.video]), [["youtube", "abc-1"], ["launch", undefined]]);
+});
+
+test("android: package names and any app name pass, still without the hidden ones", () => {
+  const raw = [{ id: "com.example.tv", name: "Example Service" }, { id: "com.example.b", name: "B" }];
+  assert.deepEqual(visibleApps(raw, { pins: [], hide: ["com.example.b"], trusted: true }).map((a) => a.id), ["com.example.tv"]);
+  assert.deepEqual(visibleApps(raw, { pins: [], hide: [] }), []);
+});
+
+test("android: voice settings say so, and the picture button can be left out", () => {
+  shell(() => ({}));
+  assert.match(voiceSettingNote("home.listenOnFocus", { listen: false, speak: false })!.sub, /Android/);
+  assert.equal(voiceSettingNote("home.reminders", { listen: false, speak: false }), null);
+  assert.ok(headerItems(true).includes(HEADER_PICTURE));
+  assert.deepEqual(headerItems(false).filter((i) => !headerItems(true, false).includes(i)), [HEADER_PICTURE]);
+  assert.ok(!headerItems(false, false).includes(HEADER_PARTY));
+});
+
+test("the page is built for each device: Samsung's script and the screen's own width, or neither", () => {
+  const source = readFileSync(new URL("../index.html", import.meta.url), "utf8").replace(/<script type="module"[^>]*><\/script>/, "");
+  const html = (target?: "android") => {
+    const hook = tizenHtml(target).transformIndexHtml as unknown as { handler(s: string): string };
+    return hook.handler(source);
+  };
+  assert.ok(html().includes('<script src="$WEBAPIS/webapis/webapis.js"></script>'));
+  assert.ok(html().includes("width=device-width"));
+  assert.ok(!html("android").includes("webapis.js"));
+  assert.ok(html("android").includes('content="width=1920, user-scalable=no"'));
+});

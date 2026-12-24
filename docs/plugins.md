@@ -252,7 +252,8 @@ short CH+ sent the app to the background for Nest.
 The player checks each source before AVPlay gets it (`catalog-kit/src/lib/verify.ts`). It resolves a `debrid:` source,
 then sends a `GET` for the first kilobyte. The answer is one of:
 - **ok**;
-- **warning clip:** a file or folder named like a placeholder ("downloading", "not cached", a slate), or under 20 MB;
+- **warning clip:** a file or folder named like a placeholder ("downloading", "not cached", a slate), or under 20 MB
+  (an HLS or DASH playlist is always small, so only its name counts);
 - **not video:** an HTML, JSON or text type;
 - **refused:** any status but 200 or 206;
 - **no answer:** within 6 s.

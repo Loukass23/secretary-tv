@@ -1,9 +1,10 @@
-import { readJson, writeJson } from "@secretary/tv-kit";
+import { isAndroid, readJson, writeJson } from "@secretary/tv-kit";
 import { readMine, writeMine } from "../lib/owner.ts";
 import { createDeadLinks } from "../lib/deadlinks.ts";
 import { createSkipFinder } from "../lib/skip.ts";
 import { createSourcePrefs } from "../lib/sourcepref.ts";
 import { playable } from "../lib/plugins.ts";
+import { createAndroidPlayer } from "./android.ts";
 import { createAvplayPlayer } from "./avplay.ts";
 import type { PlayerEvents, TvPlayer } from "./types.ts";
 import { webapis } from "./webapis.ts";
@@ -22,7 +23,9 @@ export function noopEvents(): PlayerEvents {
   return { onTime() {}, onEnded() {}, onBuffering() {}, onError() {} };
 }
 
-export function makeAvplay(events: PlayerEvents): TvPlayer | null {
+/** The TV's own player: AVPlay on Samsung, ExoPlayer in the Android shell; null in a desktop browser. */
+export function makePlayer(events: PlayerEvents): TvPlayer | null {
+  if (isAndroid()) return createAndroidPlayer(events);
   const api = webapis();
   if (!api) return null;
   return createAvplayPlayer({ api, events, screen: window.screen, doc: document });
@@ -51,7 +54,7 @@ export function preload(url: string, startSec: number): void {
   if (pre?.url === url && pre.startSec === startSec) return;
   cancelPreload();
   const events = noopEvents();
-  const player = makeAvplay(events);
+  const player = makePlayer(events);
   if (!player) return;
   // A plugin torrent becomes a link here, so preparing ahead also covers the debrid round trip.
   const ready = playable(url).then((link) => player.load(link, startSec));

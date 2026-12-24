@@ -1,3 +1,4 @@
+import { isAndroid } from "@secretary/tv-kit";
 import { MOOD_SETTLE_MS, MOOD_STEP_MS, moodMs } from "@secretary/smartthings";
 
 declare const __SERVER_URL__: string | undefined;
@@ -50,7 +51,8 @@ export const GROQ_KEY = typeof __GROQ_KEY__ !== "undefined" ? __GROQ_KEY__ : "";
 
 /** The YouTube card: a Data API key for what is popular (empty: the card is a way into the app), and the TV's YouTube app id. */
 export const YOUTUBE_API_KEY = typeof __YOUTUBE_KEY__ !== "undefined" ? __YOUTUBE_KEY__ : "";
-export const YOUTUBE_APP_ID = typeof __YOUTUBE_ID__ !== "undefined" && __YOUTUBE_ID__ ? __YOUTUBE_ID__ : "111299001912";
+/** NEST_YOUTUBE_APP_ID is a Samsung id; Android's is always the same. */
+export const YOUTUBE_APP_ID = isAndroid() ? "com.google.android.youtube.tv" : typeof __YOUTUBE_ID__ !== "undefined" && __YOUTUBE_ID__ ? __YOUTUBE_ID__ : "111299001912";
 
 /**
  * How the side lights follow the poster in focus (docs/smartthings.md): ms between the three moves of a colour change
@@ -68,8 +70,10 @@ export const WEATHER_ENV = {
   WEATHER_CITY: typeof __WEATHER_CITY__ !== "undefined" ? __WEATHER_CITY__ : "",
 };
 
+/** Not an app: the device's settings, which apps.ts asks the Android shell to open. */
+export const ANDROID_SETTINGS = "android:settings";
 // Ids shown first, in order, even when the filters would drop them: the TV's Settings.
-export const PINS: readonly string[] = ["com.samsung.tv.coba.setting.networksettings"];
+export const PINS: readonly string[] = [isAndroid() ? ANDROID_SETTINGS : "com.samsung.tv.coba.setting.networksettings"];
 // Ids never shown.
 export const HIDE: readonly string[] = ["w2VwCK465D.OTApp"];
 export const COLUMNS = 6;

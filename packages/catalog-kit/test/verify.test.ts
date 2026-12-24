@@ -25,6 +25,24 @@ test("classify: video, error pages, refusals and warning clips", () => {
   assert.equal(classify(answer(206, "https://cdn.example/The.Error.Code.2160p.mkv", video)).verdict, "ok");
 });
 
+test("classify: a playlist is small and still a source, unless it is a placeholder or a web page", () => {
+  const verdict = (url: string, type: string, size = 511) =>
+    classify(answer(206, url, { "content-type": type, "content-range": `bytes 0-510/${size}` })).verdict;
+  // By its type, wherever it is, or by its name when the server's type is vague.
+  assert.equal(verdict("https://cdn.example/film/master.m3u8?t=1", "application/vnd.apple.mpegurl"), "ok");
+  assert.equal(verdict("https://cdn.example/play/42", "audio/x-mpegurl; charset=utf-8"), "ok");
+  assert.equal(verdict("https://cdn.example/film/manifest.mpd", "application/dash+xml"), "ok");
+  assert.equal(verdict("https://cdn.example/film/master.m3u8", "text/plain; charset=utf-8"), "ok");
+  assert.equal(verdict("https://cdn.example/film/manifest.mpd", "application/xml"), "ok");
+  assert.equal(verdict("https://cdn.example/film/master.m3u8", "application/octet-stream"), "ok");
+  // The name alone excuses nothing else.
+  assert.equal(verdict("https://cdn.example/film/master.m3u8", "text/html"), "not video");
+  assert.equal(verdict("https://cdn.example/film/master.m3u8", "application/json"), "not video");
+  assert.equal(verdict("https://cdn.example/downloading/master.m3u8", "application/vnd.apple.mpegurl"), "warning clip");
+  assert.equal(verdict("https://cdn.example/clip.mp4?next=a.m3u8", "video/mp4"), "warning clip");
+  assert.equal(verdict("https://cdn.example/notes", "text/plain"), "not video");
+});
+
 test("checkSource: resolves debrid sources first, probes a kilobyte, never throws", async () => {
   const seen: string[] = [];
   const f = (async (url: RequestInfo | URL, init?: RequestInit) => {
