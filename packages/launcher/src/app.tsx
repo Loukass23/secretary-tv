@@ -1,4 +1,4 @@
-import { exitApp, getTvInputBridge, isAndroid, onAndroid, useKeys, useOkHold } from "@secretary/tv-kit";
+import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, useKeys, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
 import { avatarCatalog, avatarImage, type LibraryItem, listProfiles, type Profile, pullCollections, pullLibrary, deleteProgress, progressKey, pullProgress, toItems, withMeta } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
@@ -48,7 +48,7 @@ import {
 } from "./assistant.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
 import { accounts, askWho, cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
-import { GEMINI_KEY, GROQ_KEY, HIDE, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID } from "./config.ts";
+import { GEMINI_KEY, GROQ_KEY, HIDE, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "./card-order.ts";
 import { type CardStyle, collapsedShape, loadCardStyles, openStyleMenu, saveCardStyles, styleable, type StyleMenu, stepStyleMenu, styleFor, THUMBS_STYLE } from "./card-style.ts";
@@ -82,6 +82,10 @@ import {
 } from "./collections.ts";
 import { CARD_VIDEOS, type Feed as YoutubeFeed, loadFeed, refreshFeed, watchPayload, type Video } from "./youtube.ts";
 import { onYoutubeAccount, youtubeAuth, youtubeSources } from "./youtube-account.tsx";
+import type { Place as YoutubePlace } from "./youtube/app.tsx";
+import { YoutubeHost } from "./youtube/host.tsx";
+import { youtubeNow } from "./youtube/keep.ts";
+import { youtubeTab } from "./youtube/settings.tsx";
 import { applyLook, loadSettings, onSettings, saveHome } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
 import { loadRowLooks, ROW_SHAPE_LABEL, type RowShape, rowShape, saveRowLooks, stepShape } from "./row-look.ts";
@@ -346,7 +350,8 @@ interface RowActions {
   askRecommend(key: string, kind: CatalogKind, shown: ReadonlySet<string>): void;
   runScene(id: Scene, label: string): void;
   applyMood(m: Mood): Promise<void>;
-  launchYoutube(payload?: string): void;
+  /** Secretary's own YouTube, on a video or on its home. */
+  watchYoutube(video?: Video): void;
 }
 
 export function App() {
@@ -365,7 +370,13 @@ export function App() {
   // The YouTube card's feed (youtube.ts): the viewer's home feed or subscriptions once signed in (youtube-account.tsx),
   // else what is popular; the last pull shows at once. Its first row is the folded card.
   const [youtubeFeed, setYoutubeFeed] = useState<YoutubeFeed>(() => loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
-  const youtube: Video[] = youtubeFeed.rows[0]?.videos ?? [];
+  // Before it, the new videos of the channels the profile follows (youtube/keep.ts), which need no Google account.
+  const [youtubeNews, setYoutubeNews] = useState<Video[]>([]);
+  const youtubeRows = useMemo(() => [...(youtubeNews.length ? [{ label: tr("New from your channels"), videos: youtubeNews }] : []), ...youtubeFeed.rows], [youtubeNews, youtubeFeed]);
+  const youtube: Video[] = youtubeRows[0]?.videos ?? [];
+  /** What Secretary's YouTube opened on, and whether a video has the screen. */
+  const [youtubeOpen, setYoutubeOpen] = useState<YoutubePlace | undefined>();
+  const [youtubeOn, setYoutubeOn] = useState(false);
   // The profile's Nuvio collections, one home card each (collections.ts); the last pull shows at once.
   const [collectionCards, setCollectionCards] = useState<CollectionCard[]>(() => loadCards(ownStore, collectionOwner()));
   // Each folder's first titles, for its row in the opened collection card; the last load shows at once.
@@ -395,7 +406,7 @@ export function App() {
   const [summary, setSummary] = useState<string | undefined>();
   const [serverOnline, setServerOnline] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<"home" | "search" | "signin" | "profiles" | "party" | "profile" | "lights" | "catalog">(() =>
+  const [view, setView] = useState<"home" | "search" | "signin" | "profiles" | "party" | "profile" | "lights" | "catalog" | "youtube">(() =>
     !cloudEnabled || cloud.session.signedIn() ? "home" : accounts.all().length ? "profiles" : signInSkipped() ? "home" : "signin",
   );
   /** The account just signed in: "Who's watching?" opens on it. */
@@ -702,7 +713,7 @@ export function App() {
   // When leaving the catalog or changing top-level screens, close any floating non-Home assistant bar.
   useEffect(() => {
     if (view !== "catalog") setCatalogCtx(null);
-    if (view === "search" || view === "signin" || view === "profiles" || view === "party" || view === "profile") {
+    if (view === "search" || view === "signin" || view === "profiles" || view === "party" || view === "profile" || view === "youtube") {
       recording.current?.cancel();
       stopPlayback();
       setExtAssistant(null);
@@ -710,7 +721,7 @@ export function App() {
   }, [view]);
 
   // While AVPlay plays a film or episode: hide the assistant, stop any AI speech, and route TV media audio to TV speakers.
-  const isPlayingMedia = view === "catalog" && catalogCtx?.screen === "player";
+  const isPlayingMedia = (view === "catalog" && catalogCtx?.screen === "player") || (view === "youtube" && youtubeOn);
   const wasPlayingMedia = useRef(false);
   useEffect(() => {
     if (isPlayingMedia) {
@@ -1095,6 +1106,41 @@ export function App() {
     sendHome.current = setTimeout(refreshHome, 1500);
   };
 
+  const readYoutube = () => {
+    const { lib, uploads } = youtubeNow();
+    setYoutubeNews(profileMode() === "open" ? uploads.kept(lib.channels(), 40) : []);
+  };
+  /** The channels the profile follows, from and to Nuvio, then their new videos. Nothing for a child. */
+  const refreshYoutube = async () => {
+    if (profileMode() !== "open") return setYoutubeNews([]);
+    const { owner, lib, uploads } = youtubeNow();
+    if (cloudEnabled && cloud.session.signedIn()) await lib.sync(cloud, cloud.session.profile()).catch(() => undefined);
+    await uploads.refresh(lib.channels());
+    if (currentOwner() === owner) readYoutube();
+  };
+  // A channel followed or a video kept for later: with the profile once the viewer stops.
+  useEffect(() => {
+    let send: ReturnType<typeof setTimeout>;
+    let off = () => {};
+    const listen = () => {
+      off();
+      off = youtubeNow().lib.onChange((what) => {
+        if (what !== "tv") return;
+        readYoutube();
+        clearTimeout(send);
+        send = setTimeout(() => void refreshYoutube(), 1500);
+      });
+      readYoutube();
+    };
+    listen();
+    const offOwner = onOwner(listen);
+    return () => {
+      off();
+      offOwner();
+      clearTimeout(send);
+    };
+  }, []);
+
   const refreshCloud = async () => {
     if (!cloudEnabled || !cloud.session.signedIn()) {
       setCollectionCards([]);
@@ -1104,6 +1150,8 @@ export function App() {
     // The collections and My List come on their own: a failed pull keeps what is shown.
     const owner = collectionOwner();
     refreshHome();
+    // After it: only then is it known whether the profile is a child's.
+    void homeSync.current.then(refreshYoutube);
     if (owner) {
       void pullLibrary(cloud, cloud.session.profile()).then(
         (list) => {
@@ -1338,6 +1386,7 @@ export function App() {
     const get = () => {
       const owner = currentOwner();
       void refreshFeed(ownedBy(owner), youtubeSources()).then(({ feed }) => currentOwner() === owner && feed.rows.length && setYoutubeFeed(feed), () => undefined);
+      void refreshYoutube();
     };
     get();
     const t = setInterval(get, 60 * 60_000);
@@ -1628,6 +1677,7 @@ export function App() {
       ...(homeConfigured()
         ? [smartThingsTab({ devices, scenes, rooms: stRooms, command: (id, c) => home.command(id, c), onChange: () => pollHomeSoon() })]
         : []),
+      ...(kids ? [] : [youtubeTab(youtubeNow().lib)]),
       accountsTab(),
     ],
     voice: VOICE_KEYS,
@@ -1673,6 +1723,13 @@ export function App() {
       .catch(() => undefined)
       .then(() => openYoutube(payload))
       .catch(failed("YouTube"));
+  const watchYoutube = (video?: Video) => {
+    if (kids) return;
+    // Without the hosted player page a video plays in the YouTube app.
+    if (video && !YOUTUBE_PLAYER_URL) return launchYoutube(watchPayload(video.id));
+    setYoutubeOpen(video && { on: "watch", video });
+    setView("youtube");
+  };
   // The row is built again only when what it shows changes, never for a key press: moving the remote built and drew every
   // card anew, 88 ms a press on a Chromecast (docs/performance.md). What a card does goes through `act`, the latest
   // render's functions, so a card built a while ago never acts on old state.
@@ -1882,17 +1939,17 @@ export function App() {
       );
     }
     // The YouTube card: a media card of wide thumbnails (what is popular, with a key), or one way into the app. Opened,
-    // its videos are a row of landscape tiles, with rows under it once the feed has more; OK opens the video in the app,
-    // after the lights' ripple, and "Open YouTube" on the end bar opens the app itself.
+    // its videos are a row of landscape tiles, with rows under it once the feed has more; OK plays the video in Secretary
+    // (youtube/app.tsx), and "Open YouTube" on the end bar opens its YouTube home.
     const videoItem = (v: Video): MediaItem => ({ poster: v.thumb, still: v.thumb, title: v.title, sub: v.channel });
     const videoRow = (label: string, videos: Video[]): MoreRow => ({
       label,
       items: videos.map(videoItem),
       shape: "landscape",
-      run: (i) => videos[i] && act.current.launchYoutube(watchPayload(videos[i].id)),
+      run: (i) => videos[i] && act.current.watchYoutube(videos[i]),
     });
     // Rows under the first: the rest of the feed (YouTube's other shelves, Watch again, Liked).
-    const videoRows = youtubeFeed.rows.slice(1);
+    const videoRows = youtubeRows.slice(1);
     const shownVideos = youtube.slice(0, CARD_VIDEOS);
     if (shownVideos.length) {
       push({
@@ -1905,12 +1962,12 @@ export function App() {
         items: youtube.map(videoItem),
         small: shownVideos.map(videoItem),
         style: THUMBS_STYLE,
-        heading: youtubeFeed.rows[0]?.label ?? "Popular",
+        heading: youtubeRows[0]?.label ?? "Popular",
         shape: "landscape",
         more: videoRows.map((r) => videoRow(r.label, r.videos)),
-        run: (i) => youtube[i] && act.current.launchYoutube(watchPayload(youtube[i].id)),
+        run: (i) => youtube[i] && act.current.watchYoutube(youtube[i]),
         target: () => null,
-        seeAll: () => act.current.launchYoutube(),
+        seeAll: () => act.current.watchYoutube(),
         allLabel: "Open YouTube",
       });
     } else {
@@ -1918,8 +1975,8 @@ export function App() {
         kind: "list",
         key: "youtube",
         label: "YouTube",
-        items: [{ title: "YouTube", sub: "Open the app" }],
-        run: () => act.current.launchYoutube(),
+        items: [{ title: "YouTube", sub: "Search and channels" }],
+        run: () => act.current.watchYoutube(),
       });
     }
     // Each Nuvio collection is a card like Cinema's (collections.ts): folded, its folders' covers in the style picked for
@@ -2027,7 +2084,7 @@ export function App() {
   const { columns, art, artWanted } = useMemo(buildRow, [
     // What the viewer changes in the catalog and in Settings (watched ticks, moods, artwork) is read again on return.
     view, marks, today, kids, hidden, me?.name, reminders, weather, recent, found, continueItems, others, animeIds, myList, trending, dismissed, arts,
-    rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeFeed, collectionCards, folderTitles, devices, scenes, prefs, order,
+    rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, collectionCards, folderTitles, devices, scenes, prefs, order,
   ]);
   // Back from the catalog is a new visit to the home: the covers move on.
   const inCatalog = catalog !== null;
@@ -2888,7 +2945,7 @@ export function App() {
     askRecommend,
     runScene,
     applyMood,
-    launchYoutube,
+    watchYoutube,
   };
 
   /** The one header over a panel (Lights, Watch together): picture and sound act in place, the rest leave for home. */
@@ -2943,7 +3000,7 @@ export function App() {
       frost={backdrop?.frost}
       mood={moodOn ? { palette: shownMood, day: theme === "day" } : undefined}
       sheen={effective(fx).shimmer && { palette: shownMood }}
-      class={theme === "day" && view !== "catalog" ? "nest sg-day" : "nest"}
+      class={theme === "day" && view !== "catalog" && !youtubeOn ? "nest sg-day" : "nest"}
     >
       {view === "signin" ? (
         <SignIn
@@ -2973,6 +3030,21 @@ export function App() {
         />
       ) : view === "catalog" && catalog ? (
         <CatalogHost entry={catalog} host={embeddedHost} serverUrl={SERVER_URL} />
+      ) : view === "youtube" ? (
+        <YoutubeHost
+          key={currentOwner() ?? ""}
+          lib={youtubeNow().lib}
+          header={panelHeader}
+          news={youtubeNews}
+          feed={youtubeFeed.rows}
+          open={youtubeOpen}
+          playerUrl={YOUTUBE_PLAYER_URL}
+          desk={SERVER_URL && serverOnline ? SERVER_URL : ""}
+          onApp={(id) => launchYoutube(id && watchPayload(id))}
+          onWatching={setYoutubeOn}
+          flash={flash}
+          onClose={() => setView("home")}
+        />
       ) : view === "profile" ? (
         <ProfilePage
           header={panelHeader}

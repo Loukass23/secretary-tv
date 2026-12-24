@@ -24,6 +24,21 @@ function make() {
   return { log, sent, player, tell: (over?: Partial<PageState>) => tell(at(over)) };
 }
 
+test("youtube player: stopped, it no longer hears of that video, and the next one plays", () => {
+  const { log, sent, player, tell } = make();
+  player.open("aaaaaaaaaaa");
+  tell();
+  player.stop();
+  assert.deepEqual([sent.at(-1), player.isPlaying(), player.position()], [{ op: "stop" }, false, 0]);
+  log.length = 0;
+  tell({ state: 0 });
+  assert.deepEqual(log, []);
+  player.open("bbbbbbbbbbb");
+  tell({ token: sent.at(-1)!.token as number });
+  assert.equal(player.isPlaying(), true);
+  player.close();
+});
+
 test("youtube player: plays, pauses and ends once", () => {
   const { log, sent, player, tell } = make();
   player.open("aaaaaaaaaaa", 30, { lang: "fr" });

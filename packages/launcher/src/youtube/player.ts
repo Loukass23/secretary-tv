@@ -16,6 +16,8 @@ export interface PageState {
   quality: string;
   muted: boolean;
   error: number;
+  /** The language of the subtitles, "" for none; not there when the page is older than they are. */
+  captions?: string;
   /** The TV's own interfaces reach the page: it must be closed. */
   device: boolean;
 }
@@ -39,6 +41,12 @@ export interface YoutubePlayer {
   seekBy(sec: number): void;
   seekTo(sec: number): void;
   setRate(rate: number): void;
+  /** Subtitles in this language, "" for none. */
+  setCaptions(lang: string): void;
+  /** Has YouTube's script read before the first video, which then starts sooner. */
+  warm(): void;
+  /** Stops the video and keeps the page for the next one. */
+  stop(): void;
   isPlaying(): boolean;
   position(): number;
   duration(): number;
@@ -165,6 +173,17 @@ export function createYoutubePlayer(events: YoutubeEvents, link: OpenLink): Yout
     seekBy: (sec) => seekTo(position() + sec),
     seekTo,
     setRate: (rate) => page.send({ op: "rate", rate }),
+    setCaptions: (lang) => page.send({ op: "captions", lang }),
+    warm: () => page.send({ op: "warm" }),
+    stop() {
+      if (settle) clearTimeout(settle);
+      settle = wanted = last = asked = null;
+      playing = buffering = false;
+      quiet();
+      // What the page still tells is of the video that was.
+      token++;
+      page.send({ op: "stop" });
+    },
     isPlaying: () => playing,
     position,
     duration: () => last?.dur ?? 0,

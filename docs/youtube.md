@@ -1,7 +1,8 @@
 # YouTube on the home screen
 
-Secretary's YouTube card shows the viewer's own YouTube: their home feed, or the newest videos from their
-subscriptions. Signed out, it shows what is popular. OK on a video opens it in the TV's YouTube app.
+Secretary has YouTube screens of its own: a home, search, channels and a player, with no Google account needed. The YouTube
+card on the home screen shows the new videos of the channels the profile follows, then a Google sign-in's own feed or what is
+popular. OK plays a video inside Secretary.
 
 The client is `packages/youtube` (sign-in, Data API, InnerTube). The card's data, cache and fallbacks are in
 `packages/launcher/src/youtube.ts`. The Settings lines are in `packages/launcher/src/youtube-account.tsx`.
@@ -13,9 +14,30 @@ page's `window._yttv` and reuses its signed-in session and InnerTube client, to 
 of that can feed another app, and its code can't come into this MIT repo. Secretary takes the idea instead: it calls
 InnerTube itself, signed in the way the TV web app signs in.
 
-## The player page
+## The screens
 
-**In progress:** the player and a test view are here; the YouTube card still opens the YouTube app.
+`packages/launcher/src/youtube`, a chunk read when YouTube first opens (`host.tsx`). `app.tsx` there holds the screens one over
+the other, so Back comes down on the video one was opened from, and the one player they share.
+
+| Screen | What it has |
+| --- | --- |
+| Home (`home.tsx`) | Continue watching, New from your channels, Watch later, more like the last video, the channels, History, then the Google feed or what is popular |
+| Search (`search.tsx`) | Secretary's keyboard (`launcher/src/keyboard.tsx`), three channels at most, then videos |
+| Channel (`channel.tsx`) | Follow, and its videos, the next page as the remote comes near the end |
+| Player (`watch.tsx`) | Play and pause, 10 s jumps, from the start, speed, subtitles, Watch later, follow; related videos under it and at the end |
+
+- **A long OK on a video** opens its menu: Watch later, its channel, follow, take out of the history, the YouTube app.
+- **What a profile keeps** is `library.ts`. The channels and Watch later go to Nuvio (`secretary-tv-youtube`,
+  `docs/nuvio-cloud.md`); the history (200 videos, with the place each stopped at) and the player's settings stay on the TV.
+- **Settings › YouTube:** skipping sponsors (on), speed, subtitles, clearing the history.
+- **A child's profile has none of it:** no card, no screens, no settings, nothing asked of Nuvio.
+- A video whose owner forbids embedding opens in the YouTube app. Without `NEST_YOUTUBE_PLAYER_URL` every video does.
+- What SponsorBlock marked shows on the time bar and is jumped over once: going back into it plays it.
+
+The workbench has all of them on made-up videos ("YouTube", "YouTube · search" and so on). **Not tried on a TV yet**, nor the
+frames measured.
+
+## The player page
 
 A video can play inside Secretary, in YouTube's own embedded player with its controls hidden. That player refuses a page
 without a web address (error 153), and an app on a TV is one, so it runs in a small hosted page: `packages/edge/player`.
@@ -35,6 +57,8 @@ without a web address (error 153), and an app on a TV is one, so it runs in a sm
   WebView has no bridge; the shell reads the page's state and hands it commands.
 - The page tells whether the TV's own interfaces (`tizen`, `webapis`, the bridge) reach it. If they do, Secretary closes it.
 - A video whose owner forbids embedding fails with 101 or 150 (`forbidden`), and can still open in the YouTube app.
+- **Subtitles** and loading ahead came to the page on 2026-12-25. An older page that is still published goes on playing: it
+  says nothing of subtitles, and the button for them is then left out.
 - Ads are YouTube's, and Secretary does not touch them. Controls of our own over the picture go beyond YouTube's rules for
   embedding.
 
@@ -77,7 +101,8 @@ On a Chromecast HD (Android TV) the same evening, with keys sent as the remote s
 | Memory of the whole app | 121 MB |
 | Ads | none shown, signed out |
 
-So the page has to be loaded before the viewer picks a video. When a video is paused, YouTube's player shows its own title, share
+So the page and YouTube's script are loaded as soon as the YouTube screens open (`warm`). On a desktop the first picture then
+took 1.7 s (2026-12-25); not measured on a TV. A video opened straight from the home card has to wait for both. When a video is paused, YouTube's player shows its own title, share
 button and "More videos", controls hidden or not.
 
 **Still open:** what an ad does, as none has shown up on either device; picture, sound and smoothness on the Samsung TV as seen
@@ -98,8 +123,8 @@ for an hour (`nest.youtube.feed`). A sign-in or sign-out reads it again at once.
 
 ## Without an account
 
-`packages/youtube` also reads YouTube signed out. The family manager's YouTube page uses it (`docs/manager.md`); **nothing on the
-TV does yet.**
+`packages/youtube` also reads YouTube signed out. The TV's YouTube screens and the family manager's YouTube page
+(`docs/manager.md`) use it.
 
 | What | Function | From |
 | --- | --- | --- |
@@ -120,7 +145,7 @@ does not win for ever. Watch later (200 videos at most) goes the same way.
 
 **SponsorBlock** is asked for every video whose hash starts alike, about ninety at a time, so it does not learn which one is
 watched. Paid spots, the channel's own goods and "like and subscribe" are skipped, unless they were marked on a video of
-another length. Its data is CC BY-NC-SA 4.0: the screen that uses it has to name it.
+another length. Its data is CC BY-NC-SA 4.0: Settings › YouTube and the message of each skip name it.
 
 Tried against YouTube on 2026-12-24 from a computer: a search answers in about 0.9 s, a channel in 0.4 s, 60 channels' feeds in
 3.8 s (30 KB kept). Not tried on a TV: speed there, and whether its page may hash (`crypto.subtle`); if not, nothing is skipped.
@@ -144,7 +169,7 @@ A refresh Google refuses forgets them, and the card goes back to what is popular
 
 ## Opening a video
 
-`openYoutube(watchPayload(id))` (`launcher/src/apps.ts`) sends the YouTube app (`111299001912`, or
+When a video cannot play in Secretary, or the viewer asks for it, `openYoutube(watchPayload(id))` (`launcher/src/apps.ts`) sends the YouTube app (`111299001912`, or
 `NEST_YOUTUBE_APP_ID`) a view app-control with no URI and the PAYLOAD datum `v=<id>`, a plain query string, not JSON.
 This was measured on a TV: a watch address only brings the app forward, and a JSON payload does not bring it up at all
 (`docs/youtube-spike.md`). If the app refuses the control, Secretary just opens the app.

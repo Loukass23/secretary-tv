@@ -1,0 +1,100 @@
+// The pieces the YouTube screens share: a video's tile and its line of facts, a grid, and what each screen can do.
+import { localeTag, tr } from "@secretary/tv-kit";
+import { LANDSCAPE, MediaTile, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
+import type { Video } from "@secretary/youtube";
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { PanelHeader } from "../panel-header.tsx";
+import type { YoutubeApi } from "./api.ts";
+import { type Library, resumeAt, type Seen } from "./library.ts";
+
+export const PAD = 80;
+export const PAGE_W = 1920 - 2 * PAD;
+
+/** What a screen is handed; `active` while it is the one on show, with the remote. */
+export interface ScreenProps {
+  active: boolean;
+  lib: Library;
+  api: YoutubeApi;
+  header: PanelHeader;
+  play(v: Video): void;
+  /** A long OK on a video. */
+  menu(v: Video): void;
+  channel(c: { id: string; name: string }): void;
+  search(): void;
+  back(): void;
+  /** YouTube's own app, on a video or as it opens. */
+  app(id?: string): void;
+}
+
+/** Counts up as what the profile keeps changes, while the screen is on show. */
+export function useLibrary(lib: Library, active: boolean): number {
+  const [rev, setRev] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    setRev((n) => n + 1);
+    return lib.onChange(() => setRev((n) => n + 1));
+  }, [lib, active]);
+  return rev;
+}
+
+/** 5:14, 1:21:39. */
+export function clock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const two = (n: number) => String(n).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+}
+
+const STEPS: readonly [Intl.RelativeTimeFormatUnit, number][] = [["year", 31_536_000], ["month", 2_592_000], ["week", 604_800], ["day", 86_400], ["hour", 3_600], ["minute", 60]];
+/** "3 days ago", in the page's language. */
+export function ago(at: number, now = Date.now()): string {
+  const sec = Math.max(60, (now - at) / 1000);
+  const [unit, size] = STEPS.find(([, n]) => sec >= n)!;
+  try {
+    return new Intl.RelativeTimeFormat(localeTag()).format(-Math.floor(sec / size), unit);
+  } catch {
+    // An older TV's browser: a video without its age.
+    return "";
+  }
+}
+
+export const lengthOf = (v: Video): string | undefined => (v.live ? tr("Live") : v.seconds ? clock(v.seconds) : undefined);
+export const factsOf = (v: Video): string[] => [v.views ?? "", v.when ?? (v.at ? ago(v.at) : ""), lengthOf(v) ?? ""];
+
+/** The larger picture of the same video: what the lists hand out is 320 px wide, and a tile 448. */
+const picture = (v: Video) => v.thumb.replace(/^(https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/)mqdefault\.jpg$/, "$1hqdefault.jpg");
+
+export const TILE = LANDSCAPE;
+
+export function VideoTile({ v, x, y, w = TILE.w, focused, seen }: { v: Video; x: number; y: number; w?: number; focused: boolean; seen?: Seen }) {
+  const done = seen && seen.dur > 0 ? seen.pos / seen.dur : 0;
+  return (
+    <MediaTile
+      x={x}
+      y={y}
+      w={w}
+      h={Math.round((w * 9) / 16)}
+      src={picture(v)}
+      title={v.title}
+      sub={v.channel || undefined}
+      badge={lengthOf(v)}
+      progress={resumeAt(seen) ? done : undefined}
+      watched={done >= 0.95}
+      focused={focused}
+    />
+  );
+}
+
+/** How far each video of the history got, by its id. */
+export const useSeen = (lib: Library, rev: number): ReadonlyMap<string, Seen> => useMemo(() => new Map(lib.history().map((s) => [s.video.id, s])), [lib, rev]);
+
+/** Tiles in rows, moved a row at a time; only the rows around the one in view are drawn. */
+export function Grid({ x, y, w, n, cols, stride, at, tile }: { x: number; y: number; w: number; n: number; cols: number; stride: number; at: number; tile(i: number): ComponentChildren }) {
+  const row = Math.floor(at / cols);
+  const from = Math.max(0, row - 2) * cols;
+  return (
+    <Scroller x={x} y={y} w={w} h={1080 - y - 20} axis="y" offset={Math.max(0, row - 1) * stride}>
+      {Array.from({ length: Math.max(0, Math.min(n, (row + 4) * cols) - from) }, (_, k) => tile(from + k))}
+    </Scroller>
+  );
+}

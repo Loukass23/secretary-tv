@@ -14,7 +14,7 @@ import type { StreamClient } from "@secretary/catalog-kit/src/lib/streams.ts";
 import type { Title } from "@secretary/catalog-kit/src/lib/types.ts";
 import "@secretary/catalog-kit/src/style.css";
 import { useKeys, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
-import { GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/index.ts";
+import { Glass, GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, openStyleMenu, type StyleMenu, stepStyleMenu } from "@secretary/launcher/src/card-style.ts";
 import { applyOrder, keepOrder, moveKey } from "@secretary/launcher/src/card-order.ts";
 import { expands, rowLayout } from "@secretary/launcher/src/cards.tsx";
@@ -38,6 +38,9 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Art } from "../art.ts";
 import type { PageProps } from "../app.tsx";
 import { SearchScreen } from "@secretary/launcher/src/search.tsx";
+import YoutubeApp, { type Place } from "@secretary/launcher/src/youtube/app.tsx";
+import { youtubeTab } from "@secretary/launcher/src/youtube/settings.tsx";
+import { fakePlayer, youtubeFixture, youtubeLibrary, youtubeVideos } from "../youtube.ts";
 import { ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, nestColumns, RECENT_SEARCHES, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, smartThingsFixture } from "../fixtures.ts";
 
 /** Nest home is the row; Nest assistant has the assistant under the cards focused; Nest chat is the full-screen one. */
@@ -66,11 +69,18 @@ export const SCREENS = [
   "Settings · appearance",
   "Settings · SmartThings",
   "Player · paused",
+  "YouTube",
+  "YouTube · new",
+  "YouTube · search",
+  "YouTube · channel",
+  "YouTube · player",
+  "Settings · YouTube",
 ] as const;
 
 /** Settings' look rows, shared with the toolbar: a change in either shows in both (catalog-kit applyLook). */
 type Look = DashboardSettings["general"];
-const SETTINGS_TABS: Record<string, SettingTab | "SmartThings"> = {
+const SETTINGS_TABS: Record<string, SettingTab | "SmartThings" | "YouTube"> = {
+  "Settings · YouTube": "YouTube",
   "Settings · SmartThings": "SmartThings",
   "Settings · home screen": "Home screen",
   "Settings · apps": "Apps",
@@ -85,6 +95,7 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   const type = CATALOG[name];
   if (name.startsWith("Settings")) return <SettingsPage key={name} tab={SETTINGS_TABS[name] ?? "Watching"} look={props.look} onLook={props.onLook} />;
   if (name.startsWith("Search")) return <SearchPage key={name} {...props} results={name !== "Search"} offline={name === "Search · offline"} />;
+  if (name.startsWith("YouTube")) return <YoutubePage key={name} {...props} name={name} />;
   if (name === "Mood") return <Lights {...props} />;
   if (name === "Player · paused") return <PausedPlayer art={props.art} />;
   if (name.includes("page")) return <DetailScreen key={name} variant={name} art={props.art} />;
@@ -260,6 +271,52 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
 
 const noop = () => {};
 
+/**
+ * YouTube's screens (launcher/src/youtube) on made-up videos and a player that only counts: "YouTube" with channels, a
+ * history and Watch later, "new" for a profile with none, then search, a channel and a video. A search for "nothing"
+ * finds nothing, one for "offline" does not answer; the video "Fixing a squeaky door" ends after a few seconds.
+ */
+function YoutubePage({ mode, theme, backdrop, art, name }: PageProps & { art: Art; name: string }) {
+  const api = useMemo(() => youtubeFixture(art), [art]);
+  const lib = useMemo(() => youtubeLibrary(name === "YouTube · new", art), []);
+  const videos = useMemo(() => youtubeVideos(art, 0, 12), [art]);
+  const [watching, setWatching] = useState(false);
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setSaid(""), 3000);
+    return () => clearTimeout(t);
+  }, [said]);
+  const open: Record<string, Place> = {
+    "YouTube · search": { on: "search", text: "bread" },
+    "YouTube · channel": { on: "channel", id: videos[0].channelId!, name: videos[0].channel },
+    "YouTube · player": { on: "watch", video: videos[0] },
+  };
+  return (
+    <GlassRoot mode={mode} wallpaper={backdrop?.wallpaper} frost={backdrop?.frost} sheen={{ palette: null }} class={theme === "day" && !watching ? "nest sg-day" : "nest"}>
+      <YoutubeApp
+        lib={lib}
+        header={PANEL_HEADER}
+        news={name === "YouTube · new" ? [] : videos}
+        feed={name === "YouTube · new" ? [] : [{ label: "Popular on YouTube", videos: youtubeVideos(art, 5, 8) }]}
+        open={open[name]}
+        playerUrl=""
+        desk=""
+        onApp={(id) => setSaid(id ? `YouTube app: ${id}` : "YouTube app")}
+        onWatching={setWatching}
+        flash={setSaid}
+        onClose={() => setSaid("Back to the home screen")}
+        api={api}
+        link={(host) => fakePlayer(host, art)}
+      />
+      {said && (
+        <Glass x={560} y={1000} w={800} h={60} class="nest-toast">
+          <span>{said}</span>
+        </Glass>
+      )}
+    </GlassRoot>
+  );
+}
+
 /** A documentation-only address for the phone keyboard's QR code; its polling is answered here, never sent. */
 const DESK = "http://192.0.2.10:7000";
 
@@ -304,7 +361,7 @@ function SearchPage({ mode, theme, backdrop, art, results, offline }: PageProps 
  * Watching, the others on Home screen's feature switches, the Apps picker and Appearance. Changes live in this page
  * only, except the look (accent, type style, text size, Reduce motion), which goes to the toolbar and the page.
  */
-function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings"; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
+function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" | "YouTube"; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
   // The language is the workbench's own (main.tsx follows it): picking one here turns the page into it.
   const [own, setSettings] = useState<DashboardSettings>(() => ({ ...SETTINGS_FIXTURE, general: { ...SETTINGS_FIXTURE.general, language: loadSettings().general.language } }));
   // Settings › SmartThings, as Secretary adds it, on the fixture home (its switches redraw this page).
@@ -322,7 +379,7 @@ function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings"; 
       }}
       header={HEADER}
       apps={SETTINGS_APPS}
-      hostTabs={[st, accountsTab()]}
+      hostTabs={[st, youtubeTab(youtubeLibrary(false)), accountsTab()]}
       initialTab={tab}
       onSearch={noop}
       onOpenNest={noop}

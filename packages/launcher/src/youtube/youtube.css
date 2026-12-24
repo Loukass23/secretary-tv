@@ -1,0 +1,44 @@
+/* YouTube's screens (youtube/app.tsx). The player's page is under them all, seen only while a video is on. */
+/* As .sg-root places its children. */
+.yt-app > *, .yt-screen > *, .yt-row > .sg-clip, .yt-more > .sg-clip { position: absolute; }
+.yt-app, .yt-screen, .yt-host { position: absolute; inset: 0; }
+.yt-host { visibility: hidden; background: #000; }
+.yt-app.is-watching > .yt-host { visibility: visible; }
+/* On Android the video is behind the page, so everything of the page but the controls lets it through. */
+html.yt-behind, html.yt-behind body, html.yt-behind .sg-root, html.yt-behind .yt-host { background: transparent !important; }
+html.yt-behind .sg-root > :not(.yt-app):not(.nest-toast):not(.nest-dim) { visibility: hidden; }
+
+.yt-row { position: absolute; left: 0; width: 100%; }
+.yt-row > .sg-row-label { max-width: 1500px; overflow: hidden; text-overflow: ellipsis; }
+.yt-bar { position: absolute; right: 80px; top: 162px; }
+.yt-bar > .sg-btn-row { margin: 0; }
+.yt-row .sg-card { display: flex; flex-direction: column; justify-content: center; }
+.yt-menu .nest-style-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A channel's face, or its first letter. */
+.yt-face { display: flex; align-items: center; justify-content: center; overflow: hidden; width: 112px; height: 112px; border-radius: 50%; background: var(--sg-raised); font-size: var(--sg-t-title); font-weight: 700; }
+.yt-screen > .yt-face { position: absolute; left: 80px; top: 150px; }
+.yt-face img { width: 100%; height: 100%; object-fit: cover; }
+.yt-channel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--sg-raised); }
+.yt-channel b { max-width: 86%; font-size: var(--sg-t-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Over the video: flat dark panels, light ink in both themes. */
+.yt-shade { position: absolute; inset: 0; background: #0a0a0e; opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); will-change: opacity; }
+.yt-shade.is-on { opacity: 0.82; }
+.yt-osd { position: absolute; left: 80px; right: 80px; bottom: 50px; padding: 30px 40px 34px; border-radius: var(--sg-r-card); background: rgba(12, 13, 18, 0.86); color: #f4f4f6; transition: opacity var(--sg-fade) var(--sg-ease), transform var(--sg-move) var(--sg-ease); will-change: opacity, transform; }
+.yt-osd.is-off { opacity: 0; transform: translateY(24px); }
+.yt-osd.is-up { transform: translateY(-300px); }
+.yt-note { left: 50%; top: 60px; transform: translateX(-50%); padding: 14px 32px; border-radius: 30px; background: rgba(12, 13, 18, 0.86); color: #f4f4f6; font-size: var(--sg-t-m); font-weight: 600; white-space: nowrap; }
+.yt-title { display: block; font-size: var(--sg-t-l); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yt-by { display: block; margin-top: 4px; font-size: var(--sg-t-s); color: #b9bac4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yt-time { display: flex; align-items: center; gap: 22px; margin-top: 20px; font-family: var(--sg-font-num); font-size: var(--sg-t-s); }
+.yt-track { position: relative; flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.22); }
+.yt-done, .yt-spot { position: absolute; top: 0; height: 100%; }
+.yt-done { left: 0; width: 100%; transform-origin: left; background: var(--sg-accent); }
+/* What will be skipped. */
+.yt-spot { background: #f4f4f6; opacity: 0.75; }
+.yt-osd .sg-btn-row { margin-top: 24px; }
+.yt-osd .sg-btn:not(.is-focus) { color: #f4f4f6; }
+.yt-more { position: absolute; left: 0; right: 0; bottom: 0; height: 320px; background: rgba(12, 13, 18, 0.86); color: #f4f4f6; }
+.yt-more .sg-row-label { color: #f4f4f6; }
+.yt-app .sg-tile-cap small { max-width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

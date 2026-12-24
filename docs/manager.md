@@ -202,7 +202,7 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
 
 ## YouTube
 
-The channels each profile follows, without a Google account (`docs/youtube.md`). **Secretary on the TV does not read them yet.**
+The channels each profile follows, without a Google account (`docs/youtube.md`). The TV shows their new videos (`docs/youtube.md`, "The screens").
 
 - **Everyone has this page:** a member sees and changes the profiles given to them, an admin all of them.
 - Channels are searched for, pasted as links or @names, imported from a file, or added from another profile. An import is read in

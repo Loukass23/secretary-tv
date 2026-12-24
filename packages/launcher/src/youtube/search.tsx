@@ -1,0 +1,154 @@
+// Search on YouTube, on Secretary's own keyboard: the channels that match first, then the videos.
+import { tr, trn, useKeys, useLanguage, useOkHold } from "@secretary/tv-kit";
+import { InfoPanel, ListCard } from "@secretary/tv-kit/src/glass/index.ts";
+import type { Channel, Video } from "@secretary/youtube";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { PANEL, SearchKeyboard, useTyping } from "../keyboard.tsx";
+import { liveSearch, type LiveSearchState } from "../live-search.ts";
+import { usePanelHeader } from "../panel-header.tsx";
+import { recentSearches } from "../recent-searches.ts";
+import { clamp, keyAt, type SearchFocus, type SearchLens, START, step, typeKey } from "../search-nav.ts";
+import { factsOf, Grid, PAD, type ScreenProps, useLibrary, useSeen, VideoTile } from "./parts.tsx";
+
+const COLS = 3;
+const GAP = 26;
+const GRID_W = PANEL.x - PAD - 60;
+const W = Math.floor((GRID_W - (COLS - 1) * GAP) / COLS);
+const H = Math.round((W * 9) / 16);
+const RECENT = { y: 278, w: 680, h: 80, stride: 94 } as const;
+/** A whole row of channels at most: most searches are for a video. */
+const CHANNELS = COLS;
+const recents = recentSearches("nest.youtube.recent");
+
+type Hit = { channel: Channel; video?: undefined } | { video: Video; channel?: undefined };
+const NOTHING: LiveSearchState<Hit> = { query: "", results: [], answered: "", searching: false, failed: false };
+
+export function YoutubeSearch({ active, lib, api, header, play, menu, channel, back, desk, initial = "" }: ScreenProps & { desk?: string; initial?: string }) {
+  useLanguage();
+  const seen = useSeen(lib, useLibrary(lib, active));
+  const ph = usePanelHeader(header, -1);
+  const { text, setText, ime, code, tvKeyboard } = useTyping(initial, desk, active);
+  const [found, setFound] = useState(NOTHING);
+  const [focus, setFocus] = useState<SearchFocus>(START);
+  const [recent, setRecent] = useState(recents.load);
+  const lastKey = useRef({ row: 0, col: 0 });
+  const lastResult = useRef(0);
+  if (focus.area === "keys") lastKey.current = { row: focus.row, col: focus.col };
+  if (focus.area === "results") lastResult.current = focus.i;
+
+  // Two answers of 150 KB for each search: asked less often than Secretary's own.
+  const live = useMemo(
+    () =>
+      liveSearch<Hit>({
+        wait: 700,
+        find: async (q, signal) => {
+          const [channels, videos] = await Promise.all([api.channels(q, signal).catch(() => []), api.videos(q, signal)]);
+          return [...channels.slice(0, CHANNELS).map((c) => ({ channel: c })), ...videos.map((v) => ({ video: v }))];
+        },
+        onChange: setFound,
+      }),
+    [],
+  );
+  useEffect(() => () => live.dispose(), []);
+  useEffect(() => live.set(text), [text]);
+
+  const q = text.trim();
+  const hits = q ? found.results : [];
+  const showRecent = !q && recent.length > 0;
+  const lens: SearchLens = { results: hits.length, cols: COLS, recent: showRecent ? recent.length + 1 : 0, buttons: 0, home: 0, lastKey: lastKey.current, lastResult: lastResult.current };
+  useEffect(() => setFocus((f) => clamp(f, lens)), [lens.results, lens.recent]);
+
+  const hit = focus.area === "results" ? hits[focus.i] : undefined;
+  const video = hit?.video;
+  const mine = active && ph.head === null;
+  const remember = () => setRecent((l) => recents.add(l, q));
+  const toKeys = () => setFocus({ area: "keys", ...lastKey.current });
+  const start = () => {
+    if (!video) return;
+    remember();
+    play(video);
+  };
+  useOkHold(mine && !!video, start, () => video && menu(video));
+  useKeys(active, (key, e) => {
+    if (ph.key(key)) return;
+    if (key === "Back" || key === "ChannelUp") return back();
+    if (key === "ChannelDown" || key === "Search") return toKeys();
+    if (key === "SearchVoice") return tvKeyboard();
+    if (key === "PlayPause" || key === "Play") return start();
+    if (key === "Enter") {
+      const k = keyAt(focus);
+      if (k) return setText((t) => typeKey(t, k));
+      if (video || e.repeat) return;
+      if (hit?.channel) {
+        remember();
+        return channel(hit.channel);
+      }
+      if (focus.area !== "recent") return;
+      if (focus.i < recent.length) {
+        setText(recent[focus.i]);
+        return toKeys();
+      }
+      setRecent(recents.clear());
+      return setFocus(START);
+    }
+    if (key !== "Left" && key !== "Right" && key !== "Up" && key !== "Down") return false;
+    const next = step(focus, key, lens);
+    if (next.area === "header") ph.enter();
+    else setFocus(next);
+  });
+
+  const said = !q
+    ? { kicker: showRecent ? tr("Recent searches") : tr("Search"), title: tr("Search videos and channels") }
+    : q.length < 2
+      ? { kicker: tr("Search"), title: tr("Keep typing…") }
+      : hits.length
+        ? { kicker: found.searching ? tr("Searching…") : trn(hits.length, "{n} result", "{n} results"), title: tr("Results for “{query}”", { query: found.answered }) }
+        : found.searching
+          ? { kicker: tr("Searching…"), title: `“${q}”` }
+          : found.failed
+            ? { kicker: tr("Search"), title: tr("YouTube is not answering"), meta: tr("Check the TV's internet connection, then type again") }
+            : { kicker: tr("Search"), title: tr("Nothing found for “{query}”", { query: q }) };
+  const at = focus.area === "results" ? focus.i : Math.min(lastResult.current, Math.max(0, hits.length - 1));
+  return (
+    <>
+      {ph.view}
+      {video ? (
+        <InfoPanel x={PAD} y={150} w={GRID_W} kicker={video.channel} title={video.title} meta={factsOf(video)} />
+      ) : hit?.channel ? (
+        <InfoPanel x={PAD} y={150} w={GRID_W} kicker={tr("Channel")} title={hit.channel.name} meta={[hit.channel.handle ?? "", hit.channel.subscribers ?? ""]} />
+      ) : (
+        <InfoPanel x={PAD} y={150} w={GRID_W} {...said} />
+      )}
+      {showRecent &&
+        [...recent, tr("Clear recent searches")].map((term, i) => (
+          <ListCard key={`${i}:${term}`} x={PAD} y={RECENT.y + i * RECENT.stride} w={RECENT.w} h={RECENT.h} frost={false} title={term} class={i === recent.length ? "nest-recent-clear" : undefined} focused={mine && focus.area === "recent" && focus.i === i} />
+        ))}
+      {hits.length > 0 && (
+        <Grid
+          x={PAD}
+          y={290}
+          w={GRID_W}
+          n={hits.length}
+          cols={COLS}
+          stride={H + GAP}
+          at={at}
+          tile={(i) => {
+            const h = hits[i];
+            const box = { x: (i % COLS) * (W + GAP), y: Math.floor(i / COLS) * (H + GAP), focused: mine && focus.area === "results" && focus.i === i };
+            return h.video ? <VideoTile key={h.video.id} v={h.video} w={W} seen={seen.get(h.video.id)} {...box} /> : <ChannelTile key={h.channel.id} c={h.channel} {...box} />;
+          }}
+        />
+      )}
+      <SearchKeyboard text={text} ime={ime} hint={tr("Search YouTube")} focus={mine ? focus : { area: "header", i: 0 }} desk={desk} code={code} />
+    </>
+  );
+}
+
+function ChannelTile({ c, x, y, focused }: { c: Channel; x: number; y: number; focused: boolean }) {
+  return (
+    <div class={`sg-tile yt-channel${focused ? " is-focus" : ""}`} style={{ left: `${x}px`, top: `${y}px`, width: `${W}px`, height: `${H}px` }}>
+      <span class="yt-face">{c.avatar ? <img src={c.avatar} alt="" decoding="async" /> : c.name.slice(0, 1)}</span>
+      <b>{c.name}</b>
+    </div>
+  );
+}
