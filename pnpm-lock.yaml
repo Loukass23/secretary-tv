@@ -310,6 +310,9 @@ importers:
       '@secretary/presets':
         specifier: workspace:*
         version: link:../presets
+      '@secretary/youtube':
+        specifier: workspace:*
+        version: link:../youtube
       hono:
         specifier: 4.13.23
         version: 4.13.23
@@ -322,6 +325,9 @@ importers:
       '@secretary/manager':
         specifier: workspace:*
         version: link:../manager
+      '@secretary/youtube':
+        specifier: workspace:*
+        version: link:../youtube
       preact:
         specifier: ^10.24.0
         version: 10.29.8

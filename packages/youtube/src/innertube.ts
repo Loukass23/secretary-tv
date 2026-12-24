@@ -25,8 +25,8 @@ export async function browse(
   return res.json();
 }
 
-type Obj = Record<string, unknown>;
-const isObj = (x: unknown): x is Obj => typeof x === "object" && x !== null;
+export type Obj = Record<string, unknown>;
+export const isObj = (x: unknown): x is Obj => typeof x === "object" && x !== null;
 
 /** The text of a `{ simpleText }` or `{ runs: [{ text }] }`. */
 export function textOf(x: unknown): string {
@@ -38,7 +38,7 @@ export function textOf(x: unknown): string {
 }
 
 /** Every object under `x` that has the key `key`, depth first, not looking inside a match. */
-function findAll(x: unknown, key: string, out: Obj[] = [], depth = 0): Obj[] {
+export function findAll(x: unknown, key: string, out: Obj[] = [], depth = 0): Obj[] {
   if (depth > 40) return out;
   if (Array.isArray(x)) {
     for (const v of x) findAll(v, key, out, depth + 1);
@@ -52,10 +52,10 @@ function findAll(x: unknown, key: string, out: Obj[] = [], depth = 0): Obj[] {
   return out;
 }
 
-const first = (x: unknown, key: string): Obj | undefined => findAll(x, key)[0];
+export const first = (x: unknown, key: string): Obj | undefined => findAll(x, key)[0];
 
 /** The largest thumbnail of a list of `{ url, width }`. */
-function biggest(list: unknown): string {
+export function biggest(list: unknown): string {
   if (!Array.isArray(list)) return "";
   let best = "";
   let w = -1;

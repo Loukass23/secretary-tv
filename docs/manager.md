@@ -73,6 +73,8 @@ Every change, from anywhere in the manager, goes the same way (`changes.ts`):
 - A read that may be wrong stops the change: Nuvio's lists are replaced whole, so an empty answer is believed only when
   the server's own count is zero too.
 - A copy never empties a list. Plugins of kinds the manager does not know, and unknown fields of collections, are kept.
+- Nuvio is asked at a pace, or it refuses the whole home for a while (`docs/nuvio-cloud.md`, "YouTube channels"). One profile
+  takes a moment, a dozen about a minute and a half. The nightly backups and the hourly rules wait in the same line.
 - Two devices can still cross in the moment between the second read and the write: Nuvio has no way to say "only if
   unchanged".
 - **Undo** (Activity) puts back the parts a change touched, and leaves what was changed since in other parts. It is
@@ -196,6 +198,22 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
    - An app takes them when it is opened again. Nothing puts them back later: what a viewer changes on a device stays.
    - The official apps keep their P2P switch on the device, off at first: only nuvio-native-legacy's can be changed here.
 
+## YouTube
+
+The channels each profile follows, without a Google account (`docs/youtube.md`). **Secretary on the TV does not read them yet.**
+
+- **Everyone has this page:** a member sees and changes the profiles given to them, an admin all of them.
+- Channels are searched for, pasted as links or @names, imported from a file, or added from another profile. An import is read in
+  the browser: only the channels' ids and names go to the manager.
+- A change goes the way of every change here: shown, applied only if nothing moved, undone from Activity. Of a long import the
+  check names twelve channels and counts the rest.
+- **What someone follows or leaves on a TV comes before this list.** The page shows it beside the list and never writes it.
+- **A profile in the kids group gets none**, by hand or by undo: YouTube's player suggests videos nobody checked. A list it had
+  before can still be emptied.
+- The search and the names come from YouTube itself, asked by the manager. Each person has 200 lookups in 15 minutes.
+- An older self-hosted Nuvio without the settings store cannot keep them, and the page says so.
+- Tried on Nuvio Cloud on 2026-12-24: a list of three was kept and came back as sent.
+
 ## Pictures
 
 - JPEG, PNG or WebP up to 5 MB, cut to a square and redrawn at 512 px: nothing of the original file is kept, so no
@@ -220,7 +238,7 @@ account every day and kept 14 days; the ones made by hand stay. A failure is in 
 
 - `packages/manager`: the server (Hono, sharp, `node:sqlite`; Node 24, no build). `app.ts` has the routes, `members.ts` the
   logins, `links.ts` the accounts, `rules.ts` what rules and copies mean (pure), `policy.ts` the stored rules, `changes.ts`
-  every write to a profile, `avatars.ts`, `backups.ts`, `tv.ts`, `home.ts`, `apps.ts`, `streams.ts` and `history.ts` the TV set-up, `remote.ts`
+  every write to a profile, `pace.ts` how fast Nuvio is asked, `avatars.ts`, `backups.ts`, `tv.ts`, `home.ts`, `apps.ts`, `streams.ts` and `history.ts` the TV set-up, `youtube.ts` the YouTube channels, `remote.ts`
   the calls and private addresses the first two share, `vault.ts` the encryption, `db.ts` the migrations.
 - `packages/meta`: TMDB and TheTVDB, with their cache. `packages/presets`: the collections and their compiler.
   `collections.ts` and `addon.ts` in the manager put them on profiles and serve their rows.

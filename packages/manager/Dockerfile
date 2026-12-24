@@ -24,6 +24,8 @@ COPY packages/meta/package.json packages/meta/
 COPY packages/meta/src packages/meta/src
 COPY packages/presets/package.json packages/presets/
 COPY packages/presets/src packages/presets/src
+COPY packages/youtube/package.json packages/youtube/
+COPY packages/youtube/src packages/youtube/src
 COPY packages/manager/package.json packages/manager/
 COPY packages/manager/src packages/manager/src
 COPY --from=build /app/packages/manager-web/dist packages/manager-web/dist

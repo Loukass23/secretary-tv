@@ -10,6 +10,8 @@ import type { Streams } from "./streams.ts";
 import { type AppPreset, appsWith } from "./apps.ts";
 import { homeByHand, homeForKit } from "./home.ts";
 import { type Kit, type Tv, withoutAnime } from "./tv.ts";
+import { withChannels } from "./youtube.ts";
+import type { Subscription } from "@secretary/youtube";
 import { applyCopy, applyRules, type CopySection, empties, type Line, linesOf, presetsWanted, type Rule, rulesFor } from "./rules.ts";
 import type { Vault } from "./vault.ts";
 
@@ -35,6 +37,8 @@ export type Order =
   | { do: "home"; targets: Target[]; cards: Record<string, Partial<Record<HomeCard, boolean>>> }
   /** What the Nuvio apps are set to, by `link/profile`, and in which of them. */
   | { do: "apps"; targets: Target[]; preset: Record<string, AppPreset>; apps: NuvioApp[] }
+  /** The YouTube channels of a profile, whole, by `link/profile`. */
+  | { do: "youtube"; targets: Target[]; channels: Record<string, Subscription[]> }
   /** `avatarUrl` null takes the picture away. */
   | { do: "look"; target: Target; name?: string; color?: string; avatarUrl?: string | null };
 
@@ -58,7 +62,7 @@ export interface Change extends Target {
   id: string;
   at: number;
   who: string;
-  reason: "rules" | "enforced" | "copy" | "undo" | "look" | "collections" | "streams" | "home" | "apps";
+  reason: "rules" | "enforced" | "copy" | "undo" | "look" | "collections" | "streams" | "home" | "apps" | "youtube";
   account: string;
   name: string;
   /** `failed`: Nuvio refused part-way. `not-kept`: it said yes, but the profile reads differently. */
@@ -171,8 +175,9 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
     }
     if (order.do === "undo") {
       const { target, sections, before, after } = sealed(order.change);
-      // The apps write their settings too: only what this change made of them goes back.
-      const back = (s: ProfileState, k: Section) => (k === "apps" && s.apps && before.apps && after.apps ? putBack(s.apps, before.apps, after.apps) : before[k]);
+      // The apps write their settings too: only what this change made of them goes back. A profile that became a child's
+      // meanwhile gets no YouTube channels back.
+      const back = (s: ProfileState, k: Section) => (k === "youtube" && isKids(target) ? s.youtube : k === "apps" && s.apps && before.apps && after.apps ? putBack(s.apps, before.apps, after.apps) : before[k]);
       return { targets: [target], reason: "undo", mayEmpty: true, edit: () => (s) => streams.own({ ...s, ...Object.fromEntries(sections.map((k) => [k, back(s, k)])) }, target) };
     }
     if (order.do === "collections") {
@@ -208,6 +213,7 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
       const lang = (t: Target) => localeAt(t).lang;
       return { targets: order.targets, reason: "apps", mayEmpty: true, edit: (t) => (s) => appsWith(s, order.preset[at(t)], order.apps, { kids: isKids(t), lang: lang(t) }) };
     }
+    if (order.do === "youtube") return { targets: order.targets, reason: "youtube", mayEmpty: true, edit: (t) => (s) => withChannels(s, order.channels[at(t)] ?? [], isKids(t)) };
     if (order.do === "streams") {
       const made = new Map<string, Edit>();
       for (const t of order.targets) {

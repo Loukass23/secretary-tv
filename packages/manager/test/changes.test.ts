@@ -30,10 +30,10 @@ async function world() {
   const link = (await s.link(admin, "home")).linkId!;
   const at = (profile: number) => ({ linkId: link, profile });
   type As = { call: typeof admin.call };
-  const plan = async (order: Order | Record<string, unknown>, as: As = admin) => (await as.call<Plan[]>("POST", "/plan", { order })).body;
-  const apply = async (order: Order | Record<string, unknown>, plans: Plan[], as: As = admin) =>
+  const plan = async (order: Record<string, unknown>, as: As = admin) => (await as.call<Plan[]>("POST", "/plan", { order })).body;
+  const apply = async (order: Record<string, unknown>, plans: Plan[], as: As = admin) =>
     (await as.call<Outcome[]>("POST", "/apply", { order, tokens: Object.fromEntries(plans.flatMap((p) => (p.token ? [[`${p.linkId}/${p.profile}`, p.token]] : []))) })).body;
-  const go = async (order: Order | Record<string, unknown>, as: As = admin) => apply(order, await plan(order, as), as);
+  const go = async (order: Record<string, unknown>, as: As = admin) => apply(order, await plan(order, as), as);
   const rule = async (body: Record<string, unknown>, scope: Scope = { type: "family" }) => (await admin.call("POST", "/admin/rules", { mode: "enforce", scope, ...body })).body as { id: string };
   const changes = async () => (await admin.call<Change[]>("GET", "/admin/changes")).body;
   const member = async (name: string, ...profiles: number[]) => {

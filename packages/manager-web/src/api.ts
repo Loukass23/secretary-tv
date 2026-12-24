@@ -10,6 +10,9 @@ export type { RuleView } from "@secretary/manager/src/policy.ts";
 export type { AvatarView } from "@secretary/manager/src/avatars.ts";
 export type { HistoryView } from "@secretary/manager/src/history.ts";
 export type { StreamLang, StreamsView } from "@secretary/manager/src/streams.ts";
+export type { YoutubeView } from "@secretary/manager/src/youtube.ts";
+export type { Channel, Subscription } from "@secretary/youtube";
+import type { Subscription } from "@secretary/youtube";
 export type { ProfileLocale } from "@secretary/manager/src/collections.ts";
 import type { ProfileLocale } from "@secretary/manager/src/collections.ts";
 
@@ -36,6 +39,7 @@ export type Order =
   | { do: "streams"; targets: Target[]; keep: Record<string, string>; remove: boolean }
   | { do: "home"; targets: Target[]; cards: Record<string, Partial<Record<HomeCard, boolean>>> }
   | { do: "apps"; targets: Target[]; preset: Record<string, AppPreset>; apps: NuvioApp[] }
+  | { do: "youtube"; targets: Target[]; channels: Record<string, Subscription[]> }
   | { do: "undo"; change: string }
   | { do: "look"; target: Target; name?: string; color?: string; avatar?: string | null };
 

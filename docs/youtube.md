@@ -26,6 +26,35 @@ the card shows the popular chart. The home feed does not fall back to the subscr
 sign-in's token (403, measured on the TV). A feed is kept
 for an hour (`nest.youtube.feed`). A sign-in or sign-out reads it again at once.
 
+## Without an account
+
+`packages/youtube` also reads YouTube signed out. The family manager's YouTube page uses it (`docs/manager.md`); **nothing on the
+TV does yet.**
+
+| What | Function | From |
+| --- | --- | --- |
+| Search for videos or channels, a channel's page, the videos beside a video | `searchVideos`, `searchChannels`, `channelPage`, `relatedVideos` | InnerTube with the phone site's client (`MWEB`): the same videos as the desktop site's in a third of the size |
+| The channel or video behind a link, an @name or an id | `resolveLink` (`readLink` asks nobody) | InnerTube |
+| New videos of the channels followed | `createUploads` | each channel's public feed, without Shorts and live streams, once an hour, six at a time, five videos of each |
+| The parts of a video that sell something | `createSponsors` | SponsorBlock |
+
+All of it is unofficial but the feeds. The parsers look for the items anywhere in an answer, and read the desktop site's newer
+ones too, which YouTube is moving its lists to. A failure is a `YoutubeError`; a channel whose feed does not answer keeps the
+videos it had.
+
+**Subscriptions** (`subscriptions.ts`) are a list of channels, no Google account. `readSubscriptions` reads Google Takeout's
+`subscriptions.csv`, a NewPipe, LibreTube or FreeTube export, an OPML file, or one link, id or @name to a line. The family
+manager's list and what the viewer changed on their TVs are put together by `followed`: the viewer's change comes first. Each
+change carries its date, so `mergeTvYoutube` gives two TVs the same end whichever is read first, and a TV with its clock ahead
+does not win for ever. Watch later (200 videos at most) goes the same way.
+
+**SponsorBlock** is asked for every video whose hash starts alike, about ninety at a time, so it does not learn which one is
+watched. Paid spots, the channel's own goods and "like and subscribe" are skipped, unless they were marked on a video of
+another length. Its data is CC BY-NC-SA 4.0: the screen that uses it has to name it.
+
+Tried against YouTube on 2026-12-24 from a computer: a search answers in about 0.9 s, a channel in 0.4 s, 60 channels' feeds in
+3.8 s (30 KB kept). Not tried on a TV: speed there, and whether its page may hash (`crypto.subtle`); if not, nothing is skipped.
+
 ## Setting it up
 
 **Home feed.** On the TV, go to Settings › Accounts › YouTube and press OK. Secretary reads the TV client's id and

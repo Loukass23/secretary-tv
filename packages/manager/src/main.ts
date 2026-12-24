@@ -6,6 +6,7 @@ import { createApp, createServices, IP_HEADER } from "./app.ts";
 import { AVATAR_MAX_BYTES } from "./avatars.ts";
 import { readConfig } from "./config.ts";
 import { openDb } from "./db.ts";
+import { createPace } from "./pace.ts";
 import { createVault } from "./vault.ts";
 
 const MAX_BODY = 256_000;
@@ -23,7 +24,8 @@ function start() {
   mkdirSync(config.dataDir, { recursive: true });
   const vault = createVault(config.secret);
   const db = openDb(join(config.dataDir, "manager.db"), vault);
-  const services = createServices({ db, vault, config, fetch: timed });
+  // Only Nuvio is asked at a pace; the time a request may take starts when it goes out, not while it waits.
+  const services = createServices({ db, vault, config, fetch: createPace({ fetch: timed, log: (l) => console.warn(l) }), metaFetch: timed, edgeFetch: timed, streamsFetch: timed, youtubeFetch: timed });
   const app = createApp({ db, config, services });
 
   const clientIp = (req: IncomingMessage) => {

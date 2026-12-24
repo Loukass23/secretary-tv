@@ -102,6 +102,16 @@ const en = {
   "streams-silent": "Did not answer, so left as they are: {list}", "streams-kids": "Streams are not limited by age: any title opened on this profile can play. What it can find is limited by its collections, search and other addons.",
   "streams-not-ready": "The plugin's server is not set. Set STREAMS_URL and STREAMS_KEY on the server and start it again (docs/manager.md).",
   "error-no-streams": "The plugin's server is not set on the manager.", "error-streams": "The plugin's server did not answer, so nothing was changed. Try again in a moment.", "error-streams-key": "The plugin's server refused the manager's key (STREAMS_KEY).", "error-streams-shares": "This profile uses profile 1's plugins. Set up profile 1, or give this one its own plugins in Nuvio first.",
+  "nuvio-slow": "Nuvio is asked slowly, so that it goes on answering your home. Many profiles can take a minute or two: keep this page open.",
+  "nav-youtube": "YouTube", youtube: "YouTube channels", "reason-youtube": "YouTube channels", "error-youtube": "YouTube did not answer. Try again in a moment.", "error-youtube-kids": "YouTube stays off for a profile in the kids group.",
+  "yt-text": "The channels each profile follows on the TV. Nobody needs a Google account. What someone follows or leaves on a TV comes before this list.",
+  "yt-count": "{n} channels", "yt-count-one": "1 channel", "yt-count-none": "No channel yet", "yt-kids": "Kids: YouTube stays off, as its player suggests videos nobody checked",
+  "yt-tv-added": "Followed on the TV: {list}", "yt-tv-removed": "Left on the TV: {list}", "yt-more": "{list} and {n} more", "yt-edit": "Choose channels", "yt-empty": "No profile to show yet.",
+  "yt-search": "Find a channel", "yt-go": "Search", "yt-no-results": "YouTube found no channel by that name.", "yt-add": "Add", "yt-in-list": "In the list",
+  "yt-paste": "Links or @names, one to a line", "yt-paste-add": "Add these", "yt-file": "Import a file", "yt-file-hint": "subscriptions.csv from Google Takeout, or an export from LibreTube, NewPipe or FreeTube. It is read in this browser: only the channels go to the manager.",
+  "yt-other": "Add the channels of another profile", "yt-other-none": "Choose a profile", "yt-list": "Channels ({n})", "yt-remove": "Remove {name}", "yt-remove-all": "Remove all",
+  "yt-finding": "Looking them up on YouTube…", "yt-new": "{n} added.", "yt-new-none": "Nothing new in it.", "yt-missing": "Not found: {list}.", "yt-unread": "Lines that are no channel: {n}.",
+  "yt-line-add": "Follow {name}", "yt-line-remove": "Stop following {name}", "yt-line-add-more": "Follow {n} more channels", "yt-line-remove-more": "Stop following {n} more channels",
   "nav-tv": "TV set-up", "kit-of": "Collections of {name}", "kit-anime": "Anime first", "kit-films": "Films only, no anime", "kit-balanced": "Balanced: films, series, anime", "kit-general": "Balanced, no anime: films, series",
   "tv-text": "Gives a profile a set of TV collections with their pictures: anime first, films only, or a balance of films and series, with or without anime. Their titles carry the ids the TV finds watched ticks by.",
   "tv-step-lists": "1. Collections", "tv-step-history": "3. Watched history", "tv-is-set-up": "Set up", "tv-not-set-up": "Not set up yet", "tv-through-1": "reads its lists through profile 1", "tv-kids": "kids: gets only the under-7 collection, in place of all others",
@@ -233,6 +243,16 @@ const fr: Record<Key, string> = {
   "streams-silent": "Sans réponse, donc laissés comme ils sont : {list}", "streams-kids": "La lecture n'est pas limitée par l'âge : tout titre ouvert sur ce profil peut être lu. Ce qu'il peut trouver est limité par ses collections, sa recherche et ses autres addons.",
   "streams-not-ready": "Le serveur du plugin n'est pas réglé. Définissez STREAMS_URL et STREAMS_KEY sur le serveur et redémarrez-le (docs/manager.md).",
   "error-no-streams": "Le serveur du plugin n'est pas réglé sur le gestionnaire.", "error-streams": "Le serveur du plugin n'a pas répondu, rien n'a été changé. Réessayez dans un instant.", "error-streams-key": "Le serveur du plugin a refusé la clé du gestionnaire (STREAMS_KEY).", "error-streams-shares": "Ce profil utilise les plugins du profil 1. Réglez le profil 1, ou donnez-lui d'abord ses propres plugins dans Nuvio.",
+  "nuvio-slow": "Nuvio est interrogé doucement, pour qu'il continue de répondre chez vous. Beaucoup de profils peuvent prendre une minute ou deux : gardez cette page ouverte.",
+  "nav-youtube": "YouTube", youtube: "Chaînes YouTube", "reason-youtube": "chaînes YouTube", "error-youtube": "YouTube n'a pas répondu. Réessayez dans un instant.", "error-youtube-kids": "YouTube reste désactivé pour un profil du groupe enfants.",
+  "yt-text": "Les chaînes que chaque profil suit sur la TV. Personne n'a besoin d'un compte Google. Ce que quelqu'un suit ou quitte sur une TV passe avant cette liste.",
+  "yt-count": "{n} chaînes", "yt-count-one": "1 chaîne", "yt-count-none": "Aucune chaîne pour l'instant", "yt-kids": "Enfant : YouTube reste désactivé, car son lecteur propose des vidéos que personne n'a vérifiées",
+  "yt-tv-added": "Suivies sur la TV : {list}", "yt-tv-removed": "Quittées sur la TV : {list}", "yt-more": "{list} et {n} autres", "yt-edit": "Choisir les chaînes", "yt-empty": "Aucun profil à montrer pour l'instant.",
+  "yt-search": "Trouver une chaîne", "yt-go": "Chercher", "yt-no-results": "YouTube n'a trouvé aucune chaîne de ce nom.", "yt-add": "Ajouter", "yt-in-list": "Dans la liste",
+  "yt-paste": "Liens ou @noms, un par ligne", "yt-paste-add": "Ajouter", "yt-file": "Importer un fichier", "yt-file-hint": "Le subscriptions.csv de Google Takeout, ou un export de LibreTube, NewPipe ou FreeTube. Il est lu dans ce navigateur : seules les chaînes vont au gestionnaire.",
+  "yt-other": "Ajouter les chaînes d'un autre profil", "yt-other-none": "Choisir un profil", "yt-list": "Chaînes ({n})", "yt-remove": "Retirer {name}", "yt-remove-all": "Tout retirer",
+  "yt-finding": "Recherche sur YouTube…", "yt-new": "Nouvelles chaînes : {n}.", "yt-new-none": "Rien de nouveau.", "yt-missing": "Introuvables : {list}.", "yt-unread": "Lignes qui ne sont pas des chaînes : {n}.",
+  "yt-line-add": "Suivre {name}", "yt-line-remove": "Ne plus suivre {name}", "yt-line-add-more": "Suivre {n} autres chaînes", "yt-line-remove-more": "Ne plus suivre {n} autres chaînes",
   "nav-tv": "Réglage TV", "kit-of": "Collections de {name}", "kit-anime": "Anime d'abord", "kit-films": "Films seulement, sans anime", "kit-balanced": "Équilibré : films, séries, anime", "kit-general": "Équilibré, sans anime : films, séries",
   "tv-text": "Donne à un profil un ensemble de collections TV avec leurs images : anime d'abord, films seulement, ou un équilibre de films et séries, avec ou sans anime. Leurs titres portent les identifiants qui permettent à la TV d'afficher les coches « vu ».",
   "tv-step-lists": "1. Collections", "tv-step-history": "3. Historique", "tv-is-set-up": "Réglé", "tv-not-set-up": "Pas encore réglé", "tv-through-1": "lit ses listes par le profil 1", "tv-kids": "enfant : reçoit seulement la collection moins de 7 ans, à la place des autres",
@@ -287,6 +307,7 @@ export function translator(lang: Lang) {
       if (section === "sharing") return t(`line-${what === "on" ? "share" : "own"}-${name === "plugins" ? "plugins" : "addons"}`);
       if (section === "apps") return t("line-app", { name: t(`app-${name}` as Key), from: value(from), to: value(to), on: on.map((x) => t(`app-on-${x}`)).join(", ") });
       if (section === "home") return name === "kids" ? t(what === "on" ? "home-kids-on" : "home-kids-off") : t(what === "on" ? "home-show" : "home-hide", { name: t(`card-${name}` as Key) });
+      if (section === "youtube" && (what === "add" || what === "remove")) return name ? t(`yt-line-${what}`, { name }) : t(`yt-line-${what}-more`, { n: to });
       if (section === "keys") return t(`line-key-${what === "add" || what === "remove" ? what : "change"}`, { name });
       return what === "order" ? `${t(section)} : ${t("line-order")}`.replace(" :", lang === "fr" ? " :" : ":") : `${t(`line-${what}`, { name })} (${t(section).toLowerCase()})`;
     },

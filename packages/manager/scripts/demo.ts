@@ -11,6 +11,7 @@ import { fakeEdge } from "../test/fake-edge.ts";
 import { fakeNuvio } from "../test/fake-nuvio.ts";
 import { fakeStreams } from "../test/fake-streams.ts";
 import { fakeTmdb } from "../test/fake-tmdb.ts";
+import { fakeYoutube, uc } from "../test/fake-youtube.ts";
 
 const port = Number(process.env.PORT || 7101);
 const publicUrl = `http://localhost:${port}`;
@@ -20,7 +21,7 @@ const nuvio = fakeNuvio(publicUrl, [
     id: "home",
     profiles: [
       { index: 1, name: "Parents", color: "#3f6f8f", addons: [{ url: "https://catalog.example/secret/manifest.json", name: "Family catalogue" }, { url: "https://subtitles.example/manifest.json", name: "Subtitles", enabled: false }, { url: "https://first.example/key/manifest.json", name: "First streams" }, { url: "https://second.example/key/manifest.json", name: "Second streams" }, { url: "https://asleep.example/manifest.json", name: "Asleep" }], plugins: [{ url: "https://plugins.example/manifest.json", name: "House plugins" }], collections: [{ id: "a", title: "Sagas", folders: [folder("Space"), folder("Wizards")] }, { id: "b", title: "Cinéma français", folders: [folder("Années 60")] }], keys: { mdblist: "demo-mdblist", tmdb: "y" }, watched: [{ content_id: "tt0903747", content_type: "series", title: "Breaking Bad", season: 1, episode: 1, watched_at: 1.7e12 }], counts: { library: 48, inProgress: 6, watched: 1312 } },
-      { index: 2, name: "Léa", color: "#a8562f", addons: [{ url: "https://catalog.example/other/manifest.json", name: "Family catalogue" }], counts: { library: 12, inProgress: 3, watched: 204 } },
+      { index: 2, name: "Léa", color: "#a8562f", addons: [{ url: "https://catalog.example/other/manifest.json", name: "Family catalogue" }], counts: { library: 12, inProgress: 3, watched: 204 }, settings: { "secretary-youtube": { v: 1, channels: [{ id: uc(1), name: "The Harbour" }, { id: uc(2), name: "Salt & Sea" }] }, "secretary-tv-youtube": { v: 1, follows: { [uc(2)]: { on: false, at: 1.7e12, name: "Salt & Sea" }, [uc(4)]: { on: true, at: 1.7e12, name: "Night Ferry" } }, later: {} } } },
       { index: 3, name: "Kids", color: "#6a7f3a", pin: true, sharesAddons: true, counts: { library: 20, inProgress: 2, watched: 97 } },
     ],
   },
@@ -32,7 +33,7 @@ const streams = fakeStreams("https://streams.example", "demo", { "catalog.exampl
 const vault = createVault("demo-only-demo-only-demo-only-demo-only");
 const db = openDb(":memory:", vault);
 const config = { nuvio: nuvioConfig(publicUrl, "demo"), publicUrl, tmdbKey: "demo", tvdbKey: "", tvdbPin: "", edge: { url: "https://edge.example", key: "demo" }, streams: { url: "https://streams.example", key: "demo" }, webDir: resolve(dirname(fileURLToPath(import.meta.url)), "../../manager-web/dist") };
-const services = createServices({ db, vault, config, fetch: nuvio.fetch, metaFetch: fakeTmdb().fetch, edgeFetch: edge.fetch, streamsFetch: streams.fetch });
+const services = createServices({ db, vault, config, fetch: nuvio.fetch, metaFetch: fakeTmdb().fetch, edgeFetch: edge.fetch, streamsFetch: streams.fetch, youtubeFetch: fakeYoutube().fetch });
 const app = createApp({ db, config, services });
 
 let turn = 0;
