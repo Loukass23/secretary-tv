@@ -4,6 +4,15 @@ export interface Video {
   title: string;
   channel: string;
   thumb: string;
+  /** What follows is there when the answer says it. */
+  channelId?: string;
+  seconds?: number;
+  live?: boolean;
+  /** As YouTube words them, in the language asked for: "748 k vues", "il y a 2 ans". */
+  views?: string;
+  when?: string;
+  /** Epoch ms of the upload, from a channel's feed. */
+  at?: number;
 }
 
 /** A row of the opened card. */
@@ -32,3 +41,6 @@ export function uniqueVideos(videos: readonly Video[]): Video[] {
 
 /** Rows with no videos are dropped. */
 export const feedOf = (rows: FeedRow[]): Feed => ({ rows: rows.filter((r) => r.videos.length > 0) });
+
+export const isVideoId = (id: unknown): id is string => typeof id === "string" && /^[\w-]{11}$/.test(id);
+export const isChannelId = (id: unknown): id is string => typeof id === "string" && /^UC[\w-]{22}$/.test(id);
