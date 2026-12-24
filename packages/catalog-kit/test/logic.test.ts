@@ -347,7 +347,7 @@ test("settings & reminders: organized settings persist and reminders switch clea
   const moodDef = SETTING_ITEMS.find((i) => i.id === "domotics.moodBackground")!;
   assert.equal(moodDef.cycle(initial, 1).domotics.moodBackground, false);
   const legacy = mergeSettings({ general: { startupView: "dashboard", accentTheme: "gold" } } as never);
-  assert.deepEqual(Object.keys(legacy.general).sort(), ["accentTheme", "bootAnimation", "clockFormat", "displayFont", "reduceMotion", "textSize", "typeStyle"]);
+  assert.deepEqual(Object.keys(legacy.general).sort(), ["accentTheme", "bootAnimation", "clockFormat", "displayFont", "language", "reduceMotion", "textSize", "typeStyle"]);
   // The accents from before the plumage set map to the nearest new one; unknown ones to the default.
   assert.equal(legacy.general.accentTheme, "ochre");
   assert.equal(mergeSettings({ general: { accentTheme: "raptor" } } as never).general.accentTheme, "ember");

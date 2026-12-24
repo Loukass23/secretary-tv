@@ -1,4 +1,4 @@
-import { type BootAnimationMode, isAndroid, readJson, writeJson } from "@secretary/tv-kit";
+import { type BootAnimationMode, isAndroid, readJson, tr, writeJson } from "@secretary/tv-kit";
 import { applyFont, applyType, isDisplayFont, isTextSize, isTypeStyle } from "@secretary/tv-kit/src/glass/type.ts";
 import { type AccentName, ACCENTS, DISPLAY_FONTS, type DisplayFont, TEXT_SIZES, type TextSize, TYPE_STYLES, type TypeStyle } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { onOwner, readMine, storeFor, currentOwner, writeMine } from "./owner.ts";
@@ -6,6 +6,7 @@ import { START_AFTER, type StartAfter, startAfterLabel } from "./autoplay.ts";
 import type { SheetOrder } from "../ui/sheet.ts";
 import { patternLabel, SIZE_STEPS_GB, sizeLabel } from "./rules.ts";
 import { type Countdown, COUNTDOWNS, countdownLabel } from "./upnext.ts";
+import { automaticLang, LANG_NAME, LANGUAGE_CHOICES, type LanguageChoice } from "./language.ts";
 import {
   type Auto,
   CARD_SHAPE_LABELS,
@@ -65,6 +66,8 @@ export interface DashboardSettings {
   general: {
     bootAnimation: BootAnimationMode;
     clockFormat: ClockFormat;
+    /** What Secretary's own texts are in (lib/language.ts). In Settings › Appearance. */
+    language: LanguageChoice;
     accentTheme: AccentTheme;
     /** The type style and text size (tv-kit glass tokens.ts TYPE_STYLES, TEXT_SIZES), in Settings › Appearance. */
     typeStyle: TypeStyle;
@@ -194,6 +197,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   general: {
     bootAnimation: "standard",
     clockFormat: "24h",
+    language: "auto",
     accentTheme: "ember",
     typeStyle: "studio",
     textSize: "normal",
@@ -332,6 +336,7 @@ export function mergeSettings(partial?: Partial<DashboardSettings> | null, legac
     general: {
       bootAnimation: g.bootAnimation ?? DEFAULT_SETTINGS.general.bootAnimation,
       clockFormat: g.clockFormat ?? DEFAULT_SETTINGS.general.clockFormat,
+      language: LANGUAGE_CHOICES.includes(g.language as LanguageChoice) ? (g.language as LanguageChoice) : DEFAULT_SETTINGS.general.language,
       accentTheme: accentThemeOf(g.accentTheme),
       typeStyle: isTypeStyle(g.typeStyle) ? g.typeStyle : DEFAULT_SETTINGS.general.typeStyle,
       textSize: isTextSize(g.textSize) ? g.textSize : DEFAULT_SETTINGS.general.textSize,
@@ -440,6 +445,8 @@ export interface SettingItemDef {
   on?(s: DashboardSettings): boolean;
   /** A few fixed values: all of them and the one set, shown under the preview beside the list. */
   choices?(s: DashboardSettings): { items: readonly string[]; at: number };
+  /** Its value and choices are drawn as they are: a language is found by its own name, whatever the page speaks. */
+  ownWords?: true;
   /** A setting typed with the TV keyboard: OK opens it with the current text, Left clears it. */
   text?: { get(s: DashboardSettings): string; set(s: DashboardSettings, value: string): DashboardSettings };
 }
@@ -509,7 +516,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     label: "Audio language",
     description: "Sources in this language go first",
     getValue: (s) =>
-      s.playback.audioLangs.length ? languageLabel(s.playback.audioLangs[0]) : `Automatic (${languageLabel(systemLang())})`,
+      s.playback.audioLangs.length ? languageLabel(s.playback.audioLangs[0]) : tr("Automatic ({name})", { name: tr(languageLabel(systemLang())) }),
     cycle: (s, dir) => {
       const options = ["", ...withCurrent(s.playback.audioLangs[0])];
       const next = cycleOption(options, s.playback.audioLangs[0] ?? "", dir);
@@ -634,6 +641,16 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
         accentTheme: cycleOption(ACCENT_ORDER, s.general.accentTheme, dir),
       },
     }),
+  },
+  {
+    id: "general.language",
+    section: "Appearance",
+    label: "Language",
+    description: "Secretary's own texts; titles follow your addons",
+    ownWords: true,
+    getValue: (s) => (s.general.language === "auto" ? tr("Automatic ({name})", { name: LANG_NAME[automaticLang()] }) : LANG_NAME[s.general.language]),
+    choices: (s) => ({ items: LANGUAGE_CHOICES.map((c) => (c === "auto" ? tr("Automatic") : LANG_NAME[c])), at: LANGUAGE_CHOICES.indexOf(s.general.language) }),
+    cycle: (s, dir) => ({ ...s, general: { ...s.general, language: cycleOption(LANGUAGE_CHOICES, s.general.language, dir) } }),
   },
   {
     id: "general.typeStyle",

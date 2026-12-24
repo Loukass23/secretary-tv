@@ -2,11 +2,12 @@
  * When the "Up next" card appears over an episode, and when the next episode's sources are looked up. Pure, so the
  * player and the tests share it.
  */
+import { tr } from "@secretary/tv-kit";
 
 /** Settings › Playback "Up next countdown": how long the card counts down before the next episode starts. */
 export type Countdown = "off" | "5" | "10" | "15";
 export const COUNTDOWNS: readonly Countdown[] = ["off", "5", "10", "15"];
-export const countdownLabel = (c: Countdown) => (c === "off" ? "Off (no autoplay)" : `${c} seconds`);
+export const countdownLabel = (c: Countdown) => (c === "off" ? tr("Off (no autoplay)") : tr("{n} seconds", { n: c }));
 export const countdownSec = (c: Countdown) => (c === "off" ? null : Number(c));
 
 /** A duration that has not changed for this long is trusted: some streams report a growing one at first. */

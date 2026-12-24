@@ -48,6 +48,8 @@ export interface HomeSettings {
   cards: Partial<Record<HomeCard, boolean>>;
   /** Those of `cards` that came with the set of collections, not from someone's choice. */
   auto: HomeCard[];
+  /** The language the manager has for the profile; Secretary speaks it unless the viewer picked another on the TV. */
+  lang?: "fr" | "en";
 }
 
 /** Reads the manager's object leniently: what is not understood is left out. */
@@ -55,8 +57,9 @@ export function toHome(raw: Obj | null | undefined): HomeSettings {
   const cards = raw?.cards && typeof raw.cards === "object" ? (raw.cards as Obj) : {};
   const kept = Object.fromEntries(HOME_CARDS.flatMap((k) => (typeof cards[k] === "boolean" ? [[k, cards[k]]] : []))) as HomeSettings["cards"];
   const auto = Array.isArray(raw?.auto) ? raw.auto : [];
-  return { kids: raw?.kids === true, cards: kept, auto: HOME_CARDS.filter((k) => k in kept && auto.includes(k)) };
+  const lang = raw?.lang === "fr" || raw?.lang === "en" ? raw.lang : undefined;
+  return { kids: raw?.kids === true, cards: kept, auto: HOME_CARDS.filter((k) => k in kept && auto.includes(k)), ...(lang && { lang }) };
 }
 
 /** The manager's object, null when it would say nothing. */
-export const fromHome = (h: HomeSettings): Obj | null => (h.kids || Object.keys(h.cards).length ? { v: 1, ...h } : null);
+export const fromHome = (h: HomeSettings): Obj | null => (h.kids || h.lang || Object.keys(h.cards).length ? { v: 1, ...h } : null);

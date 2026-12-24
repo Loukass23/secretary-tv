@@ -1,6 +1,6 @@
 // The real screens on fixture data: Nest's home (launcher/src/home.tsx) with its own remote navigation
 // (nest-nav.ts), and the catalog home (catalog-kit/src/ui/Home.tsx), which handles its own keys.
-import { type DashboardSettings, DEFAULT_SETTINGS, type SettingTab } from "@secretary/catalog-kit/src/lib/settings.ts";
+import { loadSettings, type DashboardSettings, DEFAULT_SETTINGS, type SettingTab } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { HubOverlay } from "@secretary/catalog-kit/src/ui/HubOverlay.tsx";
 import { PauseMenu } from "@secretary/catalog-kit/src/ui/PauseMenu.tsx";
 import { pauseActions, stepPause } from "@secretary/catalog-kit/src/lib/pausemenu.ts";
@@ -80,7 +80,7 @@ const SETTINGS_TABS: Record<string, SettingTab | "SmartThings"> = {
 const MENU = ["Profiles", "TV settings", "Theme: Night", "🔇 Spoken replies: off"];
 const CATALOG: Record<string, CatalogType> = { Cinema: "movie", Shows: "series", Anime: "anime" };
 
-export function ScreensPage(props: PageProps & { art: Art; screen: number; look: Omit<Look, "bootAnimation" | "clockFormat">; onLook(g: Look): void }) {
+export function ScreensPage(props: PageProps & { art: Art; screen: number; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
   const name = SCREENS[props.screen] ?? SCREENS[0];
   const type = CATALOG[name];
   if (name.startsWith("Settings")) return <SettingsPage key={name} tab={SETTINGS_TABS[name] ?? "Watching"} look={props.look} onLook={props.onLook} />;
@@ -304,8 +304,9 @@ function SearchPage({ mode, theme, backdrop, art, results, offline }: PageProps 
  * Watching, the others on Home screen's feature switches, the Apps picker and Appearance. Changes live in this page
  * only, except the look (accent, type style, text size, Reduce motion), which goes to the toolbar and the page.
  */
-function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings"; look: Omit<Look, "bootAnimation" | "clockFormat">; onLook(g: Look): void }) {
-  const [own, setSettings] = useState<DashboardSettings>(SETTINGS_FIXTURE);
+function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings"; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
+  // The language is the workbench's own (main.tsx follows it): picking one here turns the page into it.
+  const [own, setSettings] = useState<DashboardSettings>(() => ({ ...SETTINGS_FIXTURE, general: { ...SETTINGS_FIXTURE.general, language: loadSettings().general.language } }));
   // Settings › SmartThings, as Secretary adds it, on the fixture home (its switches redraw this page).
   const [, setRev] = useState(0);
   const devices = useMemo(() => LIGHT_DEVICES.map((d) => ({ ...d })), []);

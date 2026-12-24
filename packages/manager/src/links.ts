@@ -38,7 +38,7 @@ export interface ProfileView {
   keys: string[] | null;
   counts: ProfileCounts | null;
   /** The TV home as the manager set it; null also when the server cannot keep one. */
-  home: Pick<HomeSettings, "kids" | "cards"> | null;
+  home: Pick<HomeSettings, "kids" | "cards" | "lang"> | null;
   /** What the Nuvio apps are set to, and where; a value is null where nothing was chosen. */
   apps: Record<AppSetting, { place: AppPlace; value: AppValue | null }[]> | null;
 }
@@ -141,7 +141,7 @@ export function createLinks({ db, vault, nuvio, publicUrl, fetch: f = fetch, now
       collections: collections && collections.collections.map((x) => ({ title: x.title, folders: x.folders.length, ...(presetOf(x) ? { preset: presetOf(x)! } : {}) })),
       keys,
       counts: counts && counts(p.index),
-      home: home && { kids: home.kids, cards: home.cards },
+      home: home && { kids: home.kids, cards: home.cards, ...(home.lang && { lang: home.lang }) },
       // Without the paths: one names a TV by its id.
       apps: apps ? (Object.fromEntries(Object.entries(readable(apps)).map(([k, list]) => [k, list.map(({ place, value }) => ({ place, value }))])) as ProfileView["apps"]) : null,
     };

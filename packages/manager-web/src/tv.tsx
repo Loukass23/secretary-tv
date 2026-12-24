@@ -56,8 +56,8 @@ function HistoryDialog({ one, onClose }: { one: One; onClose: () => void }) {
 
 const CARDS = ["weather", "calendar", "recent", "cinema", "shows", "anime", "youtube", "home", "reminders", "apps"] as const satisfies readonly HomeCard[];
 
-/** A switch for each card; what was changed is then shown and applied like any change. */
-function CardsDialog({ one, onClose, onOrder }: { one: One; onClose: () => void; onOrder: (o: Order) => void }) {
+/** A switch for each card; what was changed is then shown and applied like any change, with the profile's language. */
+function CardsDialog({ one, newLang, onClose, onOrder }: { one: One; newLang: boolean; onClose: () => void; onOrder: (o: Order) => void }) {
   const { t } = useWords();
   const shown = (k: HomeCard) => one.p.home?.cards[k] ?? true;
   const [now, setNow] = useState(() => Object.fromEntries(CARDS.map((k) => [k, shown(k)])) as Record<HomeCard, boolean>);
@@ -68,7 +68,7 @@ function CardsDialog({ one, onClose, onOrder }: { one: One; onClose: () => void;
         <fieldset class="checks"><legend>{t("home-cards")}</legend>{CARDS.map((k) => <Check key={k} label={t(`card-${k}`)} checked={now[k]} onValue={(on) => setNow({ ...now, [k]: on })} />)}</fieldset>
         <div class="actions">
           <button type="button" onClick={onClose}>{t("cancel")}</button>
-          <button class="primary" disabled={!changed.length}>{t("check-apply")}</button>
+          <button class="primary" disabled={!changed.length && !newLang}>{t("check-apply")}</button>
         </div>
       </form>
     </Dialog>
@@ -111,6 +111,8 @@ export function Tv() {
 
   const problem = tv.error ?? info.error ?? accounts.error;
   const streams = accounts.data && !!all.length && <Streams accounts={accounts.data} kids={tv.data?.kids ?? []} onDone={() => void accounts.reload()} />;
+  /** The TV was told another language than the one the profile has now. One never told is not worth a notice. */
+  const newLang = (o: One) => !!o.p.home?.lang && o.p.home.lang !== localeOf(o).lang;
   const homeLine = (o: One) => {
     if (!o.p.home) return t("home-none");
     if (isKids(o) !== o.p.home.kids) return t("home-again");
@@ -119,7 +121,7 @@ export function Tv() {
       return `${t("home-kids")}${open.length ? `. ${t("home-no-pin", { names: open.join(", ") })}` : ""}`;
     }
     const off = CARDS.filter((k) => o.p.home!.cards[k] === false).map((k) => t(`card-${k}`));
-    return off.length ? t("home-hidden", { list: off.join(", ") }) : t("home-all");
+    return `${off.length ? t("home-hidden", { list: off.join(", ") }) : t("home-all")}${newLang(o) ? `. ${t("home-lang-again")}` : ""}`;
   };
   const home = tv.data && !!all.length && (
     <>
@@ -133,7 +135,7 @@ export function Tv() {
           </li>
         ))}
       </ul>
-      {cards && <CardsDialog one={cards} onClose={() => setCards(null)} onOrder={(o) => { setCards(null); setOrder(o); }} />}
+      {cards && <CardsDialog one={cards} newLang={cards.p.home?.lang !== localeOf(cards).lang} onClose={() => setCards(null)} onOrder={(o) => { setCards(null); setOrder(o); }} />}
     </>
   );
   const apps = tv.data && accounts.data && !!all.length && <Apps accounts={accounts.data} kids={tv.data.kids} onOrder={setOrder} />;

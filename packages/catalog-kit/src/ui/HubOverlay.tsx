@@ -1,7 +1,7 @@
 // Settings, under Secretary's one header: the categories as tabs (lib/settings.ts SETTING_TABS), then the shown
 // category's lines as a compact list beside a preview of what the focused one does (PreviewList, setting-preview.tsx).
 // Search is Secretary's (launcher/src/search.tsx): the search keys hand over to it through `onSearch`.
-import { getTvInputBridge, useKeys } from "@secretary/tv-kit";
+import { getTvInputBridge, tr, trn, useKeys, useLanguage } from "@secretary/tv-kit";
 import { Glass, GlassRoot, Header, HEADER, PreviewList, type PreviewListItem, Tabs } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { HostApp, HostHeader, HostSettingsTab, HostVoice } from "../host.ts";
@@ -32,6 +32,8 @@ const LIST_H = 696;
 const ROW_W = 1760;
 /** The list's width: the longest names fit on one line; the preview takes the rest. */
 const LIST_W = 760;
+
+const inWords = (c: Row["choices"]) => c && { ...c, items: c.items.map((x) => tr(x)) };
 
 /** One line of a category: what it shows (and its preview), and what OK, Left and Right do on it. */
 interface Row extends PreviewLine {
@@ -67,6 +69,7 @@ function formatClock(fmt: "24h" | "12h"): string {
 }
 
 export function HubOverlay({ active, activeType = "movie", settings, onUpdateSettings, header, apps = [], hostTabs = [], voice, initialTab, onSearch, onOpenNest, onClose }: Props) {
+  const lang = useLanguage();
   // Settings' own categories, with the host's after Home screen.
   const at = SETTING_TABS.indexOf("Home screen") + 1;
   const tabNames: readonly string[] = [...SETTING_TABS.slice(0, at), ...hostTabs.map((t) => t.name), ...SETTING_TABS.slice(at)];
@@ -106,7 +109,7 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
             ),
             ...addonRows(addonList, confirmRemove),
           ],
-    [tab, plugins, debrid, confirmRemove, addonList],
+    [tab, plugins, debrid, confirmRemove, addonList, lang],
   );
 
   const flash = (msg: string) => {
@@ -134,7 +137,7 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
   /** The TV keyboard for one line of text (a repository URL, a key, a pattern). */
   const askText = (seed: string, onCommit: (value: string) => void) => {
     const opened = getTvInputBridge()?.open(seed, { onCommit: (v) => onCommit(v.trim()) });
-    if (!opened) flash("No TV keyboard here");
+    if (!opened) flash(tr("No TV keyboard here"));
   };
 
   const runSource = (row: SourceRow, key: "Enter" | "Left" | "Right") => {
@@ -154,14 +157,14 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
       if (confirmRemove !== a.url) return setConfirmRemove(a.url);
       pluginStore.remove(a.url);
       setConfirmRemove(null);
-      flash("Repository removed");
+      flash(tr("Repository removed"));
     } else if (a.kind === "add") {
       askText("https://", (url) => {
         if (!url || url === "https://") return;
-        flash("Reading the repository…");
+        flash(tr("Reading the repository…"));
         pluginStore.add(url).then(
-          (r) => flash(`Added ${r.manifest?.name ?? "the repository"} · ${r.manifest?.scrapers.length ?? 0} providers`),
-          (err) => flash(`Not added: ${(err as Error).message}`),
+          (r) => flash(`${tr("Added {name}", { name: r.manifest?.name ?? tr("the repository") })} · ${trn(r.manifest?.scrapers.length ?? 0, "{n} provider", "{n} providers")}`),
+          (err) => flash(tr("Not added: {why}", { why: (err as Error).message })),
         );
       });
     } else if (a.kind === "addon") addonStore.toggle(a.url);
@@ -169,22 +172,22 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
       if (confirmRemove !== a.url) return setConfirmRemove(a.url);
       addonStore.remove(a.url);
       setConfirmRemove(null);
-      flash("Addon removed");
+      flash(tr("Addon removed"));
     } else if (a.kind === "addonAdd") {
       askText("https://", (url) => {
         if (!url || url === "https://") return;
-        flash("Reading the addon…");
+        flash(tr("Reading the addon…"));
         addonStore.install(url).then(
-          (x) => flash(`Installed ${x.name}`),
-          (err) => flash(`Not installed: ${(err as Error).message}`),
+          (x) => flash(tr("Installed {name}", { name: x.name })),
+          (err) => flash(tr("Not installed: {why}", { why: (err as Error).message })),
         );
       });
     } else if (a.kind === "addonRefresh") {
-      flash("Reading addons…");
-      void addonStore.refresh(true).then(() => flash("Addons read"));
+      flash(tr("Reading addons…"));
+      void addonStore.refresh(true).then(() => flash(tr("Addons read")));
     } else if (a.kind === "refresh") {
-      flash("Reading repositories…");
-      void pluginStore.refresh(true).then(() => flash("Repositories read"));
+      flash(tr("Reading repositories…"));
+      void pluginStore.refresh(true).then(() => flash(tr("Repositories read")));
     } else if (a.kind === "key") {
       const service = a.service;
       askText("", (value) => setDebrid(saveDebrid({ ...debrid, keys: { ...debrid.keys, [service]: value } })));
@@ -195,14 +198,14 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
   const rows: Row[] = [
     ...SETTING_ITEMS.filter((it) => it.section === tab).map((item): Row => {
       const locked = voiceSettingNote(item.id, voice);
-      if (locked) return { key: item.id, title: item.label, sub: locked.sub, value: locked.value };
+      if (locked) return { key: item.id, title: tr(item.label), sub: tr(locked.sub), value: tr(locked.value) };
       return {
         key: item.id,
-        title: item.label,
-        sub: item.description,
-        value: item.getValue(settings),
+        title: tr(item.label),
+        sub: tr(item.description),
+        value: item.ownWords ? item.getValue(settings) : tr(item.getValue(settings)),
         on: item.on?.(settings),
-        choices: item.choices?.(settings),
+        choices: item.ownWords ? item.choices?.(settings) : inWords(item.choices?.(settings)),
         act: (key) => {
           // A typed setting: OK opens the TV keyboard with its text, Left clears it.
           const text = item.text;
@@ -231,14 +234,14 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
     }
   }
   if (tab === "Apps") {
-    if (!apps.length) rows.push({ key: "no-apps", title: "No other apps listed", sub: "The TV lists its apps when Secretary starts on it", value: "" });
+    if (!apps.length) rows.push({ key: "no-apps", title: tr("No other apps listed"), sub: tr("The TV lists its apps when Secretary starts on it"), value: "" });
     for (const app of apps) {
       const shown = !settings.home.hiddenApps.includes(app.id);
       rows.push({
         key: `app:${app.id}`,
         title: app.name,
-        sub: app.note ?? "Shown on the Apps card, or hidden from it",
-        value: shown ? "Shown" : "Hidden",
+        sub: app.note ?? tr("Shown on the Apps card, or hidden from it"),
+        value: shown ? tr("Shown") : tr("Hidden"),
         on: shown,
         act: () => apply(toggleApp(settings, app.id)),
       });
@@ -247,18 +250,18 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
   if (tab === "Advanced") {
     rows.push({
       key: "reset",
-      title: "Restore default settings",
-      sub: "Hidden apps come back; sources, keys and addons are kept",
-      value: confirmReset ? "OK again to confirm" : "Every setting to its default",
+      title: tr("Restore default settings"),
+      sub: tr("Hidden apps come back; sources, keys and addons are kept"),
+      value: confirmReset ? tr("OK again to confirm") : tr("Every setting to its default"),
       act: (key) => {
         if (key !== "Enter") return;
         if (!confirmReset) {
           setConfirmReset(true);
-          return flash("OK again to restore every setting");
+          return flash(tr("OK again to restore every setting"));
         }
         setConfirmReset(false);
         apply(DEFAULT_SETTINGS);
-        flash("Restored default settings");
+        flash(tr("Restored default settings"));
       },
     });
   }
@@ -296,17 +299,17 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
   // The preview is kept while its line and the settings stay the same: a key that only moves focus on the tabs, or
   // in the header, does not draw it again (it cost 3 long frames per Settings walk, docs/performance.md).
   const shownKey = shownRow && !shownRow.preview ? previewKey(shownRow) : "";
-  const keptPreview = useMemo(() => (shownRow && !shownRow.preview ? <SettingPreview line={shownRow} settings={settings} /> : null), [shownKey, settings]);
+  const keptPreview = useMemo(() => (shownRow && !shownRow.preview ? <SettingPreview line={shownRow} settings={settings} /> : null), [shownKey, settings, lang]);
 
   return (
     <div class="hub-glass" style={active ? undefined : "display:none"}>
       <GlassRoot mode="fake" wallpaper={base.backdrop?.wallpaper} frost={base.backdrop?.frost} sheen={base.sheen} mood={base.mood} class="hub">
         <Header time={header?.time ?? clockText} person={header?.person} buttons={header?.buttons ?? []} focus={head} />
         <div class="hub-title" style={{ left: `${PAD}px`, top: `${TITLE_Y}px` }}>
-          Settings
-          <small>{hostTab ? hostTab.blurb : SETTING_TAB_BLURB[tab as SettingTab]}</small>
+          {tr("Settings")}
+          <small>{hostTab ? hostTab.blurb : tr(SETTING_TAB_BLURB[tab as SettingTab])}</small>
         </div>
-        <Tabs x={PAD} y={TABS_Y} w={ROW_W} items={tabNames} picked={place.tab} focusIndex={place.focus.area === "tabs" ? place.tab : -1} />
+        <Tabs x={PAD} y={TABS_Y} w={ROW_W} items={tabNames.map((n) => tr(n))} picked={place.tab} focusIndex={place.focus.area === "tabs" ? place.tab : -1} />
         <PreviewList
           key={tab}
           x={PAD}

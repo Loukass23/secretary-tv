@@ -20,6 +20,7 @@ them drops frames the viewer sees.
 - Everything is reached with the remote: arrows, OK, Back, colour keys. Every new control is focusable through the
   focus grid (`tv-kit`), and Back always leaves.
 - Text is read from across a room: no small grey text. What the viewer reads says "Secretary", not "Nest".
+- What the viewer reads goes through `tr()`, with its French in `tv-kit/src/texts/fr.ts` (`docs/language.md`).
 - Try designs in the workbench first (`pnpm design`, `docs/design.md`, 1920x1080, keyboard as remote, Night and
   Daylight, its linter). The workbench does not measure frames: changes to focus, rendering or the player are
   measured on a TV (`/tv-deploy` skill) and the numbers go in `docs/performance.md`.

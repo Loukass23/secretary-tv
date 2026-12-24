@@ -75,7 +75,7 @@ there are two, with one writer each (`packages/nuvio/src/settings.ts`), beside t
 
 | Platform | Written by | Holds |
 |---|---|---|
-| `secretary` | the family manager (`docs/manager.md`) | `kids`, `cards` (on or off), `auto` (the cards that came with a set) |
+| `secretary` | the family manager (`docs/manager.md`) | `kids`, `cards` (on or off), `auto` (the cards that came with a set), `lang` (`fr` or `en`, for Secretary's own texts) |
 | `secretary-tv` | the TV | `cards`, `order`, `styles`, `rowLooks` as the viewer left them |
 
 - A card is shown as the viewer chose, else as the manager did, else it is shown (`launcher/src/home-prefs.ts`).
