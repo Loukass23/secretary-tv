@@ -248,6 +248,28 @@ const MIGRATIONS = [
   ALTER TABLE changes_new RENAME TO changes;
   CREATE INDEX changes_at ON changes (at);
   `,
+  `
+  -- Changes can now be about a profile's YouTube channels.
+  CREATE TABLE changes_new (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    profile INTEGER NOT NULL,
+    profile_name TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    who TEXT NOT NULL,
+    reason TEXT NOT NULL CHECK (reason IN ('rules', 'enforced', 'copy', 'undo', 'look', 'collections', 'streams', 'home', 'apps', 'youtube')),
+    status TEXT NOT NULL CHECK (status IN ('started', 'done', 'failed', 'not-kept')),
+    sections TEXT NOT NULL,
+    lines TEXT NOT NULL,
+    before BLOB NOT NULL,
+    after BLOB NOT NULL,
+    undone_at INTEGER
+  ) STRICT;
+  INSERT INTO changes_new SELECT id, link_id, profile, profile_name, at, who, reason, status, sections, lines, before, after, undone_at FROM changes ORDER BY rowid;
+  DROP TABLE changes;
+  ALTER TABLE changes_new RENAME TO changes;
+  CREATE INDEX changes_at ON changes (at);
+  `,
 ];
 
 export type Row = Record<string, unknown>;

@@ -1,9 +1,22 @@
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { type AccountView, api, apply, type AvatarView, type CopySection, type Order, type Outcome, type Plan, plan, type ProfileView, type Target } from "./api.ts";
 import { Avatar, Check, Choice, Dialog, Field, Problem, Select, useAction, useLoad, useWords } from "./ui.tsx";
 
 const keyOf = (t: Target) => `${t.linkId}/${t.profile}`;
+
+/** Nuvio is asked slowly (manager pace.ts): after a few seconds, says that nothing is stuck. */
+function Patience({ busy }: { busy: boolean }) {
+  const { t } = useWords();
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    setLong(false);
+    if (!busy) return;
+    const timer = setTimeout(() => setLong(true), 5000);
+    return () => clearTimeout(timer);
+  }, [busy]);
+  return busy && long ? <p class="quiet" role="status">{t("nuvio-slow")}</p> : null;
+}
 
 /** Shows what an order would change on each profile, then applies exactly that. */
 export function Review({ title, order, note, onClose, onDone }: { title: string; order: Order; note?: string; onClose: () => void; onDone: () => void }) {
@@ -35,6 +48,7 @@ export function Review({ title, order, note, onClose, onDone }: { title: string;
     <Dialog title={title} onClose={onClose}>
       {note && <p>{note}</p>}
       {plans.busy && <p role="status">{t("checking")}</p>}
+      <Patience busy={plans.busy || a.busy} />
       {plans.data && !plans.busy && (
         <>
           {!ready.length && !problems.length && <p>{t("review-none")}</p>}

@@ -86,6 +86,21 @@ there are two, with one writer each (`packages/nuvio/src/settings.ts`), beside t
 - A server without the store changes nothing: the TV keeps its own, and no profile is a child's.
 - Tried against the fake server only, not yet on Nuvio Cloud.
 
+## YouTube channels
+Two more entries of the same store, for YouTube without an account (`docs/youtube.md`), again with one writer each:
+
+| Platform | Written by | Holds |
+|---|---|---|
+| `secretary-youtube` | the family manager | `channels`: the id and name of each |
+| `secretary-tv-youtube` | the TV (not written yet) | `follows` and `later`, each entry with whether it is on and when that was said |
+
+- Nuvio Cloud keeps `secretary-youtube` (tried on 2026-12-24). The other name has not been written there yet.
+- **Nuvio Cloud limits how fast it is asked.** That test sent about a hundred requests within seconds, and was refused with 429
+  (Cloudflare, error 1015) for less than a minute, for the whole home's address. Reading a profile whole (`readState`) takes
+  about ten, and a change reads it three times. The family manager therefore sends at most 40 requests in any ten seconds
+  (`packages/manager/src/pace.ts`); refused all the same, it is quiet for as long as Nuvio says or 15 s, sends the refused
+  request again and halves its pace for ten minutes. The real limit is not known. The TVs do not wait yet.
+
 ## The Nuvio apps' settings
 Nuvio's TV apps keep their settings in the same store as `tv`, its phone app as `mobile`. The family manager changes a few
 of them (`packages/nuvio/src/apps.ts`). Read in the apps' source on 2026-12-24:

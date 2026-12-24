@@ -75,6 +75,7 @@ form, form.card, section.card { display: grid; gap: 16px; }
 .rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 20px; }
 .rows li + li { border-top: 1px solid var(--line); }
 .rows li > span { flex: 1 1 220px; overflow-wrap: anywhere; }
+.rows li > .avatar { flex: none; }
 .rows time { color: var(--dim); font-size: 0.875rem; }
 dialog .rows li { padding-inline: 0; }
 
@@ -135,3 +136,13 @@ input[type="color"] { width: 64px; height: 44px; padding: 4px; border: 1px solid
 .note-box { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
 .actions.bar { justify-content: space-between; }
 footer { max-width: 1040px; margin: 0 auto; padding: 0 16px 32px; color: var(--dim); font-size: 0.875rem; }
+
+textarea { font: inherit; width: 100%; min-height: 92px; padding: 8px 12px; border: 1px solid var(--dim); border-radius: var(--r); background: var(--card); color: var(--ink); resize: vertical; }
+.inline { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.inline .field { flex: 1 1 200px; }
+.scroll { max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
+dialog .scroll .rows li { padding: 6px 12px; }
+.scroll .rows li > .tight { flex-basis: 120px; }
+.scroll h3 { margin: 0; }
+details.more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+details.more > div { display: grid; gap: 14px; }

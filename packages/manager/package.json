@@ -13,6 +13,7 @@
     "@secretary/meta": "workspace:*",
     "@secretary/nuvio": "workspace:*",
     "@secretary/presets": "workspace:*",
+    "@secretary/youtube": "workspace:*",
     "hono": "4.13.23",
     "sharp": "0.35.6"
   }

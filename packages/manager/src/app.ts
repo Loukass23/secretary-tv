@@ -22,6 +22,8 @@ import { createPolicy, type Policy } from "./policy.ts";
 import { ADDON_PATH, COPY_SECTIONS, type CopySection } from "./rules.ts";
 import { createStreams, type Streams } from "./streams.ts";
 import { createTv, isKit, type Kit, type Tv } from "./tv.ts";
+import { createYoutube, FIND_MAX, type Youtube } from "./youtube.ts";
+import { cleanSubscriptions, type Subscription } from "@secretary/youtube";
 import type { Vault } from "./vault.ts";
 
 /** Set by the server from the connection, never taken from the request (main.ts drops it there). */
@@ -51,6 +53,7 @@ export interface Services {
   tv: Tv;
   streams: Streams;
   history: History;
+  youtube: Youtube;
   meta: MetaSource | null;
   /** Drops film data older than a month. */
   pruneCache(): void;
@@ -58,7 +61,7 @@ export interface Services {
   log(who: string, action: string, detail?: string): void;
 }
 
-export function createServices({ db, vault, config, fetch: f, metaFetch = f, edgeFetch = f, streamsFetch = f, now = Date.now, sleep }: {
+export function createServices({ db, vault, config, fetch: f, metaFetch = f, edgeFetch = f, streamsFetch = f, youtubeFetch = f, now = Date.now, sleep }: {
   db: Db;
   vault: Vault;
   config: Pick<Config, "nuvio" | "publicUrl" | "tmdbKey" | "tvdbKey" | "tvdbPin"> & Partial<Pick<Config, "edge" | "streams">>;
@@ -69,6 +72,8 @@ export function createServices({ db, vault, config, fetch: f, metaFetch = f, edg
   edgeFetch?: typeof fetch;
   /** For the plugin's server and the addons, likewise. */
   streamsFetch?: typeof fetch;
+  /** For YouTube, likewise. */
+  youtubeFetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }): Services {
@@ -83,6 +88,7 @@ export function createServices({ db, vault, config, fetch: f, metaFetch = f, edg
     tv,
     streams,
     history: createHistory({ db, links, tv, fetch: edgeFetch, now }),
+    youtube: createYoutube({ links, policy, fetch: youtubeFetch }),
     members: createMembers(db, now),
     links,
     backups: createBackups({ db, vault, links, now }),
@@ -102,12 +108,14 @@ export function createApp({ db, config, services, now = Date.now }: {
   services: Services;
   now?: () => number;
 }) {
-  const { members, links, backups, policy, changes, avatars, collections, tv, streams, history, log } = services;
+  const { members, links, backups, policy, changes, avatars, collections, tv, streams, history, youtube, log } = services;
   const secure = config.publicUrl.startsWith("https:");
   // `__Host-`: a sibling subdomain (the Nuvio server's, say) can neither read nor set it.
   const COOKIE = secure ? "__Host-manager" : "manager";
   const perName = createLimiter({ max: 8, windowMs: 15 * 60_000, now });
   const perIp = createLimiter({ max: 40, windowMs: 15 * 60_000, now });
+  /** What one person may have YouTube asked, so that it goes on answering this address. */
+  const perViewer = createLimiter({ max: 200, windowMs: 15 * 60_000, now });
   const app = new Hono<Env>();
 
   const signIn = (c: Context<Env>, token: string) =>
@@ -168,6 +176,19 @@ export function createApp({ db, config, services, now = Date.now }: {
       if (typeof preset !== "object" || !apps.length || list.some((t) => !Object.hasOwn(preset, `${t.linkId}/${t.profile}`)) || !Object.values(preset).every(isAppPreset)) throw new Refused(400, "bad-request");
       return { do: "apps", targets: list, preset: { ...preset } as Record<string, AppPreset>, apps };
     }
+    if (o?.do === "youtube") {
+      const list = targets(o.targets);
+      const given = (o.channels ?? {}) as Record<string, unknown>;
+      const channels: Record<string, Subscription[]> = {};
+      for (const t of list) {
+        const key = `${t.linkId}/${t.profile}`;
+        const raw = typeof given === "object" && Object.hasOwn(given, key) ? given[key] : null;
+        channels[key] = cleanSubscriptions(raw);
+        // A list that is not wholly understood is not applied in part.
+        if (!Array.isArray(raw) || channels[key].length !== raw.length) throw new Refused(400, "bad-request");
+      }
+      return { do: "youtube", targets: list, channels };
+    }
     if (o?.do === "look") {
       if (o.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(o.color))) throw new Refused(400, "bad-request");
       return {
@@ -182,13 +203,15 @@ export function createApp({ db, config, services, now = Date.now }: {
     throw new Refused(400, "bad-request");
   }
 
-  /** Admins may do anything; members may change the look of their profiles and take the family's suggestions on them. */
+  /** Admins may do anything; members may change the look and the YouTube channels of their profiles, and take the family's
+   *  suggestions on them. */
   function allowed(me: Member, order: Order): Order {
     if (me.role === "admin") return order;
     const grants = links.grants(me.id);
     const own = (t: Target) => grants.get(t.linkId)?.has(t.profile) === true;
     if (order.do === "look" && own(order.target)) return order;
     if (order.do === "rules" && order.targets?.every(own)) return order;
+    if (order.do === "youtube" && order.targets.every(own)) return order;
     throw new Refused(403, "not-yours");
   }
 
@@ -305,6 +328,24 @@ export function createApp({ db, config, services, now = Date.now }: {
   signedIn.delete("/avatars/:id", (c) => {
     avatars.remove(c.get("me"), c.req.param("id"));
     return c.json({ ok: true });
+  });
+
+  signedIn.get("/youtube", async (c) => {
+    const me = c.get("me");
+    const grants = me.role === "admin" ? null : links.grants(me.id);
+    return c.json(await youtube.views((t) => !grants || grants.get(t.linkId)?.has(t.profile) === true, c.req.query("fresh") === "1"));
+  });
+  signedIn.get("/youtube/search", async (c) => {
+    const q = (c.req.query("q") ?? "").trim();
+    if (q.length < 2 || q.length > 100) throw new Refused(400, "bad-request");
+    if (!perViewer.take(c.get("me").id)) throw new Refused(429, "too-many");
+    return c.json(await youtube.search(q, c.get("me").lang));
+  });
+  signedIn.post("/youtube/find", async (c) => {
+    const { links: raw } = await body(c);
+    if (!Array.isArray(raw) || !raw.length || raw.length > FIND_MAX || raw.some((x) => typeof x !== "string" || x.length > 200)) throw new Refused(400, "bad-request");
+    if (!raw.every(() => perViewer.take(c.get("me").id))) throw new Refused(429, "too-many");
+    return c.json(await youtube.find(raw as string[]));
   });
 
   // Admins, from here on.

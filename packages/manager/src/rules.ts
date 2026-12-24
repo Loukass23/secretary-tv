@@ -1,4 +1,5 @@
 import { APP_SETTING_NAMES, type AppPlace, canonical, HOME_CARDS, type ProfileState, readable, type Section, SECTIONS, type SourceRow, toHome } from "@secretary/nuvio";
+import { cleanSubscriptions } from "@secretary/youtube";
 import { collectionIdOf } from "@secretary/presets";
 
 // What the family agreed on, worked out for one profile. Pure: nothing here reads or writes Nuvio.
@@ -173,6 +174,9 @@ function listLines<T>(section: Section, a: readonly T[], b: readonly T[], key: (
   return lines;
 }
 
+/** Channels named one by one in a change. */
+const NAMED = 12;
+
 /** What changes between two states, in lines fit for the browser and the log: no address, no key. */
 export function linesOf(a: ProfileState, b: ProfileState): Line[] {
   const source = (r: SourceRow) => ({ name: sourceName(r), host: hostOf(r.url) });
@@ -208,6 +212,15 @@ export function linesOf(a: ProfileState, b: ProfileState): Line[] {
     const [was, is] = [toHome(a.home), toHome(b.home)];
     if (was.kids !== is.kids) lines.push({ section: "home", what: is.kids ? "on" : "off", name: "kids" });
     for (const k of HOME_CARDS) if ((was.cards[k] ?? true) !== (is.cards[k] ?? true)) lines.push({ section: "home", what: is.cards[k] ?? true ? "on" : "off", name: k });
+  }
+  if (a.youtube !== undefined && b.youtube !== undefined) {
+    const channels = (s: ProfileState) => cleanSubscriptions(s.youtube?.channels);
+    const all = listLines("youtube", channels(a), channels(b), (c) => c.id, (c) => ({ name: c.name }), () => null);
+    // An import can bring hundreds: the first ones by name, then how many more.
+    for (const what of ["add", "remove"] as const) {
+      const some = all.filter((l) => l.what === what);
+      lines.push(...some.slice(0, NAMED), ...(some.length > NAMED ? [{ section: "youtube" as const, what, name: "", to: String(some.length - NAMED) }] : []));
+    }
   }
   return lines.sort((x, y) => SECTIONS.indexOf(x.section) - SECTIONS.indexOf(y.section));
 }

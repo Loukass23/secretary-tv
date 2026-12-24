@@ -7,6 +7,10 @@ import { type NuvioClient, NuvioError } from "./http.ts";
 export const MANAGER_SETTINGS = "secretary";
 /** What the viewer chose on a TV. The TV writes it. */
 export const TV_SETTINGS = "secretary-tv";
+/** The channels the family manager chose for the profile (packages/youtube subscriptions.ts). The manager writes it. */
+export const YOUTUBE_SETTINGS = "secretary-youtube";
+/** What the viewer followed, left and kept for later on their TVs. The TVs write it, the manager only reads it. */
+export const TV_YOUTUBE_SETTINGS = "secretary-tv-youtube";
 
 type Obj = Record<string, unknown>;
 

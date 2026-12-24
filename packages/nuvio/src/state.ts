@@ -2,7 +2,7 @@ import { type AppsState, pullApps, pushApps } from "./apps.ts";
 import type { NuvioClient } from "./http.ts";
 import { listCounts } from "./extensions.ts";
 import { collectionsArray } from "./collections.ts";
-import { MANAGER_SETTINGS, pullSettings, pushSettings } from "./settings.ts";
+import { MANAGER_SETTINGS, pullSettings, pushSettings, YOUTUBE_SETTINGS } from "./settings.ts";
 import { listProfiles, patchProfile, type ProfilePatch } from "./profiles.ts";
 
 // Everything about a profile that the family manager can change (docs/manager.md), read whole, compared and written
@@ -30,10 +30,12 @@ export interface ProfileState {
   home?: Record<string, unknown> | null;
   /** Some settings of the Nuvio apps (apps.ts); undefined when the server cannot keep any. */
   apps?: AppsState;
+  /** The manager's YouTube channels for the profile, as stored; null for none, undefined when the server cannot keep any. */
+  youtube?: Record<string, unknown> | null;
 }
 
 export type Section = keyof ProfileState;
-export const SECTIONS: readonly Section[] = ["look", "sharing", "addons", "plugins", "collections", "keys", "home", "apps"];
+export const SECTIONS: readonly Section[] = ["look", "sharing", "addons", "plugins", "collections", "keys", "home", "apps", "youtube"];
 
 /** JSON with sorted keys: the database returns objects with their keys in another order than they were sent. */
 export function canonical(v: unknown): string {
@@ -46,7 +48,7 @@ export function canonical(v: unknown): string {
 }
 
 /** A state kept before a section existed, or from a server without it, says nothing about it. */
-const known = (s: Section, a: ProfileState, b: ProfileState) => (s !== "home" && s !== "apps") || (a[s] !== undefined && b[s] !== undefined);
+const known = (s: Section, a: ProfileState, b: ProfileState) => (s !== "home" && s !== "apps" && s !== "youtube") || (a[s] !== undefined && b[s] !== undefined);
 
 export const changedSections = (a: ProfileState, b: ProfileState): Section[] => SECTIONS.filter((s) => known(s, a, b) && canonical(a[s]) !== canonical(b[s]));
 
@@ -56,7 +58,7 @@ const toSource = (r: Partial<SourceRow>): SourceRow => ({ url: String(r.url ?? "
 export async function readState(c: NuvioClient, index: number): Promise<ProfileState> {
   const list = (table: string, columns: string) =>
     c.table<Partial<SourceRow>[]>(`${table}?select=${columns}&profile_id=eq.${index}&order=sort_order.asc`);
-  const [profiles, addons, plugins, rows, keys, home, apps] = await Promise.all([
+  const [profiles, addons, plugins, rows, keys, home, apps, youtube] = await Promise.all([
     listProfiles(c),
     list("addons", "url,name,enabled,sort_order"),
     list("plugins", "url,name,enabled,sort_order,repo_type"),
@@ -64,6 +66,7 @@ export async function readState(c: NuvioClient, index: number): Promise<ProfileS
     c.rpc<{ provider?: string; credential_json?: Record<string, unknown> }[] | null>("sync_pull_provider_credentials", { p_profile_id: index }),
     pullSettings(c, index, MANAGER_SETTINGS),
     pullApps(c, index),
+    pullSettings(c, index, YOUTUBE_SETTINGS),
   ]);
   const p = profiles.find((x) => x.index === index);
   if (!p) throw new Error(`no profile ${index}`);
@@ -82,6 +85,7 @@ export async function readState(c: NuvioClient, index: number): Promise<ProfileS
     keys: Object.fromEntries((keys ?? []).flatMap((k) => (k.provider ? [[k.provider, k.credential_json ?? {}]] : []))),
     ...(home !== undefined && { home }),
     ...(apps !== undefined && { apps }),
+    ...(youtube !== undefined && { youtube }),
   };
 }
 
@@ -101,6 +105,7 @@ export async function writeState(c: NuvioClient, index: number, from: ProfileSta
   }
   if (changed.has("home")) await pushSettings(c, index, MANAGER_SETTINGS, to.home ?? null);
   if (changed.has("apps")) await pushApps(c, index, from.apps!, to.apps!);
+  if (changed.has("youtube")) await pushSettings(c, index, YOUTUBE_SETTINGS, to.youtube ?? null);
   const patch: ProfilePatch = {};
   if (to.look.name !== from.look.name) patch.name = to.look.name;
   if (to.look.color !== from.look.color) patch.color = to.look.color;
