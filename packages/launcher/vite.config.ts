@@ -30,6 +30,8 @@ export default defineConfig({
     // The YouTube card (docs/launcher.md): a Data API key for what is popular, and the TV's YouTube app id.
     __YOUTUBE_KEY__: JSON.stringify(process.env.NEST_YOUTUBE_API_KEY ?? ""),
     __YOUTUBE_ID__: JSON.stringify(process.env.NEST_YOUTUBE_APP_ID ?? ""),
+    // The hosted page YouTube's own player runs in (docs/youtube.md, "The player page"). Empty opens videos in the YouTube app.
+    __YOUTUBE_PLAYER_URL__: JSON.stringify(process.env.NEST_YOUTUBE_PLAYER_URL ?? ""),
     // The viewer's own Google Cloud client for the card's Subscriptions feed (docs/youtube.md). Empty offers only the home feed.
     __YOUTUBE_CLIENT_ID__: JSON.stringify(process.env.NEST_YOUTUBE_CLIENT_ID ?? ""),
     __YOUTUBE_CLIENT_SECRET__: JSON.stringify(process.env.NEST_YOUTUBE_CLIENT_SECRET ?? ""),

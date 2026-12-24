@@ -1,0 +1,8 @@
+# The page YouTube's player runs in (docs/youtube.md, "The player page"). A Worker of its own, with no code, data or
+# secret: it runs YouTube's script, which must not share an address with Secretary Edge's /setup.
+name = "secretary-player"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "public"

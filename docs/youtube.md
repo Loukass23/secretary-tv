@@ -13,6 +13,76 @@ page's `window._yttv` and reuses its signed-in session and InnerTube client, to 
 of that can feed another app, and its code can't come into this MIT repo. Secretary takes the idea instead: it calls
 InnerTube itself, signed in the way the TV web app signs in.
 
+## The player page
+
+**In progress:** the player and a test view are here; the YouTube card still opens the YouTube app.
+
+A video can play inside Secretary, in YouTube's own embedded player with its controls hidden. That player refuses a page
+without a web address (error 153), and an app on a TV is one, so it runs in a small hosted page: `packages/edge/player`.
+
+| Part | Where |
+| --- | --- |
+| The page: takes commands, tells its state four times a second | `packages/edge/player/public/player.js` |
+| Secretary's side, one player for both devices | `packages/launcher/src/youtube/player.ts` |
+| Samsung TV: the page in an iframe, sandboxed so it can neither open windows nor leave | `frameLink` |
+| Android: the page in a second WebView, under Secretary's | `shellLink`, `YoutubeView.kt` |
+| Test view | `packages/launcher/src/lab/youtube.tsx` |
+
+- **It is a Worker of its own**, with no code, data or secret. It runs YouTube's script, which must not share an address with
+  Secretary Edge's `/setup`. `pnpm player` in `packages/edge` deploys it. Then `NEST_YOUTUBE_PLAYER_URL` in `.env.tizen` is
+  the address it prints, with `/player` at its end. Without it videos open in the YouTube app.
+- **Android never shows it in Secretary's own WebView:** the bridge to the device is open to every frame there. The second
+  WebView has no bridge; the shell reads the page's state and hands it commands.
+- The page tells whether the TV's own interfaces (`tizen`, `webapis`, the bridge) reach it. If they do, Secretary closes it.
+- A video whose owner forbids embedding fails with 101 or 150 (`forbidden`), and can still open in the YouTube app.
+- Ads are YouTube's, and Secretary does not touch them. Controls of our own over the picture go beyond YouTube's rules for
+  embedding.
+
+**Why not the streams themselves**, as LibreTube plays them: measured signed out on 2026-12-24, the phone and headset clients
+gave direct links for five videos, but YouTube refused (403) the second half of three of the four longer ones. Getting past
+that means forging the proof that the app is one of YouTube's.
+
+To try it on a desktop, start `edge` and `nest` from `.claude/launch.json` and open `http://localhost:5179/?yt=<video id>`.
+On a TV, over the inspector: `localStorage.setItem('nest.yt','<video id>');location.reload()`, then `__sectv.yt()` gives the
+numbers. Back leaves.
+
+Checked in desktop Chromium on 2026-12-24: starts by itself, unmuted, 1080p in a 1920x1080 page, seek, pause, speed, a second
+video, and two videos that forbid embedding.
+
+On a Samsung TV (TU50CU7025, Tizen 8, Chromium 108) the same day, read over the inspector:
+
+| What | Result |
+| --- | --- |
+| Starts by itself, unmuted | yes, 5 videos of 5 |
+| Picture | 1080p, AV1 (720p at first on one video) |
+| Keys sent over the inspector | all reached Secretary, focus never left its page; the remote itself is not tried yet |
+| `tizen` and `webapis` in the player page and in YouTube's frame | not there |
+| First picture, nothing loaded yet | 12.0 and 12.4 s |
+| First picture of the next videos, player already there | 3.5, 3.6 and 6.8 s |
+| Jumping | 30 s ahead in a 1080p60 film took over 5 s; 10 s ahead in a talk was ready in under 2.5 s |
+| Secretary's page during a video, 12 s | 556 frames, 21 over 50 ms |
+| Ads | none shown, signed out |
+
+On a Chromecast HD (Android TV) the same evening, with keys sent as the remote sends them (`input keyevent`):
+
+| What | Result |
+| --- | --- |
+| Starts by itself, unmuted, 1080p | yes, 2 videos of 2 |
+| Picture and sound, watched on the TV | plays well |
+| Keys | all reached Secretary; jump, pause and play did what they should |
+| The bridge (`SecretaryAndroid`) in the player page | not there |
+| First picture, nothing loaded yet | 9.9 s |
+| First picture of the next video | 2.7 s |
+| Secretary's page during a video, 10 s | 572 frames, 5 over 50 ms |
+| Memory of the whole app | 121 MB |
+| Ads | none shown, signed out |
+
+So the page has to be loaded before the viewer picks a video. When a video is paused, YouTube's player shows its own title, share
+button and "More videos", controls hidden or not.
+
+**Still open:** what an ad does, as none has shown up on either device; picture, sound and smoothness on the Samsung TV as seen
+and heard (its screenshots leave the video out); the same numbers for a film to compare with.
+
 ## The three feeds
 
 | Feed | Sign-in | What the card shows | Cost and risk |
