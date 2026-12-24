@@ -3,59 +3,27 @@
 // compact keyboard in a glass panel on the right; the results fill the rest and follow the typing (live-search.ts:
 // throttled, stale answers dropped). Only the result rows around focus are rendered. Below the keys, a QR code opens a
 // phone keyboard on Secretary Desk (phone-keys.ts) whose typing lands in the field.
-import { getTvInputBridge, useKeys } from "@secretary/tv-kit";
-import { Glass, Header, type HeaderButton, type HeaderPerson, InfoPanel, ListCard, POSTER, PosterTile, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
+import { tr, useKeys } from "@secretary/tv-kit";
+import { Header, type HeaderButton, type HeaderPerson, InfoPanel, ListCard, POSTER, PosterTile, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { currentOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { badgeFor, posterUrl, type SearchResult } from "./apps.ts";
 import { HEADER_ORDER } from "./home.tsx";
 import { liveSearch, type LiveSearchState } from "./live-search.ts";
 import { HEADER_PROFILE, HEADER_SEARCH } from "./nest-nav.ts";
-import { phoneUrl, typeCode, watchPhone } from "./phone-keys.ts";
-import { QrCode } from "./qr.tsx";
-import { backFrom, clamp, KEY_COLS, KEY_ROWS, keyAt, RESULT_COLS, type SearchFocus, type SearchLens, START, step, typeKey } from "./search-nav.ts";
+import { PANEL, SearchKeyboard, useTyping } from "./keyboard.tsx";
+import { recentSearches } from "./recent-searches.ts";
+import { backFrom, clamp, keyAt, RESULT_COLS, type SearchFocus, type SearchLens, START, step, typeKey } from "./search-nav.ts";
 
 const PAD = 80;
-/** The keyboard panel, right; `pad` is its inner margin. */
-const PANEL = { x: 1360, y: 150, w: 480, pad: 24 } as const;
-const FIELD_H = 72;
-const KEY = { w: 64, h: 60, gap: 8 } as const;
-const KEYS_Y = PANEL.pad + FIELD_H + 24;
-const ACTIONS_Y = KEYS_Y + (KEY_ROWS.length - 1) * (KEY.h + KEY.gap);
-const QR = { size: 168, y: ACTIONS_Y + KEY.h + 32 } as const;
 /** The results, left of the panel. */
 const GRID = { x: PAD, y: 270, w: PANEL.x - PAD - 60 } as const;
 const ROW_STRIDE = POSTER.h + POSTER.gap;
 const COL_STRIDE = POSTER.w + POSTER.gap;
 const RECENT = { y: 278, w: 680, h: 80, stride: 94 } as const;
 
-const mine = storeFor(currentOwner);
-const RECENT_KEY = "sectv:recent-searches:v1";
-const MAX_RECENT = 7;
+const RECENT_SEARCHES = recentSearches("sectv:recent-searches:v1");
 const SEARCH_BUTTON = HEADER_ORDER.indexOf(HEADER_SEARCH);
-
-function loadRecent(): string[] {
-  try {
-    const parsed = JSON.parse(mine.getItem(RECENT_KEY) ?? "[]") as unknown;
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string" && x.trim().length > 1).slice(0, MAX_RECENT) : [];
-  } catch {
-    return [];
-  }
-}
-function saveRecent(list: string[]): string[] {
-  try {
-    if (list.length) mine.setItem(RECENT_KEY, JSON.stringify(list));
-    else mine.removeItem(RECENT_KEY);
-  } catch {
-    // Private storage: recent searches live for this visit only.
-  }
-  return list;
-}
-const addRecent = (list: readonly string[], term: string) => {
-  const t = term.trim();
-  return t.length < 2 ? [...list] : [t, ...list.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, MAX_RECENT);
-};
 
 export interface SearchScreenProps {
   time: string;
@@ -80,11 +48,10 @@ export interface SearchScreenProps {
 const EMPTY: LiveSearchState<SearchResult> = { query: "", results: [], answered: "", searching: false, failed: false };
 
 export function SearchScreen({ time, person, buttons, find, initialQuery = "", onQuery, desk, onOpen, onHeader, onClose }: SearchScreenProps) {
-  const [text, setText] = useState(initialQuery);
+  const { text, setText, ime, code, tvKeyboard } = useTyping(initialQuery, desk);
   const [found, setFound] = useState<LiveSearchState<SearchResult>>(EMPTY);
   const [focus, setFocus] = useState<SearchFocus>(START);
-  const [recent, setRecent] = useState<string[]>(loadRecent);
-  const [ime, setIme] = useState(false);
+  const [recent, setRecent] = useState<string[]>(RECENT_SEARCHES.load);
   const lastKey = useRef({ row: 0, col: 0 });
   const lastResult = useRef(0);
   if (focus.area === "keys") lastKey.current = { row: focus.row, col: focus.col };
@@ -101,10 +68,6 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
     onQueryRef.current?.(text);
   }, [text]);
 
-  // The phone keyboard: one code for each time the screen opens.
-  const code = useMemo(() => (desk ? typeCode() : ""), [desk]);
-  useEffect(() => (desk ? watchPhone(desk, code, (t) => setText(t)) : undefined), [desk, code]);
-
   const showRecent = !text.trim() && recent.length > 0;
   const results = text.trim() ? found.results : [];
   const lens: SearchLens = {
@@ -120,19 +83,7 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
     if (next !== focus) setFocus(next);
   }, [lens.results, lens.recent]);
 
-  const remember = (term: string) => setRecent((list) => saveRecent(addRecent(list, term)));
-
-  const tvKeyboard = () => {
-    const opened = getTvInputBridge().open(text, {
-      onChange: (v) => setText(v),
-      onCommit: (v) => {
-        setIme(false);
-        setText(v);
-      },
-      onCancel: () => setIme(false),
-    });
-    setIme(opened);
-  };
+  const remember = (term: string) => setRecent((list) => RECENT_SEARCHES.add(list, term));
 
   useKeys(true, (key) => {
     if (key === "ChannelUp") return void onClose();
@@ -156,7 +107,7 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
           setText(term);
           return void setFocus({ area: "keys", ...lastKey.current });
         }
-        setRecent(saveRecent([]));
+        setRecent(RECENT_SEARCHES.clear());
         return void setFocus(START);
       }
       if (focus.area === "results") {
@@ -174,19 +125,6 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
     }
     return false;
   });
-
-  // A physical keyboard types too (a USB keyboard on the TV). Backspace stays Back, as on the
-  // workbench's remote; the panel's Delete key deletes.
-  useEffect(() => {
-    if (ime) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key.length === 1 && /^[a-z0-9 ]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        setText((t) => typeKey(t, e.key === " " ? "space" : e.key.toLowerCase()));
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [ime]);
 
   const q = text.trim();
   const focused = focus.area === "results" ? results[focus.i] : undefined;
@@ -243,43 +181,10 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
         </Scroller>
       )}
 
-      <Glass x={PANEL.x} y={PANEL.y} w={PANEL.w} h={(desk ? QR.y + QR.size : ACTIONS_Y + KEY.h) + PANEL.pad} class="nest-kb">
-        <div class="nest-kb-field" style={{ left: `${PANEL.pad}px`, top: `${PANEL.pad}px`, width: `${PANEL.w - 2 * PANEL.pad}px`, height: `${FIELD_H}px` }}>
-          {text ? <span class="nest-kb-text">{text}</span> : <span class="nest-kb-hint">{ime ? "Typing on the TV keyboard…" : "Type a title"}</span>}
-          <i class="nest-kb-caret" />
-        </div>
-        {KEY_ROWS.map((row, r) =>
-          row.map((k, c) => {
-            const wide = row.length < KEY_COLS;
-            const w = wide ? 2 * KEY.w + KEY.gap : KEY.w;
-            return (
-              <span
-                key={k}
-                class={`nest-kb-key${wide ? " is-word" : ""}${focus.area === "keys" && focus.row === r && focus.col === c ? " is-focus" : ""}`}
-                style={{ left: `${PANEL.pad + c * (w + KEY.gap)}px`, top: `${KEYS_Y + r * (KEY.h + KEY.gap)}px`, width: `${w}px`, height: `${KEY.h}px` }}
-              >
-                {KEY_LABEL[k] ?? k}
-              </span>
-            );
-          }),
-        )}
-        {desk && (
-          <div class="nest-kb-phone" style={{ left: `${PANEL.pad}px`, top: `${QR.y}px`, width: `${PANEL.w - 2 * PANEL.pad}px` }}>
-            <span class="nest-kb-qr">
-              <QrCode text={phoneUrl(desk, code)} size={QR.size - 16} />
-            </span>
-            <span class="nest-kb-phone-text">
-              <b>Type on your phone</b>
-              <small>Scan with the camera: your phone's keyboard types here.</small>
-            </span>
-          </div>
-        )}
-      </Glass>
+      <SearchKeyboard text={text} ime={ime} hint={tr("Type a title")} focus={focus} desk={desk} code={code} />
     </>
   );
 }
-
-const KEY_LABEL: Record<string, string> = { space: "Space", delete: "Delete", clear: "Clear" };
 
 const KIND = { movie: "Film", series: "Show", anime: "Anime" } as const;
 

@@ -25,6 +25,8 @@ export type SearchFocus =
 
 export interface SearchLens {
   results: number;
+  /** Result tiles a row; RESULT_COLS without it. */
+  cols?: number;
   /** Recent searches shown, the "Clear" line included; 0 when hidden. */
   recent: number;
   /** Header items: -1 is the person, then the buttons 0..buttons-1. */
@@ -64,6 +66,7 @@ function keyCol(from: number, to: number, col: number): number {
 const keysFromLeft = (lens: SearchLens): SearchFocus => keys(lens.lastKey.row, 0);
 
 export function step(f: SearchFocus, key: string, lens: SearchLens): SearchFocus {
+  const cols = lens.cols ?? RESULT_COLS;
   switch (f.area) {
     case "header": {
       if (key === "Left") return f.i > -1 ? { area: "header", i: f.i - 1 } : f;
@@ -81,8 +84,8 @@ export function step(f: SearchFocus, key: string, lens: SearchLens): SearchFocus
         if (lens.results > 0) {
           // The rightmost tile of the row the remote was last on.
           const at = Math.min(lens.lastResult, lens.results - 1);
-          const rowStart = at - (at % RESULT_COLS);
-          return { area: "results", i: Math.min(lens.results - 1, rowStart + RESULT_COLS - 1) };
+          const rowStart = at - (at % cols);
+          return { area: "results", i: Math.min(lens.results - 1, rowStart + cols - 1) };
         }
         if (lens.recent > 0) return { area: "recent", i: Math.min(f.row, lens.recent - 1) };
       }
@@ -95,15 +98,15 @@ export function step(f: SearchFocus, key: string, lens: SearchLens): SearchFocus
       return f;
     }
     case "results": {
-      const col = f.i % RESULT_COLS;
+      const col = f.i % cols;
       if (key === "Left") return col > 0 ? { area: "results", i: f.i - 1 } : f;
-      if (key === "Right") return col < RESULT_COLS - 1 && f.i + 1 < lens.results ? { area: "results", i: f.i + 1 } : keysFromLeft(lens);
-      if (key === "Up") return f.i >= RESULT_COLS ? { area: "results", i: f.i - RESULT_COLS } : { area: "header", i: lens.home };
+      if (key === "Right") return col < cols - 1 && f.i + 1 < lens.results ? { area: "results", i: f.i + 1 } : keysFromLeft(lens);
+      if (key === "Up") return f.i >= cols ? { area: "results", i: f.i - cols } : { area: "header", i: lens.home };
       if (key === "Down") {
-        if (f.i + RESULT_COLS < lens.results) return { area: "results", i: f.i + RESULT_COLS };
+        if (f.i + cols < lens.results) return { area: "results", i: f.i + cols };
         // A shorter last row: its last tile.
-        const lastRow = Math.floor((lens.results - 1) / RESULT_COLS);
-        return Math.floor(f.i / RESULT_COLS) < lastRow ? { area: "results", i: lens.results - 1 } : f;
+        const lastRow = Math.floor((lens.results - 1) / cols);
+        return Math.floor(f.i / cols) < lastRow ? { area: "results", i: lens.results - 1 } : f;
       }
       return f;
     }

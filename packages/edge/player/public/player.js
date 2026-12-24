@@ -14,6 +14,10 @@
   let error = 0;
   /** Names the video each state belongs to, so a late one of the video before is not taken for this one's. */
   let token = 0;
+  /** The language of the subtitles, "" for none. */
+  let captions = "";
+  /** The video they were last set for. */
+  let captioned = 0;
 
   const call = (name, or, ...args) => {
     try {
@@ -35,6 +39,7 @@
     quality: String(call("getPlaybackQuality", "") ?? ""),
     muted: call("isMuted", false) === true,
     error,
+    captions,
     /** Whether the TV's own interfaces reach this page. They must not: it shows pages that are not Secretary's. */
     device: typeof window.tizen !== "undefined" || typeof window.webapis !== "undefined" || typeof window.SecretaryAndroid !== "undefined",
   });
@@ -44,6 +49,13 @@
     window.secretaryState = s;
     // Nothing in it is private, and an app's page has no address to name here.
     if (window.parent !== window) window.parent.postMessage(s, "*");
+  };
+
+  /** The subtitles are a part the player loads by itself; it says so (onApiChange), and then takes the language. */
+  const caption = () => {
+    if (!captions) return void call("unloadModule", undefined, "captions");
+    call("loadModule", undefined, "captions");
+    call("setOption", undefined, "captions", "track", { languageCode: captions });
   };
 
   const start = (v) => {
@@ -74,7 +86,15 @@
           }
           tell();
         },
-        onStateChange: tell,
+        onStateChange: (e) => {
+          // Each video starts with the player's own idea of them.
+          if (e?.data === 1 && captioned !== token) {
+            captioned = token;
+            caption();
+          }
+          tell();
+        },
+        onApiChange: () => captions && call("setOption", undefined, "captions", "track", { languageCode: captions }),
         onError: (e) => {
           error = num(e.data, -1);
           tell();
@@ -122,7 +142,11 @@
     else if (m.op === "pause") call("pauseVideo");
     else if (m.op === "seek") call("seekTo", undefined, Math.max(0, num(m.to, 0)), true);
     else if (m.op === "rate") call("setPlaybackRate", undefined, num(m.rate, 1));
-    else if (m.op === "stop") {
+    else if (m.op === "warm") loadApi().catch(() => (api = null));
+    else if (m.op === "captions") {
+      captions = typeof m.lang === "string" && LANG.test(m.lang) ? m.lang : "";
+      caption();
+    } else if (m.op === "stop") {
       waiting = null;
       call("stopVideo");
     } else return;

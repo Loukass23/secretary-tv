@@ -92,9 +92,9 @@ Two more entries of the same store, for YouTube without an account (`docs/youtub
 | Platform | Written by | Holds |
 |---|---|---|
 | `secretary-youtube` | the family manager | `channels`: the id and name of each |
-| `secretary-tv-youtube` | the TV (not written yet) | `follows` and `later`, each entry with whether it is on and when that was said |
+| `secretary-tv-youtube` | the TV | `follows` and `later`, each entry with whether it is on and when that was said |
 
-- Nuvio Cloud keeps `secretary-youtube` (tried on 2026-12-24). The other name has not been written there yet.
+- Nuvio Cloud keeps `secretary-youtube` (tried on 2026-12-24). The other name is written by the TV once a viewer follows a channel or keeps a video for later; that has not been tried on Nuvio Cloud yet.
 - **Nuvio Cloud limits how fast it is asked.** That test sent about a hundred requests within seconds, and was refused with 429
   (Cloudflare, error 1015) for less than a minute, for the whole home's address. Reading a profile whole (`readState`) takes
   about ten, and a change reads it three times. The family manager therefore sends at most 40 requests in any ten seconds
