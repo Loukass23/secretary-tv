@@ -47,8 +47,8 @@ The home screen (`packages/launcher`):
 - Cards for Continue watching, tonight's picks, films, shows and anime, opening into rows of titles; your TV apps,
   the weather, reminders and Home, and a shelf of your TV's apps and inputs under them.
 - **The home of your Android TV**: the Home button opens it, with what other apps left halfway in Continue watching and a
-  screensaver of your titles (`docs/android.md`). On a Samsung TV it comes back when an app it opened is
-  closed; coming back on Home is unfinished (`docs/launcher.md`).
+  screensaver of your titles (`docs/android.md`). On a Samsung TV it comes back when you press Home in an app
+  it opened (`docs/launcher.md`; tried on Tizen 8).
 - **Ask Secretary**: an assistant panel ("play dune", "something for tonight"), reminders and the Daylight theme
   (`docs/launcher.md`).
 - **SmartThings from the TV, no server**: real scenes and lights, movie lights while a film plays, home status toasts,

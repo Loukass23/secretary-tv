@@ -1,16 +1,15 @@
 // Home on a Samsung TV: no app may take the key, it always opens Smart Hub. What Secretary can do is come back by itself:
-// while an app it opened is in front, it asks the TV's own service (port 8001, on the TV) whether that app still shows
-// and looks for Smart Hub's view starting, and brings itself to the front once either says Home was pressed or the app
-// was left. On a 2023 TV with Tizen 8 neither says so for Home: there it comes back only from an app that was closed
-// (docs/launcher.md, "Coming back after an app"). The page has to keep running behind the app (tizen/config.xml.tpl).
-// The two signals are free-my-tv's findings on 2024 TVs; the code is Secretary's own. The rules are apart from the TV, so
-// they are unit tested.
+// while an app it opened is in front, it asks the TV which app is on the screen, and brings itself to the front once that
+// is Smart Hub. A TV that does not say is watched for Smart Hub's view starting instead, and every TV for the app being
+// left, by its own service on port 8001 (docs/launcher.md, "Coming back after an app"). The page has to keep running
+// behind the app (tizen/config.xml.tpl). Those last two signals are free-my-tv's findings on 2024 TVs; the code is
+// Secretary's own. The rules are apart from the TV, so they are unit tested.
 
 /** What the rules ask of the TV. */
 export interface ReturnTv {
   /** Whether the app shows: null when the service does not know it, undefined when it gave no answer. */
   shows(): Promise<boolean | null | undefined>;
-  /** Whether Smart Hub's view is up; null when that cannot be read. */
+  /** Whether Smart Hub is up; null while that cannot be told. */
   hubUp(): Promise<boolean | null>;
   /** The input the TV is on: another one than at the start means the viewer went there. */
   source(): string;
@@ -19,6 +18,9 @@ export interface ReturnTv {
   /** Runs `fn` again and again until the returned way to stop is called. */
   every(fn: () => void): () => void;
 }
+
+/** How often the TV is asked: often enough for Home to feel answered, seldom enough to cost a film nothing. */
+const ROUND_MS = 1000;
 
 /** Looks this many times for the app to come up or to answer, then leaves it. */
 const PATIENCE = 50;
@@ -69,7 +71,7 @@ export function watchReturn(tv: ReturnTv): () => void {
       void tv.hubUp().then((up) => {
         looking = false;
         if (!live || up === null) return;
-        // Its start counts: one that was up already as the app opened says nothing.
+        // Its coming counts: one that was up already as the app opened says nothing.
         if (up && hubWas === false && tv.hidden()) return left();
         hubWas = up;
       });
@@ -89,6 +91,8 @@ const HUB_NUMBER: Record<string, string> = {
   "5b8c3eb16b.BeamCTVDev": "3202301029760",
   "OGLLvqej7u.CrunchyrollWebApp": "3202302030097",
 };
+/** Smart Hub, as the app on the screen, and the view it starts at a press of Home on some TVs. */
+const HUB = "com.samsung.tv.csfs";
 const HUB_VIEW = "com.samsung.tv.homeupdateview";
 
 type Tizen = {
@@ -103,32 +107,57 @@ type Tizen = {
 };
 const tizen = () => (globalThis as { tizen?: Tizen }).tizen;
 
-const tvFor = (id: string): ReturnTv => ({
-  // XMLHttpRequest, not fetch: in a hidden page its answer comes at once, and the second reading has to (watchReturn).
-  shows: () =>
-    new Promise((resolve) => {
-      const x = new XMLHttpRequest();
-      x.open("GET", `http://127.0.0.1:8001/api/v2/applications/${encodeURIComponent(HUB_NUMBER[id] ?? id)}`);
-      x.timeout = 1500;
-      x.onload = () => {
-        try {
-          const { visible } = JSON.parse(x.responseText) as { visible?: unknown };
-          resolve(x.status === 200 && typeof visible === "boolean" ? visible : null);
-        } catch {
-          resolve(null);
-        }
-      };
-      x.onerror = x.ontimeout = () => resolve(undefined);
-      x.send();
-    }),
-  hubUp: () =>
-    new Promise((resolve) => {
+/** The id of the app on the screen, or null on a TV that does not say. Not a documented call; it needs no privilege. */
+function front(): string | null {
+  try {
+    const id = (globalThis as { webapis?: { appcommon?: { getForegroundAppId?(): unknown } } }).webapis?.appcommon?.getForegroundAppId?.();
+    return typeof id === "string" && id ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One question to the TV's own service: whether that app shows. */
+// XMLHttpRequest, not fetch: in a hidden page its answer comes at once, and a second reading has to (watchReturn).
+const showing = (id: string): Promise<boolean | null | undefined> =>
+  new Promise((resolve) => {
+    const x = new XMLHttpRequest();
+    x.open("GET", `http://127.0.0.1:8001/api/v2/applications/${encodeURIComponent(HUB_NUMBER[id] ?? id)}`);
+    x.timeout = 1500;
+    x.onload = () => {
       try {
-        tizen()!.application!.getAppsContext((l) => resolve(l.some((c) => c.appId === HUB_VIEW)), () => resolve(null));
+        const { visible } = JSON.parse(x.responseText) as { visible?: unknown };
+        resolve(x.status === 200 && typeof visible === "boolean" ? visible : null);
       } catch {
         resolve(null);
       }
-    }),
+    };
+    x.onerror = x.ontimeout = () => resolve(undefined);
+    x.send();
+  });
+
+/** Smart Hub's view among what runs: for a TV that does not say what is on the screen. */
+const viewUp = (): Promise<boolean | null> =>
+  new Promise((resolve) => {
+    try {
+      tizen()!.application!.getAppsContext((l) => resolve(l.some((c) => c.appId === HUB_VIEW)), () => resolve(null));
+    } catch {
+      resolve(null);
+    }
+  });
+
+const tvFor = (id: string): ReturnTv => ({
+  shows: () => showing(id),
+  async hubUp() {
+    const now = front();
+    if (now === null) return viewUp();
+    // The app is still on its way: neither.
+    if (now === tizen()?.application?.getCurrentApplication().appInfo.id) return null;
+    if (now !== HUB) return false;
+    // Read again after a question to the TV, some 50 ms: passing by is not coming up.
+    await showing(id);
+    return front() === HUB;
+  },
   source() {
     try {
       const s = tizen()?.tvwindow?.getSource?.();
@@ -150,10 +179,20 @@ const tvFor = (id: string): ReturnTv => ({
       console.warn("[home] could not come back", err);
     }
   },
-  // A hidden page's timers run once a second at most.
+  // A worker keeps the time: behind another app the TV runs the page's own timers 2 to 6 s late, a worker's on time.
   every(fn) {
-    const t = setInterval(fn, 400);
-    return () => clearInterval(t);
+    try {
+      const url = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ROUND_MS})`], { type: "text/javascript" }));
+      const w = new Worker(url);
+      w.onmessage = fn;
+      return () => {
+        w.terminate();
+        URL.revokeObjectURL(url);
+      };
+    } catch {
+      const t = setInterval(fn, ROUND_MS);
+      return () => clearInterval(t);
+    }
   },
 });
 

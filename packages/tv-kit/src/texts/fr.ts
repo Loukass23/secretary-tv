@@ -155,7 +155,7 @@ export const FR: Texts = {
   "What was left halfway in the apps that share it with the TV": "Ce qui est commencé dans les applis qui le partagent avec la TV",
   "Needs your permission · OK asks": "Il faut votre accord · OK pour demander",
   "Come back after an app": "Revenir après une appli",
-  "Secretary returns when an app opened from it is closed. On some TVs also on Home; others stay on Smart Hub": "Secretary revient quand l'appli se ferme, parfois avec Accueil",
+  "Home pressed in an app opened from Secretary, or closing it, brings Secretary back. In Secretary, Home opens Smart Hub": "Accueil, ou quitter l'appli, ramène à Secretary",
   "Voice is not in the Android version yet": "La voix n'est pas encore dans la version Android",
   "Voice is off: add NEST_GEMINI_API_KEY or NEST_GROQ_API_KEY in .env.tizen": "Voix désactivée : ajoutez NEST_GEMINI_API_KEY ou NEST_GROQ_API_KEY dans .env.tizen",
   "Spoken replies are off: add NEST_GEMINI_API_KEY in .env.tizen": "Réponses parlées désactivées : ajoutez NEST_GEMINI_API_KEY dans .env.tizen",

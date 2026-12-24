@@ -79,38 +79,108 @@ test("inputs: only HDMI ones, in port order, by the name the TV has", () => {
   );
 });
 
-test("on the TV: comes back by an app control the TV accepts (it refuses undefined for a callback)", async () => {
+/** The globals `returnFrom` finds on a Samsung TV. `tv.front` is the app on the screen, undefined on a TV that does not say. */
+function onTv(tv: { front?: string; view?: boolean; shows?: boolean; asked?: number }) {
   const g = globalThis as Record<string, unknown>;
   const launched: unknown[] = [];
-  let hub = false;
+  // It refuses undefined for a callback, as the TV does.
   const strict = (f: unknown) => {
     if (typeof f !== "function" && f !== null) throw new TypeError("Cannot convert undefined to function.");
   };
   g.document = { visibilityState: "hidden" };
   g.XMLHttpRequest = class {
+    status = 200;
+    responseText = "";
+    onload = () => {};
     onerror = () => {};
     open() {}
     send() {
-      queueMicrotask(() => this.onerror());
+      tv.asked = (tv.asked ?? 0) + 1;
+      this.responseText = JSON.stringify({ visible: tv.shows });
+      setImmediate(() => (tv.shows === undefined ? this.onerror() : this.onload()));
     }
   };
+  // The clock of the watch, faster than on the TV.
+  const clocks = new Set<unknown>();
+  g.Worker = class {
+    onmessage = () => {};
+    t = setInterval(() => this.onmessage(), ROUND);
+    constructor() {
+      clocks.add(this);
+    }
+    terminate() {
+      clearInterval(this.t);
+      clocks.delete(this);
+    }
+  };
+  if ("front" in tv) g.webapis = { appcommon: { getForegroundAppId: () => tv.front } };
   g.tizen = {
     ApplicationControl: class {},
+    tvwindow: { getSource: () => ({ type: "HDMI", number: 2 }) },
     application: {
       getCurrentApplication: () => ({ appInfo: { id: "ScrtLaunch.Launcher" } }),
-      getAppsContext: (ok: (l: { appId: string }[]) => void) => ok(hub ? [{ appId: "com.samsung.tv.homeupdateview" }] : []),
+      getAppsContext: (ok: (l: { appId: string }[]) => void) => ok(tv.view ? [{ appId: "com.samsung.tv.homeupdateview" }] : []),
       launchAppControl: (_c: unknown, id: string, ok: unknown, err: unknown) => (strict(ok), strict(err), launched.push(id)),
       launch: () => {},
     },
   };
+  return {
+    launched,
+    rounds: (n: number) => new Promise((r) => setTimeout(r, n * ROUND + ROUND / 2)),
+    off() {
+      returnFrom(null);
+      for (const k of ["document", "XMLHttpRequest", "tizen", "webapis", "Worker"]) delete g[k];
+      assert.equal(clocks.size, 0, "no clock is left running");
+    },
+  };
+}
+const ROUND = 40;
+const YOUTUBE = "9Ur5IzDKqV.TizenYouTube";
+const HUB = "com.samsung.tv.csfs";
+
+test("on the TV: Smart Hub on the screen after the app is a press of Home, though the app still counts as showing", async () => {
+  const tv = { front: "ScrtLaunch.Launcher", shows: true };
+  const t = onTv(tv);
   try {
-    returnFrom("3201606009684");
-    await new Promise((r) => setTimeout(r, 500));
-    hub = true;
-    await new Promise((r) => setTimeout(r, 500));
-    assert.deepEqual(launched, ["ScrtLaunch.Launcher"]);
+    returnFrom(YOUTUBE);
+    await t.rounds(1);
+    tv.front = "com.samsung.tv.cobalt-yt";
+    await t.rounds(2);
+    assert.deepEqual(t.launched, []);
+    tv.front = HUB;
+    await t.rounds(1);
+    assert.deepEqual(t.launched, ["ScrtLaunch.Launcher"]);
   } finally {
-    returnFrom(null);
-    for (const k of ["document", "XMLHttpRequest", "tizen"]) delete g[k];
+    t.off();
+  }
+});
+
+test("on the TV: another input, or Smart Hub from before the app came up, brings nothing back", async () => {
+  const tv = { front: HUB, shows: true };
+  const t = onTv(tv);
+  try {
+    returnFrom(YOUTUBE);
+    await t.rounds(2);
+    tv.front = "com.samsung.tv.cobalt-yt";
+    await t.rounds(1);
+    tv.front = "org.tizen.tv-viewer";
+    await t.rounds(2);
+    assert.deepEqual(t.launched, []);
+  } finally {
+    t.off();
+  }
+});
+
+test("on a TV that does not say what is on the screen, Smart Hub's view starting still counts", async () => {
+  const tv: { view: boolean; shows?: boolean } = { view: false };
+  const t = onTv(tv);
+  try {
+    returnFrom("rJeHak5zRg.Spotify");
+    await t.rounds(1);
+    tv.view = true;
+    await t.rounds(1);
+    assert.deepEqual(t.launched, ["ScrtLaunch.Launcher"]);
+  } finally {
+    t.off();
   }
 });
