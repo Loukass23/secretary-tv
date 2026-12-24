@@ -4,6 +4,7 @@
 import { HOME_CARDS, MANAGER_SETTINGS, type NuvioClient, pullSettings, pushSettings, toHome, TV_SETTINGS } from "@secretary/nuvio";
 import { KIDS_COLLECTION, MANAGED_KEY } from "@secretary/catalog-kit/src/lib/profilemode.ts";
 import { ORDER_KEY } from "./card-order.ts";
+import { APP_ORDER_KEY } from "./shelf.ts";
 import { STYLES_KEY } from "./card-style.ts";
 import { canRemove, HIDDEN_KEY, loadHidden } from "./home-cards.ts";
 import { ROW_LOOKS_KEY } from "./row-look.ts";
@@ -54,7 +55,7 @@ export function hiddenCards(choice: Choice, managed: Choice): string[] {
 export const kidsCard = (key: string): boolean => key === "weather" || key === "cinema" || key === "shows" || key === `nuvio:${KIDS_COLLECTION}`;
 
 /** What this TV keeps on Nuvio, and the key each part has here. */
-const PARTS = { cards: CHOICE_KEY, order: ORDER_KEY, styles: STYLES_KEY, rowLooks: ROW_LOOKS_KEY } as const;
+const PARTS = { cards: CHOICE_KEY, order: ORDER_KEY, styles: STYLES_KEY, rowLooks: ROW_LOOKS_KEY, apps: APP_ORDER_KEY } as const;
 type Part = keyof typeof PARTS;
 
 function bundle(store: Store): Record<string, unknown> | null {
@@ -89,5 +90,5 @@ export async function syncHome(client: NuvioClient, profile: number, store: Stor
     return;
   }
   if (!kept) return;
-  for (const p of Object.keys(PARTS) as Part[]) store.setItem(PARTS[p], JSON.stringify(kept[p] ?? (p === "order" ? [] : {})));
+  for (const p of Object.keys(PARTS) as Part[]) store.setItem(PARTS[p], JSON.stringify(kept[p] ?? (p === "order" || p === "apps" ? [] : {})));
 }

@@ -1,8 +1,11 @@
 // Remote navigation for the Nest home screen (docs/launcher.md). Pure so it can be tested.
 //
 //   header    profile, then Watch together, Search, Lights, Picture mode, Sound and Bell, across the top
-//   ask       the assistant under the cards (the compact mode), fixed at the bottom centre; Down from a card or the last
-//             line inside one goes straight to it, except in an opened media card, whose rows end on a bar of their
+//   shelf     the TV's apps under the cards (shelf.tsx), All apps last: Down from a card or the last line inside one
+//             goes there, Down again to the assistant
+//   apps      All apps, a grid over the home while it is open: it keeps the arrows, Back closes it (app.tsx)
+//   ask       the assistant under the shelf (the compact mode), fixed at the bottom centre; without a shelf Down from a
+//             card goes straight to it, except in an opened media card, whose rows end on a bar of their
 //             own (Recommend me, See all, Back to top), and an opened weather card keeps it. What it is asked moves
 //             focus to the card concerned
 //   chat      the full-screen assistant, opened with OK on the Assistant card (the first card); Back leaves it
@@ -15,7 +18,7 @@
 //   menu      the profile menu, while it is open
 //   moods     the mood strip under the header's lights button, while it is open: the moods' icons side by side, then
 //             "more" (the full Mood panel). Left and Right move along it; Up, Down and Back close it (app.tsx)
-export type Area = "header" | "ask" | "chat" | "row" | "menu" | "moods";
+export type Area = "header" | "shelf" | "apps" | "ask" | "chat" | "row" | "menu" | "moods";
 
 export interface Focus {
   area: Area;
@@ -56,6 +59,11 @@ export interface Layout {
   ask: number;
   cols: readonly Column[];
   menu: number;
+  /** The app shelf's tiles; 0 or absent without one (a child's home, or taken off). */
+  shelf?: number;
+  /** All apps, while it is open, `appsAcross` to a line. */
+  apps?: number;
+  appsAcross?: number;
   /** The mood strip's stops (its moods and "more"), while it is open; 0 or absent while it is closed. */
   moods?: number;
   /** The header's items in order, as the numbers below (`headerItems`); default all of them. */
@@ -101,6 +109,9 @@ function rowStart(len: Layout): Focus | null {
   return c < 0 ? null : card(c);
 }
 
+/** What is under the cards: the shelf, else the assistant, else nothing. */
+const under = (len: Layout): Focus | null => (len.shelf ? { area: "shelf", i: 0 } : len.ask > 0 ? { area: "ask", i: 0 } : null);
+
 /** OK on a card: inside it, on its Launch button when it has one, else on its first item. */
 export function enter(at: Focus, len: Layout): Focus {
   const col = len.cols[at.col ?? 0];
@@ -122,14 +133,29 @@ export function step(at: Focus, key: string, len: Layout): Focus {
         const next = items[items.indexOf(i) + (key === "Right" ? 1 : -1)];
         return next == null ? at : header(next);
       }
-      if (key === "Down") return rowStart(len) ?? (len.ask > 0 ? { area: "ask", i: 0 } : at);
+      if (key === "Down") return rowStart(len) ?? under(len) ?? at;
+      return at;
+    }
+    case "shelf":
+      if (key === "Left") return i > 0 ? { area, i: i - 1 } : at;
+      if (key === "Right") return i < (len.shelf ?? 0) - 1 ? { area, i: i + 1 } : at;
+      if (key === "Up") return rowStart(len) ?? header(HEADER_PROFILE);
+      if (key === "Down" && len.ask > 0) return { area: "ask", i: 0 };
+      return at;
+    case "apps": {
+      const [n, a] = [len.apps ?? 0, len.appsAcross ?? 1];
+      if (key === "Left") return i % a > 0 ? { area, i: i - 1 } : at;
+      if (key === "Right") return i % a < a - 1 && i + 1 < n ? { area, i: i + 1 } : at;
+      if (key === "Up") return i >= a ? { area, i: i - a } : at;
+      // From a full line onto a shorter last one: its last app.
+      if (key === "Down") return Math.floor(i / a) < Math.floor((n - 1) / a) ? { area, i: Math.min(i + a, n - 1) } : at;
       return at;
     }
     case "ask":
       // Fixed at the bottom of the screen: Up goes back to the cards above it.
       if (key === "Left") return i > 0 ? { area, i: i - 1 } : at;
       if (key === "Right") return i < len.ask - 1 ? { area, i: i + 1 } : at;
-      if (key === "Up") return rowStart(len) ?? header(HEADER_PROFILE);
+      if (key === "Up") return len.shelf ? { area: "shelf", i: 0 } : (rowStart(len) ?? header(HEADER_PROFILE));
       return at;
     case "chat":
       // The full-screen assistant keeps the arrows to itself; Back leaves it (app.tsx).
@@ -158,11 +184,11 @@ export function step(at: Focus, key: string, len: Layout): Focus {
         }
         // Up from the row: the first button after the person.
         if (key === "Up") return header((len.header ?? HEADER_ALL).find((h) => h !== HEADER_PROFILE) ?? HEADER_PROFILE);
-        if (key === "Down" && len.ask > 0) return { area: "ask", i: 0 };
+        if (key === "Down") return under(len) ?? at;
         return at;
       }
-      // Inside: the Launch button, then the items as a stack or a grid; Down from the last line goes to the assistant.
-      const toAsk: Focus = len.ask > 0 && !col.hold ? { area: "ask", i: 0 } : at;
+      // Inside: the Launch button, then the items as a stack or a grid; Down from the last line goes under the cards.
+      const toAsk: Focus = (!col.hold && under(len)) || at;
       // A card that stays its own size: past its side edges, the card beside it (as a whole). Opened cards keep the sides.
       const beside = (dir: 1 | -1): Focus => {
         if (col.rows || col.hold) return at;
@@ -214,6 +240,12 @@ export function clamp(at: Focus, len: Layout): Focus {
     case "ask":
       if (len.ask > at.i) return at;
       break;
+    case "shelf":
+      if (len.shelf) return at.i < len.shelf ? at : { area: "shelf", i: len.shelf - 1 };
+      break;
+    case "apps":
+      if (len.apps) return at.i < len.apps ? at : { area: "apps", i: len.apps - 1 };
+      return clamp({ area: "shelf", i: (len.shelf ?? 1) - 1 }, len);
     case "menu":
       if (len.menu > 0) return at.i < len.menu ? at : { area: "menu", i: len.menu - 1 };
       break;

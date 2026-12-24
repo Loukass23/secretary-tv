@@ -122,7 +122,7 @@
   pointer-events: none;
   will-change: opacity;
 }
-.sg-tint.is-new { animation: sgTintIn 2600ms ease-in-out both; }
+.sg-root > .sg-tint { animation: sgTintIn 1400ms ease-in-out both; }
 @keyframes sgTintIn { from { opacity: 0; } to { opacity: 1; } }
 
 /* The metallic sheen: two soft bands sliding on their own layers (transform only), under the glass. They never
@@ -142,8 +142,10 @@
   width: 900px;
   height: 1080px;
   opacity: 0.08;
-  will-change: transform;
-  animation: sgSheenSlide 70s linear infinite;
+  will-change: transform, opacity;
+  transition: opacity 900ms ease-in, visibility 0s;
+  /* Begun a while ago, so the band is on the screen when it stands still from the start. */
+  animation: sgSheenSlide 70s linear -29s infinite;
 }
 .sg-sheen > i:nth-child(2) { opacity: 0.06; width: 1200px; animation-duration: 94s; animation-delay: -41s; }
 .sg-sheen > i > b {
@@ -152,8 +154,10 @@
   background-size: 100% 100%;
 }
 .sg-sheen > i > b.is-new { animation: sgSheenIn 2400ms ease-in-out both; }
-.sg-sheen.is-paused > i { animation-play-state: paused; }
 .sg-day .sg-sheen > i { opacity: 0.14; }
+.sg-sheen.is-still > i { animation-play-state: paused; }
+/* Hidden, not only still: what is not drawn costs nothing. */
+.sg-root .sg-sheen.is-paused > i { opacity: 0; visibility: hidden; animation-play-state: paused; transition: opacity 140ms linear, visibility 0s linear 140ms; }
 @keyframes sgSheenSlide {
   from { transform: translate3d(0, 0, 0); }
   to { transform: translate3d(3100px, 0, 0); }

@@ -7,7 +7,6 @@
 // is open. A collection's first row is its folders and each folder's titles are a row under it (collections.ts). The
 // weather card opens the same way, into its forecast.
 import {
-  AppChip,
   Button,
   Glass,
   Icon,
@@ -149,7 +148,6 @@ export type RowColumn = { key: string; label: string; run: (i: number) => void }
   // The month; its events come later.
   | { kind: "calendar"; date: Date }
   | { kind: "list"; items: ListItem[]; add?: string }
-  | { kind: "apps"; apps: { icon?: string; label: string }[] }
 );
 
 /** Card height: the tallest layout fills it, the others sit at its top. */
@@ -157,9 +155,9 @@ export const CARD_H = 540;
 /** Room for the column's label above its card. */
 export const LABEL_H = 54;
 const GAP = 48;
+const PAGE_WIDTH = 1920;
 const LIST = { w: 420, h: 136 };
 const ADD_H = 76;
-const APP = { w: 176, h: 160, gap: 18, across: 2 };
 const HOME_W = 380;
 /** The Home card's buttons (Cinema, Warm, Off, Music): four under its title and the bulb. */
 const ACTION_H = 60;
@@ -218,8 +216,6 @@ export function columnShape(c: RowColumn, expanded = false): { w: number } & Col
       return { w: PANEL_W, count: 1, across: 1 };
     case "list":
       return { w: LIST.w, count: c.items.length + (c.add ? 1 : 0), across: 1 };
-    case "apps":
-      return { w: APP.across * APP.w + (APP.across - 1) * APP.gap, count: c.apps.length, across: APP.across };
   }
 }
 
@@ -239,6 +235,11 @@ export function rowLayout(cols: readonly RowColumn[], expanded = -1): { x: numbe
   return { x, w, nav, width: Math.max(0, at - GAP) };
 }
 
+/** How far off the screen's edges cards are still drawn: more than the row moves at once, so none comes or goes in view. */
+const NEAR = 960;
+/** Whether a card is on the screen or about to be; the others are left out (a profile may have twenty and more). */
+export const isNear = (x: number, w: number, scroll: number): boolean => x + w > scroll - NEAR && x < scroll + PAGE_WIDTH + NEAR;
+
 /** Whether a column opens across the screen on OK: the media cards and the weather. */
 export const expands = (c: RowColumn | undefined): boolean => c?.kind === "media" || c?.kind === "weather";
 
@@ -249,8 +250,6 @@ export function columnHeight(c: RowColumn): number {
       return collapsedShape(c.style).h;
     case "list":
       return c.items.length * (LIST.h + 18) + (c.add ? ADD_H : -18);
-    case "apps":
-      return Math.ceil(c.apps.length / APP.across) * (APP.h + APP.gap) - APP.gap;
     default:
       return CARD_H;
   }
@@ -677,7 +676,32 @@ function OpenHeader({ col, flat }: { col: RowColumn; flat: number }) {
   );
 }
 
-export function RowCard({ col, x, page, picked, focus: inside, dim, away, lifted, behind }: ColumnProps) {
+/**
+ * One card of the home row. The home draws again at every key press; a card does only when it is itself another
+ * (app.tsx builds the row anew only for new data), or when its own place or state changed: two cards for a move along
+ * the row. `page` counts only for the cards made of glass, whose frost follows it.
+ */
+export class RowCard extends Component<ColumnProps> {
+  shouldComponentUpdate(next: ColumnProps): boolean {
+    const p = this.props;
+    return (
+      p.col !== next.col ||
+      p.x !== next.x ||
+      p.picked !== next.picked ||
+      p.focus !== next.focus ||
+      !p.dim !== !next.dim ||
+      !p.away !== !next.away ||
+      !p.lifted !== !next.lifted ||
+      !p.behind !== !next.behind ||
+      (next.col.kind !== "media" && (p.page[0] !== next.page[0] || p.page[1] !== next.page[1]))
+    );
+  }
+  render(p: ColumnProps) {
+    return drawCard(p);
+  }
+}
+
+function drawCard({ col, x, page, picked, focus: inside, dim, away, lifted, behind }: ColumnProps) {
   const at = (dx: number, dy: number): [number, number] => [page[0] + dx, page[1] + dy];
   const focus = inside ?? -2;
   const open = expands(col) && inside !== null;
@@ -770,12 +794,6 @@ export function RowCard({ col, x, page, picked, focus: inside, dim, away, lifted
             )}
           </>
         )}
-        {col.kind === "apps" &&
-          col.apps.map((a, i) => {
-            const ax = (i % APP.across) * (APP.w + APP.gap);
-            const ay = Math.floor(i / APP.across) * (APP.h + APP.gap);
-            return <AppChip key={i} x={ax} y={ay} w={APP.w} h={APP.h} page={at(ax, ay)} icon={a.icon} label={a.label} focused={focus === i} />;
-          })}
       </div>
     </div>
   );

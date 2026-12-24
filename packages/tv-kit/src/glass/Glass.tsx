@@ -3,7 +3,7 @@ import { useContext, useRef, useState } from "preact/hooks";
 import { FROST_SCALE, PAGE_H, PAGE_W } from "./backdrop.ts";
 import type { Palette } from "./palette.ts";
 import { MetalSheen } from "./sheen.tsx";
-import { MoodTint } from "./tint.tsx";
+import { MoodTint, tinted } from "./tint.tsx";
 import "./glass.css";
 
 /**
@@ -36,10 +36,11 @@ export function GlassRoot({ mode, wallpaper, frost, class: cls, sheen, mood, chi
     shown.current = { now: wallpaper, before: shown.current.now };
   }
   const before = shown.current.before;
+  const [tint, setTint] = useState<string | null>(null);
   return (
-    <div class={`sg-root sg-${mode}${cls ? ` ${cls}` : ""}`} style={wallpaper ? { backgroundImage: `url(${wallpaper})` } : undefined}>
+    <div class={`sg-root sg-${mode}${cls ? ` ${cls}` : ""}`} style={wallpaper ? { backgroundImage: tinted(mood ? tint : null, wallpaper) } : undefined}>
       {before && <i key={before} class="sg-wall-out" style={{ backgroundImage: `url(${before})` }} />}
-      {mood && wallpaper && <MoodTint palette={mood.palette} day={!!mood.day} />}
+      {mood && wallpaper && <MoodTint palette={mood.palette} day={!!mood.day} wallpaper={wallpaper} onSettled={setTint} />}
       {sheen && wallpaper && <MetalSheen palette={sheen.palette} />}
       <FrostContext.Provider value={mode === "fake" ? (frost ?? null) : null}>{children}</FrostContext.Provider>
     </div>

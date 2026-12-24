@@ -45,7 +45,10 @@ shared code is `packages/core` (`debrid.ts`, one file per service).
 The home screen (`packages/launcher`):
 
 - Cards for Continue watching, tonight's picks, films, shows and anime, opening into rows of titles; your TV apps,
-  the weather, reminders and Home.
+  the weather, reminders and Home, and a shelf of your TV's apps and inputs under them.
+- **The home of your Android TV**: the Home button opens it, with what other apps left halfway in Continue watching and a
+  screensaver of your titles (`docs/android.md`). On a Samsung TV it comes back when an app it opened is
+  closed; coming back on Home is unfinished (`docs/launcher.md`).
 - **Ask Secretary**: an assistant panel ("play dune", "something for tonight"), reminders and the Daylight theme
   (`docs/launcher.md`).
 - **SmartThings from the TV, no server**: real scenes and lights, movie lights while a film plays, home status toasts,
@@ -98,7 +101,6 @@ Upcoming:
 
 - External subtitles from addons in the player.
 - Addon catalogs in search, genre rows, configurable addons.
-- Rebinding the TV's Home button (it needs system settings; see `docs/launcher.md`).
 
 ## Packages
 
@@ -171,7 +173,10 @@ Secretary TV would not exist without these projects. Thank you to their authors 
 - **[nuvio-native-legacy](https://github.com/iqui27/nuvio-native-legacy)**: the native TV client whose 2.x releases
   inspired the faster start, source failover, Up next and watch-party work here.
 
-Only ideas were taken; Secretary TV contains no code from either project. It is not affiliated with NuvioMedia, TorBox,
+- **[free-my-tv](https://github.com/simbasjungles/free-my-tv)** by simbasjungles: what it takes to be a TV's home screen
+  on Android TV and Samsung TVs, found out on many models.
+
+Only ideas were taken; Secretary TV contains no code from these projects. It is not affiliated with NuvioMedia, TorBox,
 Premiumize or Samsung.
 
 ## License

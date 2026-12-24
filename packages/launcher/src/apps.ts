@@ -1,10 +1,13 @@
 import { askAndroid, isAndroid } from "@secretary/tv-kit";
-import { ANDROID_SETTINGS, YOUTUBE_APP_ID } from "./config.ts";
+import { ANDROID_SETTINGS, KNOWN, PINS, YOUTUBE_APP_ID } from "./config.ts";
+import { returnFrom } from "./home-return.ts";
 
 export interface RawApp {
   id: string;
   name: string;
   iconPath?: string;
+  /** The app's wide picture with its name on it (Android). */
+  banner?: string;
   show?: boolean;
 }
 
@@ -12,6 +15,7 @@ export interface AppEntry {
   id: string;
   name: string;
   iconPath?: string;
+  banner?: string;
 }
 
 export type CatalogKind = "movie" | "series" | "anime";
@@ -94,14 +98,14 @@ export function visibleApps(raw: readonly RawApp[], { pins, hide, self, trusted 
         a.id !== self &&
         !pins.includes(a.id) &&
         !hide.includes(a.id) &&
-        (trusted || (STORE_ID.test(a.id) && !INTERNAL_NAME.test(a.name))),
+        (trusted || KNOWN.includes(a.id) || (STORE_ID.test(a.id) && !INTERNAL_NAME.test(a.name))),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
-  return [...pinned, ...rest].map(({ id, name, iconPath }) => ({ id, name, iconPath }));
+  return [...pinned, ...rest].map(({ id, name, iconPath, banner }) => ({ id, name, iconPath, ...(banner ? { banner } : {}) }));
 }
 
 /**
- * The Apps card's apps: `visibleApps`' list without Secretary's own places (the TV's settings) and without the apps the
+ * The shelf's apps: `visibleApps`' list without Secretary's own places (the TV's settings) and without the apps the
  * viewer hid in Settings › Apps. Only hidden ids are stored, so an app installed later shows.
  */
 export function appsOnCard<T extends { id: string }>(apps: readonly T[], hidden: readonly string[], ownPlaces: readonly string[] = []): T[] {
@@ -111,6 +115,7 @@ export function appsOnCard<T extends { id: string }>(apps: readonly T[], hidden:
 type TizenApp = {
   getAppsInfo(ok: (apps: RawApp[]) => void, err?: (e: unknown) => void): void;
   launch(id: string, ok?: () => void, err?: (e: unknown) => void): void;
+  getAppInfo?(id: string): RawApp;
   getCurrentApplication(): { appInfo: { id: string } };
 };
 const tizenApp = (): TizenApp | undefined =>
@@ -121,7 +126,17 @@ export function listApps(): Promise<RawApp[]> {
   return new Promise((resolve, reject) => {
     const app = tizenApp();
     if (!app) return reject(new Error("tizen.application unavailable"));
-    app.getAppsInfo(resolve, reject);
+    app.getAppsInfo((list) => {
+      const missing = KNOWN.filter((id) => !list.some((a) => a.id === id)).flatMap((id) => {
+        try {
+          const a = app.getAppInfo?.(id);
+          return a ? [{ id: a.id, name: a.name, iconPath: a.iconPath }] : [];
+        } catch {
+          return [];
+        }
+      });
+      resolve([...list, ...missing]);
+    }, reject);
   });
 }
 
@@ -130,9 +145,28 @@ export function launchApp(id: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const app = tizenApp();
     if (!app) return reject(new Error("tizen.application unavailable"));
-    app.launch(id, () => resolve(), reject);
+    app.launch(
+      id,
+      () => {
+        // The TV's own menus open over Secretary and close onto it.
+        comeBack(PINS.includes(id) ? null : id);
+        resolve();
+      },
+      reject,
+    );
   });
 }
+
+/** On a Samsung TV, after another app was opened: Secretary comes back once it is left, unless switched off in Settings. */
+let returns = true;
+export const setReturns = (on: boolean): void => {
+  returns = on;
+  if (!on) returnFrom(null);
+};
+const comeBack = (id: string | null) => returnFrom(returns ? id : null);
+
+/** The device's own page on an app, to uninstall it or clear it (Android). */
+export const appDetails = (id: string): Promise<void> => askAndroid("details", { app: id }).then(() => undefined);
 
 /** Opens another TV app, after Secretary's ripple on the lights. */
 export async function openApp(id: string): Promise<void> {
@@ -161,7 +195,7 @@ export function openYoutube(payload?: string): Promise<void> {
   const { ApplicationControl, ApplicationControlData, application } = t;
   return new Promise((resolve) => {
     const ctl = new ApplicationControl("http://tizen.org/appcontrol/operation/view", null, null, null, [new ApplicationControlData("PAYLOAD", [payload])]);
-    application.launchAppControl(ctl, YOUTUBE_APP_ID, () => resolve(), () => void launchApp(YOUTUBE_APP_ID).then(resolve, resolve));
+    application.launchAppControl(ctl, YOUTUBE_APP_ID, () => (comeBack(YOUTUBE_APP_ID), resolve()), () => void launchApp(YOUTUBE_APP_ID).then(resolve, resolve));
   });
 }
 

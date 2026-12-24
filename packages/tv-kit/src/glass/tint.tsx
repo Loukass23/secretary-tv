@@ -6,7 +6,9 @@ import { canvas, glow } from "./wallpaper.ts";
 const W = 96;
 const H = 54;
 /** A new colour fades in over the old for this long (matches sgTintIn in glass.css). */
-const FADE_MS = 2600;
+const FADE_MS = 1400;
+/** It starts once no key was pressed for this long, so a walk along a row does not pay for a colour nobody rests on. */
+const REST_MS = 450;
 
 const pictures = new Map<string, string>();
 
@@ -42,23 +44,45 @@ function picture(p: Palette | null, day: boolean): string {
   return url;
 }
 
-/** The mood layer: crossfades between poster colours on two layers (opacity only), the old one removed afterwards. */
-export function MoodTint({ palette, day }: { palette: Palette | null; day: boolean }) {
-  const [layers, setLayers] = useState<{ id: number; url: string; fade: boolean }[]>([]);
+/** The wallpaper with the poster's colour over it, as one background: one picture for the TV to draw, not two. */
+export const tinted = (tint: string | null, wallpaper: string): string => (tint ? `url(${tint}), url(${wallpaper})` : `url(${wallpaper})`);
+
+/**
+ * The mood layer: a new poster colour fades in over the wallpaper with the last one (opacity only), then `onSettled`
+ * makes it the page's own background and the layer goes. A second full-page layer is the dearest thing on this screen:
+ * left in place it took a Chromecast from 60 frames a second to 46 (docs/performance.md).
+ */
+export function MoodTint({ palette, day, wallpaper, onSettled }: { palette: Palette | null; day: boolean; wallpaper: string; onSettled: (tint: string) => void }) {
+  const [fading, setFading] = useState<{ id: number; url: string } | null>(null);
   const id = useRef(0);
+  const settled = useRef<string | null>(null);
   const key = `${day}:${paletteKey(palette)}`;
   useEffect(() => {
     const url = picture(palette, day);
-    // Up to three stay while colours change faster than they fade, so none is dropped mid-fade; a layer keeps its fade-in once it has one.
-    setLayers((s) => (s.length && s[s.length - 1].url === url ? s : [...s.slice(-2), { id: ++id.current, url, fade: s.length > 0 }]));
-    const drop = setTimeout(() => setLayers((s) => s.slice(-1)), FADE_MS + 100);
-    return () => clearTimeout(drop);
+    const settle = () => {
+      settled.current = url;
+      // Both in one update, so the layer never leaves before the page has its picture.
+      setFading(null);
+      onSettled(url);
+    };
+    if (settled.current === null) return settle();
+    if (settled.current === url) return setFading(null);
+    let t: ReturnType<typeof setTimeout>;
+    const start = () => {
+      document.removeEventListener("keydown", wait, true);
+      setFading({ id: ++id.current, url });
+      t = setTimeout(settle, FADE_MS + 100);
+    };
+    const wait = () => {
+      clearTimeout(t);
+      t = setTimeout(start, REST_MS);
+    };
+    document.addEventListener("keydown", wait, true);
+    wait();
+    return () => {
+      document.removeEventListener("keydown", wait, true);
+      clearTimeout(t);
+    };
   }, [key]);
-  return (
-    <>
-      {layers.map((l) => (
-        <i key={l.id} class={`sg-tint${l.fade ? " is-new" : ""}`} style={{ backgroundImage: `url(${l.url})` }} />
-      ))}
-    </>
-  );
+  return fading && <i key={fading.id} class="sg-tint" style={{ backgroundImage: tinted(fading.url, wallpaper) }} />;
 }

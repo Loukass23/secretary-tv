@@ -43,6 +43,9 @@ class MainActivity : Activity() {
     private lateinit var player: Player
     private lateinit var buttons: Buttons
     private var typing = false
+    private var visible = false
+    /** The page's process was killed while another app was in front: the page starts again when Secretary is back. */
+    private var gone = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -108,27 +111,33 @@ class MainActivity : Activity() {
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.toString() != PAGE
 
-        // The page's process was killed, for memory most likely: start it again instead of closing the app.
+        // The page's process was killed, for memory most likely: start it again instead of closing the app. Behind another
+        // app that waits, or it would take back the memory that app just needed.
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w(TAG, "page process gone, crashed=${detail.didCrash()}")
             player.close()
             root.removeView(view)
             view.destroy()
-            addWeb()
+            typing = false
+            if (detail.didCrash()) HomeState.pageCrashed(this@MainActivity)
+            if (visible) addWeb() else gone = true
             return true
         }
     }
 
     fun send(event: JSONObject) {
         runOnUiThread {
-            if (!isDestroyed) web.evaluateJavascript("window.__secretaryAndroid&&window.__secretaryAndroid($event)", null)
+            if (!isDestroyed && !gone) web.evaluateJavascript("window.__secretaryAndroid&&window.__secretaryAndroid($event)", null)
         }
     }
 
     /** What the page can call. These run on a WebView thread, so everything that touches a view moves to the UI's. */
     private inner class Host {
         @JavascriptInterface
-        fun info(): String = Device.info(this@MainActivity).toString()
+        fun info(): String = Device.info(this@MainActivity)
+            .put("home", HomeState.on(this@MainActivity))
+            .put("watching", WatchNext.allowed(this@MainActivity))
+            .toString()
 
         @JavascriptInterface
         fun post(message: String) {
@@ -145,6 +154,14 @@ class MainActivity : Activity() {
             "apps" -> thread { reply(m) { Apps.list(this) } }
             "launch" -> reply(m) { JSONArray().also { open(Apps.intent(this, m.getString("app"))) } }
             "settings" -> reply(m) { JSONArray().also { open(Intent(Settings.ACTION_SETTINGS)) } }
+            "details" -> reply(m) { JSONArray().also { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", m.getString("app"), null))) } }
+            // Where the Home button is switched on and off (HomeService).
+            "accessibility" -> reply(m) { JSONArray().also { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }
+            "watching" -> thread { reply(m) { WatchNext.list(this) } }
+            "resume" -> reply(m) { JSONArray().also { open(WatchNext.intent(m.getString("key"))) } }
+            "allow-watching" -> requestPermissions(arrayOf(WatchNext.PERMISSION), 1)
+            "saver" -> Screensaver.save(this, m.getJSONArray("items"))
+            "kids" -> HomeState.setKids(this, m.getBoolean("on"))
             "youtube" -> reply(m) {
                 val uri = Uri.Builder().scheme("https").authority("www.youtube.com").path("watch").appendQueryParameter("v", m.getString("video")).build()
                 JSONArray().also { open(Intent(Intent.ACTION_VIEW, uri).setPackage(m.getString("app"))) }
@@ -188,36 +205,54 @@ class MainActivity : Activity() {
         return true
     }
 
-    private fun key(type: String, code: Int, repeat: Boolean = false) = web.evaluateJavascript(
+    private fun key(type: String, code: Int, repeat: Boolean = false) = if (gone) Unit else web.evaluateJavascript(
         "(document.activeElement||document.body||window).dispatchEvent(new KeyboardEvent('$type'," +
             "{key:'${NAMES[code] ?: ""}',keyCode:$code,which:$code,repeat:$repeat,bubbles:true,cancelable:true}))",
         null,
     )
 
+    override fun onRequestPermissionsResult(code: Int, asked: Array<out String>, results: IntArray) {
+        send(JSONObject().put("t", "watching"))
+    }
+
+    // Home was pressed (HomeService): from another app, or from a film or a title page here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == HOME) send(JSONObject().put("t", "home"))
+    }
+
     override fun onStart() {
         super.onStart()
-        web.onResume()
+        visible = true
+        if (gone) {
+            gone = false
+            addWeb()
+        } else web.onResume()
         player.show()
     }
 
     override fun onStop() {
+        visible = false
         player.hide()
-        web.onPause()
+        if (!gone) web.onPause()
         super.onStop()
     }
 
     override fun onDestroy() {
         player.close()
         buttons.release()
-        root.removeView(web)
-        web.destroy()
+        if (!gone) {
+            root.removeView(web)
+            web.destroy()
+        }
         super.onDestroy()
     }
 
-    private companion object {
-        const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-        val NAMES = mapOf(37 to "ArrowLeft", 38 to "ArrowUp", 39 to "ArrowRight", 40 to "ArrowDown", 13 to "Enter")
-        val KEYS = mapOf(
+    companion object {
+        const val HOME = "tv.secretary.app.HOME"
+        private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        private val NAMES = mapOf(37 to "ArrowLeft", 38 to "ArrowUp", 39 to "ArrowRight", 40 to "ArrowDown", 13 to "Enter")
+        private val KEYS = mapOf(
             KeyEvent.KEYCODE_DPAD_LEFT to 37,
             KeyEvent.KEYCODE_DPAD_UP to 38,
             KeyEvent.KEYCODE_DPAD_RIGHT to 39,
