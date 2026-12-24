@@ -3,6 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { type BoxProps, Glass } from "./Glass.tsx";
 import { type IconName, iconMask } from "./icons.ts";
+import { useStill } from "./still.ts";
 
 /** The control's own class plus any the caller passed. */
 const cx = (own: string, extra?: string) => (extra ? `${own} ${extra}` : own);
@@ -185,11 +186,13 @@ export function Avatar({
   img?: string;
 }) {
   const own = Boolean(color || img);
+  // An animated picture plays while the remote is on it.
+  const shown = useStill(img, !!focused);
   return (
     <div class={`sg-user${focused ? " is-focus" : ""}`} style={{ left: `${x}px`, top: `${y}px` }}>
       <span
         class={`sg-avatar${own ? " is-own" : ""}`}
-        style={own ? { background: img ? `${color ?? "#1d2240"} center / cover url("${img}")` : color } : undefined}
+        style={own ? { background: shown ? `${color ?? "#1d2240"} center / cover url("${shown}")` : (color ?? "#1d2240") } : undefined}
       >
         {own && !img ? name.trim().charAt(0).toUpperCase() : null}
       </span>

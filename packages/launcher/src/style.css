@@ -503,6 +503,8 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   will-change: transform, opacity;
 }
 .nest-dock-wave.is-shown { opacity: 1; transform: none; }
+/* Behind the app shelf it does not show, so its orb need not breathe: that alone kept the whole screen drawing. */
+.nest-dock-wave:not(.is-shown) .sg-wave-orb { animation-play-state: paused !important; }
 .nest-dock-wrap.is-focused .nest-dock-wave { opacity: 1; transform: translate3d(0, -68px, 0); }
 .nest-dock-rest {
   position: absolute;
@@ -731,7 +733,6 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 .nest-kind-list .sg-card small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; }
 .nest-kind-list .sg-card small { margin-top: 6px; }
 /* App names (24): two lines under the icon. */
-.nest-kind-apps .sg-app small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
 /* The weather card's next hours, along its foot (20). */
 .sg-glass > .nest-wc-hours { position: absolute; left: 36px; right: 36px; bottom: 34px; display: flex; justify-content: space-between; padding-top: 22px; box-shadow: inset 0 1.5px 0 var(--sg-line); }
 .nest-wc-hours > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -900,3 +901,39 @@ html[data-sg-motion="reduced"] .nest-col { transition-property: opacity; }
 .nest-me-sheet .nest-kicker { padding: 0 16px 12px; }
 .nest-me-line { position: relative; height: 60px; display: flex; align-items: center; padding: 0 18px; border-radius: 30px; font-size: var(--sg-t-s); font-weight: 600; }
 .nest-me-line.is-focus { background: var(--sg-focus); color: var(--sg-focus-ink); }
+
+/* --- the app shelf under the cards, and All apps (shelf.tsx) --- */
+/* One layer for the shelf; only the tile in focus and its ring move. */
+.nest-shelf { position: absolute; width: 1760px; height: 112px; transition: opacity var(--sg-fade) var(--sg-ease), visibility 0s; will-change: opacity; }
+.nest-shelf.is-gone { opacity: 0; visibility: hidden; transition: opacity var(--sg-fade) var(--sg-ease), visibility 0s linear var(--sg-fade); }
+.nest-app-at { position: absolute; left: 0; top: 0; transition: transform 220ms var(--sg-ease); }
+.nest-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--sg-r-chip);
+  background: var(--sg-raised);
+  color: var(--sg-ink);
+  transition: transform 220ms var(--sg-ease);
+}
+.nest-app.is-focus { transform: scale(1.07); z-index: 1; }
+.nest-app.is-lifted { transform: scale(1.12) translate3d(0, -8px, 0); }
+.nest-app.is-off { opacity: 0.45; }
+.nest-app > img { width: 52px; height: 52px; object-fit: contain; }
+.nest-app > .nest-app-wide { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.nest-app > b { width: 52px; height: 52px; border-radius: 14px; background: var(--sg-raised); font-size: var(--sg-t-l); line-height: 52px; text-align: center; }
+.nest-app > small { max-width: 90%; font-size: var(--sg-t-xs); color: var(--sg-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nest-app-ring { position: absolute; inset: -6px; border-radius: calc(var(--sg-r-chip) + 6px); box-shadow: inset 0 0 0 4px var(--sg-focus); opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); }
+.nest-app.is-focus > .nest-app-ring { opacity: 1; }
+.nest-allapps-head { position: absolute; left: 60px; top: 34px; font-size: var(--sg-t-xl); font-weight: 700; }
+.nest-allapps-head em { margin-left: 18px; font-size: var(--sg-t-m); font-style: normal; font-weight: 500; color: var(--sg-ink-dim); }
+html[data-sg-motion="reduced"] .nest-app { transform: none; }
+
+/* --- dimming for a dark room (dim.ts): over every screen of Secretary's, never over the film --- */
+.nest > .nest-dim { left: 0; top: 0; width: 100%; height: 100%; z-index: 90; background: #000; pointer-events: none; transition: opacity 600ms linear; }
+.nest > .nest-dim[style*="opacity: 0;"], html.avplay .nest > .nest-dim { visibility: hidden; }

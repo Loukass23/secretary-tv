@@ -15,6 +15,10 @@ export interface AndroidInfo {
   sdk: number;
   /** Under 2 GB of memory, like the Chromecast HD. */
   lowRam: boolean;
+  /** Secretary is the device's home: its Home button opens it (HomeService.kt). */
+  home?: boolean;
+  /** It may read what was left halfway in other apps (WatchNext.kt). */
+  watching?: boolean;
   /** What the device, the screen and the sound output play now, in the words of core/src/caps.ts. */
   caps: string[];
 }

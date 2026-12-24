@@ -941,3 +941,46 @@ right after the other (`cdp.mjs walk` at 250 ms per key, 3 runs each):
 Boot ready time (`[boot] ready`) was 1.57-2.24 s (against 2.25 s on `main`), and `.nest-stage.is-away` dims by opacity
 only (the old `filter: blur(14px)` is gone). Auto-listen waits 180 ms of focus rest before opening Web Audio so walking
 across the dock never opens the microphone mid-walk.
+
+## Secretary as the home (2026-12-24, Chromecast HD)
+
+A home screen is up all day and answers every press, so it was measured for both. Chromecast HD (Android 14, 1.4 GB,
+WebView 159), a profile with 22 cards, 250 ms per key, `Right` x3, `Left` x3, twice.
+
+| | `main` (`a52e323`) | this change |
+| --- | --- | --- |
+| Page frames (`cdp.mjs walk`): median / p95 | 17-33 ms / 34-50 ms | 17 ms / 17 ms |
+| Page frames over 50 ms, per walk | 7, 14, 7 | 2, 0 |
+| Screen (`dumpsys gfxinfo`): frames per walk, missed refreshes | not measured | 234-289, 0-1 |
+| JavaScript per key (`cdp.mjs profile`) | 88 ms | 24 ms |
+| CPU at rest, nobody at the remote | 235 % of a core, before the "At rest" changes below | 5 % |
+| Home to Secretary, still in memory / started anew | - | 0.09 s / about 3.5 s |
+
+What it was, in the order of what it brought:
+
+- **Every key built and drew every card.** `app.tsx` holds the focus, and the row was built in its render. It is built in a
+  `useMemo` now, from data only; what a card does goes through `act`, the latest render's functions, so a card built a while
+  ago never acts on old state. `RowCard` draws again only when it is itself another or its own state changed: two cards a
+  press. Cards more than half a screen away are left out.
+- **Two full-page layers of light.** Measured by hiding them live: without the sheen 46 fps, without the poster's tint as
+  well 60. The tint is now part of the page's own background once it has faded in (`tint.tsx`), and the sheen hides while
+  keys are pressed (`sheen.tsx`); standing still was not enough.
+- **At rest.** The sliding sheen drew the whole screen 60 times a second for ever, 170 % of a core. It stands still on a
+  device under 2 GB, and elsewhere a minute after the last key. The assistant's orb breathed behind the shelf, unseen. And
+  the profile's picture was an animated one: 25 redraws a second for a 76 px disc (`still.ts` shows its first frame until
+  the remote is on it).
+
+**How to measure.** `cdp.mjs walk` times the page's thread, `cdp.mjs frames` the screen, by tracing; over Wi-Fi the
+tracing itself costs frames, so on Android `adb shell dumpsys gfxinfo tv.secretary.app` (with `reset` before) is the better
+word on the screen. `android.mjs deploy --readable` keeps function names for `cdp.mjs profile`.
+
+**On a Samsung TV** (TU50CU7025, 2023, Tizen 8, 2 GB), the same walk, `main` and this change installed one right after the
+other, three runs each. The reference TV was off that day.
+
+| Build | median | p95 | frames over 50 ms, per walk | heap |
+| --- | --- | --- | --- | --- |
+| `main` (`a52e323`) | 33 ms | 117-133 ms | 26, 25, 23 | 7-11 MB |
+| this change | 17 ms | 33-50 ms | 5, 1, 3 | 6-7 MB |
+
+**Size:** Secretary's JS went from 219.1 to 226.6 KB gzip for Tizen (224.2 for Android) with the shelf, the way back on
+Home, dimming and the titles of other apps; `budget.json` was 221 KB and is 232 KB (`237568`).

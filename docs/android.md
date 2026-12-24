@@ -1,7 +1,7 @@
 # Secretary on Android TV
 
 The same app as on Samsung TVs, for an Nvidia Shield, a Chromecast with Google TV and other devices on Android 11 or
-later. It is an ordinary app with a tile of its own; it does not replace the home screen or start with the device.
+later. It is an ordinary app with a tile of its own, and the device's home screen once you switch that on (below).
 
 `packages/android` is a small Kotlin shell. It shows `packages/launcher`'s page in a WebView and plays video with Media3
 ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no second UI.
@@ -13,6 +13,9 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | What the device, screen and sound output play | `Device.kt`, read by `catalog-kit/src/lib/device.ts` |
 | Earphone buttons | `Buttons.kt` |
 | Other apps | `Apps.kt`, read by `launcher/src/apps.ts` |
+| The Home button | `HomeService.kt`, `HomeState.kt`, and `launcher/src/home-button.ts` on the page's side |
+| Continue watching from other apps | `WatchNext.kt`, read by `launcher/src/other-apps.ts` |
+| Screensaver | `Screensaver.kt`; `launcher/src/saver.ts` says what it shows |
 | The bridge between them | `tv-kit/src/android.ts`, the only file that touches it |
 
 `isAndroid()` is a constant in a build (`SECRETARY_TV_TARGET`), so neither device's package carries the other's player.
@@ -40,6 +43,30 @@ The device asks once whether to trust this computer. A deploy updates the app in
 - Each device signs in to Nuvio by itself, and so for SmartThings, Simkl and AniList.
 
 `android.mjs debug --on shield` prints a port for `cdp.mjs` (`eval`, `logs`, `walk`, `soak`), as `tizen.mjs debug` does.
+
+## Home button
+
+```bash
+node ../tv-kit/scripts/android.mjs home on --on shield    # and home off, which puts back what was there
+```
+
+- **Home** opens Secretary on its first card, from any app and from a film here (its place is kept). **Holding Home**
+  opens the device's own home, which then stays until Home is pressed again; on a child's profile it does nothing.
+  Secretary also comes up when the device starts, and when leaving an app would land on the device's home.
+- `home on` changes three settings: Secretary's service is added to the accessibility services that are on, its
+  screensaver becomes the device's, and it may read the list of what other apps left halfway. `home off` undoes all
+  three. Without a computer: Settings › System › Accessibility › Secretary (Settings › Home screen › Home button in
+  Secretary opens it).
+- **The device's own home stays installed and on.** It outranks every installed app (priority 2 on a Chromecast HD, 1 for
+  Google's setup app, 0 is all an installed app gets), so Android would never pick Secretary beside it. Turning both off is
+  the usual way, and what [free-my-tv](https://github.com/simbasjungles/free-my-tv) does, but its issue 537 found that a
+  Chromecast then no longer answers phones that cast to it, and it takes a computer to undo.
+- The service sees the remote's keys and which window opens, never what is on the screen (`canRetrieveWindowContent` is
+  off). It runs in a process of its own (9 MB on a Chromecast HD), because the system waits for it at every key.
+- **It stands down** after three crashes of Secretary in five minutes, by Android's own record of them
+  (`getHistoricalProcessExitReasons`) and the page's: Home is the device's own until they are five minutes old.
+- `adb shell input keyevent HOME` does not pass the service: it opens the device's home, and Secretary comes over it. To
+  press the key as a remote does, use `adb shell uinput -` with a virtual one.
 
 ## What differs from a Samsung TV
 
@@ -83,6 +110,11 @@ decoder, and a TV that says it takes stereo only leaves nothing to pass Dolby th
 - A held OK reaches the page without `repeat` when the WebView passes it on, so the shell sends all remote keys itself.
 - `requestFocus()` on a WebView that has focus blurs the page's field, which ended the typing session as it began.
 - `showSoftInput` is needed: a field focused by a script does not bring the keyboard up.
+- **Watch Next** (`TvContract.WatchNextPrograms`) needs `READ_TV_LISTINGS`, and holds only what apps choose to share.
+  Nuvio's apps share the profile they were last on, so they are left out: Secretary reads that from Nuvio itself.
+- The page's process can be killed behind another app. It is started again when Secretary comes back, not at once, or it
+  would take back the memory the other app just needed.
+- CDP screenshots squeeze some icons and tiles; `adb exec-out screencap -p` shows what is really on the screen.
 - ExoPlayer's buffer is in the app's heap, so its size is taken from the heap's (`Player.kt`, `bufferBytes`).
 
 ## Checked
@@ -106,5 +138,11 @@ On a Chromecast HD (Android 14, WebView 159, 2026-12-24), on a TV that takes ste
 A film also played with picture and sound on the TV, and with sound on Bluetooth earphones. Their button was only simulated
 (`adb shell cmd media_session dispatch play-pause`).
 
-Not checked yet: long sessions, subtitles, next episode, kids mode, 4K, HDR, Dolby Vision, passthrough, frame rate
-switching, and the Shield.
+As the home, on the same Chromecast: Home from an app, from Secretary, during a film and from the device's own home;
+holding Home; leaving an app; a restart (the device's home and Secretary over it in the same second, about 11 s after
+power-up); an update of the app; the screensaver; the shelf. Speed, rest and memory are in
+`performance.md`, "Secretary as the home". Three crashes in a row, holding Home on a child's profile and `home off` were
+tried on the emulator, whose own home is the older Android TV one.
+
+Not checked yet: long sessions, subtitles, next episode, 4K, HDR, Dolby Vision, passthrough, frame rate switching, casting
+from a phone with Secretary as the home, and the Shield.

@@ -5,11 +5,13 @@ import { useRef } from "preact/hooks";
 import { isAndroid } from "@secretary/tv-kit";
 import { Glass, Glow, Header, type HeaderButton, Icon, type IconName, Scroller, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, LAYOUT_LABEL, LAYOUTS, SIZE_LABEL, SIZE_LINE, type StyleMenu } from "./card-style.ts";
-import { CARD_H, columnHeight, columnShape, expands, itemBox, LABEL_H, RowCard, type RowColumn, rowLayout } from "./cards.tsx";
+import { CARD_H, columnHeight, columnShape, expands, isNear, itemBox, LABEL_H, RowCard, type RowColumn, rowLayout } from "./cards.tsx";
 import { WATCH_TOGETHER } from "./config.ts";
 import { homeConfigured } from "./home-control.ts";
 import { MoodStrip, type MoodStripView } from "./mood-strip.tsx";
 import { moodIcon } from "./moods.ts";
+import { AllApps, Shelf, shelfMenuAt } from "./shelf.tsx";
+import type { ShelfItem } from "./shelf.ts";
 import { type Focus, HEADER_BELL, HEADER_PROFILE, headerItems } from "./nest-nav.ts";
 
 const PAD = 80;
@@ -79,6 +81,12 @@ interface Props {
   mood?: string | null;
   /** The mood strip under the lights button, while it is open (focus area "moods"). */
   moodStrip?: Omit<MoodStripView, "at"> | null;
+  /** The app shelf's tiles (none: no shelf), and All apps' while it is open. */
+  shelf?: readonly ShelfItem[];
+  apps?: readonly ShelfItem[] | null;
+  /** The menu on an app (a long OK), and the app being moved. */
+  appMenu?: TileMenu | null;
+  movingApp?: string | null;
 }
 
 const INFO_H = 36;
@@ -142,6 +150,22 @@ function TitleTileMenu({ m }: { m: TileMenu }) {
   );
 }
 
+/** The menu on an app: over its tile on the shelf, or at the side of All apps. */
+function AppMenu({ m, at }: { m: TileMenu; at: number }) {
+  const h = 96 + m.lines.length * STYLE_LINE + 24;
+  const { x, y } = at >= 0 ? shelfMenuAt(at, STYLE_W, h) : { x: 1920 - PAD - STYLE_W, y: 320 };
+  return (
+    <Glass x={x} y={y} w={STYLE_W} h={h} class="nest-menu nest-style">
+      <span class="nest-kicker nest-style-head">{m.name}</span>
+      {m.lines.map((l, i) => (
+        <span key={l.id} class={`nest-menu-item${m.at === i ? " is-focus" : ""}`} style={{ top: `${76 + i * STYLE_LINE}px` }}>
+          {l.label}
+        </span>
+      ))}
+    </Glass>
+  );
+}
+
 function RemoveMenu({ m, x, y, name }: { m: CardMenu; x: number; y: number; name: string }) {
   const lines = ["Move", "Remove from home"];
   return (
@@ -156,9 +180,11 @@ function RemoveMenu({ m, x, y, name }: { m: CardMenu; x: number; y: number; name
   );
 }
 
+const NO_SHELF: readonly ShelfItem[] = [];
+
 export const shownStyle = (m: StyleMenu | null | undefined, key: string, saved: CardStyle): CardStyle => (m?.key === key ? m.style : saved);
 
-export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, columns, open, status, me, styleMenu, removeMenu, tileMenu, moving, pictureMode, soundOn, mood = null, moodStrip }: Props) {
+export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, columns, open, status, me, styleMenu, removeMenu, tileMenu, moving, pictureMode, soundOn, mood = null, moodStrip, shelf = NO_SHELF, apps = null, appMenu = null, movingApp = null }: Props) {
   const on = (area: Focus["area"], i: number) => focus?.area === area && focus.i === i;
   const openCol = focus?.area === "row" && focus.inside && expands(columns[focus.col ?? 0]) ? (focus.col ?? 0) : -1;
   const layout = rowLayout(columns, openCol);
@@ -167,6 +193,10 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
   const colAt = Math.min(lastCol.current, Math.max(0, columns.length - 1));
   const left = ROW.x + (layout.x[colAt] ?? 0);
   const rowScroll = Math.max(0, Math.min(left - PAD, left + (layout.w[colAt] ?? 0) - VIEW_RIGHT));
+  // The cards drawn are those around the screen with every card folded, so the ones beside an opened card slide away.
+  const folded = openCol < 0 ? layout : rowLayout(columns);
+  const foldedLeft = ROW.x + (folded.x[colAt] ?? 0);
+  const foldedScroll = Math.max(0, Math.min(foldedLeft - PAD, foldedLeft + (folded.w[colAt] ?? 0) - VIEW_RIGHT));
   const inside = focus?.area === "row" && focus.inside;
   const focusBox = inside && columns[colAt] && focus.i >= 0 ? itemBox(columns[colAt], focus.i, colAt === openCol) : null;
   const pickedCol = focus?.area === "row" && !inside && !moving && columns[colAt] ? colAt : -1;
@@ -189,9 +219,9 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
         <Glow at={glowAt} src={glow} />
       </div>
 
-      <div class={`nest-stage${ask.full ? " is-away" : ""}`}>
+      <div class={`nest-stage${ask.full || focus?.area === "apps" ? " is-away" : ""}`}>
         <Scroller x={0} y={ROW.y} w={1920} h={ROW.h} axis="x" offset={rowScroll}>
-          {columns.map((col, c) => (
+          {columns.map((col, c) => !isNear(ROW.x + folded.x[c], folded.w[c], foldedScroll) ? null : (
             <RowCard
               key={col.key}
               col={col}
@@ -207,6 +237,10 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
           ))}
         </Scroller>
       </div>
+
+      {shelf.length > 0 && <Shelf items={shelf} at={focus?.area === "shelf" ? focus.i : -1} gone={openCol >= 0 || focus?.area === "apps" || focus?.area === "ask" || ask.full || ask.wave !== "idle"} moving={movingApp} />}
+      {apps && focus?.area === "apps" && <AllApps items={apps} at={focus.i} />}
+      {appMenu && <AppMenu m={appMenu} at={focus?.area === "shelf" ? focus.i : -1} />}
 
       {tileMenu && <TitleTileMenu m={tileMenu} />}
       {menuKey && !moving && (() => {
