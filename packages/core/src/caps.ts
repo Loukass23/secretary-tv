@@ -25,3 +25,18 @@ export function playsCodec(codec: string | null | undefined, caps: DeviceCaps = 
   const c = codec?.toLowerCase();
   return !(c === "av1" || c === "hevc") || caps.has(c);
 }
+
+/** How release names write each sound format that a device may lack; AAC and the like play everywhere. */
+const SOUNDS: readonly (readonly [cap: string | null, name: RegExp])[] = [
+  ["eac3", /\bddpa?(?![a-z])|\bdd\+|\be-?ac-?3\b|\bdolby[ .]digital[ .]?(?:plus\b|\+)/i],
+  ["ac3", /\bac-?3\b|\bdd(?=[ .]?[1-7]\.[01])|\bdolby[ .]digital\b(?![ .]?(?:plus|\+))/i],
+  ["truehd", /\btrue-?hd(?![a-z])/i],
+  ["dts", /\bdts(?:-?(?:hd|x|es))?(?![a-z])/i],
+  [null, /\b(?:he-?)?aac(?![a-z])|\b(?:flac|opus|mp3)\b/i],
+];
+
+/** False when a text names sound formats and the device plays none of them; a text that names none passes. */
+export function playsSound(text: string, caps: DeviceCaps): boolean {
+  const named = SOUNDS.filter(([, name]) => name.test(text));
+  return !named.length || named.some(([cap]) => cap === null || caps.has(cap));
+}

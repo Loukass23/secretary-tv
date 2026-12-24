@@ -42,4 +42,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
+    // Media3's FFmpeg sound decoder, built by the Jellyfin project (GPL-3.0; Google publishes no build): Dolby, DTS and
+    // TrueHD where neither the output nor the device takes them. No build for the Media3 above yet: docs/android.md.
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
 }

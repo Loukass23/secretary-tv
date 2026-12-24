@@ -1,6 +1,5 @@
-import { defaultCaps, playsCodec } from "@secretary/core";
 import type { ProviderStatus } from "@secretary/plugins";
-import { inLimits, inScope, pickIndex, type Rules } from "./rules.ts";
+import { inLimits, inScope, pickIndex, devicePlays, type Rules } from "./rules.ts";
 import { parseStreamInfo, type Stream } from "./streams.ts";
 
 /** Settings › Playback "Start playing after": how long Play may wait for slower providers. */
@@ -15,10 +14,8 @@ export const startAfterLabel = (v: StartAfter) =>
 export const waitMs = (v: StartAfter): number | null => (v === "all" ? null : v === "instant" ? 0 : Number(v) * 1000);
 
 /** A source at the best resolution the device plays can start before the wait is over: nothing found later can beat it. */
-const isTop = (s: Stream, rules: Rules) => {
-  const p = parseStreamInfo(s);
-  return p.resolution === (rules.uhd === false ? "1080p" : "4K") && playsCodec(p.codec, rules.caps ?? defaultCaps);
-};
+const isTop = (s: Stream, rules: Rules) =>
+  parseStreamInfo(s).resolution === (rules.uhd === false ? "1080p" : "4K") && devicePlays(s, rules);
 
 export interface DecideInput {
   /** Sources found so far, in list order. */

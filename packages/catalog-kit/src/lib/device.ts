@@ -85,6 +85,9 @@ export function deviceCaps(): string {
 
 export const deviceCapSet = (): DeviceCaps => parseCaps(deviceCaps());
 
+/** What the sound output in use plays, for the source order; undefined on a Samsung TV, where the order ignores sound. */
+export const soundCaps = (): DeviceCaps | undefined => (isAndroid() ? deviceCapSet() : undefined);
+
 /**
  * Whether 4K sources are worth playing. No on an Android device without a 4K output or decoder (the Chromecast HD);
  * a Samsung TV plays them whatever its panel.

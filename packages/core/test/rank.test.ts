@@ -1,8 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createTorbox } from "../src/torbox.ts";
-import { parseCaps, playsCodec } from "../src/caps.ts";
+import { parseCaps, playsCodec, playsSound } from "../src/caps.ts";
 import { parseRelease, rank, score } from "../src/rank.ts";
+
+test("playsSound: only a text whose every named sound format is missing fails", () => {
+  const stereo = parseCaps("avc,hevc,aac");
+  for (const t of ["Film 1080p DDP5.1", "Film DD+ 7.1", "Film E-AC3", "Film AC3 5.1", "Film DD5.1", "Film DD 5.1", "Film Dolby Digital Plus", "Film DTS-HD.MA.5.1", "Film DTSHD", "Film DTS:X", "Film TrueHD.7.1.Atmos", "Film DTS AC3"])
+    assert.equal(playsSound(t, stereo), false, t);
+  // Unnamed, a channel count alone, one format of several it plays, and words that only look like a format.
+  for (const t of ["Film 1080p", "Film 5.1", "Film AC3 AAC2.0", "Film AAC5.1", "Film DTS FLAC", "Film Daddy 2", "Film ADDS"])
+    assert.equal(playsSound(t, stereo), true, t);
+  const dolby = parseCaps("aac,ac3");
+  assert.equal(playsSound("Film AC3", dolby), true);
+  assert.equal(playsSound("Film DD5.1", dolby), true);
+  assert.equal(playsSound("Film DDP5.1", dolby), false);
+  assert.equal(playsSound("Film Dolby Digital Plus", dolby), false);
+  assert.equal(playsSound("Film DTS-HD MA AC3", dolby), true);
+});
 
 test("cached beats uncached regardless of quality", () => {
   const out = rank([

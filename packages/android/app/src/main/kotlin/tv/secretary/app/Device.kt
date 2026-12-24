@@ -12,6 +12,7 @@ import android.view.Display
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,7 +37,7 @@ object Device {
         val display = (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)
         val hdr = display.hdrCapabilities?.supportedHdrTypes?.toSet() ?: emptySet()
         val sound = AudioCapabilities.getCapabilities(context, AudioAttributes.DEFAULT, null)
-        val plays = { mime: String, encoding: Int -> sound.supportsEncoding(encoding) || decodes(mime) }
+        val plays = { mime: String, encoding: Int -> sound.supportsEncoding(encoding) || decodes(mime) || FfmpegLibrary.supportsFormat(mime) }
         val caps = buildList {
             add("avc")
             if (decodes(MimeTypes.VIDEO_H265)) add("hevc")

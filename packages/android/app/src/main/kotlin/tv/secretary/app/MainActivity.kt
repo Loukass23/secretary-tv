@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var surface: SurfaceView
     private lateinit var web: WebView
     private lateinit var player: Player
+    private lateinit var buttons: Buttons
     private var typing = false
 
     override fun onCreate(state: Bundle?) {
@@ -48,7 +49,11 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         surface = SurfaceView(this).apply { visibility = View.GONE }
         root.addView(surface, FrameLayout.LayoutParams(MATCH, MATCH))
-        player = Player(this, root, surface) { send(it) }
+        buttons = Buttons(this) { code ->
+            key("keydown", code)
+            key("keyup", code)
+        }
+        player = Player(this, root, surface, buttons) { send(it) }
         addWeb()
         setContentView(root)
         window.insetsController?.apply {
@@ -179,13 +184,15 @@ class MainActivity : Activity() {
             KeyEvent.ACTION_UP -> "keyup"
             else -> return true
         }
-        web.evaluateJavascript(
-            "(document.activeElement||document.body||window).dispatchEvent(new KeyboardEvent('$type'," +
-                "{key:'${NAMES[code] ?: ""}',keyCode:$code,which:$code,repeat:${e.repeatCount > 0},bubbles:true,cancelable:true}))",
-            null,
-        )
+        key(type, code, e.repeatCount > 0)
         return true
     }
+
+    private fun key(type: String, code: Int, repeat: Boolean = false) = web.evaluateJavascript(
+        "(document.activeElement||document.body||window).dispatchEvent(new KeyboardEvent('$type'," +
+            "{key:'${NAMES[code] ?: ""}',keyCode:$code,which:$code,repeat:$repeat,bubbles:true,cancelable:true}))",
+        null,
+    )
 
     override fun onStart() {
         super.onStart()
@@ -201,6 +208,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         player.close()
+        buttons.release()
         root.removeView(web)
         web.destroy()
         super.onDestroy()

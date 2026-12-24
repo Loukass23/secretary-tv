@@ -2,7 +2,8 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { ANDROID_SEEK_SETTLE_MS, createAndroidPlayer } from "../src/player/android.ts";
 import { failureReason } from "../src/lib/failures.ts";
-import { probeCaps, playsUhd } from "../src/lib/device.ts";
+import type { Stream } from "../src/lib/streams.ts";
+import { probeCaps, playsUhd, soundCaps } from "../src/lib/device.ts";
 import { decide } from "../src/lib/autoplay.ts";
 import { pickIndex, rankSources } from "../src/lib/rules.ts";
 import type { PlayerEvents } from "../src/player/types.ts";
@@ -159,6 +160,24 @@ test("4K sources rank last only where the device has no 4K", () => {
   const early = { candidates: list, status: [], done: false, elapsedMs: 0, waitMs: 5000, rules: { uhd: false } };
   assert.ok("go" in decide(early));
   assert.ok("wait" in decide({ ...early, candidates: list.slice(1), rules: {} }));
+});
+
+test("a source whose sound the device cannot play ranks last, and only where the shell answers", () => {
+  const list: Stream[] = [
+    { name: "1080p AC3", title: "Film 4 GB", url: "https://example.com/dolby" },
+    { name: "1080p", title: "Film 3 GB", url: "https://example.com/meta", meta: { verified: false, trusted: false, audio: "DTS" } },
+    { name: "720p AAC", title: "Film 1 GB", url: "https://example.com/aac" },
+  ];
+  const order = (sound?: ReadonlySet<string>) => rankSources(list, { sound }).map((s) => s.url.split("/").at(-1));
+  assert.deepEqual(order(), ["dolby", "meta", "aac"]);
+  assert.deepEqual(order(new Set(["aac"])), ["aac", "dolby", "meta"]);
+  assert.deepEqual(order(new Set(["aac", "ac3", "dts"])), ["dolby", "meta", "aac"]);
+  // It does not start early either, as the best there can be.
+  const early = { candidates: list.slice(0, 1), status: [], done: false, elapsedMs: 0, waitMs: 5000 };
+  assert.ok("wait" in decide({ ...early, rules: { uhd: false, sound: new Set(["aac"]) } }));
+  assert.ok("go" in decide({ ...early, rules: { uhd: false, sound: new Set(["aac", "ac3"]) } }));
+  delete g.SecretaryAndroid;
+  assert.equal(soundCaps(), undefined);
 });
 
 test("playsUhd: the Android shell's word, always yes on a Samsung TV", () => {

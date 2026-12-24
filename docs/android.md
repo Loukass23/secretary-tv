@@ -11,6 +11,7 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | Window, remote, keyboard, page | `MainActivity.kt` |
 | Player | `Player.kt`, and `catalog-kit/src/player/android.ts` on the page's side |
 | What the device, screen and sound output play | `Device.kt`, read by `catalog-kit/src/lib/device.ts` |
+| Earphone buttons | `Buttons.kt` |
 | Other apps | `Apps.kt`, read by `launcher/src/apps.ts` |
 | The bridge between them | `tv-kit/src/android.ts`, the only file that touches it |
 
@@ -47,9 +48,11 @@ The device asks once whether to trust this computer. A deploy updates the app in
 - **4K sources go last** when the device has no 4K output or decoder, as the Chromecast HD (`playsUhd`). Its best is then
   1080p, which also starts without waiting for slower providers.
 - **Sound** follows the output in use, asked anew each time. Dolby, DTS and TrueHD go through untouched to a receiver or TV
-  that takes them, else the device decodes them if it can. DTS and TrueHD mostly cannot be decoded, so with TV speakers or
-  Bluetooth earphones such a track is not listed, and a source with no other fails and the next one runs. Unplugging or
-  disconnecting earphones pauses.
+  that takes them, else the device decodes them, and where it cannot, FFmpeg does and Android mixes the channels down to
+  what the output has. Unplugging or disconnecting earphones pauses. Play and Pause on Bluetooth earphones act as the
+  remote's, while a film is on screen.
+- **Sources whose sound the device cannot play go last** (`soundCaps`, `playsSound` in core/caps.ts), as far as their names
+  say. With FFmpeg in, that is none of the usual formats. The order on a Samsung TV does not look at sound.
 - **Frame rate:** the screen switches to the film's rate when a film starts. From Android 12 on that follows the device's
   own "Match content frame rate" setting: only "Always" switches.
 - **Seeking** does not reopen the source, as it must with AVPlay.
@@ -57,6 +60,17 @@ The device asks once whether to trust this computer. A deploy updates the app in
 - **The picture mode button** shows only with SmartThings set up: it is the TV's mode, not the device's.
 - **No CH+/CH- or colour keys** on these remotes. Search, Home, the theme (profile menu) and the picture mode are all on
   screen as well.
+
+## The sound decoder
+
+`org.jellyfin.media3:media3-ffmpeg-decoder` is Media3's own FFmpeg extension, which Google publishes only as source, built
+by the Jellyfin project: sound only, about 1.4 MB for each processor type. The Chromecast HD needs it: it has no Dolby
+decoder, and a TV that says it takes stereo only leaves nothing to pass Dolby through to.
+
+- Its version (1.9.0) is behind Media3's (1.11.2), and Media3 asks for the same one. It works, checked as below; after
+  updating either, play a Dolby and a DTS file on a device again.
+- It is GPL-3.0, this repository MIT. An APK that holds it could only be passed on under the GPL, and the APK is never
+  shared anyway.
 
 ## Things learned
 
@@ -77,5 +91,20 @@ On an Android 14 TV emulator at 1080p (2026-12-24): home, search, typing, film p
 failed sources passed over, play, pause, seek, leaving during a film and coming back, resume point, opening other apps and
 an update that keeps the app's data.
 
-Not checked yet, as an emulator cannot: smoothness and memory on the Chromecast HD, 4K, HDR, Dolby Vision, passthrough,
-Bluetooth, frame rate switching, and real remotes.
+On a Chromecast HD (Android 14, WebView 159, 2026-12-24), on a TV that takes stereo sound only:
+
+| What | Result |
+| --- | --- |
+| Cold start | 4.1 s the first time, 2.3 s after an update |
+| Home, 22-key walk at 250 ms | median 17 ms, p95 33 ms, 8-10 frames over 50 ms |
+| Search results, 15-key walk | median and p95 17 ms, none over 50 ms |
+| Film page, 16-key walk | 19 frames over 50 ms the first time, 5 the second |
+| 1080p with Dolby Digital 5.1, then Digital Plus, 15 s each | 24 frames a second, none late, FFmpeg decoding |
+| DTS, DTS-HD, DTS:X and TrueHD test files | play |
+| Memory | 235 MB or more free throughout, no crash |
+
+A film also played with picture and sound on the TV, and with sound on Bluetooth earphones. Their button was only simulated
+(`adb shell cmd media_session dispatch play-pause`).
+
+Not checked yet: long sessions, subtitles, next episode, kids mode, 4K, HDR, Dolby Vision, passthrough, frame rate
+switching, and the Shield.

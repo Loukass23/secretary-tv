@@ -44,6 +44,7 @@ class Player(
     private val activity: Activity,
     private val root: FrameLayout,
     private val surface: SurfaceView,
+    private val buttons: Buttons,
     private val send: (JSONObject) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -51,6 +52,8 @@ class Player(
     private var token = 0
     private var ready = false
     private var hidden = false
+    /** Play was asked for: until then the source is only being prepared, ahead of the viewer's Play. */
+    private var started = false
     private var aspect = "fit"
     private var video = VideoSize.UNKNOWN
 
@@ -88,7 +91,10 @@ class Player(
             // Bluetooth earphones connected or left during a film change what the output takes: choose the track again.
             setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
         }
-        val p = ExoPlayer.Builder(activity, DefaultRenderersFactory(activity).setEnableDecoderFallback(true))
+        // The device's own decoders and passthrough first; FFmpeg's sound decoder for what they do not take.
+        val renderers = DefaultRenderersFactory(activity).setEnableDecoderFallback(true)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        val p = ExoPlayer.Builder(activity, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(activity, http)))
             .setTrackSelector(selector)
             .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(bufferBytes()).build())
@@ -114,6 +120,8 @@ class Player(
         main.removeCallbacks(tick)
         exo?.release()
         exo = null
+        buttons.off()
+        started = false
         ready = false
         video = VideoSize.UNKNOWN
         surface.visibility = View.GONE
@@ -127,12 +135,15 @@ class Player(
         hidden = true
         p.pause()
         p.stop()
+        buttons.off()
     }
 
     fun show() {
         if (!hidden) return
         hidden = false
-        exo?.prepare()
+        val p = exo ?: return
+        p.prepare()
+        if (started) buttons.on(p.playWhenReady, p.currentPosition)
     }
 
     private val tick = object : Runnable {
@@ -174,7 +185,10 @@ class Player(
 
         // Also when Android pauses it: earphones gone, or another app took the sound.
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            if (current) send(event("wanted").put("on", playWhenReady))
+            if (!current) return
+            if (playWhenReady) started = true
+            if (started && !hidden) buttons.on(playWhenReady, p.currentPosition)
+            send(event("wanted").put("on", playWhenReady))
         }
 
         override fun onTracksChanged(tracks: Tracks) {
