@@ -1,0 +1,258 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package tv.secretary.app
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.SurfaceView
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+private const val TICK_MS = 250L
+
+/**
+ * ExoPlayer behind the page. One source at a time: the page names each `open` with a token, and every event carries the
+ * token it belongs to, so a late event of a closed source is ignored there (catalog-kit/src/player/android.ts).
+ */
+class Player(
+    private val activity: Activity,
+    private val root: FrameLayout,
+    private val surface: SurfaceView,
+    private val send: (JSONObject) -> Unit,
+) {
+    private val main = Handler(Looper.getMainLooper())
+    private var exo: ExoPlayer? = null
+    private var token = 0
+    private var ready = false
+    private var hidden = false
+    private var aspect = "fit"
+    private var video = VideoSize.UNKNOWN
+
+    init {
+        root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) root.post(::place) }
+    }
+
+    fun handle(m: JSONObject) {
+        val asked = m.getInt("token")
+        if (m.getString("op") == "open") return open(asked, m.getString("url"), m.getLong("at"))
+        val p = exo ?: return
+        if (asked != token) return
+        when (m.getString("op")) {
+            "play" -> {
+                matchFrameRate(p)
+                p.play()
+            }
+            "pause" -> p.pause()
+            "seek" -> p.seekTo(m.getLong("at"))
+            "audio" -> selectAudio(p, m.getInt("index"))
+            "aspect" -> {
+                aspect = m.getString("mode")
+                place()
+            }
+            "close" -> close()
+        }
+    }
+
+    private fun open(asked: Int, url: String, at: Long) {
+        close()
+        token = asked
+        aspect = "fit"
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+        val selector = DefaultTrackSelector(activity).apply {
+            // Bluetooth earphones connected or left during a film change what the output takes: choose the track again.
+            setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
+        }
+        val p = ExoPlayer.Builder(activity, DefaultRenderersFactory(activity).setEnableDecoderFallback(true))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(activity, http)))
+            .setTrackSelector(selector)
+            .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(bufferBytes()).build())
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+        exo = p
+        p.addListener(Events(p, asked))
+        surface.visibility = View.VISIBLE
+        p.setVideoSurfaceView(surface)
+        p.setMediaItem(MediaItem.fromUri(url), at)
+        p.prepare()
+        main.postDelayed(tick, TICK_MS)
+    }
+
+    /** The buffer lives in the app's heap, which is small on the Chromecast HD. */
+    private fun bufferBytes(): Int {
+        val heap = (activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).largeMemoryClass
+        return (heap / 3).coerceIn(32, 144) * 1024 * 1024
+    }
+
+    fun close() {
+        main.removeCallbacks(tick)
+        exo?.release()
+        exo = null
+        ready = false
+        video = VideoSize.UNKNOWN
+        surface.visibility = View.GONE
+        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        displayMode(0)
+    }
+
+    /** Another app took the screen: the decoder is given back, the place in the film kept, and it returns paused. */
+    fun hide() {
+        val p = exo ?: return
+        hidden = true
+        p.pause()
+        p.stop()
+    }
+
+    fun show() {
+        if (!hidden) return
+        hidden = false
+        exo?.prepare()
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            val p = exo ?: return
+            if (p.isPlaying) event("time").put("pos", p.currentPosition).put("dur", duration(p)).also(send)
+            main.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private fun event(e: String) = JSONObject().put("t", "player").put("token", token).put("e", e)
+    private fun duration(p: ExoPlayer) = if (p.duration == C.TIME_UNSET) 0 else p.duration
+
+    private inner class Events(private val p: ExoPlayer, private val mine: Int) : androidx.media3.common.Player.Listener {
+        private val current get() = exo === p && token == mine
+
+        override fun onPlaybackStateChanged(state: Int) {
+            if (!current || hidden) return
+            when (state) {
+                androidx.media3.common.Player.STATE_READY -> {
+                    if (!ready) {
+                        ready = true
+                        send(event("ready").put("pos", p.currentPosition).put("dur", duration(p)).put("audio", audio(p)))
+                    }
+                    send(event("buffering").put("on", false))
+                }
+                androidx.media3.common.Player.STATE_BUFFERING -> if (ready) send(event("buffering").put("on", true))
+                androidx.media3.common.Player.STATE_ENDED -> send(event("ended"))
+                else -> {}
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!current) return
+            val keep = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            if (isPlaying) activity.window.addFlags(keep) else activity.window.clearFlags(keep)
+            if (isPlaying) send(event("playing").put("pos", p.currentPosition).put("dur", duration(p)))
+        }
+
+        // Also when Android pauses it: earphones gone, or another app took the sound.
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (current) send(event("wanted").put("on", playWhenReady))
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            if (current && ready) send(event("audio").put("audio", audio(p)))
+        }
+
+        override fun onVideoSizeChanged(size: VideoSize) {
+            if (!current) return
+            video = size
+            place()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (current) send(event("error").put("message", error.errorCodeName.removePrefix("ERROR_CODE_")))
+        }
+    }
+
+    private fun audioGroups(p: ExoPlayer) = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+
+    /** The tracks this device can play on the current output, each under its place in the file. */
+    private fun audio(p: ExoPlayer): JSONArray {
+        val out = JSONArray()
+        audioGroups(p).forEachIndexed { i, g ->
+            if (!g.isSupported) return@forEachIndexed
+            val f = g.getTrackFormat(0)
+            out.put(
+                JSONObject().put("index", i).put("language", f.language ?: "").put("label", f.label ?: "")
+                    .put("channels", max(0, f.channelCount)).put("codec", f.sampleMimeType ?: "").put("on", g.isSelected),
+            )
+        }
+        return out
+    }
+
+    private fun selectAudio(p: ExoPlayer, index: Int) {
+        val g = audioGroups(p).getOrNull(index) ?: return
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
+    }
+
+    /** Fit keeps the whole picture, Fill covers the screen and crops, Stretch pulls it to the screen. */
+    private fun place() {
+        val w = root.width
+        val h = root.height
+        if (w == 0 || h == 0 || video.width == 0 || video.height == 0) return
+        val ratio = video.width * video.pixelWidthHeightRatio / video.height
+        val wide = ratio > w.toFloat() / h
+        val (vw, vh) = when {
+            aspect == "stretch" -> w to h
+            wide == (aspect == "fit") -> w to (w / ratio).roundToInt()
+            else -> (h * ratio).roundToInt() to h
+        }
+        surface.layoutParams = FrameLayout.LayoutParams(vw, vh, Gravity.CENTER)
+    }
+
+    /** The display mode of the same size whose rate is a multiple of the film's, so 24 frames a second do not judder. */
+    @Suppress("DEPRECATION")
+    private fun matchFrameRate(p: ExoPlayer) {
+        val rate = p.videoFormat?.frameRate ?: return
+        if (rate <= 0) return
+        if (Build.VERSION.SDK_INT >= 31) {
+            // The viewer's own setting; before Android 12 there is none.
+            val dm = activity.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+            if (dm.matchContentFrameRateUserPreference != DisplayManager.MATCH_CONTENT_FRAMERATE_ALWAYS) return
+        }
+        val display = activity.windowManager.defaultDisplay
+        val now = display.mode
+        fun off(hz: Float) = (hz / rate).let { abs(it - max(1, it.roundToInt())) }
+        if (off(now.refreshRate) < 0.002f) return
+        val best = display.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight && off(it.refreshRate) < 0.002f }
+            .maxByOrNull { it.refreshRate } ?: return
+        displayMode(best.modeId)
+    }
+
+    private fun displayMode(id: Int) {
+        val a = activity.window.attributes
+        if (a.preferredDisplayModeId == id) return
+        a.preferredDisplayModeId = id
+        activity.window.attributes = a
+    }
+}

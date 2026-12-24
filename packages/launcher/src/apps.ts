@@ -1,4 +1,5 @@
-import { YOUTUBE_APP_ID } from "./config.ts";
+import { askAndroid, isAndroid } from "@secretary/tv-kit";
+import { ANDROID_SETTINGS, YOUTUBE_APP_ID } from "./config.ts";
 
 export interface RawApp {
   id: string;
@@ -77,10 +78,12 @@ export interface Options {
   hide: readonly string[];
   /** This launcher's own id. */
   self?: string;
+  /** The list holds only real apps already (the Android shell asks for launcher entries): no id or name filter. */
+  trusted?: boolean;
 }
 
 /** Pure so it can be tested: filters internals, pins first, the rest alphabetical. */
-export function visibleApps(raw: readonly RawApp[], { pins, hide, self }: Options): AppEntry[] {
+export function visibleApps(raw: readonly RawApp[], { pins, hide, self, trusted }: Options): AppEntry[] {
   const byId = new Map<string, RawApp>();
   for (const a of raw) byId.set(a.id, a);
   const pinned = pins.flatMap((id) => (byId.has(id) && id !== self ? [byId.get(id)!] : []));
@@ -91,8 +94,7 @@ export function visibleApps(raw: readonly RawApp[], { pins, hide, self }: Option
         a.id !== self &&
         !pins.includes(a.id) &&
         !hide.includes(a.id) &&
-        STORE_ID.test(a.id) &&
-        !INTERNAL_NAME.test(a.name),
+        (trusted || (STORE_ID.test(a.id) && !INTERNAL_NAME.test(a.name))),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
   return [...pinned, ...rest].map(({ id, name, iconPath }) => ({ id, name, iconPath }));
@@ -115,6 +117,7 @@ const tizenApp = (): TizenApp | undefined =>
   (globalThis as { tizen?: { application?: TizenApp } }).tizen?.application;
 
 export function listApps(): Promise<RawApp[]> {
+  if (isAndroid()) return askAndroid<RawApp[]>("apps");
   return new Promise((resolve, reject) => {
     const app = tizenApp();
     if (!app) return reject(new Error("tizen.application unavailable"));
@@ -123,6 +126,7 @@ export function listApps(): Promise<RawApp[]> {
 }
 
 export function launchApp(id: string): Promise<void> {
+  if (isAndroid()) return (id === ANDROID_SETTINGS ? askAndroid("settings") : askAndroid("launch", { app: id })).then(() => undefined);
   return new Promise((resolve, reject) => {
     const app = tizenApp();
     if (!app) return reject(new Error("tizen.application unavailable"));
@@ -141,6 +145,11 @@ export async function openApp(id: string): Promise<void> {
  * PAYLOAD datum `v=<id>`); when the TV does not take that, or off the TV, it is a plain launch of the app.
  */
 export function openYoutube(payload?: string): Promise<void> {
+  if (isAndroid()) {
+    const video = payload && new URLSearchParams(payload).get("v");
+    if (!video) return launchApp(YOUTUBE_APP_ID);
+    return askAndroid("youtube", { app: YOUTUBE_APP_ID, video }).then(() => undefined, () => launchApp(YOUTUBE_APP_ID));
+  }
   const t = (globalThis as {
     tizen?: {
       ApplicationControl?: new (op: string, uri: string | null, mime: null, cat: null, data: unknown[]) => unknown;
@@ -170,6 +179,8 @@ const beforeLaunch = async () => {
 };
 
 export function ownId(): string | undefined {
+  // The shell leaves Secretary out of its list.
+  if (isAndroid()) return undefined;
   try {
     return tizenApp()?.getCurrentApplication().appInfo.id;
   } catch {

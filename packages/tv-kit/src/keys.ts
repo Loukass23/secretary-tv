@@ -1,6 +1,8 @@
 // Remote keys. Back arrives as keyCode 10009 (and also as tizenhwkey); only the
 // keydown is used, repeats and presses inside 250 ms are dropped, and it is
 // re-sent as Escape so every view closes on one key (docs/lessons.md, Input).
+import { askAndroid, isAndroid, onAndroid, postAndroid } from "./android.ts";
+
 export const BACK_KEYCODE = 10009;
 export const BACK_DEBOUNCE_MS = 250;
 export const IME_DONE_KEYCODE = 65376;
@@ -59,6 +61,7 @@ const tizen = () => (globalThis as { tizen?: TizenGlobal }).tizen;
  * leaving an app lands on it instead of wherever Smart Hub was.
  */
 export function exitApp(returnTo?: string): void {
+  if (isAndroid()) return postAndroid("exit");
   const app = tizen()?.application;
   const exit = () => {
     try {
@@ -81,6 +84,7 @@ export function exitApp(returnTo?: string): void {
 
 /** Starts another app by id and keeps this one running (it goes hidden). Rejects off-TV or on failure. */
 export function launchApp(id: string): Promise<void> {
+  if (isAndroid()) return askAndroid("launch", { app: id }).then(() => undefined);
   return new Promise((resolve, reject) => {
     const app = tizen()?.application;
     if (!app) return reject(new Error("tizen.application unavailable"));
@@ -163,6 +167,7 @@ export function createTvInputBridge(doc: Document = document): TvInputBridge {
     if (!s) return;
     session = null;
     lastText = s.text;
+    if (isAndroid()) postAndroid("keyboard", { open: false });
     doc.getElementById(FIELD_ID)?.blur();
     if (outcome === "commit") s.callbacks.onCommit?.(s.text);
     else s.callbacks.onCancel?.();
@@ -226,7 +231,11 @@ export function createTvInputBridge(doc: Document = document): TvInputBridge {
       } catch {
         // A field that cannot take focus is reported below.
       }
-      if (doc.activeElement === f) return true;
+      if (doc.activeElement === f) {
+        // Focus alone does not bring Android's keyboard up.
+        if (isAndroid()) postAndroid("keyboard", { open: true });
+        return true;
+      }
       session = null;
       return false;
     },
@@ -234,6 +243,9 @@ export function createTvInputBridge(doc: Document = document): TvInputBridge {
       end("cancel");
     },
   };
+
+  // Android's keyboard was closed with its own key: the same as leaving the field.
+  if (isAndroid()) onAndroid("keyboard", () => doc.getElementById(FIELD_ID)?.blur());
 
   activeImeBridge = bridge;
   return bridge;

@@ -14,10 +14,10 @@ export const startAfterLabel = (v: StartAfter) =>
 /** The wait in ms, or null to wait for every provider. */
 export const waitMs = (v: StartAfter): number | null => (v === "all" ? null : v === "instant" ? 0 : Number(v) * 1000);
 
-/** A 4K source the TV decodes can start before the wait is over: nothing found later can beat it. */
+/** A source at the best resolution the device plays can start before the wait is over: nothing found later can beat it. */
 const isTop = (s: Stream, rules: Rules) => {
   const p = parseStreamInfo(s);
-  return p.resolution === "4K" && playsCodec(p.codec, rules.caps ?? defaultCaps);
+  return p.resolution === (rules.uhd === false ? "1080p" : "4K") && playsCodec(p.codec, rules.caps ?? defaultCaps);
 };
 
 export interface DecideInput {
@@ -68,6 +68,6 @@ export function decide({ candidates, status, done, elapsedMs, waitMs, remembered
   // "When every provider has answered" means exactly that, even with a 4K source in hand.
   if (waitMs == null) return { wait: "waiting for every provider" };
   const top = candidates[best];
-  if (scoped && isTop(top, rules) && inLimits(top, rules) && !rules.isDead?.(top)) return { go: best, reason: "a 4K source is here" };
+  if (scoped && isTop(top, rules) && inLimits(top, rules) && !rules.isDead?.(top)) return { go: best, reason: "a source at the best resolution is here" };
   return { wait: "waiting for a better source" };
 }

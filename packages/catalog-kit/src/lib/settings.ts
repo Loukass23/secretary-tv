@@ -1,4 +1,4 @@
-import { type BootAnimationMode, readJson, writeJson } from "@secretary/tv-kit";
+import { type BootAnimationMode, isAndroid, readJson, writeJson } from "@secretary/tv-kit";
 import { applyFont, applyType, isDisplayFont, isTextSize, isTypeStyle } from "@secretary/tv-kit/src/glass/type.ts";
 import { type AccentName, ACCENTS, DISPLAY_FONTS, type DisplayFont, TEXT_SIZES, type TextSize, TYPE_STYLES, type TypeStyle } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { onOwner, readMine, storeFor, currentOwner, writeMine } from "./owner.ts";
@@ -846,6 +846,9 @@ export function voiceSettingNote(
   id: string,
   voice?: { listen: boolean; speak: boolean },
 ): { sub: string; value: string } | null {
+  if (isAndroid() && (id === "home.listenOnFocus" || id === "home.spokenReplies")) {
+    return { sub: "Voice is not in the Android version yet", value: "Off" };
+  }
   if (id === "home.listenOnFocus" && voice?.listen === false) {
     return { sub: "Voice is off: add NEST_GEMINI_API_KEY or NEST_GROQ_API_KEY in .env.tizen", value: "Needs a key" };
   }

@@ -6,6 +6,7 @@
   "scripts": {
     "build": "vite build",
     "tizen": "node ../tv-kit/scripts/tizen.mjs",
+    "android": "node ../tv-kit/scripts/android.mjs",
     "cdp": "node ../tv-kit/scripts/cdp.mjs"
   },
   "dependencies": {

@@ -16,7 +16,7 @@ import { checkSource, createVerifier, safeToCheck } from "../lib/verify.ts";
 import { parseStreamInfo, type Stream } from "../lib/streams.ts";
 import type { CatalogType, Title, Video } from "../lib/types.ts";
 import { createHtml5Player } from "../player/html5.ts";
-import { consumePreload, deadLinks, makeAvplay, skipFinder, sourcePrefs } from "../player/session.ts";
+import { consumePreload, deadLinks, makePlayer, skipFinder, sourcePrefs } from "../player/session.ts";
 import type { PlayerEvents, TvPlayer } from "../player/types.ts";
 import type { Phase } from "@secretary/party/src/protocol.ts";
 import type { PartySession } from "../lib/party.ts";
@@ -284,6 +284,9 @@ export function PlayerView({
         }
         setBuffering(on);
       },
+      onPlaying(on) {
+        setPlaying(on);
+      },
       onError(message) {
         failedNow.current = true;
         console.warn("[player] error during playback", message);
@@ -320,8 +323,8 @@ export function PlayerView({
             } else {
               const checked = await verifier.get(i);
               if (checked.verdict !== "ok") throw new SkipSource(checkFailure(checked));
-              p = makeAvplay(events);
-              if (!p) throw new Error("webapis.avplay unavailable");
+              p = makePlayer(events);
+              if (!p) throw new Error("no TV player here");
               await p.load(checked.url, startSec);
             }
             // Back while it loaded: it must not start playing behind the page.

@@ -1,6 +1,6 @@
 # Secretary TV
 
-**Secretary** is one small, fast app for Samsung Tizen TVs: a glass home screen with your films, shows and anime,
+**Secretary** is one small, fast app for Samsung Tizen TVs (and [Android TV](docs/android.md)): a glass home screen with your films, shows and anime,
 Continue Watching, your TV apps, reminders, an assistant and your lights. Browsing, the title pages, search and the
 player all run inside it. **Secretary Desk** is the phone companion, served by a small home server.
 
@@ -12,6 +12,7 @@ feathers that hunts snakes by stomping them in 15 milliseconds. Zero bloat, flat
 source failover.
 
 Built and measured on a Samsung GU43DU7199UXZG (Tizen 9). Other Tizen 8/9 TVs should work; older ones are untested.
+It also runs on Android TV, such as an Nvidia Shield or a Chromecast with Google TV: see [docs/android.md](docs/android.md).
 
 ## What this is not
 
@@ -113,6 +114,7 @@ Upcoming:
 | `packages/anilist` (`@secretary/anilist`) | **Secretary AniList** | AniList client for anime: list progress, lists and stats. |
 | `packages/party` (`@secretary/party`) | **Secretary Party** | Watch-party rooms: a Cloudflare Worker and Durable Object, signed in with Nuvio Cloud. |
 | `packages/manager`, `packages/manager-web` | **Secretary Manager** | A self-hosted web app for a family's Nuvio accounts: one dashboard, member logins, shared rules with undo, ready-made collections, profile pictures and nightly backups, in French and English. |
+| `packages/android` | **Android TV shell** | Shows Secretary's page in a WebView over ExoPlayer (`docs/android.md`). |
 | `packages/tv-kit` (`@secretary/tv-kit`) | **Secretary TV Kit** | Focus grid, remote keys, glass components, row looks, perf marks, the Tizen build plugin, deploy and inspector scripts. |
 | `packages/design` (`@secretary/design`) | **Secretary Design** | The desktop workbench (`pnpm design`): Secretary's screens and components at 1920x1080 with the TV rules linter. |
 

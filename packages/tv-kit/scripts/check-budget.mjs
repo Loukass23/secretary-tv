@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Fails the build when dist/ outgrows budget.json. Raise a limit only with the reason in the commit.
+// Fails the build when dist/ (or the folder named) outgrows budget.json. Raise a limit only with the reason in the commit.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const APP = process.cwd();
-const DIST = join(APP, "dist");
+const DIST = join(APP, process.argv[2] ?? "dist");
 const budget = JSON.parse(readFileSync(join(APP, "budget.json"), "utf8"));
 
 let total = 0;

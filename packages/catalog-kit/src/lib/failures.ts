@@ -2,7 +2,8 @@ import type { Check } from "./verify.ts";
 
 /**
  * Why a source did not play, in words for the sources sheet ("failed 12 min ago · server refused (403)"). The raw
- * text is a check's verdict (lib/verify.ts) or the player's error (player/avplay.ts, with AVPlay's error name).
+ * text is a check's verdict (lib/verify.ts) or the player's error (player/avplay.ts, with AVPlay's error name, or
+ * player/android.ts, with ExoPlayer's).
  */
 export function failureReason(raw: string): string {
   const status = /\((\d{3})\)/.exec(raw)?.[1];
@@ -13,8 +14,9 @@ export function failureReason(raw: string): string {
   if (/prepare timed out/.test(raw)) return "took too long to prepare";
   if (/no playable audio/.test(raw)) return "its audio cannot play on this TV";
   if (/no first frame/.test(raw)) return "never showed a picture";
+  if (/BAD_HTTP_STATUS/.test(raw)) return "server refused";
   if (/CONNECTION|NETWORK/i.test(raw)) return "the connection failed";
-  if (/NOT_SUPPORTED|UNSUPPORTED|INVALID_URI|INVALID_OPERATION/i.test(raw)) return "a format this TV cannot play";
+  if (/NOT_SUPPORTED|UNSUPPORTED|INVALID_URI|INVALID_OPERATION|DECOD|PARSING|EXCEEDS_CAPABILITIES/i.test(raw)) return "a format this TV cannot play";
   if (/no .* key in Settings/.test(raw)) return raw;
   if (/no playable file/.test(raw)) return "no video file in the torrent";
   const name = /PLAYER_ERROR_\w+/.exec(raw)?.[0];
@@ -26,7 +28,7 @@ export const checkFailure = (c: Pick<Check, "verdict" | "status">) =>
   c.verdict === "refused" && c.status ? `refused (${c.status})` : c.verdict;
 
 /** A connection failure tells nothing about whose fault it was: a check of the link afterwards may say more. */
-export const worthProbing = (raw: string) => /CONNECTION|NETWORK|prepare timed out/i.test(raw);
+export const worthProbing = (raw: string) => /CONNECTION|NETWORK|BAD_HTTP_STATUS|prepare timed out/i.test(raw);
 
 /** "just now", "12 min ago", "3 h ago". */
 export function ago(ms: number): string {

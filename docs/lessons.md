@@ -1,7 +1,7 @@
 # Platform notes
 
 Things learned building and testing on a real Samsung TV (the "reference TV": Samsung GU43DU7199UXZG, Tizen 9, Chromium 120).
-Each item cost a debugging session. If one turns out wrong, fix it here in the same commit.
+Android TV has its own list in `android.md`. Each item cost a debugging session. If one turns out wrong, fix it here in the same commit.
 
 ## Packaging and boot
 

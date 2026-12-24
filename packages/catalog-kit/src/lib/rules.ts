@@ -21,6 +21,8 @@ export interface Rules {
   isDead?: (s: Stream) => boolean;
   /** What the TV decodes (lib/device.ts); a codec outside it ranks as no resolution. The reference TV's by default. */
   caps?: DeviceCaps;
+  /** False on a device with no 4K output or decoder (lib/device.ts playsUhd): its 4K sources rank as no resolution. */
+  uhd?: boolean;
   /** Settings › Playback languages: sources whose provider names their languages (`_meta`) are ranked by them. */
   langs?: { audio: readonly string[]; subs: readonly string[] };
   /** The title being watched: a source whose release year is from before it began is another show and goes last. */
@@ -88,13 +90,14 @@ export function sizeGb(s: Stream): number | null {
  * 4. sources their provider verified (the right title and episode, from a trusted source; `_meta`);
  * 5. the viewer's languages (langRank; only for providers that send `_meta`);
  * 6. inside the size limits (a source that does not say its size counts as inside);
- * 7. the best resolution, a codec the TV cannot decode last (AVPlay never prepares AV1 on the reference TV);
+ * 7. the best resolution, a codec the TV cannot decode last (AVPlay never prepares AV1 on the reference TV), with 4K
+ *    where the device has none (`uhd`);
  * 8. the user's provider order;
  * 9. the list's own order, which is the providers' own ranking.
  * The first source is what autoplay plays; the rest are the failover queue.
  */
 export function rankSources<T extends Stream>(list: readonly T[], rules: Rules = {}): T[] {
-  const { maxSizeGb, minSizeGb, prefer, providerOrder = [], isDead = () => false, caps = defaultCaps, langs, title } = rules;
+  const { maxSizeGb, minSizeGb, prefer, providerOrder = [], isDead = () => false, caps = defaultCaps, uhd = true, langs, title } = rules;
   const keyed = list.map((s, i) => {
     const p = parseStreamInfo(s);
     const inSize = inLimits(s, { maxSizeGb, minSizeGb });
@@ -109,7 +112,7 @@ export function rankSources<T extends Stream>(list: readonly T[], rules: Rules =
         s.meta?.verified ? 0 : 1,
         langRank(s, langs),
         inSize ? 0 : 1,
-        -(playsCodec(p.codec, caps) ? TIER[p.resolution] : 0),
+        -(playsCodec(p.codec, caps) && (uhd || p.resolution !== "4K") ? TIER[p.resolution] : 0),
         pos < 0 ? providerOrder.length : pos,
         i,
       ],

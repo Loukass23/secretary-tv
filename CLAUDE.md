@@ -1,6 +1,6 @@
 # Secretary TV
 
-One Preact app for Samsung Tizen TVs, **Secretary**, plus its home server and phone companion. MIT licensed. Read
+One Preact app for Samsung Tizen TVs and Android TV, **Secretary**, plus its home server and phone companion. MIT licensed. Read
 `README.md` and `CONTRIBUTING.md` first.
 
 ## The product: one app, Secretary
@@ -23,13 +23,14 @@ One Preact app for Samsung Tizen TVs, **Secretary**, plus its home server and ph
 Code, tests, docs, commit messages, issues and PRs never name or link stream sources, indexers, addons, plugin
 repositories or release groups. Tests use the fixtures in `packages/plugins/test/fixtures` and documentation-only
 addresses (192.0.2.0/24, `example.com`). TorBox, Premiumize and other debrid services may appear only as debrid
-support (`packages/core`, one file per service behind `debrid.ts`). No credentials or built `.wgt` files either: keys
+support (`packages/core`, one file per service behind `debrid.ts`). No credentials or built `.wgt` or `.apk` files either: keys
 live in `.env` / `.env.tizen` (gitignored) and on the TV.
 
 ## Layout
 
 pnpm workspace, one package per folder in `packages/`. Packages import each other's TypeScript source directly
-(`main: src/index.ts`); the only build is Secretary's Tizen build.
+(`main: src/index.ts`); the only build is Secretary's, for Tizen or, in a Kotlin
+shell, for Android TV.
 
 | Package | What it is |
 | --- | --- |
@@ -49,6 +50,7 @@ pnpm workspace, one package per folder in `packages/`. Packages import each othe
 | `meta` | TMDB and TheTVDB client for the manager's addon, with a cache |
 | `edge` | Lists, collection pictures and the Nuvio and MDBList history sync for the TV set-up, on a Cloudflare Worker (`docs/edge.md`) |
 | `presets` | The manager's collections in French and English, and their compiler |
+| `android` | The Android TV shell: a WebView over ExoPlayer, in Kotlin, no `package.json` (`docs/android.md`) |
 | `tv-kit` | Focus grid, keys, glass components and tokens, row looks, perf marks, Vite plugin, deploy and inspector scripts |
 | `design` | Desktop design workbench (`pnpm design`): tokens, components and Secretary's screens with a TV-rules linter |
 
@@ -70,6 +72,12 @@ cd packages/launcher
 node ../tv-kit/scripts/tizen.mjs deploy   # build, sign, install in place (keeps the app's data), launch
 node ../tv-kit/scripts/tizen.mjs debug    # prints the inspector port
 node ../tv-kit/scripts/cdp.mjs <port> walk|keys|eval|shot|logs|soak|layers
+```
+
+On Android TV (`docs/android.md`; ask the platform with `isAndroid()` from tv-kit, a constant in builds):
+
+```bash
+node ../tv-kit/scripts/android.mjs deploy --on <device>   # and debug, as above
 ```
 
 `scripts/check-budget.mjs` enforces Secretary's `budget.json` after every build. Server: `pnpm --filter

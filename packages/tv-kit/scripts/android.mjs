@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+// Android TV pipeline, the counterpart of tizen.mjs. Run from packages/launcher:
+//   node ../tv-kit/scripts/android.mjs <key|build|package|install|launch|debug|deploy...> [--on <device>]
+// Setup is in docs/android.md. The APK carries the owner's API keys, as the .wgt does: never share it.
+import { execFileSync, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const KIT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const APP = process.cwd();
+const REPO = resolve(APP, "../..");
+const SHELL = join(REPO, "packages/android");
+const DIST = join(APP, "dist-android");
+const ASSETS = join(SHELL, "app/src/main/assets");
+const APK = join(SHELL, "app/build/outputs/apk/release/app-release.apk");
+const ENV_FILE = join(REPO, ".env.android");
+const PACKAGE = "tv.secretary.app";
+const WIN = process.platform === "win32";
+const appPkg = JSON.parse(readFileSync(join(APP, "package.json"), "utf8"));
+if (appPkg.name !== "@secretary/launcher") throw new Error("run this from packages/launcher");
+
+// .env.android first (devices and signing), then the files a Tizen build reads, so both apps carry the same settings.
+for (const name of [".env.android", ".env.tizen", ".env"]) {
+  const path = join(REPO, name);
+  if (!existsSync(path)) continue;
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const m = /^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+}
+
+function run(cmd, args, options = {}) {
+  console.log(`\n> ${[cmd, ...args].join(" ")}`);
+  const res = spawnSync(cmd, args, { stdio: "inherit", cwd: APP, ...options });
+  if (res.error) throw res.error;
+  if (res.status !== 0) throw new Error(`${cmd} failed with exit code ${res.status}`);
+}
+
+function sdk() {
+  const found = [process.env.ANDROID_HOME, WIN && join(process.env.LOCALAPPDATA ?? "", "Android/Sdk"), join(homedir(), "Library/Android/sdk"), join(homedir(), "Android/Sdk")]
+    .find((p) => p && existsSync(join(p, "platform-tools")));
+  if (!found) throw new Error("no Android SDK found; install Android Studio or set ANDROID_HOME");
+  return found;
+}
+
+/** The JDK of JAVA_HOME, else the one inside Android Studio (its folder may carry a number). */
+function jdk() {
+  const java = WIN ? "bin/java.exe" : "bin/java";
+  const studios = WIN && existsSync("C:/Program Files/Android") ? readdirSync("C:/Program Files/Android").map((d) => join("C:/Program Files/Android", d, "jbr")) : [];
+  const found = [process.env.JAVA_HOME, ...studios, "/Applications/Android Studio.app/Contents/jbr/Contents/Home"].find((p) => p && existsSync(join(p, java)));
+  if (!found) throw new Error("no JDK found; install Android Studio or set JAVA_HOME");
+  return found;
+}
+
+const adbPath = () => join(sdk(), "platform-tools", WIN ? "adb.exe" : "adb");
+const adb = (...args) => execFileSync(adbPath(), args, { encoding: "utf8" });
+
+const argv = process.argv.slice(2);
+const at = argv.indexOf("--on");
+const wanted = at >= 0 ? argv.splice(at, 2)[1] : undefined;
+
+/** `SECRETARY_ANDROID_DEVICES=shield=192.0.2.10:5555,chromecast=192.0.2.11:5555`; `--on shield` picks one. */
+function serial() {
+  const known = new Map(
+    (process.env.SECRETARY_ANDROID_DEVICES ?? "").split(",").flatMap((d) => {
+      const [name, address] = d.split("=").map((s) => s.trim());
+      return address ? [[name, address]] : [];
+    }),
+  );
+  const target = wanted ? (known.get(wanted) ?? wanted) : known.size === 1 ? [...known.values()][0] : undefined;
+  if (target) {
+    if (target.includes(":")) console.log(adb("connect", target).trim());
+    return target;
+  }
+  const online = adb("devices").split(/\r?\n/).slice(1).map((l) => l.trim().split(/\s+/)).filter((c) => c[1] === "device").map((c) => c[0]);
+  if (online.length === 1 && known.size === 0) return online[0];
+  throw new Error(`name a device with --on: ${[...known.keys(), ...online].join(", ") || "none is connected (docs/android.md)"}`);
+}
+
+/** A signing key for good: an update signed with another one is refused, and reinstalling wipes the sign-ins. */
+function key() {
+  if (process.env.SECRETARY_ANDROID_KEYSTORE) return console.log(`a key is set already: ${process.env.SECRETARY_ANDROID_KEYSTORE}`);
+  const file = join(homedir(), ".android", "secretary.jks");
+  if (existsSync(file)) throw new Error(`${file} exists, but .env.android does not name it`);
+  mkdirSync(dirname(file), { recursive: true });
+  const password = randomBytes(18).toString("hex");
+  execFileSync(
+    join(jdk(), WIN ? "bin/keytool.exe" : "bin/keytool"),
+    ["-genkeypair", "-keystore", file, "-storetype", "PKCS12", "-alias", "secretary", "-keyalg", "RSA", "-keysize", "4096", "-validity", "20000", "-dname", "CN=Secretary", "-storepass:env", "KEY_PASSWORD"],
+    { env: { ...process.env, KEY_PASSWORD: password }, stdio: ["ignore", "ignore", "inherit"] },
+  );
+  const before = existsSync(ENV_FILE) ? readFileSync(ENV_FILE, "utf8") : "";
+  appendFileSync(ENV_FILE, `${before && !before.endsWith("\n") ? "\n" : ""}SECRETARY_ANDROID_KEYSTORE=${file.replaceAll("\\", "/")}\nSECRETARY_ANDROID_KEYSTORE_PASSWORD=${password}\n`);
+  console.log(`made ${file}; its password is in .env.android. Back both up.`);
+}
+
+function build() {
+  // Voice is not in the Android version, so its key does not travel in the package.
+  const env = { ...process.env, SECRETARY_TV_TARGET: "android", SECRETARY_TV_SERVER_URL: process.env.SECRETARY_TV_SERVER_URL ?? "", NEST_GROQ_API_KEY: "" };
+  run("pnpm", ["exec", "vite", "build"], { env, shell: WIN });
+  run(process.execPath, [join(KIT, "scripts/check-budget.mjs"), "dist-android"]);
+}
+
+function pack() {
+  if (!existsSync(join(DIST, "index.html"))) throw new Error("dist-android has no build; run build first");
+  if (!process.env.SECRETARY_ANDROID_KEYSTORE) throw new Error("no signing key; run `android.mjs key` once");
+  rmSync(ASSETS, { recursive: true, force: true });
+  cpSync(DIST, ASSETS, { recursive: true });
+  const env = {
+    ...process.env,
+    ANDROID_HOME: sdk(),
+    JAVA_HOME: jdk(),
+    SECRETARY_ANDROID_VERSION: appPkg.version,
+    // Android only installs a higher number over a lower one: minutes since 1970.
+    SECRETARY_ANDROID_VERSION_CODE: String(Math.floor(Date.now() / 60_000)),
+  };
+  const [cmd, args] = WIN ? ["cmd.exe", ["/c", join(SHELL, "gradlew.bat")]] : ["./gradlew", []];
+  run(cmd, [...args, ":app:assembleRelease", "--console=plain", "-q"], { cwd: SHELL, env });
+  console.log(`\npackaged ${APK}`);
+}
+
+const install = () => run(adbPath(), ["-s", serial(), "install", "-r", APK]);
+const launch = () => run(adbPath(), ["-s", serial(), "shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`]);
+
+function debug() {
+  const target = serial();
+  const pid = adb("-s", target, "shell", `pidof ${PACKAGE} || true`).trim();
+  if (!pid) throw new Error("Secretary is not running; run launch first");
+  const port = adb("-s", target, "forward", "tcp:0", `localabstract:webview_devtools_remote_${pid}`).trim();
+  console.log(`\nport: ${port}\nCDP: http://127.0.0.1:${port}/json/list`);
+}
+
+const commands = {
+  key,
+  build,
+  package: pack,
+  install,
+  launch,
+  debug,
+  deploy() {
+    build();
+    pack();
+    install();
+    launch();
+  },
+};
+
+if (!argv.length || argv.some((c) => !Object.hasOwn(commands, c))) {
+  console.error(`usage: node android.mjs <${Object.keys(commands).join("|")}>... [--on <device>]`);
+  process.exit(1);
+}
+try {
+  for (const command of argv) commands[command]();
+} catch (err) {
+  console.error(`\nandroid: ${err.message}`);
+  process.exit(1);
+}

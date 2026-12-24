@@ -237,6 +237,7 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
         compact={openCol >= 0}
         hidden={focus.area === "chat"}
         listening={start === "ask"}
+        canListen
         audio={{ hasMic: true, roomMic: true, bluetooth: true }}
       />
       <ConversationOverlay
@@ -251,6 +252,7 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
         audio={{ hasMic: true, roomMic: true, bluetooth: true }}
         speakOn
         canSpeak
+        canListen
       />
     </GlassRoot>
   );

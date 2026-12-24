@@ -51,7 +51,7 @@ function field(extra: string, name: string): string {
   }
 }
 
-const CODECS: Record<string, string> = { ac3: "AC3", eac3: "E-AC3", "ec-3": "E-AC3", dtsc: "DTS", dtsh: "DTS-HD", mp4a: "AAC", aac: "AAC", opus: "Opus", mp3: "MP3", flac: "FLAC" };
+const CODECS: Record<string, string> = { ac3: "AC3", eac3: "E-AC3", "ec-3": "E-AC3", dtsc: "DTS", dtsh: "DTS-HD", truehd: "TrueHD", mp4a: "AAC", aac: "AAC", opus: "Opus", mp3: "MP3", flac: "FLAC" };
 const CHANNELS: Record<string, string> = { "1": "mono", "2": "stereo", "6": "5.1", "8": "7.1" };
 
 /** The audio tracks of a prepared source, numbered "Track n" in order when a file names none. */

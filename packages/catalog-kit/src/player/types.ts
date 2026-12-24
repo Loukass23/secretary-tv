@@ -4,12 +4,14 @@ export interface PlayerEvents {
   onTime(posSec: number, durSec: number): void;
   onEnded(): void;
   onBuffering(buffering: boolean): void;
+  /** Playback started or stopped by something other than the page (earphones unplugged on Android). */
+  onPlaying?(playing: boolean): void;
   /** A failure after playback began. Failures before it reject load/start instead. */
   onError(message: string): void;
 }
 
 /**
- * One interface over AVPlay and an HTML5 <video>. load() opens and prepares
+ * One interface over AVPlay, Android's ExoPlayer and an HTML5 <video>. load() opens and prepares
  * without playing, so the detail page can prepare ahead; start() plays and
  * resolves at the first frame.
  */

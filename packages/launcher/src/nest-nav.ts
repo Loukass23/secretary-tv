@@ -74,7 +74,8 @@ export const HEADER_LENGTH = 8;
 /** Every header item, left to right. */
 export const HEADER_ALL: readonly number[] = Array.from({ length: HEADER_LENGTH }, (_, i) => i);
 /** The header's items with Watch together left out while it is off (config.ts WATCH_TOGETHER). */
-export const headerItems = (party: boolean): readonly number[] => (party ? HEADER_ALL : HEADER_ALL.filter((i) => i !== HEADER_PARTY));
+export const headerItems = (party: boolean, picture = true): readonly number[] =>
+  HEADER_ALL.filter((i) => (party || i !== HEADER_PARTY) && (picture || i !== HEADER_PICTURE));
 /** The Launch button's index inside an app card. */
 export const LAUNCH = -1;
 /** The bar under an opened media card's last row, left to right: Recommend me (beside the orb), See all, Back to top. */

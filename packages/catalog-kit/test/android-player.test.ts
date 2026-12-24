@@ -1,0 +1,171 @@
+import { mock, test } from "node:test";
+import assert from "node:assert/strict";
+import { ANDROID_SEEK_SETTLE_MS, createAndroidPlayer } from "../src/player/android.ts";
+import { failureReason } from "../src/lib/failures.ts";
+import { probeCaps, playsUhd } from "../src/lib/device.ts";
+import { decide } from "../src/lib/autoplay.ts";
+import { pickIndex, rankSources } from "../src/lib/rules.ts";
+import type { PlayerEvents } from "../src/player/types.ts";
+
+type Msg = Record<string, unknown> & { op?: string; token?: number };
+const g = globalThis as { SecretaryAndroid?: unknown; __secretaryAndroid?: (e: unknown) => void };
+
+/** The shell's side: what it was sent, and a way to answer. */
+function shell(caps: string[] = []) {
+  const sent: Msg[] = [];
+  g.SecretaryAndroid = { info: () => JSON.stringify({ model: "test", sdk: 34, lowRam: true, caps }), post: (m: string) => sent.push(JSON.parse(m) as Msg) };
+  const token = () => sent.filter((m) => m.op === "open").at(-1)!.token!;
+  const emit = (e: string, fields: object = {}, tok = token()) => g.__secretaryAndroid!({ t: "player", token: tok, e, ...fields });
+  return { sent, token, emit, ops: () => sent.map((m) => m.op) };
+}
+const track = (index: number, language: string, codec = "audio/eac3", on = false) => ({ index, language, codec, channels: 6, on });
+const ready = { pos: 60_000, dur: 6_000_000, audio: [track(0, "en", "audio/eac3", true), track(2, "fr-ca", "audio/true-hd")] };
+
+function make() {
+  const log: string[] = [];
+  const events: PlayerEvents = {
+    onTime: (p) => log.push(`time ${p}`),
+    onEnded: () => log.push("ended"),
+    onBuffering: (b) => log.push(`buffering ${b}`),
+    onPlaying: (p) => log.push(`playing ${p}`),
+    onError: (m) => log.push(`error ${m}`),
+  };
+  return { log, player: createAndroidPlayer(events) };
+}
+async function playing() {
+  const s = shell();
+  const m = make();
+  const loaded = m.player.load("https://example.com/a.mkv", 60);
+  s.emit("ready", ready);
+  await loaded;
+  const started = m.player.start();
+  s.emit("playing", { pos: 60_000 });
+  await started;
+  return { ...m, s };
+}
+
+test("android player: opens at the resume point, prepares without playing, then plays", async () => {
+  const s = shell();
+  const { player } = make();
+  const loaded = player.load("https://example.com/a.mkv", 60);
+  assert.deepEqual({ ...s.sent[0], token: 0 }, { m: "player", op: "open", token: 0, url: "https://example.com/a.mkv", at: 60_000 });
+  s.emit("ready", ready);
+  await loaded;
+  assert.equal(player.isPlaying(), false);
+  assert.equal(player.duration(), 6000);
+  assert.deepEqual(player.audioTracks!().map((t) => [t.index, t.lang, t.label]), [[0, "en", "English · E-AC3 5.1"], [2, "fr", "French · TrueHD 5.1"]]);
+  const started = player.start();
+  s.emit("playing", { pos: 60_000 });
+  await started;
+  assert.equal(player.isPlaying(), true);
+  assert.deepEqual(s.ops(), ["open", "play"]);
+  player.stop();
+});
+
+test("android player: a source with no sound this output can play fails, so the next one runs", async () => {
+  const s = shell();
+  const { player } = make();
+  const loaded = player.load("https://example.com/a.mkv", 0);
+  s.emit("ready", { ...ready, audio: [] });
+  await assert.rejects(loaded, /no playable audio track/);
+  player.stop();
+});
+
+test("android player: errors reject before the picture and are reported after it", async () => {
+  const s = shell();
+  const a = make();
+  const loaded = a.player.load("https://example.com/a.mkv", 0);
+  s.emit("error", { message: "IO_BAD_HTTP_STATUS" });
+  await assert.rejects(loaded, (e: Error) => failureReason(e.message) === "server refused");
+  assert.deepEqual(a.log, []);
+  a.player.stop();
+
+  // Between prepared and OK: start() fails at once instead of waiting for a picture.
+  const b = make();
+  const second = b.player.load("https://example.com/b.mkv", 0);
+  s.emit("ready", ready);
+  await second;
+  s.emit("error", { message: "DECODING_FAILED" });
+  await assert.rejects(b.player.start(), (e: Error) => failureReason(e.message) === "a format this TV cannot play");
+  b.player.stop();
+
+  const c = await playing();
+  c.s.emit("error", { message: "IO_NETWORK_CONNECTION_FAILED" });
+  assert.equal(c.log.at(-1), "error IO_NETWORK_CONNECTION_FAILED");
+  assert.equal(c.player.isPlaying(), false);
+  c.player.stop();
+});
+
+test("android player: rapid seeks go out as one, and late positions do not pull the shown one back", async () => {
+  const { player, s, log } = await playing();
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    player.seekBy(10);
+    player.seekBy(10);
+    s.emit("time", { pos: 60_250 });
+    assert.equal(player.position(), 80);
+    assert.ok(!log.includes("time 60.25"));
+    mock.timers.tick(ANDROID_SEEK_SETTLE_MS);
+    assert.deepEqual(s.sent.filter((m) => m.op === "seek").map((m) => m.at), [80_000]);
+    s.emit("time", { pos: 80_250 });
+    assert.equal(player.position(), 80.25);
+  } finally {
+    mock.timers.reset();
+  }
+  player.stop();
+});
+
+test("android player: a pause by Android itself reaches the page, the page's own does not echo", async () => {
+  const { player, s, log } = await playing();
+  player.toggle();
+  s.emit("wanted", { on: false });
+  assert.ok(!log.some((l) => l.startsWith("playing")));
+  player.toggle();
+  s.emit("wanted", { on: false });
+  assert.equal(log.at(-1), "playing false");
+  assert.equal(player.isPlaying(), false);
+  player.stop();
+});
+
+test("android player: events of a closed or replaced source are ignored", async () => {
+  const { player, s, log } = await playing();
+  const old = s.token();
+  const next = make();
+  const loaded = next.player.load("https://example.com/b.mkv", 0);
+  player.stop();
+  const before = log.length;
+  s.emit("ended", {}, old);
+  assert.equal(log.length, before);
+  assert.deepEqual(next.log, []);
+  // The stop names its own source, so the shell leaves the new one alone.
+  assert.equal(s.sent.at(-1)!.op, "close");
+  assert.equal(s.sent.at(-1)!.token, old);
+  s.emit("ready", ready);
+  await loaded;
+  next.player.stop();
+});
+
+test("4K sources rank last only where the device has no 4K", () => {
+  const list = [
+    { name: "2160p HEVC", title: "Film 20 GB", url: "https://example.com/4k" },
+    { name: "720p", title: "Film 1 GB", url: "https://example.com/720" },
+    { name: "1080p", title: "Film 4 GB", url: "https://example.com/1080" },
+  ];
+  const order = (uhd?: boolean) => rankSources(list, { uhd }).map((s) => s.url.split("/").at(-1));
+  assert.deepEqual(order(), ["4k", "1080", "720"]);
+  assert.deepEqual(order(false), ["1080", "720", "4k"]);
+  assert.equal(pickIndex(list, { uhd: false }), 2);
+  // With no 4K to hope for, a 1080p source starts without waiting for the rest.
+  const early = { candidates: list, status: [], done: false, elapsedMs: 0, waitMs: 5000, rules: { uhd: false } };
+  assert.ok("go" in decide(early));
+  assert.ok("wait" in decide({ ...early, candidates: list.slice(1), rules: {} }));
+});
+
+test("playsUhd: the Android shell's word, always yes on a Samsung TV", () => {
+  delete g.SecretaryAndroid;
+  assert.equal(playsUhd(), true);
+  assert.ok(probeCaps({}).includes("4k"));
+  shell(["avc", "hevc", "aac"]);
+  assert.equal(playsUhd(), false);
+  delete g.SecretaryAndroid;
+});

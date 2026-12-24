@@ -57,7 +57,7 @@ import { onPluginStatus, pluginStore, pluginsActive, shortName } from "../lib/pl
 import { compilePattern, pickIndex, rankSources, type Rules } from "../lib/rules.ts";
 import { matchPref } from "../lib/sourcepref.ts";
 import { type MenuLine, stepTitleMenu, type TitleAction, titleMenu } from "../lib/titlemenu.ts";
-import { deviceCapSet } from "../lib/device.ts";
+import { deviceCapSet, playsUhd } from "../lib/device.ts";
 import { parseStreamInfo, type Stream, type StreamClient } from "../lib/streams.ts";
 import { kindFor, typeLabel } from "../lib/animeguard.ts";
 import { type CatalogType, isSeries, streamType, type Title, type Video } from "../lib/types.ts";
@@ -620,6 +620,7 @@ export function Detail({
       providerOrder: providerOrder ? providerOrder.split(",") : [],
       isDead: (s) => failedOf(s) != null,
       caps: deviceCapSet(),
+      uhd: playsUhd(),
       langs: { audio: audioLangsOf(langs), subs: subLangsOf(langs) },
       title: { name: title.name, year: title.year },
     };

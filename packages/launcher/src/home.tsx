@@ -2,16 +2,19 @@
 // content cards, the Assistant first, then the weather, Calendar, Recent and one per app, running off the right
 // edge. App.tsx renders the shared bottom AssistantDock and ConversationOverlay across screens.
 import { useRef } from "preact/hooks";
+import { isAndroid } from "@secretary/tv-kit";
 import { Glass, Glow, Header, type HeaderButton, Icon, type IconName, Scroller, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, LAYOUT_LABEL, LAYOUTS, SIZE_LABEL, SIZE_LINE, type StyleMenu } from "./card-style.ts";
 import { CARD_H, columnHeight, columnShape, expands, itemBox, LABEL_H, RowCard, type RowColumn, rowLayout } from "./cards.tsx";
 import { WATCH_TOGETHER } from "./config.ts";
+import { homeConfigured } from "./home-control.ts";
 import { MoodStrip, type MoodStripView } from "./mood-strip.tsx";
 import { moodIcon } from "./moods.ts";
 import { type Focus, HEADER_BELL, HEADER_PROFILE, headerItems } from "./nest-nav.ts";
 
 const PAD = 80;
-export const HEADER_ITEMS = headerItems(WATCH_TOGETHER);
+// On Android the picture mode is the TV's the device is plugged into, reached only through SmartThings.
+export const HEADER_ITEMS = headerItems(WATCH_TOGETHER, !isAndroid() || homeConfigured());
 export const HEADER_ORDER = HEADER_ITEMS.filter((i) => i !== HEADER_PROFILE);
 
 /** Each header button's icon, by its nest-nav number (1 Watch together ... 7 the bell). */
