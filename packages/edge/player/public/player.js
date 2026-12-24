@@ -51,7 +51,7 @@
     if (window.parent !== window) window.parent.postMessage(s, "*");
   };
 
-  /** The subtitles are a part the player loads by itself; it says so (onApiChange), and then takes the language. */
+  /** The subtitles are a part the player reads when it needs it; it says so (onApiChange), and then takes the language. */
   const caption = () => {
     if (!captions) return void call("unloadModule", undefined, "captions");
     call("loadModule", undefined, "captions");
@@ -94,7 +94,12 @@
           }
           tell();
         },
-        onApiChange: () => captions && call("setOption", undefined, "captions", "track", { languageCode: captions }),
+        // They have come, or gone. On a TV YouTube brings them by itself, sometimes after the video has started.
+        onApiChange: () => {
+          if (!call("getOptions", []).includes("captions")) return;
+          if (captions) call("setOption", undefined, "captions", "track", { languageCode: captions });
+          else call("unloadModule", undefined, "captions");
+        },
         onError: (e) => {
           error = num(e.data, -1);
           tell();

@@ -12,7 +12,7 @@ import { factsOf, PAD, PAGE_W, type ScreenProps, TILE, useLibrary, useSeen, Vide
 const TOP = 290;
 const LABEL_H = 46;
 const CARD = { w: 380, h: 104, gap: 22 } as const;
-const GAP = 44;
+const GAP = 30;
 /** The rows run out of the screen on the right, where there is more. */
 const BLEED = 1920 - PAD;
 
@@ -84,7 +84,7 @@ export function YoutubeHome({ active, lib, api, header, play, menu, channel, sea
   let y = 0;
   const places = rows.map((r) => {
     const here = y;
-    y += LABEL_H + (r.channels ? CARD.h : TILE.h) + GAP;
+    y += LABEL_H + (r.channels ? CARD.h : TILE.all) + GAP;
     return here;
   });
   const empty = !lib.channels().length;
@@ -114,7 +114,7 @@ export function YoutubeHome({ active, lib, api, header, play, menu, channel, sea
           if (k < at - 1 || k > Math.max(0, at) + 3) return null;
           const on = r.key === focus.row;
           const i = on ? focus.i : (lastAt.current[r.key] ?? 0);
-          const [w, h, gap] = r.channels ? [CARD.w, CARD.h, CARD.gap] : [TILE.w, TILE.h, TILE.gap];
+          const [w, h, gap] = r.channels ? [CARD.w, CARD.h, CARD.gap] : [TILE.w, TILE.all, TILE.gap];
           const n = count(r);
           const from = Math.max(0, i - 3);
           return (

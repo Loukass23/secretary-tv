@@ -8,13 +8,14 @@ import { liveSearch, type LiveSearchState } from "../live-search.ts";
 import { usePanelHeader } from "../panel-header.tsx";
 import { recentSearches } from "../recent-searches.ts";
 import { clamp, keyAt, type SearchFocus, type SearchLens, START, step, typeKey } from "../search-nav.ts";
-import { factsOf, Grid, PAD, type ScreenProps, useLibrary, useSeen, VideoTile } from "./parts.tsx";
+import { CAPTION_H, factsOf, Grid, PAD, type ScreenProps, useLibrary, useSeen, VideoTile } from "./parts.tsx";
 
 const COLS = 3;
 const GAP = 26;
 const GRID_W = PANEL.x - PAD - 60;
 const W = Math.floor((GRID_W - (COLS - 1) * GAP) / COLS);
 const H = Math.round((W * 9) / 16);
+const STRIDE = H + CAPTION_H + GAP;
 const RECENT = { y: 278, w: 680, h: 80, stride: 94 } as const;
 /** A whole row of channels at most: most searches are for a video. */
 const CHANNELS = COLS;
@@ -130,11 +131,11 @@ export function YoutubeSearch({ active, lib, api, header, play, menu, channel, b
           w={GRID_W}
           n={hits.length}
           cols={COLS}
-          stride={H + GAP}
+          stride={STRIDE}
           at={at}
           tile={(i) => {
             const h = hits[i];
-            const box = { x: (i % COLS) * (W + GAP), y: Math.floor(i / COLS) * (H + GAP), focused: mine && focus.area === "results" && focus.i === i };
+            const box = { x: (i % COLS) * (W + GAP), y: Math.floor(i / COLS) * STRIDE, focused: mine && focus.area === "results" && focus.i === i };
             return h.video ? <VideoTile key={h.video.id} v={h.video} w={W} seen={seen.get(h.video.id)} {...box} /> : <ChannelTile key={h.channel.id} c={h.channel} {...box} />;
           }}
         />

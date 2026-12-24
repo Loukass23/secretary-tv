@@ -34,8 +34,43 @@ the other, so Back comes down on the video one was opened from, and the one play
 - A video whose owner forbids embedding opens in the YouTube app. Without `NEST_YOUTUBE_PLAYER_URL` every video does.
 - What SponsorBlock marked shows on the time bar and is jumped over once: going back into it plays it.
 
-The workbench has all of them on made-up videos ("YouTube", "YouTube · search" and so on). **Not tried on a TV yet**, nor the
-frames measured.
+The workbench has all of them on made-up videos ("YouTube", "YouTube · search" and so on).
+
+On a Samsung TV (TU50CU7025, Tizen 8) on 2026-12-25, signed out of Nuvio, with keys sent over the inspector:
+
+| What | Result |
+| --- | --- |
+| New videos of three channels, from their feeds | shown on the home card |
+| YouTube home, from the card | 0.4 s |
+| A search, once typed | 0.7 s |
+| A channel | 0.4 to 0.5 s |
+| A video from Continue watching | starts at its place; first picture after 12.6 s, with a player page that does not load ahead yet |
+| A sponsor of 87 s marked on SponsorBlock | jumped over, and said so |
+| Jump, pause, speed, related videos, Back | as they should |
+
+With the page published then, YouTube's player showed English subtitles by itself, whatever the profile's setting. The page as it
+is now takes them off, also when they come after the video has started.
+
+On a Chromecast HD (Android TV) the same night, with keys sent as the remote sends them for the player and Back:
+
+| What | Result |
+| --- | --- |
+| New videos of three channels on the home card, search, a channel | as on the Samsung TV; a search 0.5 s, a channel 0.3 s |
+| A video from Continue watching | starts at its place; first picture after 10.3 s |
+| The same sponsor, jump, pause, speed, related videos, Back | as they should |
+| English subtitles nobody asked for | there too |
+| The video left and opened again, three times | first picture after 3.4 to 3.7 s; 250 to 310 MB of memory free each time, no less at the end |
+| Home during a video | the sound stops at once; back in the app the video waits, paused at its place, and OK plays on |
+| A related video | first picture after 3.2 s |
+
+**The device restarted once**, seconds after a video was opened for the second time. Its record (`dumpsys dropbox --print
+SYSTEM_LAST_KMSG`) names a fault of the Chromecast's own kernel, in what saves files (f2fs): `__is_cp_guaranteed` called from
+`f2fs_merge_page_bio`, while files were written in the background. That is [CVE-2025-40054](https://osv.dev/vulnerability/CVE-2025-40054),
+fixed in Linux 5.15.217; the device had 5.15.196 (build UTTA.260813.002). Any app that writes files can meet it, and only an update
+from Google takes it away. The same steps did not bring it back.
+
+Frames are in `docs/performance.md`, "YouTube screens". **Not tried:** the remote itself, subtitles on a TV,
+whether the TV's screensaver stays away during a video, and `secretary-tv-youtube` on Nuvio Cloud.
 
 ## The player page
 

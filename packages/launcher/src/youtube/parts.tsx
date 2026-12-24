@@ -1,6 +1,6 @@
 // The pieces the YouTube screens share: a video's tile and its line of facts, a grid, and what each screen can do.
 import { localeTag, tr } from "@secretary/tv-kit";
-import { LANDSCAPE, MediaTile, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
+import { LANDSCAPE, Scroller, showImg } from "@secretary/tv-kit/src/glass/index.ts";
 import type { Video } from "@secretary/youtube";
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -64,24 +64,33 @@ export const factsOf = (v: Video): string[] => [v.views ?? "", v.when ?? (v.at ?
 /** The larger picture of the same video: what the lists hand out is 320 px wide, and a tile 448. */
 const picture = (v: Video) => v.thumb.replace(/^(https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/)mqdefault\.jpg$/, "$1hqdefault.jpg");
 
-export const TILE = LANDSCAPE;
+/** The title and the line under a picture, at the Large text size too. */
+export const CAPTION_H = 78;
+export const TILE = { ...LANDSCAPE, all: LANDSCAPE.h + CAPTION_H };
 
-export function VideoTile({ v, x, y, w = TILE.w, focused, seen }: { v: Video; x: number; y: number; w?: number; focused: boolean; seen?: Seen }) {
+/**
+ * A video: its picture, and its title under it, as the pictures are full of words themselves. One layer and nothing that
+ * fades, unlike the kit's MediaTile: a page of twenty scrolled at half the frames with three layers each
+ * (docs/performance.md, "YouTube screens"). `line`: under the title, in place of the channel.
+ */
+export function VideoTile({ v, x, y, w = TILE.w, focused, seen, line = v.channel }: { v: Video; x: number; y: number; w?: number; focused: boolean; seen?: Seen; line?: string }) {
   const done = seen && seen.dur > 0 ? seen.pos / seen.dur : 0;
+  const length = lengthOf(v);
   return (
-    <MediaTile
-      x={x}
-      y={y}
-      w={w}
-      h={Math.round((w * 9) / 16)}
-      src={picture(v)}
-      title={v.title}
-      sub={v.channel || undefined}
-      badge={lengthOf(v)}
-      progress={resumeAt(seen) ? done : undefined}
-      watched={done >= 0.95}
-      focused={focused}
-    />
+    <div class={`yt-video${focused ? " is-focus" : ""}${done >= 0.95 ? " is-watched" : ""}`} style={{ left: `${x}px`, top: `${y}px`, width: `${w}px` }}>
+      <span class="yt-pic" style={{ height: `${Math.round((w * 9) / 16)}px` }}>
+        <img src={picture(v)} alt="" decoding="async" onLoad={showImg} />
+        {length && <em class={v.live ? "is-live" : undefined}>{length}</em>}
+        {done >= 0.95 && <em class="yt-seen">✓</em>}
+        {resumeAt(seen) > 0 && (
+          <u>
+            <i style={{ width: `${done * 100}%` }} />
+          </u>
+        )}
+      </span>
+      <b>{v.title}</b>
+      <small>{line}</small>
+    </div>
   );
 }
 
@@ -94,7 +103,7 @@ export function Grid({ x, y, w, n, cols, stride, at, tile }: { x: number; y: num
   const from = Math.max(0, row - 2) * cols;
   return (
     <Scroller x={x} y={y} w={w} h={1080 - y - 20} axis="y" offset={Math.max(0, row - 1) * stride}>
-      {Array.from({ length: Math.max(0, Math.min(n, (row + 4) * cols) - from) }, (_, k) => tile(from + k))}
+      {Array.from({ length: Math.max(0, Math.min(n, (row + 3) * cols) - from) }, (_, k) => tile(from + k))}
     </Scroller>
   );
 }
