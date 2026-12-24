@@ -5,12 +5,12 @@ import { type Channel, uniqueVideos, type Video } from "@secretary/youtube";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { usePanelHeader } from "../panel-header.tsx";
 import { stepGrid } from "./nav.ts";
-import { factsOf, Grid, PAD, PAGE_W, type ScreenProps, useLibrary, useSeen, VideoTile } from "./parts.tsx";
+import { ago, CAPTION_H, factsOf, Grid, PAD, PAGE_W, type ScreenProps, useLibrary, useSeen, VideoTile } from "./parts.tsx";
 
 const COLS = 4;
 const GAP = 26;
 const W = Math.floor((PAGE_W - (COLS - 1) * GAP) / COLS);
-const STRIDE = Math.round((W * 9) / 16) + GAP;
+const STRIDE = Math.round((W * 9) / 16) + CAPTION_H + GAP;
 
 export function ChannelScreen({ active, lib, api, header, play, menu, search, back, of }: ScreenProps & { of: { id: string; name: string } }) {
   useLanguage();
@@ -98,7 +98,7 @@ export function ChannelScreen({ active, lib, api, header, play, menu, search, ba
         cols={COLS}
         stride={STRIDE}
         at={Math.max(0, at)}
-        tile={(i) => <VideoTile key={videos[i].id} v={videos[i]} x={(i % COLS) * (W + GAP)} y={Math.floor(i / COLS) * STRIDE} w={W} seen={seen.get(videos[i].id)} focused={mine && i === at} />}
+        tile={(i) => <VideoTile key={videos[i].id} v={videos[i]} x={(i % COLS) * (W + GAP)} y={Math.floor(i / COLS) * STRIDE} w={W} line={[videos[i].views, videos[i].when ?? (videos[i].at ? ago(videos[i].at) : "")].filter(Boolean).join(" · ")} seen={seen.get(videos[i].id)} focused={mine && i === at} />}
       />
     </>
   );

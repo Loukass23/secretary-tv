@@ -984,3 +984,22 @@ other, three runs each. The reference TV was off that day.
 
 **Size:** Secretary's JS went from 219.1 to 226.6 KB gzip for Tizen (224.2 for Android) with the shelf, the way back on
 Home, dimming and the titles of other apps; `budget.json` was 221 KB and is 232 KB (`237568`).
+
+## YouTube screens (2026-12-25)
+
+A channel's page on a TU50CU7025 (Tizen 8), four tiles across with YouTube's own pictures: Down five times (2 s, new pictures and
+the next page of videos), then up and down over the same rows (2.8 s), a key every 330 ms.
+
+| Tiles | New rows: over 34 / over 50 ms | Same rows again: over 34 / over 50 ms |
+| --- | --- | --- |
+| The kit's `MediaTile`: a layer each for the tile, the picture's fade and the skeleton | 15 / 8 | 17 / 6 |
+| The same, the picture without its layer | 8 / 4 | 5 / 2 |
+| The same, no layer for the tile either | 17 / 13 | 15 / 13 |
+| A tile of one layer (`youtube/parts.tsx`, `VideoTile`), a row less drawn | 5 to 16 / 2 to 8 | 3 to 5 / 1 to 2 |
+
+- Of 4.5 s of work only 81 ms were script: the rest is layers and drawing. **One layer to a tile:** a picture that fades on a layer
+  of its own costs more than it gives, and a page painted as one layer costs most.
+- Pictures of 320 px in place of 480 made no difference that shows.
+- The YouTube home's rows: 1 frame over 34 ms in 3.6 s, with the old tiles.
+- The same page on a Chromecast HD, with the tile of one layer: 0 to 3 frames over 50 ms on new rows, none on the same rows again. During
+  a video 297 frames in 5 s, one over 34 ms.

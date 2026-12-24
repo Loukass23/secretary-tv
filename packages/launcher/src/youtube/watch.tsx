@@ -7,10 +7,12 @@ import { type Segment, skipFrom, type Video } from "@secretary/youtube";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { nextOf, resumeAt, SPEEDS, SUBTITLES } from "./library.ts";
 import { rowOffset, stepWatch, type WatchFocus } from "./nav.ts";
-import { clock, factsOf, PAD, PAGE_W, type ScreenProps, TILE, useLibrary, VideoTile } from "./parts.tsx";
+import { CAPTION_H, clock, factsOf, PAD, PAGE_W, type ScreenProps, TILE, useLibrary, VideoTile } from "./parts.tsx";
 import type { YoutubeEvents, YoutubeFailure, YoutubePlayer } from "./player.ts";
 
 const HIDE_MS = 5_000;
+/** Longer on the buttons and the videos under them: there is something to read. */
+const READ_MS = 15_000;
 const SAVE_MS = 15_000;
 const JUMP_SEC = 10;
 const MORE_W = 360;
@@ -161,15 +163,18 @@ export function WatchScreen({ active, lib, api, play, channel, back, app, flash,
   const show = () => {
     setShown(true);
     clearTimeout(hide.current);
-    hide.current = setTimeout(() => {
-      setShown(false);
-      setFocus((f) => (f.area === "video" ? f : { area: "video", i: 0 }));
-    }, HIDE_MS);
+    hide.current = setTimeout(
+      () => {
+        setShown(false);
+        setFocus((f) => (f.area === "video" ? f : { area: "video", i: 0 }));
+      },
+      focus.area === "video" ? HIDE_MS : READ_MS,
+    );
   };
   useEffect(() => {
     show();
     return () => clearTimeout(hide.current);
-  }, [on]);
+  }, [on, focus.area]);
   const over = shown || !on || ended || !!failed;
 
   const of = video.channelId ? { id: video.channelId, name: video.channel } : null;
@@ -223,6 +228,7 @@ export function WatchScreen({ active, lib, api, play, channel, back, app, flash,
           : []),
       ];
 
+  // Each key starts the wait again, and so does a move to another part (the effect above).
   useKeys(active, (key, e) => {
     show();
     const p = failed ? null : player.now();
@@ -280,7 +286,7 @@ export function WatchScreen({ active, lib, api, play, channel, back, app, flash,
       {withMore && (
         <div class="yt-more">
           <RowLabel x={PAD} y={20} label={ended ? tr("Watch next") : tr("More videos")} />
-          <Scroller x={PAD} y={74} w={PAGE_W} h={MORE_H} axis="x" offset={rowOffset(focus.area === "more" ? focus.i : 0, more.length, MORE_W + TILE.gap, PAGE_W + TILE.gap)}>
+          <Scroller x={PAD} y={74} w={PAGE_W} h={MORE_H + CAPTION_H} axis="x" offset={rowOffset(focus.area === "more" ? focus.i : 0, more.length, MORE_W + TILE.gap, PAGE_W + TILE.gap)}>
             {more.map((v, i) => (Math.abs(i - (focus.area === "more" ? focus.i : 0)) < 7 ? <VideoTile key={v.id} v={v} x={i * (MORE_W + TILE.gap)} y={0} w={MORE_W} focused={focus.area === "more" && focus.i === i} /> : null))}
           </Scroller>
         </div>

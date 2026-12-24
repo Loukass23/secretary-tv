@@ -442,6 +442,8 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
 /* --- user row, action button --- */
 .sg-user { position: absolute; display: flex; align-items: center; gap: 22px; font-size: var(--sg-t-l); }
 .sg-user small { font-size: var(--sg-t-s); }
+/* The header is as wide as nothing, so a line under the name broke after each word that would fit the name. */
+.sg-head-items .sg-user small { display: block; width: max-content; max-width: 620px; }
 .sg-avatar {
   flex: none;
   width: 76px;

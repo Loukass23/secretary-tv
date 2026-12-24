@@ -15,6 +15,26 @@ html.yt-behind .sg-root > :not(.yt-app):not(.nest-toast):not(.nest-dim) { visibi
 .yt-row .sg-card { display: flex; flex-direction: column; justify-content: center; }
 .yt-menu .nest-style-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* A video: one layer for the whole of it (parts.tsx, VideoTile). */
+.yt-video { position: absolute; transition: transform 220ms var(--sg-ease); will-change: transform; }
+.yt-video.is-focus { transform: scale(1.035); }
+html[data-sg-motion="reduced"] .yt-video.is-focus { transform: none; }
+.yt-pic { position: relative; display: block; overflow: hidden; border-radius: var(--sg-r-card); background: var(--sg-raised); }
+.yt-pic img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.yt-pic img.is-ready { opacity: 1; }
+.yt-video.is-watched:not(.is-focus) .yt-pic img.is-ready { opacity: 0.55; }
+.yt-video.is-focus .yt-pic::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 5px var(--sg-focus); }
+/* The length sits where YouTube's own does: its pictures leave that corner free. */
+.yt-pic em { position: absolute; right: 12px; bottom: 14px; padding: 2px 10px; border-radius: 8px; background: rgba(10, 10, 14, 0.82); color: #f4f4f6; font-size: var(--sg-t-xs); font-style: normal; font-weight: 600; }
+.yt-pic em.is-live { background: #c4302b; }
+.yt-pic em.yt-seen { right: auto; left: 12px; }
+.yt-pic u { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255, 255, 255, 0.35); }
+.yt-pic u i { display: block; height: 100%; background: var(--sg-accent); }
+.yt-video b, .yt-video small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yt-video b { margin-top: 10px; font-size: var(--sg-t-s); font-weight: 600; }
+.yt-video small { margin-top: 2px; font-size: var(--sg-t-xs); color: var(--sg-ink-dim); }
+.yt-more .yt-video small { color: #b9bac4; }
+
 /* A channel's face, or its first letter. */
 .yt-face { display: flex; align-items: center; justify-content: center; overflow: hidden; width: 112px; height: 112px; border-radius: 50%; background: var(--sg-raised); font-size: var(--sg-t-title); font-weight: 700; }
 .yt-screen > .yt-face { position: absolute; left: 80px; top: 150px; }
@@ -27,7 +47,7 @@ html.yt-behind .sg-root > :not(.yt-app):not(.nest-toast):not(.nest-dim) { visibi
 .yt-shade.is-on { opacity: 0.82; }
 .yt-osd { position: absolute; left: 80px; right: 80px; bottom: 50px; padding: 30px 40px 34px; border-radius: var(--sg-r-card); background: rgba(12, 13, 18, 0.86); color: #f4f4f6; transition: opacity var(--sg-fade) var(--sg-ease), transform var(--sg-move) var(--sg-ease); will-change: opacity, transform; }
 .yt-osd.is-off { opacity: 0; transform: translateY(24px); }
-.yt-osd.is-up { transform: translateY(-300px); }
+.yt-osd.is-up { transform: translateY(-340px); }
 .yt-note { left: 50%; top: 60px; transform: translateX(-50%); padding: 14px 32px; border-radius: 30px; background: rgba(12, 13, 18, 0.86); color: #f4f4f6; font-size: var(--sg-t-m); font-weight: 600; white-space: nowrap; }
 .yt-title { display: block; font-size: var(--sg-t-l); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yt-by { display: block; margin-top: 4px; font-size: var(--sg-t-s); color: #b9bac4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -39,6 +59,5 @@ html.yt-behind .sg-root > :not(.yt-app):not(.nest-toast):not(.nest-dim) { visibi
 .yt-spot { background: #f4f4f6; opacity: 0.75; }
 .yt-osd .sg-btn-row { margin-top: 24px; }
 .yt-osd .sg-btn:not(.is-focus) { color: #f4f4f6; }
-.yt-more { position: absolute; left: 0; right: 0; bottom: 0; height: 320px; background: rgba(12, 13, 18, 0.86); color: #f4f4f6; }
+.yt-more { position: absolute; left: 0; right: 0; bottom: 0; height: 364px; background: rgba(12, 13, 18, 0.86); color: #f4f4f6; }
 .yt-more .sg-row-label { color: #f4f4f6; }
-.yt-app .sg-tile-cap small { max-width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

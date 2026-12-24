@@ -36,11 +36,13 @@ function page({ alone = false, blocked = false } = {}) {
     loadModule = log("loadModule");
     unloadModule = log("unloadModule");
     setOption = log("setOption");
+    getOptions = () => parts;
   }
   const parent = { postMessage: (m: Msg) => told.push(m) };
   const win: Msg = { location: { origin: "https://example.com" }, addEventListener: (_: string, f: typeof onMessage) => (onMessage = f) };
   win.window = win;
   win.parent = alone ? win : parent;
+  const parts: string[] = [];
   const scripts: string[] = [];
   const document = {
     createElement: () => ({}) as { src: string; onerror(): void },
@@ -61,6 +63,11 @@ function page({ alone = false, blocked = false } = {}) {
     told, calls, scripts, win, settle,
     made: () => made,
     ready: () => events.onReady(),
+    /** The player has read a part of itself, or put it away. */
+    has: (...now: string[]) => {
+      parts.splice(0, parts.length, ...now);
+      events.onApiChange();
+    },
     turned: (state: number) => events.onStateChange({ data: state }),
     fail: (code: number) => events.onError({ data: code }),
     say: (data: unknown, source: unknown = parent) => onMessage({ source, data }),
@@ -187,6 +194,23 @@ test("player page: subtitles are set for each video as it starts, and taken off"
   p.calls.length = 0;
   p.say({ yt: 1, op: "captions", lang: "" });
   assert.deepEqual([p.calls, p.last().captions], [[["unloadModule", "captions"]], ""]);
+});
+
+test("player page: subtitles that come late take the language, or go when nobody asked for them", async () => {
+  const p = page();
+  p.say({ yt: 1, op: "open", id: A, token: 1 });
+  await p.settle();
+  p.ready();
+  p.turned(1);
+  p.calls.length = 0;
+  p.has("captions");
+  assert.deepEqual(p.calls, [["unloadModule", "captions"]], "YouTube brought them by itself");
+  p.has();
+  assert.equal(p.calls.length, 1, "gone: nothing more to do");
+  p.say({ yt: 1, op: "captions", lang: "fr" });
+  p.calls.length = 0;
+  p.has("captions");
+  assert.deepEqual(JSON.parse(JSON.stringify(p.calls)), [["setOption", "captions", "track", { languageCode: "fr" }]]);
 });
 
 test("player page: tells when the TV's own interfaces reach it", () => {
