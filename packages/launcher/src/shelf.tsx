@@ -11,7 +11,8 @@ const LINE = GRID.tile.h + GRID.gap.y;
 const LINES = Math.floor((GRID.h - GRID.top) / LINE);
 const GLYPH = { all: "apps", input: "input", settings: "settings" } as const;
 
-function Tile({ it, x, y, w, h, on, lifted }: { it: ShelfItem; x: number; y: number; w: number; h: number; on: boolean; lifted?: boolean }) {
+/** One app, input or All apps, on the shelf, in the Apps card and in All apps. */
+export function AppTile({ it, x, y, w, h, on, lifted }: { it: ShelfItem; x: number; y: number; w: number; h: number; on: boolean; lifted?: boolean }) {
   return (
     <div class="nest-app-at" style={{ transform: `translate(${x}px,${y}px)`, width: `${w}px`, height: `${h}px` }}>
       <div class={`nest-app${on ? " is-focus" : ""}${lifted ? " is-lifted" : ""}${it.hidden ? " is-off" : ""}`}>
@@ -49,7 +50,7 @@ export class Shelf extends Component<ShelfProps> {
     return (
       <div class={`nest-shelf${gone ? " is-gone" : ""}${moving ? " is-moving" : ""}`} style={{ left: `${SHELF.x}px`, top: `${SHELF.y}px` }}>
         {items.map((it, i) => (
-          <Tile key={it.key} it={it} x={i * (SHELF.w + SHELF.gap)} y={0} w={SHELF.w} h={SHELF.h} on={at === i} lifted={moving === it.key} />
+          <AppTile key={it.key} it={it} x={i * (SHELF.w + SHELF.gap)} y={0} w={SHELF.w} h={SHELF.h} on={at === i} lifted={moving === it.key} />
         ))}
       </div>
     );
@@ -73,7 +74,7 @@ export function AllApps({ items, at }: { items: readonly ShelfItem[]; at: number
           const r = Math.floor(i / APPS_ACROSS);
           // Only the lines on the screen and one beyond.
           if (r < first - 1 || r > first + LINES) return null;
-          return <Tile key={a.key} it={a} x={14 + (i % APPS_ACROSS) * (GRID.tile.w + GRID.gap.x)} y={14 + r * LINE} w={GRID.tile.w} h={GRID.tile.h} on={at === i} />;
+          return <AppTile key={a.key} it={a} x={14 + (i % APPS_ACROSS) * (GRID.tile.w + GRID.gap.x)} y={14 + r * LINE} w={GRID.tile.w} h={GRID.tile.h} on={at === i} />;
         })}
       </Scroller>
     </Glass>

@@ -1,6 +1,6 @@
 // Secretary's page-tailored bottom Assistant Dock and full-screen Conversation view.
 import { Button, MediaTile, VoiceWave, WAVE_ORB, WAVE_ORB_LISTEN, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { posterUrl, type SearchResult } from "./apps.ts";
 import type { TailoredAssistant } from "./assistant-context.ts";
 import type { AssistantTurn } from "./assistant.ts";
@@ -37,22 +37,60 @@ export interface AssistantDockProps {
   audio: AudioRouteState;
 }
 
+/** How long the remote rests on something before the assistant has a word to say about it. */
+export const REST_MS = 4_000;
+
+/** Whether no key was pressed for `REST_MS`, while `on`. */
+function useRested(on: boolean): boolean {
+  const [rested, setRested] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let t: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      clearTimeout(t);
+      setRested(false);
+      t = setTimeout(() => setRested(true), REST_MS);
+    };
+    wait();
+    document.addEventListener("keydown", wait, true);
+    return () => {
+      document.removeEventListener("keydown", wait, true);
+      clearTimeout(t);
+      setRested(false);
+    };
+  }, [on]);
+  return on && rested;
+}
+
+/**
+ * The assistant at the bottom of the screens. At rest it is a ball and nothing more: it says nothing while the remote
+ * moves. Once the remote has rested on something, it opens and suggests what to ask about it; the next key closes it.
+ * While it listens, thinks or answers it is open with what it is doing; with the remote on it, its bar takes its place.
+ */
 export function AssistantDock({ wave, status, reply, tailored, focused, focusIndex, compact, hidden, listening, canListen, audio }: AssistantDockProps) {
   const busy = wave !== "idle";
   const active = focused || busy;
   const chips = tailored.dockChips;
-  const lineText = status || (busy && reply ? reply : tailored.hint);
+  const working = busy || !!status;
+  const open = (useRested(!focused && !hidden && !working) || working) && !focused;
+  // What it says is set as it opens and stays while it closes: only its own work changes it in between.
+  const said = useRef({ open: false, badge: "", line: "" });
+  if (open && (working || !said.current.open)) said.current = { open, badge: tailored.badge, line: status || (busy && reply ? reply : tailored.hint) };
+  said.current.open = open;
 
   return (
     <div class={`nest-dock-wrap${compact ? " is-compact" : ""}${active ? " is-active" : ""}${focused ? " is-focused" : ""}${hidden ? " is-hidden" : ""}`}>
-      <div class={`nest-dock-wave${!compact || active ? " is-shown" : ""}`}>
+      <div class={`nest-dock-wave${active ? " is-shown" : ""}`}>
         <VoiceWave x={0} y={0} w={1920} h={84} state={wave} />
       </div>
-      <div class={`nest-dock-rest${focused ? " is-out" : ""}`}>
+      <div class={`nest-dock-tell${open ? " is-open" : ""}${focused ? " is-out" : ""}`}>
+        <i class="nest-dock-plate" />
         <Orb cls="nest-dock-orb" cool={listening} />
-        <span class="nest-dock-badge">{tailored.badge}</span>
-        <span class={`nest-dock-line${busy ? " is-live" : ""}`}>{lineText}</span>
-        {audio.bluetooth && <span class="nest-dock-bt">BT</span>}
+        <div class="nest-dock-words">
+          <span class="nest-dock-badge">{said.current.badge}</span>
+          <span class={`nest-dock-line${busy ? " is-live" : ""}`}>{said.current.line}</span>
+          {audio.bluetooth && <span class="nest-dock-bt">BT</span>}
+        </div>
       </div>
       <div class={`nest-dock-bar${focused ? " is-in" : ""}`}>
         <div class="nest-dock-head">

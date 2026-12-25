@@ -227,6 +227,15 @@ test("coming back to the row lands on the card it was left on, from the header, 
   assert.deepEqual(step({ area: "header", i: 2 }, "Down", { ...len, cols: [{ count: 1, across: 1 }, { count: 0, across: 1 }], col: 1 }), card(0));
 });
 
+test("the Apps card: down from a full line reaches the last app alone on its line, then the assistant", () => {
+  const len: Layout = { ...full, cols: [{ count: 5, across: 2 }, { count: 1, across: 1 }] };
+  const at = (i: number) => ({ area: "row" as const, col: 0, i, inside: true });
+  assert.deepEqual(step(at(1), "Down", len), at(3));
+  assert.deepEqual(step(at(3), "Down", len), at(4));
+  assert.deepEqual(step(at(4), "Down", len), { area: "ask", i: 0 });
+  assert.deepEqual(step(at(4), "Right", len), card(1), "past its edge, the card beside it");
+});
+
 test("the shelf is between the cards and the assistant, and keeps to its ends", () => {
   const len: Layout = { ...full, shelf: 4 };
   assert.deepEqual(step(card(1), "Down", len), { area: "shelf", i: 0 });

@@ -28,6 +28,8 @@ import { CAPTION, CAPTION_W, CARD_H, type CardStyle, collapsedShape, CONTINUE, E
 import { captionMeta, expandedRows, focusedItem, onRow, rowItems, rowsOf, rowTitle, targetAt, tileKey, tileKeys } from "./card-rows.ts";
 import { stillArt } from "./card-covers.ts";
 import { recLine, type RecState } from "./recommend.ts";
+import { AppTile } from "./shelf.tsx";
+import { APPS_W, CARD_ACROSS, cardTile, type ShelfItem } from "./shelf.ts";
 import { FOLDER_SCALE, type RowShape, type TileBox, tileBox } from "./row-look.ts";
 import { Component, Fragment } from "preact";
 import { type Column, END_ALL, END_BUTTONS, END_RECOMMEND, END_TOP, rowAt } from "./nest-nav.ts";
@@ -150,6 +152,8 @@ export type RowColumn = { key: string; label: string; run: (i: number) => void }
   | { kind: "weather"; weather: Weather | null }
   // The month; its events come later.
   | { kind: "calendar"; date: Date }
+  // The TV's apps, its inputs and All apps (shelf.ts), when they are a card and not a shelf under the row.
+  | { kind: "apps"; items: readonly ShelfItem[] }
   | { kind: "list"; items: ListItem[]; add?: string }
 );
 
@@ -214,6 +218,8 @@ export function columnShape(c: RowColumn, expanded = false): { w: number } & Col
       return expanded ? { w: EXPANDED_W, count: 1, across: 1, hold: true } : { w: PANEL_W, count: 1, across: 1 };
     case "calendar":
       return { w: PANEL_W, count: 1, across: 1 };
+    case "apps":
+      return { w: APPS_W, count: c.items.length, across: CARD_ACROSS };
     case "list":
       return { w: LIST.w, count: c.items.length + (c.add ? 1 : 0), across: 1 };
   }
@@ -275,6 +281,8 @@ interface ColumnProps {
   away?: boolean;
   /** This card is being moved: lifted a little while Left and Right slide it along the row. */
   lifted?: boolean;
+  /** The app being moved in the Apps card, by its key. */
+  movingApp?: string | null;
   /** Another card is picked: this one steps back a little, behind the one pushed in. */
   behind?: boolean;
 }
@@ -706,7 +714,8 @@ export class RowCard extends Component<ColumnProps> {
       !p.away !== !next.away ||
       !p.lifted !== !next.lifted ||
       !p.behind !== !next.behind ||
-      (next.col.kind !== "media" && (p.page[0] !== next.page[0] || p.page[1] !== next.page[1]))
+      (next.col.kind === "apps" && p.movingApp !== next.movingApp) ||
+      (next.col.kind !== "media" && next.col.kind !== "apps" && (p.page[0] !== next.page[0] || p.page[1] !== next.page[1]))
     );
   }
   render(p: ColumnProps) {
@@ -714,7 +723,7 @@ export class RowCard extends Component<ColumnProps> {
   }
 }
 
-function drawCard({ col, x, page, picked, focus: inside, dim, away, lifted, behind }: ColumnProps) {
+function drawCard({ col, x, page, picked, focus: inside, dim, away, lifted, movingApp, behind }: ColumnProps) {
   const focus = inside ?? -2;
   const open = expands(col) && inside !== null;
   const w = columnShape(col).w;
@@ -768,6 +777,13 @@ function drawCard({ col, x, page, picked, focus: inside, dim, away, lifted, behi
           </div>
         )}
         {col.kind === "calendar" && <CalendarCard date={col.date} page={page} focused={focus === 0} />}
+        {col.kind === "apps" && (
+          <div class={`nest-apps-card${inside !== null ? " is-in" : ""}${movingApp ? " is-moving" : ""}`}>
+            {col.items.map((it, i) => (
+              <AppTile key={it.key} it={it} {...cardTile(i, col.items.length, CARD_H)} on={focus === i} lifted={movingApp === it.key} />
+            ))}
+          </div>
+        )}
         {col.kind === "list" && <ListPanel items={col.items} add={col.add} page={page} at={focus} />}
       </div>
     </div>

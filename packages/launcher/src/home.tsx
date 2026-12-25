@@ -194,6 +194,7 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
               focus={inside && colAt === c ? focus!.i : null}
               dim={menuKey != null && menuKey !== col.key}
               away={openCol >= 0 && openCol !== c}
+              movingApp={movingApp}
               behind={pickedCol >= 0 && pickedCol !== c && menuKey == null}
             />
           ))}

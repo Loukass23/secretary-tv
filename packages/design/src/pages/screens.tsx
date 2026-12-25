@@ -25,7 +25,7 @@ import { Glass, GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/
 import { type CardStyle, openStyleMenu, type StyleMenu, stepStyleMenu } from "@secretary/launcher/src/card-style.ts";
 import { applyOrder, keepOrder, moveKey } from "@secretary/launcher/src/card-order.ts";
 import { expands, rowLayout } from "@secretary/launcher/src/cards.tsx";
-import { APPS_ACROSS } from "@secretary/launcher/src/shelf.ts";
+import { APPS_ACROSS, type ShelfItem } from "@secretary/launcher/src/shelf.ts";
 import { HEADER_ITEMS, headerButtons, Home as NestHome } from "@secretary/launcher/src/home.tsx";
 import { MoodPanel } from "@secretary/launcher/src/mood.tsx";
 import { activeMood, allMoods, setActiveMood } from "@secretary/launcher/src/moods.ts";
@@ -59,6 +59,7 @@ export const SCREENS = [
   "Home · chat",
   "Home · mood strip",
   "Home · all apps",
+  "Home · apps below",
   "Home · long row",
   "Home · child",
   "Mood",
@@ -122,13 +123,14 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   if (name === "Player · paused") return <PausedPlayer art={props.art} />;
   if (name.includes("page")) return <DetailScreen key={name} variant={name} art={props.art} />;
   if (type) return <Catalog key={type} type={type} art={props.art} />;
-  return <Nest key={name} {...props} start={HOME_START[name] ?? "row"} row={name === "Home · long row" ? longRow : name === "Home · child" ? childRow : nestColumns} child={name === "Home · child"} />;
+  return <Nest key={name} {...props} start={HOME_START[name] ?? "row"} row={name === "Home · long row" ? longRow : name === "Home · child" ? childRow : nestColumns} child={name === "Home · child"} below={name === "Home · apps below"} />;
 }
 
+const NO_APPS: ShelfItem[] = [];
 type HomeStart = "row" | "ask" | "chat" | "moods" | "apps";
 const HOME_START: Record<string, HomeStart> = { "Home · chat": "chat", "Home · assistant": "ask", "Home · mood strip": "moods", "Home · all apps": "apps" };
 
-function Nest({ mode, theme, backdrop, art, start, row, child }: PageProps & { art: Art; start: HomeStart; row: typeof nestColumns; child: boolean }) {
+function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProps & { art: Art; start: HomeStart; row: typeof nestColumns; child: boolean; below: boolean }) {
   // The card styles live in this page only: the TV keeps its own (nest.cardStyles).
   const [styles, setStyles] = useState<Record<string, CardStyle>>({});
   const [styleMenu, setStyleMenu] = useState<StyleMenu | null>(null);
@@ -142,11 +144,18 @@ function Nest({ mode, theme, backdrop, art, start, row, child }: PageProps & { a
     const t = setInterval(() => setTurn((n) => n + 1), 6000);
     return () => clearInterval(t);
   }, []);
-  const base = useMemo(() => row(art, shown, turn), [art, JSON.stringify(shown), turn]);
+  const base = useMemo(() => {
+    const cards = row(art, shown, turn);
+    if (child || below) return cards;
+    // Before "Add to home", which ends the row.
+    const at = cards.at(-1)?.key === "add" ? cards.length - 1 : cards.length;
+    return [...cards.slice(0, at), { kind: "apps" as const, key: "apps", label: "Apps", run: noop, items: shelfFixture(art) }, ...cards.slice(at)];
+  }, [art, JSON.stringify(shown), turn]);
   const columns = useMemo(() => applyOrder(base, order), [base, order]);
   const [focus, setFocus] = useState<Focus>(start === "row" ? { area: "row", col: 0, i: 0 } : { area: start, i: 0 });
-  // The app shelf and All apps, as on the TV; a child's home has neither, nor the assistant's bar.
-  const shelf = useMemo(() => (child ? [] : shelfFixture(art)), [art, child]);
+  // The TV's apps, as one card or on the shelf ("apps below"), and All apps; a child's home has none, nor the assistant.
+  const appItems = useMemo(() => (child ? [] : shelfFixture(art)), [art, child]);
+  const shelf = below ? appItems : NO_APPS;
   const apps = useMemo(() => allAppsFixture(art), [art]);
   const lastCol = useRef(0);
   const lastShelf = useRef(0);
@@ -232,7 +241,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child }: PageProps & { a
       if (menuOpen) {
         setMenuOpen(false);
         setFocus({ area: "header", i: HEADER_PROFILE });
-      } else if (focus.area === "apps") setFocus({ area: "shelf", i: shelf.length - 1 });
+      } else if (focus.area === "apps") setFocus(below ? { area: "shelf", i: shelf.length - 1 } : { area: "row", col: columns.findIndex((c) => c.kind === "apps"), i: appItems.length - 1, inside: true });
       else if (focus.area === "chat" || focus.area === "ask" || focus.area === "shelf") setFocus({ area: "row", col: lastCol.current, i: 0 });
       else setFocus(leave(focus));
       return true;
@@ -246,6 +255,8 @@ function Nest({ mode, theme, backdrop, art, start, row, child }: PageProps & { a
         setFocus({ area: "moods", i: Math.max(0, moods.findIndex((m) => m.key === mood)) });
       } else if (focus.area === "shelf") {
         if (shelf[focus.i]?.kind === "all") setFocus({ area: "apps", i: 0 });
+      } else if (focus.area === "row" && focus.inside && columns[focus.col ?? 0]?.kind === "apps") {
+        if (appItems[focus.i]?.kind === "all") setFocus({ area: "apps", i: 0 });
       } else if (focus.area === "row" && !focus.inside && columns[focus.col ?? 0]?.kind === "assistant") setFocus({ area: "chat", i: 0 });
       else if (focus.area !== "ask" && focus.area !== "chat") setFocus(enter(focus, layout));
       return true;

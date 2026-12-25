@@ -339,31 +339,50 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
 /* And its orb stands still: an animation goes on behind `visibility: hidden`, over a third of a Chromecast's core for as
    long as the home is up (docs/performance.md, "One layer to a tile"). */
 .nest-dock-wrap:not(.is-focused) .nest-dock-wave:not(.is-shown) .sg-wave-orb { animation-play-state: paused !important; }
-.nest-dock-rest {
+/* At rest a ball. Open, a plate grows out from behind it, the ball goes to its left end and the words fade in: transform
+   and opacity only, hidden while closed. */
+.nest-dock-tell { position: absolute; left: 320px; top: 976px; width: 1280px; height: 60px; transition: opacity var(--sg-fade) var(--sg-ease); }
+.nest-dock-wrap.is-compact .nest-dock-tell { top: 1001px; }
+.nest-dock-tell.is-out { opacity: 0; }
+.nest-dock-plate {
   position: absolute;
-  left: 280px;
-  width: 1360px;
-  top: 976px;
-  height: 64px;
-  padding: 0 24px;
+  inset: 0;
+  border-radius: 30px;
+  background: rgba(14, 13, 18, 0.8);
+  box-shadow: inset 0 0 0 1.5px var(--sg-line);
+  opacity: 0;
+  visibility: hidden;
+  transform: scaleX(0.05);
+  transition: opacity var(--sg-fade) var(--sg-ease), transform var(--sg-open) var(--sg-ease), visibility 0s var(--sg-open);
+}
+.sg-day .nest-dock-plate { background: rgba(252, 246, 239, 0.84); }
+.nest-dock-orb {
+  position: absolute;
+  left: 618px;
+  top: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: center / 100% 100% no-repeat;
+  transition: transform var(--sg-open) var(--sg-ease);
+  will-change: transform;
+}
+.nest-dock-words {
+  position: absolute;
+  left: 70px;
+  right: 24px;
+  top: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: 16px;
-  border-radius: 32px;
-  background: rgba(14, 13, 18, 0.8);
-  box-shadow: inset 0 0 0 1.5px var(--sg-line);
-  transition: opacity var(--sg-fade) var(--sg-ease), transform var(--sg-open) var(--sg-ease);
-  will-change: transform, opacity;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--sg-fade) var(--sg-ease), visibility 0s var(--sg-fade);
 }
-.sg-day .nest-dock-rest { background: rgba(252, 246, 239, 0.84); }
-.nest-dock-wrap.is-compact:not(.is-focused) .nest-dock-rest {
-  left: 320px;
-  width: 1280px;
-  top: 1002px;
-  height: 58px;
-}
-.nest-dock-rest.is-out { opacity: 0; transform: translate3d(0, 14px, 0); }
-.nest-dock-orb { flex: none; width: 32px; height: 32px; border-radius: 50%; background: center / 100% 100% no-repeat; }
+.nest-dock-tell.is-open .nest-dock-plate { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.nest-dock-tell.is-open .nest-dock-orb { transform: translate3d(-606px, 0, 0) scale(0.82); }
+.nest-dock-tell.is-open .nest-dock-words { opacity: 1; visibility: visible; transition-delay: 120ms, 0s; }
 .nest-dock-badge {
   flex: none;
   padding: 4px 14px;
@@ -548,7 +567,9 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
 .nest-conv-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 6px; height: 56px; }
 .nest-conv-state { font-size: var(--sg-t-s); color: var(--sg-accent); font-weight: 600; margin-left: 8px; }
 html[data-sg-motion="reduced"] .nest-dock-wave,
-html[data-sg-motion="reduced"] .nest-dock-rest,
+html[data-sg-motion="reduced"] .nest-dock-plate,
+html[data-sg-motion="reduced"] .nest-dock-orb,
+html[data-sg-motion="reduced"] .nest-dock-words,
 html[data-sg-motion="reduced"] .nest-dock-bar,
 html[data-sg-motion="reduced"] .nest-conv-scroll,
 html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
@@ -720,8 +741,11 @@ html[data-sg-motion="reduced"] .nest-col { transition-property: opacity; }
 .nest-shelf { position: absolute; width: 1760px; height: 112px; transition: opacity var(--sg-fade) var(--sg-ease), visibility 0s; will-change: opacity; }
 .nest-shelf.is-gone { opacity: 0; visibility: hidden; transition: opacity var(--sg-fade) var(--sg-ease), visibility 0s linear var(--sg-fade); }
 .nest-app-at { position: absolute; left: 0; top: 0; }
+/* The Apps card: drawn in the card's own layer until the remote is inside it. A banner shows whole, whatever the tile's shape. */
+.nest-apps-card:not(.is-in) .nest-app { transition: none; will-change: auto; }
+.nest-apps-card .nest-app-wide { object-fit: contain; }
 /* Tiles change places while an app is being moved. */
-.nest-shelf.is-moving .nest-app-at { transition: transform var(--sg-move) var(--sg-ease); }
+:is(.nest-shelf, .nest-apps-card).is-moving .nest-app-at { transition: transform var(--sg-move) var(--sg-ease); }
 .nest-app {
   position: relative;
   display: flex;

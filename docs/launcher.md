@@ -180,7 +180,7 @@ in two modes (below). `src/nest-nav.ts` moves focus between them and is unit tes
 
 | Weather | a full card: now, the next 5 hours and the next 4 days | OK says it in the toast; the old forecast drop-down is gone |
 | Calendar | a full card: today's date and the month, today marked | OK goes to the reminders (events come later) |
-| Assistant dock (bottom bar) | fixed at the bottom centre across browsing screens (`Home`, `CatalogHome`, `Detail`, `Folder`, `Timeline`, `Mood`; hidden in `Player`, `Search`, `HubOverlay`, `Party` and profile sign-in) | the **page-tailored** dock (`src/conversation.tsx` `AssistantDock`, `src/assistant-context.ts` `tailorAssistant`). Shows a live context badge (`For you`, `Cinema`, the focused film/show, `Lights`, etc.), a reactive `VoiceWave` orb, status or latest answer, and three remote-clickable suggestion chips tailored to the active page or title (`What's this about?`, `Something like this`, `Add to My List`, etc.), plus Voice, Type and Full chat buttons. Down at the bottom of a card, catalog home, film/series detail or Mood panel focuses the dock; Left/Right walks the orb, chips and buttons; OK runs a chip immediately or speaks; watch answers with multiple picks open into the full conversation with inline posters |
+| Assistant dock (bottom bar) | fixed at the bottom centre across browsing screens (`Home`, `CatalogHome`, `Detail`, `Folder`, `Timeline`, `Mood`; hidden in `Player`, `Search`, `HubOverlay`, `Party` and profile sign-in) | the **page-tailored** dock (`src/conversation.tsx` `AssistantDock`, `src/assistant-context.ts` `tailorAssistant`). At rest it is **a ball and nothing more**: nothing on it changes while the remote moves. Once the remote has rested 4 s on something (`REST_MS`) it opens and suggests what to ask about it; the next key closes it. While it listens, thinks or answers it is open with what it is doing. Focused, it shows a live context badge (`For you`, `Cinema`, the focused film/show, `Lights`, etc.), a reactive `VoiceWave` orb, status or latest answer, and three remote-clickable suggestion chips tailored to the active page or title (`What's this about?`, `Something like this`, `Add to My List`, etc.), plus Voice, Type and Full chat buttons. Down at the bottom of a card, catalog home, film/series detail or Mood panel focuses the dock; Left/Right walks the orb, chips and buttons; OK runs a chip immediately or speaks; watch answers with multiple picks open into the full conversation with inline posters |
 | Recent | after Today, while there is an answer | goes back to that answer (the picks, the weather, the lights, the reminder, or asks again) |
 | Cinema | a tall poster (the card's style); the label is one word, whatever the card holds | opens the card: every film; a film resumes or opens; with nothing in progress, tonight's picks |
 | Shows | two stacked stills with the title's logo (catalog-kit `titleArt`, Fanart.tv, else the name) | opens the card: every show; resumes the episode or opens the show |
@@ -192,18 +192,21 @@ in two modes (below). `src/nest-nav.ts` moves focus between them and is unit tes
 | Reminders | up to three cards and "+ Add reminder"; under each, where it came from only when the reminders came from more than one place (or not from the TV) | marks it done or open again; adds one with the TV keyboard. Left and Right at the card's edges go on to the cards beside it (the bell lands inside it) |
 | Add to home | the last card, listing what was removed | puts that element back on the home screen; there is no such card while nothing is removed |
 
-### The app shelf
+### The TV's apps
 
-Under the cards (`src/shelf.ts`, `src/shelf.tsx`): the TV's apps, its connected HDMI inputs (Samsung, `src/tv-inputs.ts`),
-and **All apps**, eight tiles in all. Down from a card goes there, Down again to the assistant; it fades out while a card is
-open or the assistant has the remote.
+One card of the row, "Apps", or a shelf under the cards: Settings › Home screen › "Your TV's apps" (`settings.home.appsAs`), for
+each profile. **One card is the default** (December 2026: the shelf alone replaced the first Apps card for a day). Either
+holds the same (`src/shelf.ts`): the TV's apps, its connected HDMI inputs (Samsung, `src/tv-inputs.ts`) and **All apps**, eight tiles in all.
+In the card they stand two to a line and fill its height, an odd one out over its whole line. The shelf is reached with Down from a card, Down
+again goes to the assistant; it fades out while a card is open or the assistant has the remote.
 
 - The apps are in the viewer's order; without one, those most people open come first. On Android a tile is the app's own
   banner, on a Samsung TV its icon and name (YouTube and Workspace with their own icons, `src/app-icons.ts`).
-- **A long OK** opens the app's menu: Move, Hide from the shelf, App details (Android) and Remove the shelf (Add to home
-  brings it back). In All apps, "First on the shelf" puts an app there. The order is the profile's (`nest.appOrder`,
-  `src/home-prefs.ts`); what is hidden is the TV's (Settings › Apps).
-- The `apps` card key now stands for the shelf, so the family manager's switch still works. A child's profile has none.
+- **A long OK** on an app opens its menu: Move (Up and Down too in the card), Hide from the home, App details (Android), and
+  the way to the other place, card or shelf. In All apps, "First of the apps" puts one there. The order is the profile's
+  (`nest.appOrder`, `src/home-prefs.ts`); what is hidden is the TV's (Settings › Apps).
+- The `apps` card key stands for both, so taking them off, putting them back (Add to home) and the family manager's switch work either
+  way. A child's profile has none.
 - The tiles are flat: a frosted surface each would be eight more layers to blend under every move.
 
 Left and Right move from card to card, a ring around the whole card. **The card picked stays in the middle of the screen**
