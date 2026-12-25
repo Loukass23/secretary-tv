@@ -129,7 +129,7 @@ text is kept: the next search opened without a query of its own opens on it (Cle
   on the right (six keys a row, letters then digits, then Space, Delete and Clear); on the left, the results as a grid
   of posters, four a row, with the focused title's name and line above them. Before anything is typed, the left side
   lists the recent searches (`sectv:recent-searches:v1`, seven at most) and "Clear recent searches".
-- **As you type** (`src/live-search.ts`): from two characters on, at most one request every 300 ms while typing, and
+- **As you type** (`packages/assistant/src/live-search.ts`): from two characters on, at most one request every 300 ms while typing, and
   always one for the last text. Starting a request aborts the one before it, and an answer that comes back after a
   newer request started is dropped. An answer for an earlier text stays on screen ("updating") until the latest
   arrives. The last 24 answers are kept, so Delete back shows earlier results at once. Requests go straight from the
@@ -141,11 +141,8 @@ text is kept: the next search opened without a query of its own opens on it (Cle
   the results comes back to the keyboard row the remote was on; Up from the top goes to the header. OK on a header
   button leaves the search and does what it does on the home screen. Back leaves (from the header it first comes
   down to the keyboard). The microphone key still opens the TV's own keyboard, which can dictate.
-- **Phone keyboard**: with a server, the panel shows a QR code for Secretary Desk's `/type/<code>` page (`server/src/
-  phone-keys.ts`). The code is random for each time the search opens; the phone sends its text there (at most every
-  250 ms), and the TV reads it back about once a second while the search is open (`src/phone-keys.ts`) and puts it in
-  the field. The server keeps the last 32 codes in memory for 30 minutes. On a hosted server the QR code carries the
-  server key, like Desk's own address. It goes with the server (`docs/server-retirement.md`, row 2).
+- **Phone**: with the phone app (`PHONE_URL`, `docs/phone.md`) the panel shows the code that pairs a phone, and which phone types
+  here once one is open. Done on the phone goes on to the results. A child's search shows no code.
 
 ## Glass components
 

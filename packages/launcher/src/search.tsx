@@ -1,18 +1,19 @@
 // Secretary's one search (screens 6 and 14 of the 2026-11-24 review), opened from the header's search button, the
 // remote's Search key and CH-, from the home screen and from inside the catalog alike. The shared header on top; a
 // compact keyboard in a glass panel on the right; the results fill the rest and follow the typing (live-search.ts:
-// throttled, stale answers dropped). Only the result rows around focus are rendered. Below the keys, a QR code opens a
-// phone keyboard on Secretary Desk (phone-keys.ts) whose typing lands in the field.
+// throttled, stale answers dropped). Only the result rows around focus are rendered. Below the keys, a code lets the
+// phone app type into the field (keyboard.tsx).
 import { tr, useKeys } from "@secretary/tv-kit";
 import { Header, type HeaderButton, type HeaderPerson, InfoPanel, ListCard, POSTER, PosterTile, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
+import { PHONE_URL } from "./config.ts";
 import { badgeFor, posterUrl, type SearchResult } from "./apps.ts";
 import { HEADER_ORDER } from "./home.tsx";
-import { liveSearch, type LiveSearchState } from "./live-search.ts";
+import { liveSearch, type LiveSearchState } from "@secretary/assistant/src/live-search.ts";
 import { HEADER_PROFILE, HEADER_SEARCH } from "./nest-nav.ts";
 import { PANEL, SearchKeyboard, useTyping } from "./keyboard.tsx";
-import { recentSearches } from "./recent-searches.ts";
+import { recentSearches } from "@secretary/catalog-kit/src/lib/recent-searches.ts";
 import { backFrom, clamp, keyAt, RESULT_COLS, type SearchFocus, type SearchLens, START, step, typeKey } from "./search-nav.ts";
 
 const PAD = 80;
@@ -35,8 +36,6 @@ export interface SearchScreenProps {
   initialQuery?: string;
   /** Each change of the typed text, so the next visit opens on it. */
   onQuery?(text: string): void;
-  /** Secretary Desk's address: the panel shows the phone keyboard's QR code. Empty or absent: no QR code. */
-  desk?: string;
   /** OK on a result. */
   onOpen(hit: SearchResult): void;
   /** OK on a header item other than search, as nest-nav numbers them. */
@@ -47,8 +46,10 @@ export interface SearchScreenProps {
 
 const EMPTY: LiveSearchState<SearchResult> = { query: "", results: [], answered: "", searching: false, failed: false };
 
-export function SearchScreen({ time, person, buttons, find, initialQuery = "", onQuery, desk, onOpen, onHeader, onClose }: SearchScreenProps) {
-  const { text, setText, ime, code, tvKeyboard } = useTyping(initialQuery, desk);
+export function SearchScreen({ time, person, buttons, find, initialQuery = "", onQuery, onOpen, onHeader, onClose }: SearchScreenProps) {
+  // Done on the phone: on to what was found.
+  const toResults = useRef(() => {});
+  const { text, setText, ime, tvKeyboard } = useTyping(initialQuery, "Search films, shows and anime", true, () => toResults.current());
   const [found, setFound] = useState<LiveSearchState<SearchResult>>(EMPTY);
   const [focus, setFocus] = useState<SearchFocus>(START);
   const [recent, setRecent] = useState<string[]>(RECENT_SEARCHES.load);
@@ -70,6 +71,7 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
 
   const showRecent = !text.trim() && recent.length > 0;
   const results = text.trim() ? found.results : [];
+  toResults.current = () => results.length > 0 && setFocus({ area: "results", i: 0 });
   const lens: SearchLens = {
     results: results.length,
     recent: showRecent ? recent.length + 1 : 0,
@@ -128,7 +130,7 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
 
   const q = text.trim();
   const focused = focus.area === "results" ? results[focus.i] : undefined;
-  const caption = captionFor(q, found, results.length, showRecent, focused, Boolean(desk));
+  const caption = captionFor(q, found, results.length, showRecent, focused, PHONE_URL !== "");
 
   // The grid scrolls a row at a time, keeping the focused row in view, and draws only the rows around it.
   const atRow = Math.floor((focus.area === "results" ? focus.i : lastResult.current) / RESULT_COLS);
@@ -181,7 +183,7 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
         </Scroller>
       )}
 
-      <SearchKeyboard text={text} ime={ime} hint={tr("Type a title")} focus={focus} desk={desk} code={code} />
+      <SearchKeyboard text={text} ime={ime} hint={tr("Type a title")} focus={focus} />
     </>
   );
 }

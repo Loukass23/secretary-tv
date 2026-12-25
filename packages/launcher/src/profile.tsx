@@ -88,6 +88,7 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
     if (!friendsAvailable()) return flash("Sign in to Nuvio first: friends know you by your profile");
     setTyping(true);
     const ok = getTvInputBridge().open("", {
+      label: "Friend code",
       onCommit: (raw) => {
         setTyping(false);
         void addFriend(raw).then(flash);

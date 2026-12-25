@@ -156,6 +156,8 @@ html, body {
 .nest-kb-key.is-focus::before { opacity: 1; }
 .nest-kb-phone { position: absolute; display: flex; align-items: center; gap: 22px; }
 .nest-kb-qr { flex: none; width: 168px; height: 168px; border-radius: 16px; background: #fff; display: flex; align-items: center; justify-content: center; }
+.nest-kb-phone-text .nest-kb-letters { margin-top: 8px; font-family: var(--sg-font-num); letter-spacing: 0.04em; }
+.phone-wait { flex: none; width: 220px; height: 220px; border-radius: 16px; background: var(--sg-raised); }
 .nest-kb-phone-text b { display: block; font-size: var(--sg-t-m); font-weight: 600; }
 .nest-kb-phone-text small { display: block; margin-top: 6px; font-size: var(--sg-t-xs); line-height: 1.35; color: var(--sg-ink-dim); }
 .nest-recent-clear b { font-weight: 500; color: var(--sg-ink-dim); }

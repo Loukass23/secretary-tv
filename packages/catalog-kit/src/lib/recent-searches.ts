@@ -1,5 +1,5 @@
 // The last few things searched for, kept for each profile; films and YouTube each have a list.
-import { currentOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
+import { currentOwner, storeFor } from "./owner.ts";
 
 const MAX = 7;
 const mine = storeFor(currentOwner);

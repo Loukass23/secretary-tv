@@ -8,6 +8,7 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.media.MediaCodecList
 import android.os.Build
+import android.provider.Settings
 import android.view.Display
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -55,6 +56,8 @@ object Device {
         }
         return JSONObject()
             .put("model", Build.MODEL)
+            // What the owner called it when setting it up ("Living room TV"), for the phones paired with it.
+            .put("name", Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL)
             .put("sdk", Build.VERSION.SDK_INT)
             .put("lowRam", lowRam(context))
             .put("caps", JSONArray(caps))

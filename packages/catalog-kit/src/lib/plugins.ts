@@ -9,12 +9,11 @@ import {
 } from "@secretary/plugins";
 import { readJson, writeJson } from "@secretary/tv-kit";
 import PluginWorker from "@secretary/plugins/src/worker.ts?worker&inline";
-import { createAddonClient, createAddonStore, hasResource } from "./addons.ts";
-import { type RawMeta, setAddonMeta } from "./cinemeta.ts";
+import { addons, addonStore } from "./addon-store.ts";
+import { hasResource } from "./addons.ts";
 import { deviceCaps } from "./device.ts";
 import { createPlayable } from "./playable.ts";
 import { isFirstOwner, onOwner, readMine, writeMine } from "./owner.ts";
-import { listsAllowed } from "./profilemode.ts";
 import { langPref, loadSettings } from "./settings.ts";
 import { checkSource } from "./verify.ts";
 
@@ -83,16 +82,9 @@ export const pluginStore = createPluginStore({
   defaults: () => (isFirstOwner() ? defaults : []),
 });
 
-/** Stremio addons installed on this TV (lib/addons.ts, docs/addons.md): streams, subtitles, meta, catalogs. */
-export const addonStore = createAddonStore({ kv: { get: readMine, set: writeMine } });
-// A switch swaps both lists before anything is asked of them: an adult's addons never answer for a child.
-onOwner(() => {
-  pluginStore.reload();
-  addonStore.reload();
-});
-export const addons = createAddonClient(addonStore, undefined, undefined, listsAllowed);
-// Addon meta first in fetchMeta, Cinemeta/Kitsu after; anime metas are "anime" or "series" depending on the addon.
-setAddonMeta((type, id) => addons.meta<RawMeta>(type === "anime" ? ["anime", "series"] : [type], id));
+// A switch swaps the list before anything is asked of it (the addons' own: lib/addon-store.ts).
+onOwner(() => pluginStore.reload());
+export { addons, addonStore };
 
 /** Workers where the platform has them; the tests and a desktop preview without them run providers inline. */
 const runner: Runner = workerRunner(() => new PluginWorker());

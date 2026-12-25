@@ -11,12 +11,13 @@ import { PAD, type ScreenProps } from "./parts.tsx";
 
 const LIST = { y: 312, w: 760, h: 76, stride: 90 } as const;
 
-export function GroupScreen({ active, lib, header, back, flash, of, desk }: ScreenProps & { of: Subscription; desk?: string; flash(m: string): void }) {
+export function GroupScreen({ active, lib, header, back, flash, of }: ScreenProps & { of: Subscription; flash(m: string): void }) {
   useLanguage();
   const ph = usePanelHeader(header, -1);
   const now = useMemo(() => lib.notes().get(of.id)?.group ?? "", []);
   const used = useMemo(() => groupsIn(lib.channels(), lib.notes()), []);
-  const { text, setText, ime, code, tvKeyboard } = useTyping("", desk, active);
+  // Done on the phone: on to the line that makes the group.
+  const { text, setText, ime, tvKeyboard } = useTyping("", "A new group", active, () => setFocus({ area: "recent", i: 0 }));
   const typed = groupNamed(text, used);
   // What is typed comes first; before that, no group, the ones in use, then some more by name.
   const names = typed ? [typed, ...used.filter((g) => g !== typed)] : ["", ...used, ...READY_GROUPS.filter((g) => !used.includes(g))];
@@ -56,7 +57,7 @@ export function GroupScreen({ active, lib, header, back, flash, of, desk }: Scre
           <ListCard key={g || "none"} x={0} y={i * LIST.stride} w={LIST.w} h={LIST.h} frost={false} class="yt-group" title={g ? groupLabel(g) : tr("No group")} meta={g === now ? "✓" : undefined} focused={mine && focus.area === "recent" && focus.i === i} />
         ))}
       </Scroller>
-      <SearchKeyboard text={text} ime={ime} hint={tr("A new group")} focus={mine ? focus : { area: "header", i: 0 }} desk={desk} code={code} />
+      <SearchKeyboard text={text} ime={ime} hint={tr("A new group")} focus={mine ? focus : { area: "header", i: 0 }} />
     </>
   );
 }

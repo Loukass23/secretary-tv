@@ -12,6 +12,8 @@ interface Shell {
 
 export interface AndroidInfo {
   model: string;
+  /** What its owner called it ("Living room TV"); a shell from before this has none. */
+  name?: string;
   sdk: number;
   /** Under 2 GB of memory, like the Chromecast HD. */
   lowRam: boolean;

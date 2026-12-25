@@ -9,6 +9,7 @@ import { addons, loadDebrid, playable } from "../lib/plugins.ts";
 import { reportPlayback, saveProgress } from "../lib/resume.ts";
 import { endsAtLabel, logoUrl, pauseFacts, pausePanelShown } from "../lib/pausepanel.ts";
 import { setNowPlaying } from "./ControlCentre.tsx";
+import { offerControls, playerChanged, type PlayerAct } from "../lib/playerremote.ts";
 import { creditsStart, pillAt, type Segment, segmentKey } from "../lib/skip.ts";
 import { atEnd, cardAt, type Countdown, countdownSec, durationWatch, prefetchAt, STABLE_MS, stepCard } from "../lib/upnext.ts";
 import { checkFailure, failureReason, worthProbing } from "../lib/failures.ts";
@@ -701,7 +702,7 @@ export function PlayerView({
     }, PARTY_SEEK_SETTLE_MS);
   };
 
-  useKeys(!panelOpen && !menuOpen && !sourcesOpen, (key) => {
+  const onKey = (key: string): boolean | void => {
     if (together) return partyKey(key);
     const p = player.current;
     // Paused, the pause menu takes the keys: Left and Right along its buttons, OK runs one, Up the options.
@@ -758,7 +759,8 @@ export function PlayerView({
     } else if (key === "Left" || key === "Rewind") p.seekBy(-SEEK_SEC);
     else if (key === "Right" || key === "FastForward") p.seekBy(SEEK_SEC);
     else return false;
-  });
+  };
+  useKeys(!panelOpen && !menuOpen && !sourcesOpen, onKey);
 
   const pct = time.dur > 0 ? Math.min(1, time.pos / time.dur) : 0;
   const badges = activeStreamInfo?.badges ?? [];
@@ -915,6 +917,62 @@ export function PlayerView({
     }
     setMenuTick((n) => n + 1);
   };
+
+  // The phone's controls (lib/playerremote.ts): what the keys and the options menu do, by name.
+  const byPhone = (a: PlayerAct): boolean => {
+    const p = player.current;
+    if (a.act === "stop") return void onKey("Stop"), true;
+    if (!started || !p) return false;
+    if (a.act === "toggle") return void onKey("PlayPause"), true;
+    if (a.act === "next") {
+      if (!next || (together && !party?.canControl())) return false;
+      return void goNextRef.current(), true;
+    }
+    if (a.act === "seek") {
+      const to = Math.max(0, Math.min(time.dur > 0 ? time.dur - 1 : a.to, a.to));
+      lastKeyAt.current = Date.now();
+      flashControls();
+      if (!together) p.seekBy(to - p.position());
+      else if (!party?.canControl()) return false;
+      else party.command("seek", { pos: to });
+      setTime((t) => ({ ...t, pos: to }));
+      return true;
+    }
+    if (a.act !== "audio" && a.act !== "subs") return false;
+    const row = menuPage(a.act)?.rows.find((r) => r.id === a.id);
+    if (!row) return false;
+    // The one that plays is left alone: picking it again would go to that language's next file.
+    if (!row.checked) menuPick(a.act, row, 0);
+    playerChanged();
+    return true;
+  };
+  const choices = (page: "audio" | "subs") => menuPage(page)?.rows.filter((r) => r.checked !== undefined).map((r) => ({ id: r.id, label: r.label, on: r.checked === true }));
+  const remote = useRef({ now: () => null as ReturnType<Parameters<typeof offerControls>[0]["now"]>, run: byPhone });
+  remote.current = {
+    now: () => ({
+      title: title.name,
+      ...(episode ? { sub: `${episodeLabel(episode)} · ${episode.name}` } : title.year ? { sub: title.year } : {}),
+      art: backgroundUrl(title),
+      pos: player.current?.position() ?? time.pos,
+      dur: time.dur,
+      playing: started && playing,
+      waiting: !failed && (!started || buffering),
+      failed,
+      ...(next ? { next: `${episodeLabel(next)} · ${next.name}` } : {}),
+      audio: started ? choices("audio") : [],
+      subs: started ? choices("subs") : [],
+      together,
+    }),
+    run: byPhone,
+  };
+  useEffect(() => offerControls({ now: () => remote.current.now(), run: (a) => remote.current.run(a) }), []);
+  useEffect(playerChanged, [started, playing, buffering, failed, groups, subPick?.key, next?.id, together, time.dur]);
+  // A jump, by whoever made it: the phone counts on from the place it was told.
+  const lastPos = useRef(0);
+  useEffect(() => {
+    if (Math.abs(time.pos - lastPos.current) > 3) playerChanged();
+    lastPos.current = time.pos;
+  }, [time.pos]);
 
   return (
     <div class="player" ref={host}>

@@ -39,7 +39,6 @@ export interface YoutubeAppProps {
   open?: Place;
   /** The hosted player page; empty: videos play in the YouTube app. */
   playerUrl: string;
-  desk?: string;
   /** YouTube's own app, on a video or as it opens. */
   onApp(id?: string): void;
   /** A video is on, with the whole screen. */
@@ -123,7 +122,7 @@ export default function YoutubeApp(props: YoutubeAppProps) {
 /** The part under the remote on the tabs shows once the remote rests: going past one does not build it. */
 const TAB_REST_MS = 180;
 
-function Screens({ lib, header, news, videos, feed, open, desk, onApp, onWatching, flash, onClose, api: given, plays, player }: YoutubeAppProps & { plays: boolean; player: PlayerHandle }) {
+function Screens({ lib, header, news, videos, feed, open, onApp, onWatching, flash, onClose, api: given, plays, player }: YoutubeAppProps & { plays: boolean; player: PlayerHandle }) {
   const api = useMemo(() => given ?? networkApi(), [given]);
   const n = useRef(0);
   // A video or a channel opened from Secretary's home has no part under it: Back goes home from there.
@@ -225,7 +224,7 @@ function Screens({ lib, header, news, videos, feed, open, desk, onApp, onWatchin
                 ) : t === "channels" ? (
                   <Channels {...part} active={active} videos={videos} bring={() => go({ on: "import" })} />
                 ) : (
-                  <YoutubeSearch {...part} active={active} desk={desk} initial={open?.on === "search" ? open.text : undefined} />
+                  <YoutubeSearch {...part} active={active} initial={open?.on === "search" ? open.text : undefined} />
                 )}
               </div>
             );
@@ -239,7 +238,7 @@ function Screens({ lib, header, news, videos, feed, open, desk, onApp, onWatchin
             {place.on === "channel" ? (
               <ChannelScreen {...act} active={active} of={place} />
             ) : place.on === "group" ? (
-              <GroupScreen {...act} active={active} of={place.of} desk={desk} flash={flash} />
+              <GroupScreen {...act} active={active} of={place.of} flash={flash} />
             ) : place.on === "import" ? (
               <ImportScreen {...act} active={active} flash={flash} />
             ) : (

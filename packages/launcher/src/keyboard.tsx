@@ -1,9 +1,11 @@
-// The search keyboard in its glass panel on the right, for Secretary's search and YouTube's: the field, the keys, and a QR
-// code that opens a phone keyboard on Secretary Desk (phone-keys.ts) whose typing lands in the field.
-import { getTvInputBridge, tr } from "@secretary/tv-kit";
+// The search keyboard in its glass panel on the right, for Secretary's search and YouTube's: the field, the keys, and the
+// code that lets the phone app type into the field (phone.ts, docs/phone.md).
+import { kidsMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
+import { getTvInputBridge, offerField, type Offered, tr } from "@secretary/tv-kit";
 import { Glass } from "@secretary/tv-kit/src/glass/index.ts";
-import { useEffect, useMemo, useState } from "preact/hooks";
-import { phoneUrl, typeCode, watchPhone } from "./phone-keys.ts";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { PHONE_URL } from "./config.ts";
+import { showCode, usePhone } from "./phone.ts";
 import { QrCode } from "./qr.tsx";
 import { KEY_COLS, KEY_ROWS, type SearchFocus, typeKey } from "./search-nav.ts";
 
@@ -15,13 +17,28 @@ const KEYS_Y = PANEL.pad + FIELD_H + 24;
 const ACTIONS_Y = KEYS_Y + (KEY_ROWS.length - 1) * (KEY.h + KEY.gap);
 const QR = { size: 168, y: ACTIONS_Y + KEY.h + 32 } as const;
 
-/** The typed text from every way in but the panel's own keys: the phone, the TV's keyboard and a USB one. */
-export function useTyping(initial: string, desk: string | undefined, active = true) {
+/**
+ * The typed text from every way in but the panel's own keys: the phone, the TV's keyboard and a USB one. `label` is what
+ * the field is for; `onEnter`, the phone's Done.
+ */
+export function useTyping(initial: string, label: string, active = true, onEnter?: () => void) {
   const [text, setText] = useState(initial);
   const [ime, setIme] = useState(false);
-  // The phone keyboard: one code for each time the screen opens.
-  const code = useMemo(() => (desk ? typeCode() : ""), [desk]);
-  useEffect(() => (desk && active ? watchPhone(desk, code, (t) => setText(t)) : undefined), [desk, code, active]);
+  const field = useRef<Offered | null>(null);
+  const enter = useRef(onEnter);
+  enter.current = onEnter;
+  const now = useRef(text);
+  now.current = text;
+  useEffect(() => {
+    if (!active) return;
+    const f = offerField(label, now.current, { onText: setText, onEnter: () => enter.current?.() });
+    field.current = f;
+    return () => {
+      field.current = null;
+      f.close();
+    };
+  }, [active, label]);
+  useEffect(() => field.current?.update(text), [text]);
 
   // A physical keyboard types too (a USB keyboard on the TV). Backspace stays Back, as on the
   // workbench's remote; the panel's Delete key deletes.
@@ -38,6 +55,7 @@ export function useTyping(initial: string, desk: string | undefined, active = tr
 
   const tvKeyboard = () => {
     const opened = getTvInputBridge().open(text, {
+      label,
       onChange: (v) => setText(v),
       onCommit: (v) => {
         setIme(false);
@@ -47,13 +65,44 @@ export function useTyping(initial: string, desk: string | undefined, active = tr
     });
     setIme(opened);
   };
-  return { text, setText, ime, code, tvKeyboard };
+  return { text, setText, ime, tvKeyboard };
 }
 
-export function SearchKeyboard({ text, ime, hint, focus, desk, code }: { text: string; ime: boolean; hint: string; focus: SearchFocus; desk?: string; code: string }) {
+/** Under the keys: the phone that types here, or the code that lets one in. Nothing without the phone app, or for a child. */
+function PhoneTyping() {
+  const { phones, code } = usePhone();
+  const here = phones.filter((p) => p.here);
+  useEffect(() => (here.length ? undefined : showCode()), [here.length > 0]);
+  return (
+    <div class="nest-kb-phone" style={{ left: `${PANEL.pad}px`, top: `${QR.y}px`, width: `${PANEL.w - 2 * PANEL.pad}px` }}>
+      {here.length ? (
+        <span class="nest-kb-phone-text">
+          <b>{tr("{phone} types here", { phone: here.map((p) => p.name).join(", ") })}</b>
+          <small>{tr("What is typed in the phone app lands in this field.")}</small>
+        </span>
+      ) : (
+        code && (
+          <>
+            <span class="nest-kb-qr">
+              <QrCode text={code.url} size={QR.size - 16} />
+            </span>
+            <span class="nest-kb-phone-text">
+              <b>{tr("Type on your phone")}</b>
+              <small>{tr("Scan it, or type in the app:")}</small>
+              <b class="nest-kb-letters">{code.letters}</b>
+            </span>
+          </>
+        )
+      )}
+    </div>
+  );
+}
+
+export function SearchKeyboard({ text, ime, hint, focus }: { text: string; ime: boolean; hint: string; focus: SearchFocus }) {
+  const phone = PHONE_URL !== "" && !kidsMode();
   const label: Record<string, string> = { space: tr("Space"), delete: tr("Delete"), clear: tr("Clear") };
   return (
-    <Glass x={PANEL.x} y={PANEL.y} w={PANEL.w} h={(desk ? QR.y + QR.size : ACTIONS_Y + KEY.h) + PANEL.pad} class="nest-kb">
+    <Glass x={PANEL.x} y={PANEL.y} w={PANEL.w} h={(phone ? QR.y + QR.size : ACTIONS_Y + KEY.h) + PANEL.pad} class="nest-kb">
       <div class="nest-kb-field" style={{ left: `${PANEL.pad}px`, top: `${PANEL.pad}px`, width: `${PANEL.w - 2 * PANEL.pad}px`, height: `${FIELD_H}px` }}>
         {text ? <span class="nest-kb-text">{text}</span> : <span class="nest-kb-hint">{ime ? tr("Typing on the TV keyboard…") : hint}</span>}
         <i class="nest-kb-caret" />
@@ -73,17 +122,7 @@ export function SearchKeyboard({ text, ime, hint, focus, desk, code }: { text: s
           );
         }),
       )}
-      {desk && (
-        <div class="nest-kb-phone" style={{ left: `${PANEL.pad}px`, top: `${QR.y}px`, width: `${PANEL.w - 2 * PANEL.pad}px` }}>
-          <span class="nest-kb-qr">
-            <QrCode text={phoneUrl(desk, code)} size={QR.size - 16} />
-          </span>
-          <span class="nest-kb-phone-text">
-            <b>{tr("Type on your phone")}</b>
-            <small>{tr("Scan with the camera: your phone's keyboard types here.")}</small>
-          </span>
-        </div>
-      )}
+      {phone && <PhoneTyping />}
     </Glass>
   );
 }

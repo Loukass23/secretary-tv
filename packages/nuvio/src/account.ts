@@ -26,9 +26,19 @@ export async function credentialNames(c: NuvioClient, profile: number): Promise<
   return (await credentials(c, profile)).flatMap((r) => (r.provider && keyIn(r.credential_json) ? [r.provider] : []));
 }
 
-/** The profile's own key for one service, "" for none. For the app that uses it: it is never shown or logged. */
-export async function serviceKey(c: NuvioClient, profile: number, provider: string): Promise<string> {
-  return keyIn((await credentials(c, profile)).find((r) => r.provider === provider)?.credential_json);
+/** The profile's own keys by service. For the app that uses them: they are never shown or logged. */
+export async function serviceKeys(c: NuvioClient, profile: number): Promise<Record<string, string>> {
+  return Object.fromEntries((await credentials(c, profile)).flatMap((r) => (r.provider && keyIn(r.credential_json) ? [[r.provider, keyIn(r.credential_json)]] : [])));
+}
+
+/** The one for a service, "" for none. */
+export const serviceKey = async (c: NuvioClient, profile: number, provider: string): Promise<string> => (await serviceKeys(c, profile))[provider] ?? "";
+
+/** Keeps the profile's key for one service in place of the one before, or takes it away with "". The others stay. */
+export async function setServiceKey(c: NuvioClient, profile: number, provider: string, key: string, origin?: string): Promise<void> {
+  const by = { p_profile_id: profile, ...(origin ? { p_origin_client_id: origin } : {}) };
+  if (key) await c.rpc("sync_push_provider_credentials", { ...by, p_credentials: [{ provider, credential_json: { api_key: key } }] });
+  else await c.rpc("sync_delete_provider_credentials", { ...by, p_provider: provider });
 }
 
 export interface AccountBackup {

@@ -78,7 +78,7 @@ export interface CatalogConfig {
   /** Secretary, which this catalog runs inside (docs/embedding-catalog.md). */
   embedded: EmbeddedHost;
   /** Open this title's detail page first (embedded: the home's Resume and picks). */
-  open?: { type: CatalogType; title: Title; autoPlay?: boolean; room?: string };
+  open?: { type: CatalogType; title: Title; autoPlay?: boolean; room?: string; episode?: Pick<Video, "season" | "episode"> };
   /** Open this folder of the profile's collections first. */
   folder?: { collectionId: string; folderId: string };
   /** Open the Hub first, on this tab (embedded: Nest's Settings button), and Settings on this category. */
@@ -128,6 +128,8 @@ type View =
       itemType: CatalogType;
       title: Title;
       autoPlay?: boolean;
+      /** The episode to be on, in place of the next one to watch (the phone picked it). */
+      episode?: Pick<Video, "season" | "episode">;
       returnToTimeline?: { collection: SagaDef; focusTitleId: string };
       /** Opened from another title's "More like this": Back goes there. */
       returnTo?: { itemType: CatalogType; title: Title };
@@ -207,7 +209,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
     [activeType, addonRev, kids],
   );
   const [view, setView] = useState<View>(() =>
-    open ? { name: "detail", itemType: open.type, title: { ...open.title, catalogType: open.type }, autoPlay: open.autoPlay } : hub ? { name: "hub", tab: hub.tab } : { name: "home" },
+    open ? { name: "detail", itemType: open.type, title: { ...open.title, catalogType: open.type }, autoPlay: open.autoPlay, episode: open.episode } : hub ? { name: "hub", tab: hub.tab } : { name: "home" },
   );
   /** Counts players opened on the same episode: a source changed from the player's sheet remounts it. */
   const [playerRun, setPlayerRun] = useState(0);
@@ -777,6 +779,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
           keysPaused={Boolean(embedded.assistantOpen)}
           onAssistant={embedded.onAssistant}
           autoPlay={view.name === "detail" && Boolean(view.autoPlay)}
+          startOn={view.name === "detail" ? view.episode : undefined}
           clockFormat={settings.general.clockFormat}
           header={embedded.header}
           spoilerProtection={settings.playback.spoilerProtection}
