@@ -42,6 +42,14 @@ test("no title twice across the cards", () => {
   assert.deepEqual(ids(anime), ["kitsu:3", "kitsu:4"]);
 });
 
+test("the picks only fill the places left", () => {
+  const picks = [t("p1"), t("p2"), t("p3")];
+  assert.deepEqual(ids(coverPicks([t("a"), t("b"), t("c"), t("d")], 3, 0, new Set(), me, picks)), ["a", "b", "c"]);
+  assert.deepEqual(ids(coverPicks([t("a")], 3, 0, new Set(), me, [t("a"), ...picks])), ["a", "p1", "p2"], "and no title twice");
+  assert.deepEqual(ids(coverPicks([t("a")], 3, 1, new Set(), me, picks)), ["a", "p3", "p1"], "moving on with the turns");
+  assert.deepEqual(ids(coverPicks([], 2, 0, new Set(), me, picks)), ["p1", "p2"]);
+});
+
 test("a negative or huge turn still lands inside the pool", () => {
   const pool = [t("a"), t("b"), t("c")];
   assert.equal(coverPicks(pool, 2, -5, new Set(), me).length, 2);

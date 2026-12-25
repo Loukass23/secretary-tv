@@ -49,6 +49,8 @@ export function simklTracker(c: SimklClient, { now = Date.now }: { now?: () => n
       if (!c.signedIn()) return;
       const p: Played = { id: title.id, kind: kindOf(type), title: title.name, season: episode?.season, episode: episode?.episode };
       const pct = percent(posSec, durSec);
+      // Closed, and nothing was playing for Simkl: it was over, and said so.
+      if (!current && state === "stopped") return;
       if (!same(current, p)) {
         if (current && sent !== "stop") send("stop", current, lastPct);
         current = p;

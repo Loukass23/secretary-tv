@@ -988,6 +988,23 @@ other, three runs each. The reference TV was off that day.
 **Size:** Secretary's JS went from 219.1 to 226.6 KB gzip for Tizen (224.2 for Android) with the shelf, the way back on
 Home, dimming and the titles of other apps; `budget.json` was 221 KB and is 232 KB (`237568`).
 
+### With the new lists and MDBList (2026-12-25)
+
+The same device, a profile with 20 cards and a long history from MDBList (some 17,000 episodes). This change together with
+`claude/ui-harmony`, against that branch alone an hour before: `cdp.mjs walk 250`, once to warm up, then three times. Page frames
+over 50 ms, and the screen's janky frames (`dumpsys gfxinfo`).
+
+| Walk | | `claude/ui-harmony` | with this change |
+| --- | --- | --- | --- |
+| The first four cards (`Right` x3, `Left` x3, twice) | page | 3, 0, 0 and 2, 0, 0 | 1, 0, 0 |
+| | janky | 17, 16, 19 and 18, 13, 18 | 12, 41, 16 |
+| Along the row (`Right` x10, `Left` x10) | page | 3, 3, 3 | 1, 3, 4 |
+| | janky | 24, 21, 25 | 23, 18, 21 |
+| The opened Cinema card | page | 1, 2, 1 and 0, 2, 3 | 1, 2, 1 |
+| | janky | 25, 31, 31 and 21, 26, 33 | 21, 18, 15 |
+
+Reading the episode marks (119 KB) took 13 ms each time; they are now read again only when they change (`resume.ts`).
+
 ## YouTube screens (2026-12-25)
 
 A channel's page on a TU50CU7025 (Tizen 8), four tiles across with YouTube's own pictures: Down five times (2 s, new pictures and

@@ -1,5 +1,7 @@
 import type { ProgressRow, WatchedRow } from "@secretary/nuvio";
-import type { MdbWatched } from "./mdblist.ts";
+import { epKey, type MdbSide, mdbSide } from "@secretary/mdblist";
+
+export { epKey, type MdbSide, mdbSide };
 
 // What to write where, so that Nuvio and MDBList agree. Pure: it reads two pictures and answers with a plan.
 //
@@ -8,8 +10,6 @@ import type { MdbWatched } from "./mdblist.ts";
 // - Nothing is guessed: an episode whose number cannot be trusted elsewhere is listed too.
 // - Dates made up for the TV's ticks never leave Nuvio.
 
-/** A key is the IMDb id, or `id:season:episode` with TheTVDB's numbers, as title pages have them. */
-export const epKey = (id: string, s: number, e: number) => `${id}:${s}:${e}`;
 const showOf = (k: string) => k.split(":")[0];
 const isEpisode = (k: string) => k.includes(":");
 
@@ -24,16 +24,6 @@ export interface NuvioSide {
   titles: Record<string, [at: number, place: number, film: 0 | 1]>;
   /** Rows with ids of other catalogs. */
   other: number;
-}
-export interface MdbSide {
-  films: Record<string, [at: number, name: string]>;
-  episodes: Record<string, number>;
-  names: Record<string, string>;
-  finished: string[];
-  /** Shows whose TMDB and TheTVDB numbers differ somewhere, or could not be placed. */
-  renumbered: string[];
-  /** TMDB's own numbers of the episodes that have another key. */
-  alias: string[];
 }
 /** What each had when the last sync ended. */
 export interface Base {
@@ -51,37 +41,6 @@ export function nuvioSide(rows: readonly WatchedRow[]): NuvioSide {
     else if (r.season == null || r.episode == null) out.titles[r.content_id] ??= [r.watched_at, place, r.content_type === "movie" ? 1 : 0];
     else out.episodes[epKey(r.content_id, r.season, r.episode)] ??= r.watched_at;
   });
-  return out;
-}
-
-export function mdbSide(w: MdbWatched): MdbSide {
-  const out: MdbSide = { films: {}, episodes: {}, names: {}, finished: [], renumbered: [], alias: [] };
-  const renumbered = new Set<string>();
-  for (const m of w.movies) if (imdb(m.movie?.ids?.imdb)) out.films[m.movie.ids.imdb] = [ms(m.last_watched_at), m.movie.title ?? ""];
-  for (const { episode: e, last_watched_at } of w.episodes) {
-    const id = e?.show?.ids?.imdb;
-    if (!imdb(id) || e?.season == null || e.number == null) continue;
-    out.names[id] ??= e.show?.title ?? "";
-    const t = e.tvdb_ids;
-    const elsewhere = t?.series != null && e.show?.ids?.tvdb != null && t.series !== e.show.ids.tvdb;
-    if (elsewhere) {
-      renumbered.add(id);
-      out.alias.push(epKey(id, e.season, e.number));
-      continue;
-    }
-    const [s, n] = t?.season != null && t.episode != null ? [t.season, t.episode] : [e.season, e.number];
-    if (s !== e.season || n !== e.number) {
-      renumbered.add(id);
-      out.alias.push(epKey(id, e.season, e.number));
-    }
-    out.episodes[epKey(id, s, n)] = ms(last_watched_at);
-  }
-  for (const { show: s } of w.shows) {
-    if (!imdb(s?.ids?.imdb)) continue;
-    out.names[s.ids.imdb] ??= s.title ?? "";
-    if (s.total_aired_episodes && (s.watched_episodes ?? 0) >= s.total_aired_episodes) out.finished.push(s.ids.imdb);
-  }
-  out.renumbered = [...renumbered];
   return out;
 }
 
