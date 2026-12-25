@@ -93,8 +93,7 @@ function pack() {
     join(DIST, "config.xml"),
     renderManifest(template, { packageId: process.env[ID_ENV], version, idName: ID_ENV }),
   );
-  const own = join(APP, "tizen/icon.png");
-  copyFileSync(existsSync(own) ? own : join(KIT, "tizen/icon.png"), join(DIST, "icon.png"));
+  copyFileSync(join(APP, "tizen/icon.png"), join(DIST, "icon.png"));
   for (const leftover of PACKAGING) rmSync(join(DIST, leftover), { recursive: true, force: true });
   // Empty profile: tz signs with the active profile from Certificate Manager.
   if (process.env.SECRETARY_TV_PROFILE) run("tz", ["set", "-w", DIST, "-s", process.env.SECRETARY_TV_PROFILE]);

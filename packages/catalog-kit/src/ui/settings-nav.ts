@@ -50,9 +50,3 @@ export function stepSettings(place: SettingsPlace, key: string, shape: SettingsS
   if (key === "Down") return focus.i + 1 < shape.rows ? { focus: { area: "list", i: focus.i + 1 }, tab } : place;
   return place;
 }
-
-/** The lines drawn around the focused one (long categories, such as Apps or Sources, never draw them all). */
-export function rowWindow(focused: number, rows: number, before = 3, after = 6): { from: number; to: number } {
-  const from = Math.max(0, focused - before);
-  return { from, to: Math.min(rows, from + before + after + 1) };
-}

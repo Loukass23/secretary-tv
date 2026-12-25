@@ -14,10 +14,9 @@ body:
     attributes:
       label: App
       options:
-        - Secretary Cinema
-        - Secretary Shows
-        - Secretary Anime
-        - Secretary Nest (launcher)
+        - Secretary on a Samsung TV
+        - Secretary on Android TV
+        - Secretary Manager
         - Secretary Desk / home server
         - Watch party
         - Other
@@ -27,21 +26,21 @@ body:
     id: tv-model
     attributes:
       label: TV model
-      description: From Settings › Support › About This TV.
+      description: On a Samsung TV, from Settings › Support › About This TV. Otherwise the device, such as Chromecast HD.
       placeholder: GU43DU7199UXZG
     validations:
       required: true
   - type: input
     id: tizen
     attributes:
-      label: Tizen version
-      placeholder: "9.0"
+      label: Tizen or Android version
+      placeholder: Tizen 9.0
     validations:
       required: true
   - type: input
     id: commit
     attributes:
-      label: Commit or build
+      label: Secretary version or commit
       placeholder: 66202d1
   - type: textarea
     id: what

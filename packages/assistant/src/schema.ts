@@ -4,8 +4,6 @@
 import type { LightsCommand } from "./route.ts";
 import type { CatalogKind } from "./types.ts";
 
-export type StructuredIntentKind = "watch" | "reminder" | "lights" | "weather" | "chat";
-
 export type ValidatedIntent =
   | { intent: "watch"; term?: string; kind?: CatalogKind; genre?: string; reply?: string }
   | { intent: "reminder"; reminderText: string; due?: string; reply?: string }

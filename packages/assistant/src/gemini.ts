@@ -143,6 +143,3 @@ export function pcmToWav(pcm: Uint8Array, rate: number): Uint8Array<ArrayBuffer>
   out.set(pcm, 44);
   return out;
 }
-
-/** A WAV file as a data: URL for <audio>. */
-export const wavDataUrl = (wav: Uint8Array) => `data:audio/wav;base64,${toBase64(wav)}`;

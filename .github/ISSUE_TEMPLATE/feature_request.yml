@@ -1,5 +1,5 @@
 name: Feature request
-description: An idea for the TV apps, Secretary Nest, the server or the phone companion.
+description: An idea for the TV app, the family manager, the server or the phone companion.
 labels: [enhancement]
 body:
   - type: markdown
@@ -22,5 +22,5 @@ body:
   - type: input
     id: tv-model
     attributes:
-      label: TV model and Tizen version (if it matters)
+      label: TV or device, and its version (if it matters)
       placeholder: GU43DU7199UXZG, Tizen 9

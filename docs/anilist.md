@@ -43,6 +43,6 @@ titles only get a completed mark, because AniList does not know their seasons.
 - `packages/anilist`: the GraphQL client (`createAniList`), `authorizeUrl`, `tokenFromText`, `tokenExpiry`,
   `viewer`, `stats`, `recordWatched` (with the pure `nextEntry`) and `watchedEntries`.
 - `catalog-kit/src/lib/anilist.ts`: `anilistTracker()` implements `ResumeTracker`, plus the id map,
-  `anilistSignIn`, `anilistStats` (cached for a day, for the profile page) and `anilistSignOut`.
+  `anilistSignIn` and `anilistSignOut`.
 - `launcher/src/anilist-account.tsx`: the Accounts lines and the two-QR preview.
 - `party/src/paste.ts`: the paste box the token travels through.

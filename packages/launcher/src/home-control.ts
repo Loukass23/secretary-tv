@@ -145,9 +145,6 @@ export function lastPicture(): PictureSet | undefined {
   }
 }
 
-/** The picture mode Secretary last set. */
-export const lastPictureMode = (): string | undefined => lastPicture()?.mode;
-
 /**
  * The picture mode the TV is in now: its own reading (picture-mode.ts readTvPicture) when there is one, else the newer of
  * SmartThings' report and Secretary's last set.
@@ -301,11 +298,6 @@ export async function playSplashRipple(devices?: readonly StDevice[]): Promise<v
 /** The bird leaving: the side lights fade out and go off as Nest is left. */
 export const playFarewell = () => lights.farewell();
 
-/** When something starts playing: the side lights go off (cinema level when the player pauses), the room is dim before the picture comes up. */
-export const dimForMedia = (limitMs = 2_500) => lights.playbackOff(limitMs);
-export const mediaPaused = () => lights.playbackPause();
-export const mediaResumed = () => lights.playbackResume();
-export const mediaStopped = () => lights.playbackStop();
 /** Nest is back on screen: the app that played has put the room back, so Nest stops holding it. */
 export const mediaReleased = () => lights.release();
 

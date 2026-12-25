@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SearchResult } from "../src/apps.ts";
-import { DISCOVER, discoverLabel, isDiscoverKey, loadDiscover, refreshDiscover } from "../src/discover.ts";
+import { DISCOVER, loadDiscover, refreshDiscover } from "../src/discover.ts";
 
 const memory = () => {
   const mem = new Map<string, string>();
@@ -11,9 +11,6 @@ const hit = (id: string): SearchResult => ({ type: "movie", title: { id, name: i
 
 test("the rows have distinct keys and labels", () => {
   assert.equal(new Set(DISCOVER.map((d) => d.key)).size, DISCOVER.length);
-  assert.equal(isDiscoverKey(DISCOVER[0].key), true);
-  assert.equal(isDiscoverKey("cinema"), false);
-  assert.equal(discoverLabel(DISCOVER[0].key), "Action films");
 });
 
 test("a pull is kept for a day and a failed row keeps its old list", async () => {

@@ -28,8 +28,6 @@ export type OverlayTab = "search" | "settings";
 export type ClockFormat = "24h" | "12h";
 /** The accent (tv-kit glass tokens.ts ACCENTS): the secretary bird's plumage. */
 export type AccentTheme = AccentName;
-export type ArtworkProviderPref = "fanart" | "tmdb" | "addon";
-export type ReminderSource = "companion" | "local";
 /**
  * Spoiler protection on a show's page, for episodes not yet watched (lib/titlepage.ts `isSpoiler`). `blur` (shown as
  * "Bands", the id kept for saved settings): their stills are flat bands of their own colours and their synopses flat
@@ -294,7 +292,6 @@ const DEVICE_SETTINGS_KEY = "sectv:settings:device:v1";
 const mine = storeFor(currentOwner);
 /** Spoken replies before they were a setting: "0" was off. Still written, so an older build reads the same choice. */
 export const LEGACY_SPEAK_KEY = "nest.speak";
-const LOCAL_REMINDERS_KEY = "sectv:reminders:local:v1";
 const RECENT_SEARCHES_KEY = "sectv:recent-searches:v1";
 const MAX_RECENT_SEARCHES = 8;
 
@@ -851,77 +848,6 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     text: { get: (s) => s.playback.prefer, set: (s, v) => ({ ...s, playback: { ...s.playback, prefer: v } }) },
   },
 ];
-
-export interface ReminderItem {
-  id: string;
-  text: string;
-  due?: string;
-  completed: boolean;
-  source?: "companion" | "gemini" | "local";
-  createdAt: number;
-}
-
-const DEFAULT_LOCAL_REMINDERS: ReminderItem[] = [
-  {
-    id: "local-1",
-    text: "Open Secretary Desk on phone to dictate tasks or stomp lights",
-    due: "Today",
-    completed: false,
-    source: "local",
-    createdAt: 1,
-  },
-];
-
-export function loadLocalReminders(): ReminderItem[] {
-  const list = readJson<ReminderItem[]>(LOCAL_REMINDERS_KEY);
-  return Array.isArray(list) && list.length ? list : DEFAULT_LOCAL_REMINDERS;
-}
-
-export function saveLocalReminders(items: ReminderItem[]): ReminderItem[] {
-  writeJson(LOCAL_REMINDERS_KEY, items);
-  return items;
-}
-
-export async function fetchRemindersForMode(
-  source: ReminderSource,
-  serverUrl: string,
-  f: typeof fetch = fetch,
-): Promise<{ items: ReminderItem[]; aiSummary?: string }> {
-  if (source === "local" || !serverUrl) {
-    return { items: loadLocalReminders() };
-  }
-  try {
-    const res = await f(`${serverUrl.replace(/\/$/, "")}/reminders`);
-    if (!res.ok) return { items: loadLocalReminders() };
-    const data = (await res.json()) as { items?: ReminderItem[]; aiSummary?: string };
-    return { items: data.items ?? [], aiSummary: data.aiSummary };
-  } catch {
-    return { items: loadLocalReminders() };
-  }
-}
-
-export async function toggleReminderForMode(
-  source: ReminderSource,
-  serverUrl: string,
-  id: string,
-  f: typeof fetch = fetch,
-): Promise<ReminderItem[]> {
-  if (source === "local" || !serverUrl) {
-    const current = loadLocalReminders();
-    const updated = current.map((r) => (r.id === id ? { ...r, completed: !r.completed } : r));
-    return saveLocalReminders(updated);
-  }
-  try {
-    const res = await f(`${serverUrl.replace(/\/$/, "")}/reminders/${encodeURIComponent(id)}/toggle`, {
-      method: "POST",
-    });
-    if (!res.ok) return loadLocalReminders();
-    const data = (await res.json()) as { items?: ReminderItem[] };
-    return data.items ?? [];
-  } catch {
-    return loadLocalReminders();
-  }
-}
 
 /**
  * When a TV build has no transcription or speech key, Settings › Home screen turns those voice switches off and says

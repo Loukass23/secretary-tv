@@ -20,8 +20,6 @@ export const RANKING_MAX = 10;
 /** Spotlight cards are this much taller than the row's poster, so the art and its title read from the sofa. */
 export const SPOTLIGHT_SCALE = 1.15;
 
-export const isRowLook = (v: unknown): v is RowLook => ROW_LOOKS.includes(v as RowLook);
-
 export interface LookBox {
   /** The tile's width, the ranking numeral's room included. */
   w: number;

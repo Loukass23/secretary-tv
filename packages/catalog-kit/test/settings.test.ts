@@ -10,7 +10,7 @@ import {
   SETTING_TABS,
   toggleApp,
 } from "../src/lib/settings.ts";
-import { rowWindow, SETTINGS_START, type SettingsPlace, type SettingsShape, stepSettings } from "../src/ui/settings-nav.ts";
+import { SETTINGS_START, type SettingsPlace, type SettingsShape, stepSettings } from "../src/ui/settings-nav.ts";
 
 test("settings migration: a v1 file from before the home section keeps every value and gets the home defaults", () => {
   const old = {
@@ -135,11 +135,4 @@ test("settings nav: without a header Up stays on the tabs, an empty tab keeps Do
   assert.equal(go(last, "Down"), last);
   const end: SettingsPlace = { ...SETTINGS_START, tab: 5 };
   assert.equal(go(end, "Right"), end);
-});
-
-test("settings: a long category draws only the lines around focus", () => {
-  assert.deepEqual(rowWindow(0, 40), { from: 0, to: 10 });
-  assert.deepEqual(rowWindow(20, 40), { from: 17, to: 27 });
-  assert.deepEqual(rowWindow(39, 40), { from: 36, to: 40 });
-  assert.deepEqual(rowWindow(0, 3), { from: 0, to: 3 });
 });

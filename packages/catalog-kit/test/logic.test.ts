@@ -37,14 +37,12 @@ import {
   ACCENT_THEMES,
   clearRecentSearches,
   DEFAULT_SETTINGS,
-  fetchRemindersForMode,
   loadRecentSearches,
   loadSettings,
   mergeSettings,
   saveRecentSearch,
   saveSettings,
   SETTING_ITEMS,
-  toggleReminderForMode,
 } from "../src/lib/settings.ts";
 
 test("grid: vertical moves clamp the column and skip empty rows", () => {
@@ -363,30 +361,6 @@ test("settings & reminders: organized settings persist and reminders switch clea
   assert.equal(legacy.general.reduceMotion, false);
   assert.equal(mergeSettings({ general: { reduceMotion: true } } as never).general.reduceMotion, true);
   assert.equal(mergeSettings({ general: { reduceMotion: "yes" } } as never).general.reduceMotion, false);
-
-  // Local mode uses localStorage without hitting the server
-  const localRems = await fetchRemindersForMode("local", "http://server");
-  assert.equal(localRems.items.length, 1);
-  const afterToggle = await toggleReminderForMode("local", "http://server", localRems.items[0].id);
-  assert.equal(afterToggle[0].completed, true);
-
-  // Companion mode fetches and toggles on the server
-  const fakeServerFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const u = String(input);
-    if (u.endsWith("/reminders") && (!init?.method || init.method === "GET")) {
-      return new Response(
-        JSON.stringify({
-          items: [{ id: "srv-1", text: "From Companion", completed: false, createdAt: 10 }],
-          aiSummary: "Gemini summary active",
-        }),
-      );
-    }
-    return new Response("{}", { status: 200 });
-  }) as unknown as typeof fetch;
-
-  const compRems = await fetchRemindersForMode("companion", "http://server", fakeServerFetch);
-  assert.equal(compRems.items[0].text, "From Companion");
-  assert.equal(compRems.aiSummary, "Gemini summary active");
   saveSettings(DEFAULT_SETTINGS);
 });
 

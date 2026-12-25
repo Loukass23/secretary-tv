@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cachedWeather, findPlace, glyphMask, refreshWeather } from "../src/weather.ts";
+import { cachedWeather, findPlace, refreshWeather } from "../src/weather.ts";
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -63,9 +63,4 @@ test("the forecast is kept for the next start, but not shown once stale", async 
   assert.equal(cachedWeather(store, 1000 + 60_000)?.tempC, 18);
   assert.equal(cachedWeather(store, 1000 + 4 * 60 * 60_000), null);
   assert.equal(await refreshWeather({ store: memory(), env: {} }), null);
-});
-
-test("weather glyphs are masks made once", () => {
-  assert.match(glyphMask("rain"), /^url\("data:image\/svg\+xml,/);
-  assert.equal(glyphMask("rain"), glyphMask("rain"));
 });
