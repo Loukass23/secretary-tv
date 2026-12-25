@@ -578,9 +578,9 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 
 /* --- the weather card and the calendar card, one full card each --- */
 .nest-weather-card { padding: 30px 32px; }
-.nest-wc-now { display: flex; align-items: center; gap: 22px; height: 150px; }
+.nest-wc-now { display: flex; align-items: center; gap: 22px; height: 128px; }
 .nest-wc-now b { font-size: 112px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
-.nest-wc-say { margin-top: 26px; }
+.nest-wc-say { margin-top: 18px; line-height: 1.25; }
 .nest-wc-say b { display: block; font-size: var(--sg-t-xl); font-weight: 600; }
 .nest-wc-say small { display: block; margin-top: 8px; font-size: var(--sg-t-m); color: var(--sg-ink-dim); }
 /* The weather opened (cards.tsx WeatherDetail): now on the left, the hours and the days beside it, split by hairlines. */

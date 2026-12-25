@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { type MenuKey, menuAt, type MenuPage, type MenuRow, openingRow, startMenu, stepMenu, TOP_PAGE, windowRows } from "../lib/playermenu.ts";
 
 const W = 620;
-const HEAD_H = 104;
+const HEAD_H = 120;
 const SHOWN = 8;
 const MENU_KEYS = new Set(["Up", "Down", "Left", "Right", "Enter", "Back"]);
 

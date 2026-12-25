@@ -94,7 +94,7 @@ const EP_STRIDE = LANDSCAPE.w + LANDSCAPE.gap;
 const CAPTION_MOVIE = { x: PAD, foot: 706, w: 1060, mark: { w: 720, h: 150 }, name: { w: 1060, h: 190 } };
 // A logo keeps its box; a show's name without one wraps to two lines across the caption rather than being cut.
 const CAPTION_SERIES = { x: PAD, foot: 612, w: 1060, mark: { w: 600, h: 110 }, name: { w: 1060, h: 180 } };
-/** The synopsis' lines, as `.det-about` sets them (detail.css): its bars under Bands take the same room. */
+/** The synopsis' lines, as `.det-about` sets them (detail.css), at the Normal text size: its bars under Bands take the same room. */
 const ABOUT_SERIES = { lines: 2, lineH: 39 };
 const ABOUT_MOVIE = { lines: 3, lineH: 39 };
 const SEASONS_Y = 636;
@@ -297,7 +297,7 @@ function BandedAbout({ still, lines, lineH }: { still?: string; lines: number; l
     };
   }, [still]);
   return (
-    <div class="det-about det-redact" style={{ height: `${lines * lineH}px` }}>
+    <div class="det-about det-redact" style={{ height: `calc(${lines * lineH}px * var(--sg-text))` }}>
       {Array.from({ length: lines }, (_, i) => (
         <i key={i} style={fills ? { background: fills[i % fills.length] } : undefined} />
       ))}
@@ -1162,7 +1162,7 @@ export function Detail({
             <BandedAbout still={target?.thumbnail} lines={aboutBox.lines} lineH={aboutBox.lineH} />
           ) : (
             // Hide leaves the synopsis out; its room stays, so the buttons never move between episodes.
-            <p class="det-about" style={{ WebkitLineClamp: aboutBox.lines, height: `${aboutBox.lines * aboutBox.lineH}px` }}>
+            <p class="det-about" style={{ WebkitLineClamp: aboutBox.lines, height: `calc(${aboutBox.lines * aboutBox.lineH}px * var(--sg-text))` }}>
               {panel?.hidden ? "" : (about ?? aboutEmpty)}
             </p>
           )}

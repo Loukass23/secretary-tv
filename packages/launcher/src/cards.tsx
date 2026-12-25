@@ -382,7 +382,8 @@ function CalendarCard({ date, page, focused }: { date: Date; page: [number, numb
   const cells = [...Array.from({ length: lead }, () => 0), ...Array.from({ length: days }, (_, k) => k + 1)];
   return (
     <Glass x={0} y={0} w={PANEL_W} h={CARD_H} page={page} focused={focused} class="nest-calendar-card">
-      <b>{date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</b>
+      {/* The month is on the line under it: said twice, a long one wrapped and pushed the last week off the card. */}
+      <b>{date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric" })}</b>
       <small>{date.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</small>
       <div class="nest-cal-grid">
         {["M", "T", "W", "T", "F", "S", "S"].map((d, k) => (

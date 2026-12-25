@@ -2,8 +2,8 @@
    a poster grid or as rows. */
 .folder-glass { position: fixed; inset: 0; z-index: 2; }
 .nf-head { position: absolute; width: 1200px; }
-.nf-head h1 { margin: 8px 0 0; font-size: var(--sg-t-title); font-weight: 700; letter-spacing: -0.02em; line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nf-head p { margin: 6px 0 0; font-size: var(--sg-t-s); color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-head h1 { margin: 8px 0 0; padding-bottom: 0.12em; font-size: var(--sg-t-title); font-weight: 700; letter-spacing: -0.02em; line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-head p { margin: 0; font-size: var(--sg-t-s); color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .nf-empty { position: absolute; top: 40px; font-size: var(--sg-t-m); color: var(--sg-ink-dim); }
 /* A name too long for its tab is cut at its end, not at both ends as a centred one would be. */

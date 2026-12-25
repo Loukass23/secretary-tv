@@ -2,8 +2,8 @@
    joined by a line, and two frosted panels about the focused step and the saga. */
 .timeline-glass { position: fixed; inset: 0; z-index: 2; }
 .tl-head { width: 940px; }
-.tl-head h1 { margin: 8px 0 0; font-size: var(--sg-t-title); font-weight: 700; letter-spacing: -0.02em; line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tl-head p { margin: 6px 0 0; font-size: var(--sg-t-s); color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-head h1 { margin: 8px 0 0; padding-bottom: 0.12em; font-size: var(--sg-t-title); font-weight: 700; letter-spacing: -0.02em; line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-head p { margin: 0; font-size: var(--sg-t-s); color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-clock { right: 80px; top: 62px; font-size: var(--sg-t-xxl); font-weight: 600; line-height: 1; }
 
 /* --- steps --- */
@@ -35,6 +35,9 @@
 /* --- panels --- */
 .tl-why,
 .tl-about { padding: 28px 34px; display: flex; flex-direction: column; gap: 8px; }
+.tl-why > *, .tl-about > * { flex: none; }
+/* Two long names share the pill, at the Large text too. */
+.tl .sg-seg-item { font-size: var(--sg-t-s); white-space: nowrap; }
 .tl-why h2 { margin: 0; font-size: var(--sg-t-xl); font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-why p {
   margin: 0;
