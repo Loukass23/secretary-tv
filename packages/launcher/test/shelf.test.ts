@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AppEntry } from "../src/apps.ts";
-import { allApps, loadAppOrder, moveApp, orderApps, SHELF_SLOTS, shelfItems } from "../src/shelf.ts";
+import { allApps, APPS_W, cardTile, loadAppOrder, moveApp, orderApps, SHELF_SLOTS, shelfItems } from "../src/shelf.ts";
 
 const app = (id: string, name = id): AppEntry => ({ id, name });
 const icon = () => undefined;
@@ -47,4 +47,16 @@ test("moving an app swaps it with the one beside it on the shelf, over a hidden 
 test("an unreadable order is no order", () => {
   assert.deepEqual(loadAppOrder({ getItem: () => "{" }), []);
   assert.deepEqual(loadAppOrder({ getItem: () => '["a",4,"b"]' }), ["a", "b"]);
+});
+
+test("the Apps card is filled by its tiles, whatever their number", () => {
+  const H = 540;
+  for (let n = 1; n <= SHELF_SLOTS; n++) {
+    const tiles = Array.from({ length: n }, (_, i) => cardTile(i, n, H));
+    assert.equal(Math.max(...tiles.map((t) => t.y + t.h)), H, `${n}: down to the card's foot`);
+    assert.equal(Math.max(...tiles.map((t) => t.x + t.w)), APPS_W, `${n}: across it`);
+    for (const [i, a] of tiles.entries()) for (const b of tiles.slice(i + 1)) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${n}: none over another`);
+  }
+  assert.equal(cardTile(4, 5, H).w, APPS_W, "an odd one out takes its line");
+  assert.ok(Math.abs(cardTile(0, 8, H).w / cardTile(0, 8, H).h - 16 / 9) < 0.05, "a banner's shape with every slot taken");
 });

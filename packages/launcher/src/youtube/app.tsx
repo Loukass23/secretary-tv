@@ -1,7 +1,7 @@
 // YouTube inside Secretary (docs/youtube.md, "The screens"): home, search, channels and the player, one over the other. A
 // screen left for another keeps its place, so Back comes down on the video it was opened from.
 import { currentLang, isAndroid, tr, useKeys } from "@secretary/tv-kit";
-import { Glass } from "@secretary/tv-kit/src/glass/index.ts";
+import { MENU, Menu } from "@secretary/tv-kit/src/glass/index.ts";
 import type { FeedRow, Video } from "@secretary/youtube";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PanelHeader } from "../panel-header.tsx";
@@ -44,8 +44,6 @@ export interface YoutubeAppProps {
 
 /** Screens kept under the one on show. */
 const DEEP = 6;
-const MENU_W = 560;
-const LINE = 76;
 
 /** Making YouTube's player holds the page up for half a second on a TV: it waits until the remote has rested this long. */
 const REST_MS = 1_000;
@@ -176,16 +174,7 @@ function Screens({ lib, header, news, feed, open, desk, onApp, onWatching, flash
           </div>
         );
       })}
-      {menu && (
-        <Glass x={(1920 - MENU_W) / 2} y={300} w={MENU_W} h={100 + lines.length * LINE} class="nest-menu nest-style yt-menu">
-          <span class="nest-kicker nest-style-head">{menu.v.title}</span>
-          {lines.map((l, i) => (
-            <span key={l.label} class={`nest-menu-item${menu.at === i ? " is-focus" : ""}`} style={{ top: `${80 + i * LINE}px` }}>
-              {l.label}
-            </span>
-          ))}
-        </Glass>
-      )}
+      {menu && <Menu x={(1920 - MENU.w) / 2} y={300} title={menu.v.title} lines={lines.map((l) => ({ id: l.label, label: l.label }))} at={menu.at} />}
     </>
   );
 }

@@ -2,7 +2,7 @@
 // and open the catalog app that plays it, on that title, joining the room (the launch payload's `room`).
 import { contentApp, normalizeCode, partyErrorText, type RoomSummary } from "@secretary/party/src/client.ts";
 import { getTvInputBridge, useKeys } from "@secretary/tv-kit";
-import { Glass } from "@secretary/tv-kit/src/glass/index.ts";
+import { ButtonRow, Glass, Kicker } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { cloud, partyApi } from "./cloud.ts";
 import { HEADER_PARTY } from "./nest-nav.ts";
@@ -106,7 +106,7 @@ export function WatchTogether({
     {head.view}
     <Glass {...PANEL} class="nest-account nest-party">
       <div class="nest-party-text">
-        <span class="nest-kicker">Watch together</span>
+        <Kicker>Watch together</Kicker>
         <h1>{step.kind === "found" ? step.room.title || "A party" : "Join a party"}</h1>
         <p class="nest-signin-note">
           {step.kind === "found"
@@ -115,13 +115,7 @@ export function WatchTogether({
         </p>
         <div class="nest-signin-status">{status}</div>
       </div>
-      <div class="nest-account-buttons">
-        {buttons.map((label, i) => (
-          <Glass key={label} x={60 + i * 440} y={PANEL.h - 120} w={400} h={72} page={[PANEL.x + 60 + i * 440, PANEL.y + PANEL.h - 120]} focused={head.head == null && focus === i} class="nest-button">
-            <span>{label}</span>
-          </Glass>
-        ))}
-      </div>
+      <ButtonRow x={60} y={PANEL.h - 112} items={buttons.map((label, i) => ({ id: label, label, primary: i === 0 }))} focusIndex={head.head == null ? focus : -1} />
     </Glass>
     </>
   );

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { durationMs, lintStyle, parseShadows, splitList } from "../src/lint.ts";
+import { durationMs, lintStyle, parseShadows, splitList, wantsLayer } from "../src/lint.ts";
 import { desktopKeyCode } from "../src/keymap.ts";
 
 const rules = (s: Parameters<typeof lintStyle>[0], opts?: Parameters<typeof lintStyle>[1]) =>
@@ -37,6 +37,8 @@ test("only transform and opacity may animate, on their own layer", () => {
   ]);
   assert.deepEqual(rules({ transitionProperty: "transform", transitionDuration: "220ms", willChange: "auto" }), ["warn:no-layer"]);
   assert.deepEqual(rules({ transitionProperty: "transform", transitionDuration: "220ms", willChange: "transform" }), []);
+  // A fade has a layer while it runs; one kept for good costs every frame.
+  assert.deepEqual(rules({ transitionProperty: "opacity", transitionDuration: "180ms", willChange: "auto" }), []);
   // An inline translate3d (the frost, scrolled rows) is its own layer already.
   assert.deepEqual(rules({ transitionProperty: "transform", transitionDuration: "280ms", inlineTransform: "translate3d(-80px,-96px,0) scale(4)" }), []);
   // The computed default: all, 0s, animates nothing.
@@ -48,6 +50,25 @@ test("keyframes that move layout are errors", () => {
   const keyframes = new Map([["grow", new Set(["height"])], ["rise", new Set(["transform", "opacity"])]]);
   assert.deepEqual(rules({ animationName: "grow" }, { keyframes }), ["error:animated-layout"]);
   assert.deepEqual(rules({ animationName: "rise" }, { keyframes }), []);
+});
+
+test("an endless animation behind visibility: hidden is an error, unless it is paused", () => {
+  const orb = { animationName: "sgOrb", animationIterationCount: "infinite", animationPlayState: "running", visibility: "hidden" };
+  assert.deepEqual(rules(orb), ["error:hidden-motion"]);
+  assert.deepEqual(rules({ ...orb, animationPlayState: "paused" }), []);
+  assert.deepEqual(rules({ ...orb, visibility: "visible" }), []);
+  assert.deepEqual(rules({ ...orb, animationIterationCount: "1" }), [], "one that ends");
+});
+
+test("what asks for a layer is counted: will-change, an inline translate3d, a moving animation; not what is hidden", () => {
+  const keyframes = new Map([["rise", new Set(["transform", "opacity"])], ["tint", new Set(["color"])]]);
+  assert.equal(wantsLayer({ willChange: "transform" }), true);
+  assert.equal(wantsLayer({ willChange: "auto", inlineTransform: "translate3d(80px, 0px, 0px)" }), true);
+  assert.equal(wantsLayer({ willChange: "auto", inlineTransform: "scaleX(0.4)" }), false);
+  assert.equal(wantsLayer({ animationName: "rise" }, keyframes), true);
+  assert.equal(wantsLayer({ animationName: "tint" }, keyframes), false);
+  assert.equal(wantsLayer({ willChange: "opacity", visibility: "hidden" }), false);
+  assert.equal(wantsLayer({}), false);
 });
 
 test("desktop keys stand in for the remote", () => {

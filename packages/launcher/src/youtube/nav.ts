@@ -43,9 +43,6 @@ export function stepGrid(i: number, key: string, n: number, cols: number): numbe
   return i;
 }
 
-/** How far a row of tiles is moved: the focused one stays in view with the one before it, never past the ends. */
-export const rowOffset = (i: number, n: number, stride: number, w: number): number => Math.max(0, Math.min((i - 1) * stride, n * stride - w));
-
 /** Over the video: nothing picked, the buttons, or the videos to go on with. */
 export interface WatchFocus {
   area: "video" | "buttons" | "more";

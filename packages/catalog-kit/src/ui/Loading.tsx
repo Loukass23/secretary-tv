@@ -1,4 +1,4 @@
-import { BirdLoader } from "@secretary/tv-kit/src/glass/index.ts";
+import { BirdLoader, Progress } from "@secretary/tv-kit/src/glass/index.ts";
 import "./loading.css";
 
 /**
@@ -35,7 +35,7 @@ export function LoadingScreen({
           {meta && <span class="ld-dim">{meta}</span>}
         </div>
       )}
-      <span class="ld-bar">{bar && <i class={bar === "failed" ? "is-failed" : "is-loading"} />}</span>
+      <Progress at={bar ? 1 : 0} size="s" class="ld-bar" barClass={bar && `is-${bar}`} />
     </BirdLoader>
   );
 }

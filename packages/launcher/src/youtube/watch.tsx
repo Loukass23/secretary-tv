@@ -1,12 +1,12 @@
 // The video, with Secretary's controls over it. OK plays and pauses, Left and Right jump 10 s, Down goes to the buttons and
 // on to more videos. The player itself outlives this screen (app.tsx): YouTube's script takes seconds to load.
 import { LANG_NAME } from "@secretary/catalog-kit/src/lib/language.ts";
-import { currentLang, tr, useKeys, useLanguage } from "@secretary/tv-kit";
-import { BirdLoader, ButtonRow, RowLabel, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
+import { currentLang, rowView, tr, useKeys, useLanguage } from "@secretary/tv-kit";
+import { BirdLoader, ButtonRow, Progress, RowLabel, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import { type Segment, skipFrom, type Video } from "@secretary/youtube";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { nextOf, resumeAt, SPEEDS, SUBTITLES } from "./library.ts";
-import { rowOffset, stepWatch, type WatchFocus } from "./nav.ts";
+import { stepWatch, type WatchFocus } from "./nav.ts";
 import { CAPTION_H, clock, factsOf, PAD, PAGE_W, type ScreenProps, TILE, useLibrary, VideoTile } from "./parts.tsx";
 import type { YoutubeEvents, YoutubeFailure, YoutubePlayer } from "./player.ts";
 
@@ -260,6 +260,7 @@ export function WatchScreen({ active, lib, api, play, channel, back, app, flash,
   });
 
   const withMore = more.length > 0 && (ended || focus.area === "more");
+  const moreView = rowView(focus.area === "more" ? focus.i : 0, more.length, MORE_W + TILE.gap, MORE_W, PAGE_W, PAD);
   const pct = (sec: number) => (time.dur > 0 ? Math.min(100, (sec / time.dur) * 100) : 0);
   return (
     <>
@@ -272,12 +273,11 @@ export function WatchScreen({ active, lib, api, play, channel, back, app, flash,
         {!failed && !video.live && (
           <div class="yt-time">
             <span>{clock(time.pos)}</span>
-            <span class="yt-track">
-              <i class="yt-done" style={{ transform: `scaleX(${pct(time.pos) / 100})` }} />
+            <Progress at={pct(time.pos) / 100}>
               {segments.map((s) => (
                 <i key={s.start} class="yt-spot" style={{ left: `${pct(s.start)}%`, width: `${Math.max(0.3, pct(s.end) - pct(s.start))}%` }} />
               ))}
-            </span>
+            </Progress>
             <span>{clock(time.dur)}</span>
           </div>
         )}
@@ -286,8 +286,10 @@ export function WatchScreen({ active, lib, api, play, channel, back, app, flash,
       {withMore && (
         <div class="yt-more">
           <RowLabel x={PAD} y={20} label={ended ? tr("Watch next") : tr("More videos")} />
-          <Scroller x={PAD} y={74} w={PAGE_W} h={MORE_H + CAPTION_H} axis="x" offset={rowOffset(focus.area === "more" ? focus.i : 0, more.length, MORE_W + TILE.gap, PAGE_W + TILE.gap)}>
-            {more.map((v, i) => (Math.abs(i - (focus.area === "more" ? focus.i : 0)) < 7 ? <VideoTile key={v.id} v={v} x={i * (MORE_W + TILE.gap)} y={0} w={MORE_W} focused={focus.area === "more" && focus.i === i} /> : null))}
+          <Scroller x={PAD} y={74} w={PAGE_W} h={MORE_H + CAPTION_H} axis="x" offset={moreView.shift} pad={PAD}>
+            {more.slice(moreView.from, moreView.to).map((v, k) => (
+              <VideoTile key={v.id} v={v} x={(moreView.from + k) * (MORE_W + TILE.gap)} y={0} w={MORE_W} focused={focus.area === "more" && focus.i === moreView.from + k} />
+            ))}
           </Scroller>
         </div>
       )}

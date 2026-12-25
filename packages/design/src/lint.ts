@@ -4,7 +4,7 @@
 
 export type Severity = "error" | "warn";
 
-export type RuleId = "backdrop-filter" | "soft-shadow" | "css-gradient" | "filter-blur" | "animated-layout" | "no-layer";
+export type RuleId = "backdrop-filter" | "soft-shadow" | "css-gradient" | "filter-blur" | "animated-layout" | "no-layer" | "hidden-motion";
 
 export interface Issue {
   rule: RuleId;
@@ -22,6 +22,9 @@ export interface StyleLike {
   transitionDuration?: string;
   animationName?: string;
   animationDuration?: string;
+  animationPlayState?: string;
+  animationIterationCount?: string;
+  visibility?: string;
   willChange?: string;
   /** The element's own (inline) transform: a translate3d there already gives it a layer, which computed styles hide. */
   inlineTransform?: string;
@@ -141,19 +144,41 @@ export function lintStyle(s: StyleLike, opts: LintOptions = {}): Issue[] {
       out.push({ rule: "animated-layout", severity: "error", message: `@keyframes ${name} animates ${props.join(", ")}.` });
     }
   }
+  // Each with its own state and count (CSS repeats the shorter lists).
+  const states = splitList(s.animationPlayState ?? "running");
+  const counts = splitList(s.animationIterationCount ?? "1");
+  if (s.visibility === "hidden" && splitList(s.animationName ?? "none").some((n, i) => n !== "none" && states[i % states.length] === "running" && counts[i % counts.length] === "infinite")) {
+    out.push({
+      rule: "hidden-motion",
+      severity: "error",
+      message: `${s.animationName} goes on for ever while hidden. It keeps the screen drawing, over a third of a Chromecast's core: pause it.`,
+    });
+  }
   const layered = s.willChange ?? "auto";
   const own3d = /3d\(/.test(s.inlineTransform ?? "");
   const unlayered = own3d
     ? []
-    : moving.map((t) => t.prop).filter((p) => (p === "transform" || p === "opacity") && !layered.includes(p) && !layered.includes("transform"));
+    : moving.map((t) => t.prop).filter((p) => (p === "transform") && !layered.includes("transform"));
   if (unlayered.length) {
     out.push({
       rule: "no-layer",
       severity: "warn",
-      message: `Animates ${unlayered.join(", ")} without will-change. Moving and fading elements go on their own layer.`,
+      message: `Animates ${unlayered.join(", ")} without will-change. What moves with the focus goes on its own layer.`,
     });
   }
   return out;
+}
+
+/**
+ * Whether an element asks for a compositor layer of its own. The TV blends every layer again on each frame, so their
+ * number is what a moving screen costs (docs/performance.md, "YouTube screens": one layer to a tile). A count to
+ * compare two builds by, not the compositor's own: it may merge some, or add one for what lies over another.
+ */
+export function wantsLayer(s: StyleLike & { display?: string }, keyframes?: LintOptions["keyframes"]): boolean {
+  if (s.display === "none" || s.visibility === "hidden") return false;
+  if (/transform|opacity|filter/.test(s.willChange ?? "")) return true;
+  if (/3d\(/.test(s.inlineTransform ?? "")) return true;
+  return splitList(s.animationName ?? "none").some((n) => n !== "none" && [...(keyframes?.get(n) ?? [])].some((p) => p === "transform" || p === "opacity"));
 }
 
 export interface Finding {
@@ -195,11 +220,30 @@ const pick = (s: CSSStyleDeclaration): StyleLike => ({
   transitionDuration: s.transitionDuration,
   animationName: s.animationName,
   animationDuration: s.animationDuration,
+  animationPlayState: s.animationPlayState,
+  animationIterationCount: s.animationIterationCount,
+  visibility: s.visibility,
   willChange: s.willChange,
 });
 
 const describe = (el: Element) =>
   el.tagName.toLowerCase() + Array.from(el.classList).slice(0, 3).map((c) => `.${c}`).join("");
+
+/** How many layers `root` and everything in it ask for, pseudo-elements included. */
+export function countLayers(root: Element): number {
+  const keyframes = keyframeProps(root.ownerDocument);
+  const win = root.ownerDocument.defaultView!;
+  let n = 0;
+  for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+    for (const pseudo of ["", "::before", "::after"] as const) {
+      const s = win.getComputedStyle(el, pseudo || null);
+      if (pseudo && (s.content === "none" || s.content === "normal")) continue;
+      const inlineTransform = pseudo ? undefined : (el as HTMLElement).style?.transform;
+      if (wantsLayer({ ...pick(s), display: s.display, inlineTransform }, keyframes)) n++;
+    }
+  }
+  return n;
+}
 
 /** Lints `root` and everything in it, pseudo-elements included. */
 export function lintTree(root: Element, opts: Omit<LintOptions, "keyframes"> = {}): Finding[] {

@@ -1,20 +1,18 @@
 // YouTube's home in Secretary: what is being watched, the new videos of the channels followed, Watch later, more like the
 // last one, the history, then the shelves of a Google sign-in if there is one.
-import { tr, useKeys, useLanguage, useOkHold } from "@secretary/tv-kit";
+import { rowView, tr, useKeys, useLanguage, useOkHold } from "@secretary/tv-kit";
 import { ButtonRow, InfoPanel, ListCard, RowLabel, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import type { FeedRow, Subscription, Video } from "@secretary/youtube";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { usePanelHeader } from "../panel-header.tsx";
 import { resumeAt } from "./library.ts";
-import { BAR, clampRows, type RowFocus, type RowLens, rowOffset, stepRows } from "./nav.ts";
+import { BAR, clampRows, type RowFocus, type RowLens, stepRows } from "./nav.ts";
 import { factsOf, PAD, PAGE_W, type ScreenProps, TILE, useLibrary, useSeen, VideoTile } from "./parts.tsx";
 
 const TOP = 290;
 const LABEL_H = 46;
 const CARD = { w: 380, h: 104, gap: 22 } as const;
 const GAP = 30;
-/** The rows run out of the screen on the right, where there is more. */
-const BLEED = 1920 - PAD;
 
 type Row = { key: string; label: string; videos: Video[]; channels?: undefined } | { key: string; label: string; channels: Subscription[]; videos?: undefined };
 const count = (r: Row) => (r.channels ?? r.videos).length;
@@ -109,21 +107,21 @@ export function YoutubeHome({ active, lib, api, header, play, menu, channel, sea
       <div class="yt-bar">
         <ButtonRow items={buttons} focusIndex={mine && focus.row === BAR ? focus.i : -1} />
       </div>
-      <Scroller x={PAD} y={TOP} w={BLEED} h={1080 - TOP} axis="y" offset={at > 0 ? places[at] : 0}>
+      <Scroller x={0} y={TOP} w={1920} h={1080 - TOP} axis="y" offset={at > 0 ? places[at] : 0}>
         {rows.map((r, k) => {
           if (k < at - 1 || k > Math.max(0, at) + 3) return null;
           const on = r.key === focus.row;
           const i = on ? focus.i : (lastAt.current[r.key] ?? 0);
           const [w, h, gap] = r.channels ? [CARD.w, CARD.h, CARD.gap] : [TILE.w, TILE.all, TILE.gap];
           const n = count(r);
-          const from = Math.max(0, i - 3);
+          const { shift, from, to } = rowView(Math.min(i, n - 1), n, w + gap, w, PAGE_W, PAD);
           return (
-            <div key={r.key} class="yt-row" style={{ top: `${places[k]}px` }}>
+            <div key={r.key} class="yt-row" style={{ left: `${PAD}px`, top: `${places[k]}px` }}>
               <RowLabel x={0} y={0} label={r.label} />
-              <Scroller x={0} y={LABEL_H} w={BLEED} h={h} axis="x" offset={rowOffset(Math.min(i, n - 1), n, w + gap, PAGE_W + gap)}>
+              <Scroller x={0} y={LABEL_H} w={PAGE_W} h={h} axis="x" offset={shift} pad={PAD}>
                 {r.channels
-                  ? r.channels.slice(from, i + 6).map((c, j) => <ListCard key={c.id} x={(from + j) * (w + gap)} y={0} w={w} h={h} frost={false} title={c.name} focused={mine && on && from + j === i} />)
-                  : r.videos.slice(from, i + 6).map((v, j) => <VideoTile key={v.id} v={v} x={(from + j) * (w + gap)} y={0} seen={seen.get(v.id)} focused={mine && on && from + j === i} />)}
+                  ? r.channels.slice(from, to).map((c, j) => <ListCard key={c.id} x={(from + j) * (w + gap)} y={0} w={w} h={h} frost={false} title={c.name} focused={mine && on && from + j === i} />)
+                  : r.videos.slice(from, to).map((v, j) => <VideoTile key={v.id} v={v} x={(from + j) * (w + gap)} y={0} seen={seen.get(v.id)} focused={mine && on && from + j === i} />)}
               </Scroller>
             </div>
           );

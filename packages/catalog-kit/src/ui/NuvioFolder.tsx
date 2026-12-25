@@ -3,8 +3,8 @@
 // tabs ("All" first, every catalog together); rows show every catalog at once, and decades one row per decade. The
 // View button (top right) sets this folder's own view; the tabs take one of four styles. Pages are read as focus
 // nears the end. Glass rules as the home (docs/performance.md): transform-only motion, windowed lists, no blur.
-import { type Dir, type Focus, move, rowColumn, useKeys, windowOf } from "@secretary/tv-kit";
-import { Glass, GlassRoot, MediaTile, RankNumber, Segmented } from "@secretary/tv-kit/src/glass/index.ts";
+import { type Dir, type Focus, move, rowColumn, rowView, useKeys, windowOf } from "@secretary/tv-kit";
+import { Glass, GlassRoot, Kicker, MediaTile, Menu, RankNumber, RowLabel, Segmented } from "@secretary/tv-kit/src/glass/index.ts";
 import type { CollectionFolder, NuvioCollection } from "@secretary/nuvio";
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -53,7 +53,7 @@ const TAB_W = 340;
 const TABS_SHOWN = 5;
 const VIEW_BTN = { x: 1460, y: 56, w: 380, h: 64 };
 /** The list a dropdown or the View button opens. */
-const POPUP = { x: 1180, w: 660, line: 56, shown: 9 };
+const POPUP = { x: 1280, y: 140, shown: 9 };
 /** Timeline: step between posters; cover flow: the focused cover and the distances to its neighbours. */
 const TL_STEP = 250;
 const FLOW = { w: 300, h: 450, first: 280, next: 150 };
@@ -297,9 +297,9 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
         <HeroLayers hero={hero} shade={shade} />
 
         <div class="nf-head" style={{ left: `${PAD}px`, top: "56px" }}>
-          <span class="cat-kicker">
+          <Kicker>
             {collection.title} · {folder.title}
-          </span>
+          </Kicker>
           <h1>{current?.name ?? folder.title}</h1>
           <p>
             {current
@@ -330,20 +330,21 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
                 // The row just left stays drawn above, sliding out under the clip rather than vanishing.
                 const row = Math.max(0, focus.row - 1) + k;
                 const at = row === focus.row ? focus.col : (lastCol.current.get(row) ?? 0);
-                const [from, to] = windowOf(at, r.items.length);
-                const shift = Math.max(0, at - 1) * STRIDE;
+                const { shift, from, to } = rowView(at, r.items.length, STRIDE, CARD_W, 1920 - 2 * PAD, PAD);
                 return (
                   <section key={r.key} class="cat-row" style={{ top: `${row * ROW_H}px` }}>
-                    <div class="cat-row-head" style={{ left: `${PAD}px` }}>
-                      <h2>{r.label}</h2>
-                      <span>
-                        {r.source
+                    <RowLabel
+                      x={PAD}
+                      y={0}
+                      label={r.label}
+                      count={
+                        r.source
                           ? r.items.length
                             ? (r.source.addon?.name ?? r.source.source.provider.toUpperCase())
                             : status([r.source])
-                          : `${r.items.length} ${r.items.length === 1 ? "title" : "titles"}`}
-                      </span>
-                    </div>
+                          : `${r.items.length} ${r.items.length === 1 ? "title" : "titles"}`
+                      }
+                    />
                     <div class="sg-scroll" style={{ top: `${LABEL_H}px`, transform: `translate3d(${PAD - shift}px,0,0)` }}>
                       {r.items.slice(from, to).map((m, j) => (
                         <MediaTile
@@ -413,18 +414,8 @@ function TabBar({ style, tabs, tab, focused }: { style: string; tabs: readonly s
 /** A list over the page: the tabs of a dropdown, or the views. Windowed around the cursor. */
 function PopupList({ title, items, cursor, picked }: { title: string; items: readonly string[]; cursor: number; picked: number }) {
   const from = Math.max(0, Math.min(cursor - 4, items.length - POPUP.shown));
-  const shown = items.slice(from, from + POPUP.shown);
-  return (
-    <Glass x={POPUP.x} y={140} w={POPUP.w} h={shown.length * POPUP.line + 120} class="nf-popup">
-      <span class="cat-kicker">{title}</span>
-      {shown.map((label, k) => (
-        <div key={from + k} class={`cat-style-line${from + k === cursor ? " is-focus" : ""}${from + k === picked ? " is-picked" : ""}`}>
-          <span>{label}</span>
-          {from + k === picked && <b>✓</b>}
-        </div>
-      ))}
-    </Glass>
-  );
+  const lines = items.slice(from, from + POPUP.shown).map((label, k) => ({ id: String(from + k), label, picked: from + k === picked }));
+  return <Menu x={POPUP.x} y={POPUP.y} title={title} lines={lines} at={cursor - from} />;
 }
 
 interface BodyProps {
@@ -473,8 +464,7 @@ function GridBody({ items, index, focused, mural, empty, type }: BodyProps & { m
 
 /** Oldest first along a line, the year marked where it changes. */
 function TimelineBody({ items, index, focused, empty, type }: BodyProps) {
-  const [from, to] = windowOf(index, items.length, 4, 7);
-  const shift = Math.max(0, index - 2) * TL_STEP;
+  const { shift, from, to } = rowView(index, items.length, TL_STEP, 200, 1920 - 2 * PAD, PAD);
   return (
     <Clip empty={empty} has={items.length > 0}>
       <div class="sg-scroll" style={{ transform: `translate3d(${PAD - shift}px,20px,0)` }}>
@@ -530,8 +520,7 @@ function FlowBody({ items, index, focused, empty, type }: BodyProps) {
 
 /** A big numeral beside each poster, in the catalog's own order. */
 function RankBody({ items, index, focused, empty, type }: BodyProps) {
-  const [from, to] = windowOf(index, items.length, 3, 7);
-  const shift = Math.max(0, index - 1) * RANK_STEP;
+  const { shift, from, to } = rowView(index, items.length, RANK_STEP, 310, 1920 - 2 * PAD, PAD);
   return (
     <Clip empty={empty} has={items.length > 0}>
       <div class="sg-scroll" style={{ transform: `translate3d(${PAD - shift}px,40px,0)` }}>

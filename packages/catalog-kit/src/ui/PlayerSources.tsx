@@ -128,7 +128,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
           />
         )}
         {list && !kept.length && (
-          <div class="ply-src-sec" style={{ left: "36px", top: `${LIST_TOP}px` }}>
+          <div class="sg-sec" style={{ left: "36px", top: `${LIST_TOP}px` }}>
             {hidden ? "All hidden by the filters · OK shows all" : "No sources for this one"}
           </div>
         )}
@@ -139,7 +139,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
                 const idx = from + k;
                 if (it.kind === "header") {
                   return (
-                    <div key={it.key} class="ply-src-sec" style={{ top: `${ys[idx]}px` }}>
+                    <div key={it.key} class="sg-sec" style={{ top: `${ys[idx]}px` }}>
                       {it.label === "Best for this TV" ? "Playing now" : it.label}
                     </div>
                   );

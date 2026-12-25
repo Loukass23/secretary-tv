@@ -22,7 +22,6 @@
 
 /* A home row (Home.tsx sets its height from its look) and a folder row (NuvioFolder.tsx). */
 .cat-row { position: absolute; left: 0; width: 1920px; height: 372px; }
-.cat-home .sg-tile-progress i { background: var(--sg-accent); }
 
 /* Nuvio collection folders (FolderTile): cover art, else an emoji, else the name, on a flat fill. */
 .cat-folder { background: rgba(255, 255, 255, 0.1); display: flex; align-items: center; justify-content: center; }
@@ -32,14 +31,6 @@
 /* Over cover art: a flat band, no shadow (docs/performance.md). */
 .cat-folder-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 18px; background: rgba(0, 0, 0, 0.55); font-size: var(--sg-t-s); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cat-folder-title { padding: 0 22px; font-size: var(--sg-t-l); font-weight: 700; line-height: 1.15; text-align: center; }
-
-/* The style menu of a collection row (a long OK): a line per card shape, then the size. Flat fills, no blur. */
-.cat-style { padding: 26px 30px; display: flex; flex-direction: column; gap: 4px; }
-.cat-style .sg-kicker { margin-bottom: 8px; }
-.cat-style-line { display: flex; justify-content: space-between; align-items: center; height: 54px; padding: 0 22px; border-radius: 27px; font-size: var(--sg-t-m); }
-.cat-style-line.is-picked { font-weight: 700; }
-.cat-style-line.is-focus { background: var(--sg-focus); color: var(--sg-focus-ink); }
-.cat-style small { margin-top: 10px; font-size: var(--sg-t-xs); color: var(--sg-ink-dim); }
 
 /* --- row looks (tv-kit/src/row-look.ts) --- */
 /* Top 10: the numeral (tv-kit RankNumber) in the room before each poster. */

@@ -77,7 +77,7 @@ function hideImg(e: Event) {
   (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
 }
 
-/** Art fades in over the tile's flat fill once it has loaded, rather than popping in line by line (glass.css). */
+/** Art shows over the tile's flat fill once it has loaded, whole rather than line by line (glass.css). */
 export function showImg(e: Event) {
   (e.currentTarget as HTMLImageElement).classList.add("is-ready");
 }
@@ -121,25 +121,27 @@ interface TileProps {
   watched?: boolean;
   /** The title's stylized logo (Fanart.tv), drawn in place of its name; the name comes back if the logo fails. */
   logo?: string;
-  /** While the art loads: a flat block and a title bar, pulsing by opacity (glass.css). Off for art that is never
-   *  waited on (a banded still made on the TV). Never shown on a tile with no art at all. */
+  /** While the art loads: a flat block and a title bar (glass.css). Off for art that is never waited on (a banded still
+   *  made on the TV). Never shown on a tile with no art at all. */
   skeleton?: boolean;
+  /** Never takes the focus itself (a folded card is picked whole): no layer of its own, it is drawn in its card's. */
+  flat?: boolean;
 }
 
 /**
  * Artwork with a caption; the focused tile lifts (transform only) and gets a white ring. Until the art has loaded the
  * tile shows its skeleton, and a logo slot its own bar.
  */
-export function MediaTile({ x, y, w, h, focused, class: cls, src, emoji, title, sub, count, badge, progress, watched, logo, skeleton = true }: Omit<BoxProps, "page"> & TileProps) {
+export function MediaTile({ x, y, w, h, focused, class: cls, src, emoji, title, sub, count, badge, progress, watched, logo, skeleton = true, flat }: Omit<BoxProps, "page"> & TileProps) {
   const art = src;
   const mark = logo;
   const skel = !!art && skeleton;
   return (
     <div
-      class={`sg-tile${skel ? " has-skel" : ""}${focused ? " is-focus" : ""}${watched ? " is-watched" : ""}${cls ? ` ${cls}` : ""}`}
+      class={`sg-tile${skel ? " has-skel" : ""}${focused ? " is-focus" : ""}${watched ? " is-watched" : ""}${flat ? " is-flat" : ""}${cls ? ` ${cls}` : ""}`}
       style={{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }}
     >
-      {art && <img class="sg-fade" src={art} alt="" decoding="async" onLoad={showImg} onError={artFailed} />}
+      {art && <img class="sg-art" src={art} alt="" decoding="async" onLoad={showImg} onError={artFailed} />}
       {!art && emoji && <span class="sg-tile-emoji" aria-hidden="true">{emoji}</span>}
       {skel && (
         <span class={`sg-skel${title || logo ? " has-cap" : ""}`} aria-hidden="true">
@@ -150,7 +152,7 @@ export function MediaTile({ x, y, w, h, focused, class: cls, src, emoji, title, 
       {watched && <span class="sg-tile-tick">✓</span>}
       {(title || sub || logo) && (
         <div class="sg-tile-cap">
-          {mark && <img class="sg-tile-logo sg-fade" src={mark} alt="" decoding="async" onLoad={showImg} onError={logoFailed} />}
+          {mark && <img class="sg-tile-logo sg-art" src={mark} alt="" decoding="async" onLoad={showImg} onError={logoFailed} />}
           {mark && <i class="sg-logo-skel" aria-hidden="true" />}
           {title && <b hidden={!!mark}>{title}</b>}
           {sub && <small>{sub}</small>}
@@ -158,7 +160,7 @@ export function MediaTile({ x, y, w, h, focused, class: cls, src, emoji, title, 
       )}
       {count != null && <span class="sg-tile-count">{count}</span>}
       {progress != null && progress > 0 && (
-        <span class="sg-tile-progress">
+        <span class="sg-bar is-s sg-tile-progress">
           <i style={{ transform: `scaleX(${Math.min(1, progress)})` }} />
         </span>
       )}

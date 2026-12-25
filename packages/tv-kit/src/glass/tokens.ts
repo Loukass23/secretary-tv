@@ -81,11 +81,23 @@ export const RADII = {
   chip: "18px",
 } as const;
 
-/** Motion, as `--sg-<name>`. Only opacity and transform are ever animated. */
+/**
+ * Motion, as `--sg-<name>`. Only opacity and transform are ever animated, one movement at a time. Focus has one speed
+ * (`fade`) and two sizes; a line as wide as its list does not grow, it only takes the focus fill
+ * (test/motion.test.ts holds every screen to it).
+ */
 export const MOTION = {
   ease: "cubic-bezier(0.22, 1, 0.36, 1)",
+  /** A row sliding under the remote. */
   move: "280ms",
+  /** Focus coming and going, and every fade. */
   fade: "180ms",
+  /** Something opening: a card's rows, a sheet, a menu. */
+  open: "240ms",
+  /** How much a card or a tile grows in focus. */
+  grow: "1.04",
+  /** And a small control: a button, a chip, a key, an app, a face. */
+  "grow-s": "1.06",
 } as const;
 
 /**

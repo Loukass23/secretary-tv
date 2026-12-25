@@ -138,6 +138,22 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
           <em>{g.reduceMotion ? tr("Focus shows by its ring; nothing grows or slides") : tr("Cards push in as focus reaches them")}</em>
         </div>
       );
+    case "home.appsAs": {
+      const below = s.home.appsAs === "shelf";
+      const apps = Array.from({ length: 6 }, (_, k) => <i key={k} />);
+      return (
+        <div class="set-home">
+          <div class="set-home-row">
+            {[0, 1, 2].map((k) => (
+              <i key={k} class={`set-card set-tone-${k}`} />
+            ))}
+            {!below && <span class="set-home-apps">{apps}</span>}
+          </div>
+          {below && <span class="set-home-shelf">{apps}</span>}
+          <em>{below ? tr("The apps are always in view, under the cards") : tr("The apps are one card of the row")}</em>
+        </div>
+      );
+    }
     case "playback.spoilerProtection": {
       const mode: SpoilerMode = s.playback.spoilerProtection;
       const look = mode === "off" ? "clear" : mode;

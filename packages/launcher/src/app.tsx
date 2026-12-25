@@ -173,7 +173,7 @@ import { dimLevel } from "./dim.ts";
 import { listOthers, mergeGoing, openOther, otherEpisode, type OtherTitle } from "./other-apps.ts";
 import { saverItems, sendSaver } from "./saver.ts";
 import { listInputs, openInput } from "./tv-inputs.ts";
-import { allApps, APP_ORDER_KEY, APPS_ACROSS, loadAppOrder, moveApp, orderApps, type ShelfItem, shelfItems, type TvInput } from "./shelf.ts";
+import { allApps, APP_ORDER_KEY, APPS_ACROSS, CARD_ACROSS, loadAppOrder, moveApp, orderApps, type ShelfItem, shelfItems, type TvInput } from "./shelf.ts";
 import { startFriends } from "./friends.ts";
 import { contentApp, partyErrorText } from "@secretary/party/src/client.ts";
 import { SearchScreen } from "./search.tsx";
@@ -211,6 +211,7 @@ function loadThemePref(): ThemePref {
   }
 }
 
+const NO_APPS: ShelfItem[] = [];
 /** The TV's settings have their own place (the profile menu, the end of All apps), not the shelf. */
 const OWN_PLACES: readonly string[] = [PINS[PINS.length - 1]];
 const SETTINGS_ID = PINS[PINS.length - 1];
@@ -350,6 +351,7 @@ interface RowActions {
   browse(entry: CatalogEntry): void;
   openHit(r: SearchResult): void;
   resume(e: UnifiedResumeEntry): void;
+  runShelf(it: ShelfItem | undefined): void;
   openRecent(card: RecentCard): unknown;
   focusReminders(at?: number): void;
   toggleReminderAt(r: Reminder): void;
@@ -2028,12 +2030,13 @@ export function App() {
         [...c.folders.map((f) => (f.cover ? { src: f.cover, type: f.kind } : undefined)), ...rowsHere.flatMap((r) => r.titles.map((t) => ({ src: posterUrl(t), type: t.kind })))],
       );
     }
-    push({
+    // Nothing to switch without SmartThings or the server: no card.
+    if (homeConfigured() || SERVER_URL) push({
       kind: "home",
       key: "home",
       label: "Home",
       title: lights.total ? lightsOnLabel(lights) : "Lights",
-      sub: lux !== null ? `${Math.round(lux)} lux in the room` : homeConfigured() ? `${lights.total} lights` : SERVER_URL ? "Through Secretary Server" : "SmartThings not set up",
+      sub: lux !== null ? `${Math.round(lux)} lux in the room` : homeConfigured() ? `${lights.total} lights` : "Through Secretary Server",
       // With SmartThings on the TV, the card's buttons are the Mood panel's four moods (moods.ts); through the server,
       // its scenes as before.
       actions: homeConfigured() ? mainMoods(scenes).map((m) => ({ icon: m.icon, label: m.label })) : SCENES.map(([id]) => CARD_ACTION[id]),
@@ -2058,15 +2061,15 @@ export function App() {
       add: "+ Add reminder",
       run: (i) => (i < shownReminders.length ? act.current.toggleReminderAt(shownReminders[i]) : act.current.newReminder()),
     });
-    // The last card puts back what was taken off the home row.
+    if (appsCard) push({ kind: "apps", key: "apps", label: "Apps", items: appItems, run: (i) => act.current.runShelf(appItems[i]) });
+    // The last card puts back what was taken off the home row; with nothing taken off there is none.
     const gone = removed(hidden, [...collectionCards.map((c) => ({ key: c.key, label: c.title }))]);
-    push({
+    if (gone.length) push({
       kind: "list",
       key: "add",
       label: "Add to home",
-      items: gone.map((e) => ({ title: e.label, sub: "Put it back on the home screen" })),
-      add: gone.length ? undefined : "Everything is on the home screen",
-      run: (i) => (i < gone.length ? act.current.restoreCard(gone[i].key) : act.current.flash("Everything is on the home screen")),
+      items: gone.map((e) => ({ title: e.label, sub: "Put it back" })),
+      run: (i) => gone[i] && act.current.restoreCard(gone[i].key),
     });
     // The viewer's order (card-order.ts): the Assistant stays first and "Add to home" last; the art follows its column.
     {
@@ -2078,10 +2081,13 @@ export function App() {
     }
     return { columns, art, artWanted };
   };
-  // The app shelf under the cards; none on a child's home, or with it taken off (the "apps" card key, as the manager's).
+  // The TV's apps, a card of the row or a shelf under it (Settings › Home screen); none on a child's home, or with them
+  // taken off (the "apps" card key, as the manager's).
   const shelfOn = !kids && !hidden.includes("apps");
   const ownApps = useMemo(() => appsOnCard(apps, [], OWN_PLACES), [apps]);
-  const shelf = useMemo(() => (shelfOn ? shelfItems(ownApps, appOrder, prefs.hiddenApps, inputs, appIcon) : []), [shelfOn, ownApps, appOrder, prefs.hiddenApps, inputs]);
+  const appItems = useMemo(() => (shelfOn ? shelfItems(ownApps, appOrder, prefs.hiddenApps, inputs, appIcon) : NO_APPS), [shelfOn, ownApps, appOrder, prefs.hiddenApps, inputs]);
+  const appsCard = prefs.appsAs === "card" && appItems.length > 0;
+  const shelf = appsCard ? NO_APPS : appItems;
   const everyApp = useMemo(
     () => (focus.area === "apps" ? allApps(ownApps, appOrder, prefs.hiddenApps, [{ id: SETTINGS_ID, name: "TV settings", ...apps.find((a) => a.id === SETTINGS_ID) }], appIcon) : null),
     [focus.area === "apps", ownApps, appOrder, prefs.hiddenApps, apps],
@@ -2089,7 +2095,7 @@ export function App() {
   const { columns, art, artWanted } = useMemo(buildRow, [
     // What the viewer changes in the catalog and in Settings (watched ticks, moods, artwork) is read again on return.
     view, marks, today, kids, hidden, me?.name, reminders, weather, recent, found, continueItems, others, animeIds, myList, trending, dismissed, arts,
-    rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, collectionCards, folderTitles, devices, scenes, prefs, order,
+    appItems, appsCard, rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, collectionCards, folderTitles, devices, scenes, prefs, order,
   ]);
   // Back from the catalog is a new visit to the home: the covers move on.
   const inCatalog = catalog !== null;
@@ -2612,8 +2618,14 @@ export function App() {
     return true;
   });
 
-  /** The app, input or All apps the remote is on, on the shelf or in All apps. */
-  const appAt = focus.area === "shelf" ? shelf[focus.i] : focus.area === "apps" ? everyApp?.[focus.i] : undefined;
+  /** Where app `i` of the home is for the remote: in the Apps card, or on the shelf. */
+  const appFocus = (i: number): Focus => {
+    const col = columns.findIndex((c) => c.kind === "apps");
+    return col >= 0 ? { area: "row", col, i, inside: true } : { area: "shelf", i };
+  };
+  const inApps = focus.area === "shelf" || (focus.area === "row" && !!focus.inside && columns[focus.col ?? 0]?.kind === "apps");
+  /** The app, input or All apps the remote is on, on the home or in All apps. */
+  const appAt = inApps ? appItems[focus.i] : focus.area === "apps" ? everyApp?.[focus.i] : undefined;
   const runShelf = (it: ShelfItem | undefined) => {
     if (!it) return;
     if (it.kind === "all") return setFocus({ area: "apps", i: 0 });
@@ -2633,23 +2645,29 @@ export function App() {
       setFocus({ area: "row", col: homeColIdx, i: 0 });
       return removeCard("apps");
     }
+    if (id === "card" || id === "below") {
+      saveHome({ appsAs: id === "card" ? "card" : "shelf" });
+      setFocus({ area: "row", col: id === "card" ? homeColIdx : Math.max(0, homeColIdx - 1), i: 0 });
+      return flash(id === "card" ? "The apps are one card of the row · Settings › Home screen" : "The apps are below the cards · Settings › Home screen");
+    }
     const others = prefs.hiddenApps.filter((x) => x !== app.id);
     if (id === "hide") {
       saveHome({ hiddenApps: [...others, app.id] });
-      return flash(`${app.label} is off the shelf · All apps still has it`);
+      return flash(`${app.label} is hidden here · All apps still has it`);
     }
-    // First on the shelf.
+    // First on the home.
     saveHome({ hiddenApps: others });
     keepAppOrder([app.id, ...appIds().filter((x) => x !== app.id), ...appOrder.filter((x) => !ownApps.some((a) => a.id === x))]);
-    flash(`${app.label} is first on the shelf`);
+    flash(`${app.label} is first of the apps`);
   };
   const appPicked = view === "home" && !chatOpen && !appMenu && !movingApp && appAt?.kind === "app";
   const appHold = useOkHold(appPicked, () => runShelf(appAt), () => {
     if (!appAt) return;
     const lines = [
-      ...(focus.area === "shelf" ? [{ id: "move", label: "Move" }] : [{ id: "first", label: "First on the shelf" }]),
-      ...(appAt.hidden ? [] : [{ id: "hide", label: "Hide from the shelf" }]),
+      ...(inApps ? [{ id: "move", label: "Move" }] : [{ id: "first", label: "First of the apps" }]),
+      ...(appAt.hidden ? [] : [{ id: "hide", label: "Hide from the home" }]),
       ...(isAndroid() ? [{ id: "details", label: "App details" }] : []),
+      ...(inApps ? [appsCard ? { id: "below", label: "Show the apps below the cards" } : { id: "card", label: "Show the apps as one card" }] : []),
       ...(focus.area === "shelf" ? [{ id: "shelf-off", label: "Remove the shelf" }] : []),
     ];
     setAppMenu({ menu: { name: appAt.label, lines, at: 0 }, app: appAt });
@@ -2685,6 +2703,21 @@ export function App() {
       }
       col?.run(i);
     }
+  };
+
+  /**
+   * Play on a card: what is in progress on it goes on at once, without opening the card; with nothing in progress it
+   * opens, as with OK. On a title of an opened card, that title plays.
+   */
+  const playHere = () => {
+    const col = columns[focus.col ?? 0];
+    if (col?.kind !== "media") return;
+    const at = focus.inside ? focus.i : 0;
+    if (!focus.inside && !col.items[0]?.resume) return setFocus(enter(focus, layout));
+    const t = targetAt(col, at);
+    if (!t) return focus.inside ? activate() : col.run(0);
+    if (!focus.inside) flash(`Resuming ${t.title.name}`);
+    playTitle(t.type, t.title);
   };
 
   // On a media card as a whole, OK is split: a short press opens it, a long one opens its style menu (the remote sends
@@ -2728,7 +2761,7 @@ export function App() {
   const tileHold = useOkHold(tilePicked, activate, () => {
     const target = tileCol?.kind === "media" ? targetAt(tileCol, focus.i) : null;
     if (!target || tileCol?.kind !== "media") return;
-    const lines: { id: string; label: string }[] = titleMenu({
+    const lines: TileMenu["lines"] = titleMenu({
       series: target.type !== "movie",
       hasProgress: target.resume,
       watched: isTitleWatched(target.title.id),
@@ -2742,7 +2775,7 @@ export function App() {
     setTileMenu({ menu: { name: target.title.name, lines, at: 0 }, target });
   }, undefined, setHoldSince);
   /** The menu's "Row look" line: Left and Right (or OK) change how the whole row draws, at once. */
-  const lookLine = (shape: RowShape) => ({ id: "look", label: `▦ Row look  ‹ ${ROW_SHAPE_LABEL[shape]} ›` });
+  const lookLine = (shape: RowShape) => ({ id: "look", label: "▦ Row look", value: `‹ ${ROW_SHAPE_LABEL[shape]} ›` });
   /** A row's look: the one picked for it, else stills for Continue watching, else posters. */
   const lookOf = (row: string): RowShape => rowLooks[row] ?? (row.endsWith("/continue") ? "landscape" : rowShape(rowLooks, row));
   const stepLook = (m: { menu: TileMenu; target: TileTarget }, dir: 1 | -1) => {
@@ -2796,22 +2829,30 @@ export function App() {
       } else if (r !== appMenu.menu.at) setAppMenu({ ...appMenu, menu: { ...appMenu.menu, at: r } });
       return;
     }
-    // Moving an app along the shelf: OK keeps the order, Back puts the old one back.
+    // Moving an app on the shelf or in its card: OK keeps the order, Back puts the old one back.
     if (movingApp) {
       if (key === "Enter" && appHold.holding()) return;
-      const shown = shelf.filter((s) => s.kind === "app").map((s) => s.id);
-      if (key === "Left" || key === "Right") {
-        const dir = key === "Left" ? -1 : 1;
+      const shown = appItems.filter((s) => s.kind === "app").map((s) => s.id);
+      if (key === "Left" || key === "Right" || (appsCard && (key === "Up" || key === "Down"))) {
+        const dir = key === "Left" || key === "Up" ? -1 : 1;
+        // A line of the card is a few places along the order.
+        const by = key === "Up" || key === "Down" ? CARD_ACROSS : 1;
         const at = shown.indexOf(movingApp.id);
-        if (shown[at + dir] === undefined) return;
-        setAppOrder(moveApp(appIds(), shown, movingApp.id, dir, appOrder));
-        setFocus({ area: "shelf", i: at + dir });
+        if (shown[at + dir * by] === undefined) return;
+        let next = appOrder;
+        for (let k = 0; k < by; k++) {
+          next = moveApp(orderApps(ownApps, next).map((a) => a.id), shown, movingApp.id, dir, next);
+          const here = shown.indexOf(movingApp.id);
+          [shown[here], shown[here + dir]] = [shown[here + dir], shown[here]];
+        }
+        setAppOrder(next);
+        setFocus(appFocus(at + dir * by));
       } else if (key === "Enter") {
         keepAppOrder(appOrder);
         setMovingApp(null);
       } else if (key === "Back") {
         setAppOrder(movingApp.orig);
-        setFocus({ area: "shelf", i: Math.max(0, orderApps(ownApps.filter((a) => !prefs.hiddenApps.includes(a.id)), movingApp.orig).findIndex((a) => a.id === movingApp.id)) });
+        setFocus(appFocus(Math.max(0, orderApps(ownApps.filter((a) => !prefs.hiddenApps.includes(a.id)), movingApp.orig).findIndex((a) => a.id === movingApp.id))));
         setMovingApp(null);
       }
       return;
@@ -2900,8 +2941,9 @@ export function App() {
     if (menuOpen && key === "Back") return closeMenu();
     if (stripOpen && (key === "Back" || key === "Up" || key === "Down")) return closeStrip();
     if (menuOpen && (key === "Left" || key === "Right")) return;
+    if ((key === "PlayPause" || key === "Play") && focus.area === "row") return playHere();
     if (key === "Back" && focus.area === "row" && focus.inside) return setFocus(leave(focus));
-    if (key === "Back" && focus.area === "apps") return setFocus({ area: "shelf", i: shelf.length - 1 });
+    if (key === "Back" && focus.area === "apps") return setFocus(appFocus(appItems.length - 1));
     if (key === "Back" && (focus.area === "ask" || focus.area === "shelf")) {
       recording.current?.cancel();
       return setFocus({ area: "row", col: homeColIdx, i: 0 });
@@ -2918,10 +2960,8 @@ export function App() {
     if (key === "Left" || key === "Right" || key === "Up" || key === "Down") {
       if (focus.area === "ask" && key === "Up") {
         recording.current?.cancel();
-        if (!shelf.length) return setFocus({ area: "row", col: homeColIdx, i: 0 });
       }
-      if (focus.area === "shelf" && key === "Up") return setFocus({ area: "row", col: homeColIdx, i: 0 });
-      const to = step(focus, key, layout);
+      const to = step(focus, key, { ...layout, col: homeColIdx });
       // Back onto the shelf where the remote last was on it.
       const next = to.area === "shelf" && focus.area !== "shelf" ? { ...to, i: Math.min(lastShelf.current, shelf.length - 1) } : to;
       if (focus.area === "ask" && next.area === "ask" && next.i > 0 && recording.current && !recording.current.heard) {
@@ -2946,6 +2986,7 @@ export function App() {
 
   act.current = {
     flash,
+    runShelf,
     browse,
     openHit,
     resume,
@@ -3140,6 +3181,7 @@ export function App() {
           mood={moodKey}
           shelf={shelf}
           apps={everyApp}
+          marks={!kids}
           appMenu={appMenu?.menu}
           movingApp={movingApp?.id}
           moodStrip={stripOpen ? { moods: stripMoods, active: moodKey } : null}

@@ -8,22 +8,21 @@
 html.yt-behind, html.yt-behind body, html.yt-behind .sg-root, html.yt-behind .yt-host { background: transparent !important; }
 html.yt-behind .sg-root > :not(.yt-app):not(.nest-toast):not(.nest-dim) { visibility: hidden; }
 
-.yt-row { position: absolute; left: 0; width: 100%; }
+.yt-row { position: absolute; width: 1760px; }
 .yt-row > .sg-row-label { max-width: 1500px; overflow: hidden; text-overflow: ellipsis; }
 .yt-bar { position: absolute; right: 80px; top: 162px; }
 .yt-bar > .sg-btn-row { margin: 0; }
 .yt-row .sg-card { display: flex; flex-direction: column; justify-content: center; }
-.yt-menu .nest-style-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* A video: one layer for the whole of it (parts.tsx, VideoTile). */
-.yt-video { position: absolute; transition: transform 220ms var(--sg-ease); will-change: transform; }
-.yt-video.is-focus { transform: scale(1.035); }
+.yt-video { position: absolute; transition: transform var(--sg-fade) var(--sg-ease); will-change: transform; }
+.yt-video.is-focus { transform: scale(var(--sg-grow)); }
 html[data-sg-motion="reduced"] .yt-video.is-focus { transform: none; }
 .yt-pic { position: relative; display: block; overflow: hidden; border-radius: var(--sg-r-card); background: var(--sg-raised); }
 .yt-pic img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .yt-pic img.is-ready { opacity: 1; }
 .yt-video.is-watched:not(.is-focus) .yt-pic img.is-ready { opacity: 0.55; }
-.yt-video.is-focus .yt-pic::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 5px var(--sg-focus); }
+.yt-video.is-focus .yt-pic::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 4px var(--sg-focus); }
 /* The length sits where YouTube's own does: its pictures leave that corner free. */
 .yt-pic em { position: absolute; right: 12px; bottom: 14px; padding: 2px 10px; border-radius: 8px; background: rgba(10, 10, 14, 0.82); color: #f4f4f6; font-size: var(--sg-t-xs); font-style: normal; font-weight: 600; }
 .yt-pic em.is-live { background: #c4302b; }
@@ -52,11 +51,10 @@ html[data-sg-motion="reduced"] .yt-video.is-focus { transform: none; }
 .yt-title { display: block; font-size: var(--sg-t-l); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yt-by { display: block; margin-top: 4px; font-size: var(--sg-t-s); color: #b9bac4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yt-time { display: flex; align-items: center; gap: 22px; margin-top: 20px; font-family: var(--sg-font-num); font-size: var(--sg-t-s); }
-.yt-track { position: relative; flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.22); }
-.yt-done, .yt-spot { position: absolute; top: 0; height: 100%; }
-.yt-done { left: 0; width: 100%; transform-origin: left; background: var(--sg-accent); }
+.yt-time > .sg-bar { flex: 1; }
+.sg-bar > .yt-spot { position: absolute; top: 0; height: 100%; }
 /* What will be skipped. */
-.yt-spot { background: #f4f4f6; opacity: 0.75; }
+.sg-bar > .yt-spot { border-radius: 0; background: #f4f4f6; opacity: 0.75; }
 .yt-osd .sg-btn-row { margin-top: 24px; }
 .yt-osd .sg-btn:not(.is-focus) { color: #f4f4f6; }
 .yt-more { position: absolute; left: 0; right: 0; bottom: 0; height: 364px; background: rgba(12, 13, 18, 0.86); color: #f4f4f6; }

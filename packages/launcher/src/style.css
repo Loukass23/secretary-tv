@@ -12,172 +12,74 @@ html, body {
 }
 
 /* --- header (home.tsx): the person top left; the weather, the time and quiet buttons top right --- */
-.nest-head { position: absolute; display: flex; align-items: center; gap: 56px; height: 78px; }
-.nest-weather { position: relative; display: flex; align-items: center; gap: 16px; padding: 0 18px; height: 78px; border-radius: 22px; isolation: isolate; }
-.nest-weather::before,
-.nest-menu-item::before,
-.nest-home-action::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--sg-focus);
-  opacity: 0;
-  transition: opacity var(--sg-fade) var(--sg-ease);
-  will-change: opacity;
-}
-.nest-weather.is-focus::before,
-.nest-menu-item.is-focus::before,
-.nest-home-action.is-focus::before { opacity: 1; }
-.nest-weather.is-focus { color: var(--sg-focus-ink); }
-.nest-weather b, .nest-time b { display: block; font-size: var(--sg-t-xl); font-weight: 600; line-height: 1.05; letter-spacing: -0.01em; }
-.nest-weather small, .nest-time small { font-size: var(--sg-t-m); white-space: nowrap; }
-/* The place and the sky on one line; a long place name ends in an ellipsis rather than pushing the clock. */
-.nest-weather small { max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
-.nest-weather.is-focus small { color: var(--sg-focus-ink-dim); }
-.nest-time { text-align: right; }
-.nest-label { font-size: var(--sg-t-l); font-weight: 600; }
-.nest-kicker {
-  display: block;
-  font-size: var(--sg-t-xs);
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--sg-accent);
-}
 
 /* --- the profile menu (home.tsx), dropping down under the avatar --- */
-.nest-menu { padding: 12px; }
-.sg-glass > .nest-menu-item { position: absolute; }
-.nest-menu-item {
-  left: 12px;
-  right: 12px;
-  height: 68px;
-  display: flex;
-  align-items: center;
-  padding: 0 24px;
-  border-radius: 18px;
-  font-size: var(--sg-t-l);
-  font-weight: 600;
-  isolation: isolate;
-}
-.nest-menu-item.is-focus { color: var(--sg-focus-ink); }
-/* Connection details over the profile menu's items, quiet and not focusable; a hairline under them. */
-.sg-glass > .nest-menu-info { position: absolute; left: 34px; right: 34px; font-size: var(--sg-t-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* Under the person's name: what the TV is connected to, as icons; an alert dot on one that is off. */
 .nest-links { display: flex; gap: 18px; margin-top: 6px; font-size: var(--sg-t-l); }
 .nest-link { position: relative; display: block; }
 .nest-link-off { position: absolute; right: -5px; top: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--sg-accent); }
-/* The card style menu: the picked layout carries a dot, the hint sits under the lines. */
-.sg-glass > .nest-style-head { position: absolute; left: 32px; right: 32px; }
-.nest-style-head { top: 28px; }
-.nest-menu-item.is-picked::after { content: ""; width: 10px; height: 10px; margin-left: auto; border-radius: 50%; background: currentColor; }
 
 /* A new answer rises into place: opacity and transform only. */
 @keyframes nestRise {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }
   to { opacity: 1; transform: none; }
 }
-.nest-chips { position: absolute; display: flex; flex-wrap: wrap; gap: 10px; }
-.nest-chip {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 52px;
-  padding: 0 22px;
-  border-radius: 26px;
-  box-shadow: inset 0 0 0 1.5px var(--sg-line);
-  font-size: var(--sg-t-m);
-  font-weight: 600;
-  white-space: nowrap;
-  isolation: isolate;
-}
-.nest-chip::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--sg-focus);
-  opacity: 0;
-  transition: opacity var(--sg-fade) var(--sg-ease);
-  will-change: opacity;
-}
-.nest-chip { gap: 10px; transition: transform 180ms var(--sg-ease); will-change: transform; }
-.nest-chip.is-focus { color: var(--sg-focus-ink); transform: scale(1.04); }
-.nest-chip-primary { background: var(--sg-raised); }
-.nest-chip-chat { color: var(--sg-accent); }
+
 .nest-chip-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; background: center / 100% 100% no-repeat; }
-.nest-chip.is-focus::before { opacity: 1; }
 
 /* --- the forecast (home.tsx WeatherSheet), dropping down under the weather --- */
 
 /* --- the content row (cards.tsx): one column per app, a small label over each --- */
 /* Cards are placed by transform, so when one opens the cards after it slide aside on the compositor; the others step
-   back by opacity (docs/launcher.md, "Opening a card"). */
-.nest-col {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transition: transform var(--sg-move) var(--sg-ease), opacity var(--sg-move) var(--sg-ease);
-  will-change: transform, opacity;
-}
-.nest-col.is-dim { opacity: 0.35; }
+   back by opacity (docs/launcher.md, "Opening a card"). A card is one layer, its body: the opacity is set there and on
+   its label, not on the two together, which the TV would first have to draw into a picture of their own. */
+.nest-col { position: absolute; left: 0; top: 0; transition: transform var(--sg-move) var(--sg-ease); }
+.nest-col-note { transition: opacity var(--sg-fade) var(--sg-ease); }
+.nest-col.is-dim > * { opacity: 0.35; }
 /* Another card is open across the screen: the rest fade out whole, so no sliver of them shows at either edge. */
-.nest-col.is-away { opacity: 0; }
-/* A card picked as a whole moves a little towards the viewer: about 4% on its own layer, about its centre, while the
-   other cards step back by opacity and the glow moves behind it (home.tsx). Transform and opacity only. */
-.nest-col-body { transform-origin: 50% 50%; transition: transform var(--sg-move) var(--sg-ease); will-change: transform; }
-.nest-col.is-picked .nest-col-body { transform: scale(1.04); }
-.nest-col.is-behind { opacity: 0.72; }
+.nest-col.is-away > * { opacity: 0; }
+/* A card picked as a whole moves a little towards the viewer, about its centre, while the other cards step back by
+   opacity and the glow moves behind it (home.tsx). Transform and opacity only. */
+.nest-col > .nest-col-body { transform-origin: 50% 50%; transition: transform var(--sg-fade) var(--sg-ease), opacity var(--sg-fade) var(--sg-ease); will-change: transform, opacity; }
+.nest-col.is-picked .nest-col-body { transform: scale(var(--sg-grow)); }
+/* Not its label: a fade in it is one more thing painted at every press. */
+.nest-col.is-behind > .nest-col-body { opacity: 0.72; }
 .nest-glow { position: absolute; left: 0; top: 0; transition: opacity var(--sg-move) var(--sg-ease); will-change: opacity; }
 .nest-glow > .sg-glow { position: absolute; }
 .nest-glow.is-card { opacity: 0.45; }
 /* A card being moved (card-order.ts): lifted the same way while it slides. */
-.nest-col.is-lifted .nest-col-body { transform: scale(1.04); }
-/* A media card folded; opening, its tiles grow out towards the opened rows as they fade (from the card's top left). */
-.nest-media-small {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  transition: opacity var(--sg-fade) var(--sg-ease), transform var(--sg-move) var(--sg-ease);
-  will-change: transform, opacity;
-}
-.nest-media-small.is-out { opacity: 0; transform: scale(1.2); }
-/* The opened rows (or the forecast) open out of the card's place: from a smaller copy at its top left, to full size. */
-.nest-open-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; animation: nestOpen 380ms var(--sg-ease) both; will-change: transform, opacity; }
+.nest-col.is-lifted .nest-col-body { transform: scale(var(--sg-grow)); }
+/* A card that opens (a media card, the weather): folded, it fades out under what it opens into. */
+.nest-media-small, .nest-fold { position: absolute; left: 0; top: 0; transition: opacity var(--sg-fade) var(--sg-ease); }
+.nest-media-small.is-out, .nest-fold.is-out { opacity: 0; }
+/* The opened rows (or the forecast) come in as one piece: a short slide and a fade, nothing in them moving by itself. */
+.nest-open-in { position: absolute; left: 0; top: 0; animation: nestOpen var(--sg-open) var(--sg-ease) both; }
 @keyframes nestOpen {
-  from { opacity: 0; transform: scale(0.55); }
-  60% { opacity: 1; }
+  from { opacity: 0; transform: translate3d(0, 28px, 0); }
   to { opacity: 1; transform: none; }
 }
-/* Any other card that opens (the weather): the folded card fades out under what it opens into. */
-.nest-fold { position: absolute; left: 0; top: 0; transition: opacity var(--sg-fade) var(--sg-ease); will-change: opacity; }
-.nest-fold.is-out { opacity: 0; }
-/* The opened row: each title rises in a beat after the one before it (the delay is set per tile). */
-.nest-rise { position: absolute; left: 0; top: 0; animation: nestRise 420ms var(--sg-ease) both; }
-.nest-col .nest-result-cap { position: absolute; }
-/* The opened card's caption: wider, with three lines of the title's synopsis under its name. */
-.nest-result-cap.nest-media-cap { transition: none; overflow: hidden; }
-.nest-media-cap p {
-  margin: 10px 0 0;
-  font-size: var(--sg-t-m);
-  line-height: 1.38;
-  color: var(--sg-ink-dim);
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-.nest-open { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 22px; text-align: center; font-size: var(--sg-t-l); }
-.nest-open b { font-weight: 600; }
-.nest-open small { font-size: var(--sg-t-s); }
-.nest-col-label { position: absolute; left: 2px; top: 6px; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
-.nest-col-label.is-answer { font-size: var(--sg-t-l); color: var(--sg-ink); }
+
+/* High enough that the picked card, a little larger, and its ring stay clear of it. */
+.nest-col-label { position: absolute; left: 2px; top: -8px; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
+.nest-col-label.is-answer { top: -6px; font-size: var(--sg-t-l); color: var(--sg-ink); }
+/* Where the remote is in a row longer than the screen (home.tsx RowMarks): right under the cards, clear of the picked
+   one's ring and of the app shelf. On a layer of its own: it changes at every press,
+   and in the page's it had the wallpaper under it painted again. */
+.nest-marks { will-change: transform; position: absolute; left: 0; top: 858px; width: 1920px; display: flex; justify-content: center; gap: 8px; transition: opacity var(--sg-fade) var(--sg-ease); }
+.nest-marks.is-gone { opacity: 0; }
+.nest-marks i { width: 18px; height: 5px; border-radius: 3px; background: var(--sg-ink); opacity: 0.22; }
+.nest-marks i.is-on { background: var(--sg-accent); opacity: 1; }
 .nest-col-body { position: absolute; left: 0; top: 54px; }
 .sg-glass > .nest-add { position: absolute; }
+/* A list card's lines, on its one panel: no fill of their own, so the panel reads as one card. */
+.nest-list-card .sg-glass { border-radius: 14px; }
+.nest-list-card .sg-card::after { background: none; }
+.nest-list-card .nest-add { border-radius: 38px; }
+/* The title on two lines at most and the line under it on one: that is what a line's height holds, at the Large text too. */
+.nest-list-card .sg-card { display: flex; flex-direction: column; justify-content: center; padding: 0 24px; }
+.nest-home-card > .nest-home-actions { position: absolute; left: 20px; right: 20px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; }
+.nest-home-actions .sg-btn { justify-content: center; }
 .nest-add { display: flex; align-items: center; justify-content: center; font-size: var(--sg-t-m); font-weight: 600; }
 /* Home: like the reference's speaker card, the state on top and the scenes as buttons below. */
 /* The bulb, the count and the line under it end at least 24px above the first scene button (4 buttons from the card's
@@ -196,36 +98,7 @@ html, body {
   background: #ffc94d;
   box-shadow: inset 0 0 0 10px rgba(255, 255, 255, 0.35);
 }
-.sg-glass > .nest-home-action { position: absolute; }
-.nest-home-action {
-  left: 20px;
-  right: 20px;
-  height: 60px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  border-radius: 30px;
-  box-shadow: inset 0 0 0 1.5px var(--sg-line);
-  font-size: var(--sg-t-m);
-  font-weight: 600;
-  isolation: isolate;
-}
-.nest-home-action.is-focus { color: var(--sg-focus-ink); }
 
-.nest-label-hint { margin-left: 16px; font-size: var(--sg-t-m); font-weight: 500; color: var(--sg-ink-dim); }
-.nest-result-cap {
-  width: 440px;
-  opacity: 0;
-  transition: opacity var(--sg-fade) var(--sg-ease), transform var(--sg-move) var(--sg-ease);
-  will-change: transform, opacity;
-}
-.nest-result-cap.is-on { opacity: 1; }
-.nest-result-cap b { display: block; font-size: var(--sg-t-l); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nest-result-cap small { font-size: var(--sg-t-s); }
-
-.nest-empty { display: flex; align-items: center; justify-content: center; padding: 0 40px; text-align: center; }
-.nest-empty small { font-size: var(--sg-t-l); }
 .sg-card.is-done b { text-decoration: line-through; }
 
 .nest-toast { z-index: 35; display: flex; align-items: center; justify-content: center; border-radius: 30px; font-size: var(--sg-t-l); font-weight: 600; }
@@ -264,7 +137,7 @@ html, body {
   font-size: var(--sg-t-m);
   font-weight: 600;
   isolation: isolate;
-  transition: transform 160ms var(--sg-ease);
+  transition: transform var(--sg-fade) var(--sg-ease);
   will-change: transform;
 }
 .nest-kb-key.is-word { font-size: var(--sg-t-s); }
@@ -277,9 +150,8 @@ html, body {
   background: var(--sg-focus);
   opacity: 0;
   transition: opacity var(--sg-fade) var(--sg-ease);
-  will-change: opacity;
 }
-.nest-kb-key.is-focus { color: var(--sg-focus-ink); transform: scale(1.08); }
+.nest-kb-key.is-focus { color: var(--sg-focus-ink); transform: scale(var(--sg-grow-s)); }
 .nest-kb-key.is-focus::before { opacity: 1; }
 .nest-kb-phone { position: absolute; display: flex; align-items: center; gap: 22px; }
 .nest-kb-qr { flex: none; width: 168px; height: 168px; border-radius: 16px; background: #fff; display: flex; align-items: center; justify-content: center; }
@@ -299,7 +171,7 @@ html, body {
 .nest-signin-text ol { margin: 0 0 22px; padding-left: 36px; font-size: var(--sg-t-l); line-height: 1.6; }
 .nest-signin-note { margin: 0; font-size: var(--sg-t-s); line-height: 1.4; color: var(--sg-ink-dim); }
 .nest-signin-status { margin-top: auto; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-accent); }
-.nest-button { display: flex; align-items: center; justify-content: center; border-radius: 36px; font-size: var(--sg-t-m); font-weight: 600; }
+
 .nest-profiles-head { position: absolute; left: 0; right: 0; top: 40px; text-align: center; }
 .nest-profile { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
 .nest-profile b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sg-t-l); }
@@ -316,10 +188,11 @@ html, body {
   color: #fff;
   background: var(--sg-fill);
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18);
-  transition: transform var(--sg-move) var(--sg-ease);
+  transition: transform var(--sg-fade) var(--sg-ease);
+  will-change: transform;
 }
 .nest-profile.is-picked .nest-profile-disc { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18), 0 0 0 4px rgba(255, 255, 255, 0.35); }
-.nest-profile.is-focus .nest-profile-disc { transform: scale(1.1); box-shadow: 0 0 0 6px var(--sg-focus); }
+.nest-profile.is-focus .nest-profile-disc { transform: scale(var(--sg-grow-s)); box-shadow: 0 0 0 6px var(--sg-focus); }
 .nest-profile.is-action .nest-profile-disc { font-size: var(--sg-t-hero); color: var(--sg-ink-dim); }
 .nest-profiles-note { position: absolute; left: 60px; right: 60px; bottom: 108px; text-align: center; font-size: var(--sg-t-s); }
 .nest-profiles-of { position: absolute; left: 0; right: 0; text-align: center; }
@@ -329,7 +202,8 @@ html, body {
 .sg-glass > .nest-profile,
 .sg-glass > .nest-profiles-of,
 .sg-glass > .nest-profiles-note { position: absolute; }
-.sg-glass > .nest-account-buttons { position: absolute; inset: 0; }
+.sg-glass > .nest-account-foot { position: absolute; left: 0; right: 0; bottom: 32px; display: flex; justify-content: center; }
+.nest-account-foot .sg-btn-row { margin: 0; }
 
 /* --- watch together --- */
 .nest-party-text { position: absolute; left: 60px; top: 60px; right: 60px; bottom: 170px; display: flex; flex-direction: column; }
@@ -346,30 +220,6 @@ html, body {
 /* The one light count (light-count.ts), as on the Home card. */
 .nest-lights-head h1 small { display: inline; margin-left: 24px; font-size: var(--sg-t-l); font-weight: 500; letter-spacing: 0; }
 .nest-lights-status { position: absolute; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sg-glass > .nest-lights-body { position: absolute; inset: 0; }
-/* Room names sit in a 180px column beside their lights; a long one wraps, its count under it. */
-.nest-lights-body > .nest-room-label { max-width: 164px; white-space: normal; line-height: 1.2; }
-.nest-lights-body > .nest-room-label em { display: block; margin: 4px 0 0; }
-.nest-light-card,
-.nest-routine { padding: 12px 22px; }
-/* A routine's name and when it ran sit in the middle of its card, the name on up to three lines. */
-.nest-routine { display: flex; flex-direction: column; justify-content: center; }
-/* Over the home's own card sizes (.nest .sg-card-row): compact, and a long name wraps instead of being cut. */
-.nest-lights .nest-light-card .sg-card-row,
-.nest-lights .nest-routine .sg-card-row { align-items: flex-start; font-size: var(--sg-t-m); line-height: 1.15; }
-.nest-lights .nest-routine .sg-card-row { font-size: var(--sg-t-s); }
-.nest-lights .nest-light-card .sg-card-row .sg-dot,
-.nest-lights .nest-routine .sg-card-row .sg-dot { margin-top: 0.4em; }
-.nest-lights .nest-light-card .sg-card-row b,
-.nest-lights .nest-routine .sg-card-row b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
-.nest-lights .nest-routine .sg-card-row b { -webkit-line-clamp: 3; }
-.nest .nest-lights .nest-light-card small,
-.nest .nest-lights .nest-routine small { font-size: var(--sg-t-xs); line-height: 1.3; margin: 4px 0 0; }
-.nest .nest-lights .nest-light-card small { margin-left: 24px; }
-/* More routines past an end of the line. */
-.nest-lights-more { position: absolute; margin-top: -24px; font-size: var(--sg-t-xxl); line-height: 48px; color: var(--sg-ink-dim); }
-.nest-lights-more.is-left { left: 6px; }
-.nest-lights-more.is-right { right: 6px; }
 
 /* The effect's preview (lights.tsx EffectPreview): a screen between two side lights, doing what the effect does. Flat
    fills; the lamps move by opacity and the sheen by transform, on their own layers, and nothing moves under Reduce motion. */
@@ -445,38 +295,17 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--sg-fade) var(--sg-ease);
+  /* Kept: fading in and out of the card's own layer, it had the whole card and its pictures painted again, twice a press. */
   will-change: opacity;
 }
 .nest-col-ring.is-on { opacity: 1; }
-/* The assistant's one button, under the orb. */
-.nest-bottom { transition: opacity 300ms var(--sg-ease), transform 600ms var(--sg-ease); will-change: transform, opacity; }
-.nest-bottom.is-away { opacity: 0; }
-/* Focused: the orb's line rises from the bottom to the middle of the screen (WAVE.y 880 + 36 to 540). */
-.nest-bottom.is-centred { transform: translate3d(0, -376px, 0); }
+
 /* With the assistant focused the cards stay where they are but defocus: dimmed and blurred behind the line. The blur is a
    plain filter switched on once (not animated); only the opacity fades. */
-.nest-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transition: opacity 450ms var(--sg-ease); will-change: opacity; }
+.nest-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transition: opacity var(--sg-move) var(--sg-ease); will-change: opacity; }
 /* Its children are the root's direct children as far as the layout goes (.sg-root > * is absolute). */
 .nest-stage > * { position: absolute; }
 .nest-stage.is-away { opacity: 0.25; }
-/* What was said and the answer, written on the screen around the line while the assistant has focus. */
-.nest-say { position: absolute; left: 360px; width: 1200px; text-align: center; opacity: 0; transition: opacity 400ms var(--sg-ease); will-change: opacity; }
-.nest-say.is-on { opacity: 1; }
-/* What was said ends 60 px over the line (540) and grows upwards, so a long question at the Large text size never
-   reaches the line; it shows two lines at most. */
-.nest-say-you { bottom: 600px; display: flex; flex-direction: column; justify-content: flex-end; }
-.nest-say-you b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.nest-say-reply { top: 610px; }
-.nest-say small { display: block; font-size: var(--sg-t-m); color: var(--sg-ink-dim); }
-/* The assistant's words take the accent as text (glass --sg-accent-text: lifted at night, deepened by day). */
-.nest-say b { display: block; font-size: var(--sg-t-xxl); font-weight: 500; line-height: 1.2; color: var(--sg-accent-text); }
-.nest-say p { margin: 0; font-size: var(--sg-t-xl); line-height: 1.4; color: var(--sg-accent-text); animation: nestRise 420ms var(--sg-ease) both; }
-/* What the assistant has for the day, in the left column before the cards: the greeting, the reminder count, the first ones. */
-.nest-ask-dock { position: absolute; left: 0; width: 1920px; display: flex; justify-content: center; transition: opacity 300ms var(--sg-ease); }
-.nest-ask-dock.is-gone { opacity: 0; }
-/* Only a hint: quiet text, no button. The line itself shows that the assistant has focus. */
-.nest-ask-hint { max-width: 1200px; font-size: var(--sg-t-m); color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nest-ask-hint.is-live { color: var(--sg-ink); }
 
 /* --- page-tailored bottom Assistant Dock (conversation.tsx AssistantDock) --- */
 .nest-dock-wrap {
@@ -487,7 +316,7 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   height: 1080px;
   pointer-events: none;
   z-index: 24;
-  transition: opacity 220ms var(--sg-ease);
+  transition: opacity var(--sg-fade) var(--sg-ease);
   will-change: opacity;
 }
 .nest-dock-wrap.is-hidden { opacity: 0; visibility: hidden; }
@@ -498,39 +327,63 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   width: 1920px;
   height: 84px;
   opacity: 0;
+  /* Hidden, not only clear: behind the app shelf its orb kept the whole screen drawing, and its ribbons are layers. */
+  visibility: hidden;
   transform: translate3d(0, 14px, 0);
-  transition: opacity 260ms var(--sg-ease), transform 280ms var(--sg-ease);
+  transition: opacity var(--sg-open) var(--sg-ease), transform var(--sg-open) var(--sg-ease), visibility 0s var(--sg-open);
   will-change: transform, opacity;
 }
-.nest-dock-wave.is-shown { opacity: 1; transform: none; }
-/* Behind the app shelf it does not show, so its orb need not breathe: that alone kept the whole screen drawing. */
-.nest-dock-wave:not(.is-shown) .sg-wave-orb { animation-play-state: paused !important; }
-.nest-dock-wrap.is-focused .nest-dock-wave { opacity: 1; transform: translate3d(0, -68px, 0); }
-.nest-dock-rest {
+.nest-dock-wave.is-shown,
+.nest-dock-wrap.is-focused .nest-dock-wave { opacity: 1; visibility: visible; transition-delay: 0s; }
+.nest-dock-wave.is-shown { transform: none; }
+.nest-dock-wrap.is-focused .nest-dock-wave { transform: translate3d(0, -68px, 0); }
+/* And its orb stands still: an animation goes on behind `visibility: hidden`, over a third of a Chromecast's core for as
+   long as the home is up (docs/performance.md, "One layer to a tile"). */
+.nest-dock-wrap:not(.is-focused) .nest-dock-wave:not(.is-shown) .sg-wave-orb { animation-play-state: paused !important; }
+/* At rest a ball. Open, a plate grows out from behind it, the ball goes to its left end and the words fade in: transform
+   and opacity only, hidden while closed. */
+.nest-dock-tell { position: absolute; left: 320px; top: 976px; width: 1280px; height: 60px; transition: opacity var(--sg-fade) var(--sg-ease); }
+.nest-dock-wrap.is-compact .nest-dock-tell { top: 1001px; }
+.nest-dock-tell.is-out { opacity: 0; }
+.nest-dock-plate {
   position: absolute;
-  left: 280px;
-  width: 1360px;
-  top: 976px;
-  height: 64px;
-  padding: 0 24px;
+  inset: 0;
+  border-radius: 30px;
+  background: rgba(14, 13, 18, 0.8);
+  box-shadow: inset 0 0 0 1.5px var(--sg-line);
+  opacity: 0;
+  visibility: hidden;
+  transform: scaleX(0.05);
+  transition: opacity var(--sg-fade) var(--sg-ease), transform var(--sg-open) var(--sg-ease), visibility 0s var(--sg-open);
+}
+.sg-day .nest-dock-plate { background: rgba(252, 246, 239, 0.84); }
+.nest-dock-orb {
+  position: absolute;
+  left: 618px;
+  top: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: center / 100% 100% no-repeat;
+  transition: transform var(--sg-open) var(--sg-ease);
+  will-change: transform;
+}
+.nest-dock-words {
+  position: absolute;
+  left: 70px;
+  right: 24px;
+  top: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: 16px;
-  border-radius: 32px;
-  background: rgba(14, 13, 18, 0.8);
-  box-shadow: inset 0 0 0 1.5px var(--sg-line);
-  transition: opacity 200ms var(--sg-ease), transform 240ms var(--sg-ease);
-  will-change: transform, opacity;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--sg-fade) var(--sg-ease), visibility 0s var(--sg-fade);
 }
-.sg-day .nest-dock-rest { background: rgba(252, 246, 239, 0.84); }
-.nest-dock-wrap.is-compact:not(.is-focused) .nest-dock-rest {
-  left: 320px;
-  width: 1280px;
-  top: 1002px;
-  height: 58px;
-}
-.nest-dock-rest.is-out { opacity: 0; transform: translate3d(0, 14px, 0); }
-.nest-dock-orb { flex: none; width: 32px; height: 32px; border-radius: 50%; background: center / 100% 100% no-repeat; }
+.nest-dock-tell.is-open .nest-dock-plate { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.nest-dock-tell.is-open .nest-dock-orb { transform: translate3d(-606px, 0, 0) scale(0.82); }
+.nest-dock-tell.is-open .nest-dock-words { opacity: 1; visibility: visible; transition-delay: 120ms, 0s; }
 .nest-dock-badge {
   flex: none;
   padding: 4px 14px;
@@ -577,12 +430,13 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   background: rgba(14, 13, 18, 0.92);
   box-shadow: inset 0 0 0 1.5px var(--sg-line);
   opacity: 0;
+  visibility: hidden;
   transform: translate3d(0, 22px, 0);
-  transition: opacity 220ms var(--sg-ease), transform 260ms var(--sg-ease);
+  transition: opacity var(--sg-fade) var(--sg-ease), transform var(--sg-open) var(--sg-ease), visibility 0s var(--sg-open);
   will-change: transform, opacity;
 }
 .sg-day .nest-dock-bar { background: rgba(252, 246, 239, 0.94); }
-.nest-dock-bar.is-in { opacity: 1; transform: none; }
+.nest-dock-bar.is-in { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .nest-dock-head { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .nest-dock-sub {
   flex: 1;
@@ -594,7 +448,6 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   text-overflow: ellipsis;
 }
 .nest-dock-items { display: flex; align-items: center; gap: 14px; }
-.nest-dock-items .nest-chip { height: 54px; font-size: var(--sg-t-s); max-width: 390px; overflow: hidden; text-overflow: ellipsis; }
 
 /* --- full-screen Conversation view (conversation.tsx ConversationOverlay) --- */
 .nest-conv {
@@ -602,7 +455,7 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   inset: 0;
   z-index: 26;
   background: rgba(10, 9, 13, 0.98);
-  animation: nestCatIn 220ms var(--sg-ease) both;
+  animation: nestCatIn var(--sg-fade) var(--sg-ease) both;
   will-change: opacity;
 }
 .sg-day .nest-conv { background: rgba(246, 239, 231, 0.98); }
@@ -643,7 +496,7 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   flex-direction: column;
   gap: 22px;
   padding: 8px 16px 18px;
-  transition: transform 280ms var(--sg-ease);
+  transition: transform var(--sg-move) var(--sg-ease);
   will-change: transform;
 }
 .nest-turn { display: flex; flex-direction: column; gap: 14px; }
@@ -711,16 +564,16 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   height: 58px;
   padding: 0 40px;
 }
-.nest-conv-chips .nest-chip { height: 52px; font-size: var(--sg-t-s); max-width: 410px; overflow: hidden; text-overflow: ellipsis; }
 .nest-conv-wave-row { position: relative; width: 1920px; height: 76px; margin-top: 6px; }
 .nest-conv-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 6px; height: 56px; }
 .nest-conv-state { font-size: var(--sg-t-s); color: var(--sg-accent); font-weight: 600; margin-left: 8px; }
 html[data-sg-motion="reduced"] .nest-dock-wave,
-html[data-sg-motion="reduced"] .nest-dock-rest,
+html[data-sg-motion="reduced"] .nest-dock-plate,
+html[data-sg-motion="reduced"] .nest-dock-orb,
+html[data-sg-motion="reduced"] .nest-dock-words,
 html[data-sg-motion="reduced"] .nest-dock-bar,
 html[data-sg-motion="reduced"] .nest-conv-scroll,
 html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
-
 
 /* --- the glass components on Nest's home, at sofa size: the catalog apps keep tv-kit's own sizes --- */
 .nest .sg-user { font-size: var(--sg-t-xl); }
@@ -728,10 +581,11 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 .nest .sg-card-row { font-size: var(--sg-t-xl); }
 .nest .sg-card-meta { font-size: var(--sg-t-l); }
 .nest .sg-card small { font-size: var(--sg-t-l); margin: 10px 0 0 30px; }
-/* Reminders, Recent and Add to home (the review's 23 and 25): a long title or line wraps to two lines, never cut. */
-.nest-kind-list .sg-card-row b,
-.nest-kind-list .sg-card small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; }
-.nest-kind-list .sg-card small { margin-top: 6px; }
+/* Reminders, Recent and Add to home (the review's 23 and 25): a long title wraps to two lines. */
+.nest .nest-list-card .sg-card-row { font-size: var(--sg-t-l); }
+.nest-list-card .sg-card-row b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; }
+.nest .nest-list-card .sg-card small { margin: 2px 0 0; font-size: var(--sg-t-m); line-height: 1.3; }
+.nest .nest-list-card .sg-card.has-dot small { margin-left: 24px; }
 /* App names (24): two lines under the icon. */
 /* The weather card's next hours, along its foot (20). */
 .sg-glass > .nest-wc-hours { position: absolute; left: 36px; right: 36px; bottom: 34px; display: flex; justify-content: space-between; padding-top: 22px; box-shadow: inset 0 1.5px 0 var(--sg-line); }
@@ -751,12 +605,11 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 .nest-assist-card > small { display: block; margin-top: 10px; font-size: var(--sg-t-m); color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nest-assist-card > small:first-of-type { color: var(--sg-ink); }
 
-
 /* --- the weather card and the calendar card, one full card each --- */
 .nest-weather-card { padding: 30px 32px; }
-.nest-wc-now { display: flex; align-items: center; gap: 22px; height: 150px; }
+.nest-wc-now { display: flex; align-items: center; gap: 22px; height: 128px; }
 .nest-wc-now b { font-size: 112px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
-.nest-wc-say { margin-top: 26px; }
+.nest-wc-say { margin-top: 18px; line-height: 1.25; }
 .nest-wc-say b { display: block; font-size: var(--sg-t-xl); font-weight: 600; }
 .nest-wc-say small { display: block; margin-top: 8px; font-size: var(--sg-t-m); color: var(--sg-ink-dim); }
 /* The weather opened (cards.tsx WeatherDetail): now on the left, the hours and the days beside it, split by hairlines. */
@@ -785,28 +638,23 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 .nest-col-note b { font-weight: 600; color: var(--sg-accent-text); }
 
 /* The YouTube card and collection folders: small captions, two lines at most, on a flat band so they read on any picture. */
-.nest-kind-videos .sg-tile-cap,
 .nest-named .sg-tile-cap { left: 12px; right: 12px; bottom: 12px; padding: 8px 12px; border-radius: 14px; background: rgba(8, 9, 12, 0.55); font-size: var(--sg-t-s); }
-.nest-kind-videos .sg-tile-cap b,
 .nest-named .sg-tile-cap b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; font-weight: 600; line-height: 1.2; }
-.nest-kind-videos .sg-tile-cap small,
 .nest-named .sg-tile-cap small { display: block; margin: 0; padding: 0; background: none; font-size: var(--sg-t-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* The catalog chunk is loading (catalog-host.tsx): a quiet line until it is in. */
 .nest-catalog-loading { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
-.nest-catalog-in { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; animation: nestCatIn 260ms var(--sg-ease) backwards; }
+.nest-catalog-in { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; animation: nestCatIn var(--sg-open) var(--sg-ease) backwards; }
 @keyframes nestCatIn { from { opacity: 0; } to { opacity: 1; } }
 
 /* An opened media card with rows under the picks: the stack slides up by transform when Down reaches one. */
 .nest-stack { position: absolute; left: 0; top: 0; width: 1760px; height: 0; transition: transform var(--sg-move) var(--sg-ease); will-change: transform; }
-.nest-more { position: absolute; left: 0; width: 1760px; height: 640px; contain: layout paint style; }
+.nest-more { position: absolute; left: 0; width: 1760px; height: 692px; contain: layout style; }
 .nest-more > .sg-clip { position: absolute; }
 .nest-row0, .nest-more { transition: opacity var(--sg-fade) var(--sg-ease); will-change: opacity; }
 .nest-row0.is-gone, .nest-more.is-gone { opacity: 0; }
-.nest-more-label { position: absolute; left: 2px; top: 6px; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
+
 .nest-more.is-peek { opacity: 0.55; }
-/* Rows under the picks come into view by sliding and fading only; their tiles do not rise again on every mount. */
-.nest-more .nest-rise { animation: none; }
 /* The end of an opened card (cards.tsx EndBar): the assistant's orb and its words, as under the home's cards, then the
    buttons. Flat fill, inset hairline; it rises into the last row's caption place when Down reaches it. */
 .nest-end {
@@ -822,8 +670,7 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
   border-radius: var(--sg-r-panel);
   background: var(--sg-fill);
   box-shadow: inset 0 0 0 1.5px var(--sg-line);
-  animation: nestRise 320ms var(--sg-ease) both;
-  will-change: transform, opacity;
+  animation: nestRise var(--sg-open) var(--sg-ease) both;
 }
 .nest-end-orb { flex: none; width: 68px; height: 68px; border-radius: 50%; background: center / 100% 100% no-repeat; }
 .nest-end.is-loading .nest-end-orb { animation: nestPulse 1.2s var(--sg-ease) infinite alternate; }
@@ -838,11 +685,9 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
    with the time left under it. The line under the art is quiet until its tile has focus (opacity only). */
 .nest-cw-art .sg-tile-cap { left: 26px; bottom: 22px; right: 26px; font-size: var(--sg-t-l); }
 .nest-cw-art .sg-tile-logo { max-width: 56%; max-height: 104px; }
-.nest-cw-below { position: absolute; left: 0; top: 0; opacity: 0.62; transition: opacity var(--sg-fade) var(--sg-ease); will-change: opacity; }
+.nest-cw-below { position: absolute; left: 0; top: 0; opacity: 0.62; transition: opacity var(--sg-fade) var(--sg-ease); }
 .nest-cw-below.is-focus { opacity: 1; }
-.nest-cw-bar { display: block; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
-.sg-day .nest-cw-bar { background: rgba(42, 24, 16, 0.16); }
-.nest-cw-bar i { display: block; height: 100%; border-radius: inherit; background: var(--sg-accent); transform-origin: left; }
+
 .nest-cw-line { display: flex; align-items: baseline; gap: 18px; margin-top: 12px; }
 .nest-cw-line b { flex: 1; min-width: 0; font-size: var(--sg-t-m); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nest-cw-line small { flex: none; font-size: var(--sg-t-m); color: var(--sg-accent); font-family: var(--sg-font-num); }
@@ -852,29 +697,23 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 
 /* Reduce motion (Settings, catalog-kit applyLook: data-sg-motion="reduced"): no push-in, no open transition. */
 html[data-sg-motion="reduced"] .nest-col.is-picked .nest-col-body,
-html[data-sg-motion="reduced"] .nest-col.is-lifted .nest-col-body,
-html[data-sg-motion="reduced"] .nest-media-small.is-out { transform: none; }
-html[data-sg-motion="reduced"] .nest-col.is-behind { opacity: 1; }
+html[data-sg-motion="reduced"] .nest-col.is-lifted .nest-col-body { transform: none; }
+html[data-sg-motion="reduced"] .nest-col.is-behind > .nest-col-body { opacity: 1; }
 html[data-sg-motion="reduced"] .nest-open-in,
-html[data-sg-motion="reduced"] .nest-rise,
 html[data-sg-motion="reduced"] .nest-end,
 html[data-sg-motion="reduced"] .nest-end-orb { animation: none; }
-/* The assistant: its words appear without rising, and the orb's line jumps to the middle instead of gliding. */
-html[data-sg-motion="reduced"] .nest-say p,
-html[data-sg-motion="reduced"] .nest-chip { animation: none; }
-html[data-sg-motion="reduced"] .nest-bottom,
+
 html[data-sg-motion="reduced"] .nest-col { transition-property: opacity; }
-.nest-more-label em, .nest-col-label em { margin-left: 14px; font-size: var(--sg-t-s); font-style: normal; font-weight: 500; color: var(--sg-ink-dim); }
+.nest-col-label em { margin-left: 14px; font-size: var(--sg-t-s); font-style: normal; font-weight: 500; color: var(--sg-ink-dim); }
 .nest-crumb { margin: 0 14px; font-style: normal; color: var(--sg-ink-dim); }
-.nest-more:not(.is-peek) .nest-more-label { visibility: hidden; }
+.nest-more:not(.is-peek) > .sg-row-label { visibility: hidden; }
 
 /* --- type style (glass tokens.ts TYPE_STYLES): Secretary's titles and numbers --- */
-.nest-account h1, .nest-home-card b, .nest-assist-card > b, .nest-calendar-card > b, .nest-end-text b, .nest-cw-line b, .nest-result-cap b, .nest-wc-say b, .nest-label {
+.nest-account h1, .nest-home-card b, .nest-assist-card > b, .nest-calendar-card > b, .nest-end-text b, .nest-cw-line b, .nest-wc-say b {
   font-family: var(--sg-font-title);
   letter-spacing: var(--sg-title-track);
 }
-.nest-weather b, .nest-time b, .nest-wc-now b, .nest-wd-now b, .nest-wd-hours b, .nest-wd-days b { font-family: var(--sg-font-num); }
-.nest-kicker, .nest-menu-item { font-family: var(--sg-font-label); }
+.nest-wc-now b, .nest-wd-now b, .nest-wd-hours b, .nest-wd-days b { font-family: var(--sg-font-num); }
 
 /* The Profile page (profile.tsx). */
 .nest-me { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
@@ -883,11 +722,11 @@ html[data-sg-motion="reduced"] .nest-col { transition-property: opacity; }
 .nest-me b { font-size: var(--sg-t-l); font-weight: 700; }
 .nest-me small, .nest-me-stat small, .nest-me-pal small, .nest-me-acct small { font-size: var(--sg-t-xs); color: var(--sg-ink-dim); }
 .nest-me em { font-style: normal; font-family: var(--sg-font-num); font-size: var(--sg-t-l); font-weight: 600; letter-spacing: 0.12em; color: var(--sg-accent); }
-.nest-me-item { display: flex; align-items: center; padding: 0 28px; border-radius: 32px; font-size: var(--sg-t-s); font-weight: 600; }
-.nest-me-item span, .nest-me-pal b, .nest-me-pal small, .nest-me-acct small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.nest-me-pal b, .nest-me-pal small, .nest-me-acct small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nest-me-stat { display: flex; flex-direction: column; justify-content: center; padding: 0 28px; }
 .nest-me-stat b { font-family: var(--sg-font-num); font-size: var(--sg-t-xl); font-weight: 700; line-height: 1.1; }
-.nest-me-label { position: absolute; font-family: var(--sg-font-label); font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sg-ink-dim); white-space: nowrap; }
+
 .nest-me-row { position: absolute; overflow: hidden; }
 .nest-me-row > div { position: absolute; inset: 0; will-change: transform; transition: transform var(--sg-move) var(--sg-ease); }
 .nest-me-pal { display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 24px; }
@@ -897,16 +736,17 @@ html[data-sg-motion="reduced"] .nest-col { transition-property: opacity; }
 .nest-me-pal.is-invite { box-shadow: inset 0 0 0 2px var(--sg-accent); }
 .nest-me-acct { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 24px; }
 .nest-me-acct b { font-size: var(--sg-t-s); font-weight: 700; }
-.nest-me-sheet { padding: 28px 20px; display: flex; flex-direction: column; gap: 4px; }
-.nest-me-sheet .nest-kicker { padding: 0 16px 12px; }
-.nest-me-line { position: relative; height: 60px; display: flex; align-items: center; padding: 0 18px; border-radius: 30px; font-size: var(--sg-t-s); font-weight: 600; }
-.nest-me-line.is-focus { background: var(--sg-focus); color: var(--sg-focus-ink); }
 
 /* --- the app shelf under the cards, and All apps (shelf.tsx) --- */
-/* One layer for the shelf; only the tile in focus and its ring move. */
+/* Flat tiles, a layer each and no frost; only the one in focus moves. */
 .nest-shelf { position: absolute; width: 1760px; height: 112px; transition: opacity var(--sg-fade) var(--sg-ease), visibility 0s; will-change: opacity; }
 .nest-shelf.is-gone { opacity: 0; visibility: hidden; transition: opacity var(--sg-fade) var(--sg-ease), visibility 0s linear var(--sg-fade); }
-.nest-app-at { position: absolute; left: 0; top: 0; transition: transform 220ms var(--sg-ease); }
+.nest-app-at { position: absolute; left: 0; top: 0; }
+/* The Apps card: drawn in the card's own layer until the remote is inside it. A banner shows whole, whatever the tile's shape. */
+.nest-apps-card:not(.is-in) .nest-app { transition: none; will-change: auto; }
+.nest-apps-card .nest-app-wide { object-fit: contain; }
+/* Tiles change places while an app is being moved. */
+:is(.nest-shelf, .nest-apps-card).is-moving .nest-app-at { transition: transform var(--sg-move) var(--sg-ease); }
 .nest-app {
   position: relative;
   display: flex;
@@ -919,10 +759,11 @@ html[data-sg-motion="reduced"] .nest-col { transition-property: opacity; }
   border-radius: var(--sg-r-chip);
   background: var(--sg-raised);
   color: var(--sg-ink);
-  transition: transform 220ms var(--sg-ease);
+  transition: transform var(--sg-fade) var(--sg-ease);
+  will-change: transform;
 }
-.nest-app.is-focus { transform: scale(1.07); z-index: 1; }
-.nest-app.is-lifted { transform: scale(1.12) translate3d(0, -8px, 0); }
+.nest-app.is-focus { transform: scale(var(--sg-grow-s)); z-index: 1; }
+.nest-app.is-lifted { transform: scale(var(--sg-grow-s)) translate3d(0, -8px, 0); }
 .nest-app.is-off { opacity: 0.45; }
 .nest-app > img { width: 52px; height: 52px; object-fit: contain; }
 .nest-app > .nest-app-wide { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
@@ -932,7 +773,9 @@ html[data-sg-motion="reduced"] .nest-col { transition-property: opacity; }
 .nest-app.is-focus > .nest-app-ring { opacity: 1; }
 .nest-allapps-head { position: absolute; left: 60px; top: 34px; font-size: var(--sg-t-xl); font-weight: 700; }
 .nest-allapps-head em { margin-left: 18px; font-size: var(--sg-t-m); font-style: normal; font-weight: 500; color: var(--sg-ink-dim); }
-html[data-sg-motion="reduced"] .nest-app { transform: none; }
+html[data-sg-motion="reduced"] .nest-app,
+html[data-sg-motion="reduced"] .nest-kb-key,
+html[data-sg-motion="reduced"] .nest-profile-disc { transform: none !important; }
 
 /* --- dimming for a dark room (dim.ts): over every screen of Secretary's, never over the film --- */
 .nest > .nest-dim { left: 0; top: 0; width: 100%; height: 100%; z-index: 90; background: #000; pointer-events: none; transition: opacity 600ms linear; }

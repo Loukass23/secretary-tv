@@ -86,6 +86,14 @@
   animation-delay: inherit;
   will-change: opacity;
 }
+/* Where the TV's apps are: a card beside the others, or a shelf under them. */
+.set-home { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding-bottom: 44px; }
+.set-home-row { display: flex; gap: 22px; }
+.set-home .set-card { width: 132px; height: 190px; }
+.set-home-apps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 150px; height: 190px; }
+.set-home-shelf { display: flex; gap: 10px; }
+.set-home-shelf > i { width: 64px; height: 36px; }
+.set-home-apps > i, .set-home-shelf > i { border-radius: 8px; background: var(--sg-accent); }
 .set-row.is-calm .set-card,
 .set-row.is-calm .set-card::after,
 .set-row.is-calm .set-row-glow { animation: none; }

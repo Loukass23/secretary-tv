@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rowColumn } from "../src/grid.ts";
+import { centreScroll, rowColumn, rowView } from "../src/grid.ts";
 import { autoLook, lookBox, RANKING_MAX, ROW_LOOKS, SPOTLIGHT_SCALE, stepLook } from "../src/row-look.ts";
 
 const POSTER = { w: 180, h: 270, gap: 22 };
@@ -55,8 +55,30 @@ test("looks step through the menu's order and wrap", () => {
 test("a vertical move lands where the row was left, else in the same on-screen slot", () => {
   assert.equal(rowColumn(5, 2, 20), 5, "a visited row comes back where it was");
   assert.equal(rowColumn(9, 2, 4), 3, "clamped to a row that shrank");
-  assert.equal(rowColumn(undefined, 7, 20), 1, "a new row: the second slot, where the focused card sits");
+  assert.equal(rowColumn(undefined, 7, 20), 1, "a new row: its second tile, on the screen at its start");
   assert.equal(rowColumn(undefined, 0, 20), 0);
   assert.equal(rowColumn(undefined, 7, 1), 0);
   assert.equal(rowColumn(undefined, 3, 0), 0);
+});
+
+test("a row keeps the focused tile in the middle, and its ends rest at the edges", () => {
+  // Cards of their own widths, as the home's: 440, 460 and 360 wide in a row of 5000.
+  assert.equal(centreScroll(0, 440, 1760, 5000), 0, "the first card at the left edge");
+  assert.equal(centreScroll(2000, 460, 1760, 5000), 2000 + 230 - 880);
+  assert.equal(centreScroll(4640, 360, 1760, 5000), 5000 - 1760, "the last card at the right edge");
+  assert.equal(centreScroll(600, 360, 1760, 1200), 0, "a row that fits does not move");
+  assert.equal(centreScroll(700, 1760, 1760, 5000), 700, "a card opened across the screen fills it");
+});
+
+test("a row draws the tiles in view and one more on each side, wherever it rests", () => {
+  const view = (i: number) => rowView(i, 20, 278, 252, 1760, 80);
+  assert.deepEqual(view(0), { shift: 0, from: 0, to: 8 });
+  for (const i of [0, 3, 7, 12, 19]) {
+    const { shift, from, to } = view(i);
+    const seen = Array.from({ length: 20 }, (_, k) => k).filter((k) => k * 278 + 252 > shift - 80 && k * 278 < shift + 1840);
+    assert.ok(from <= Math.max(0, seen[0] - 1) && to >= Math.min(20, seen[seen.length - 1] + 2), `tile ${i}`);
+    assert.ok(i >= from && i < to);
+  }
+  assert.deepEqual(rowView(-1, 3, 278, 252), { shift: 0, from: 0, to: 3 }, "no tile focused: the row's start");
+  assert.deepEqual(rowView(0, 0, 278, 252), { shift: 0, from: 0, to: 0 });
 });

@@ -1,4 +1,4 @@
-import { type Dir, type Focus, getTvInputBridge, move, useKeys, windowOf } from "@secretary/tv-kit";
+import { type Dir, type Focus, getTvInputBridge, move, rowView, useKeys, windowOf } from "@secretary/tv-kit";
 import {
   ButtonRow,
   Glass,
@@ -10,8 +10,10 @@ import {
   LANDSCAPE,
   LandscapeTile,
   ListCard,
+  Menu,
   POSTER,
   PosterTile,
+  Progress,
   RowLabel,
   Scroller,
   Segmented,
@@ -95,7 +97,7 @@ const EP_STRIDE = LANDSCAPE.w + LANDSCAPE.gap;
 const CAPTION_MOVIE = { x: PAD, foot: 706, w: 1060, mark: { w: 720, h: 150 }, name: { w: 1060, h: 190 } };
 // A logo keeps its box; a show's name without one wraps to two lines across the caption rather than being cut.
 const CAPTION_SERIES = { x: PAD, foot: 612, w: 1060, mark: { w: 600, h: 110 }, name: { w: 1060, h: 180 } };
-/** The synopsis' lines, as `.det-about` sets them (detail.css): its bars under Bands take the same room. */
+/** The synopsis' lines, as `.det-about` sets them (detail.css), at the Normal text size: its bars under Bands take the same room. */
 const ABOUT_SERIES = { lines: 2, lineH: 39 };
 const ABOUT_MOVIE = { lines: 3, lineH: 39 };
 const SEASONS_Y = 636;
@@ -201,7 +203,7 @@ function SourceDetails({
   ];
   return (
     <Glass x={20} y={120} w={SHEET.w - 40} h={SHEET.h - 150} frost={false} class="det-details">
-      <span class="cat-kicker det-details-k">Source details</span>
+      <Kicker>Source details</Kicker>
       <Scroller x={30} y={84} w={SHEET.w - 120} h={SHEET.h - 290} axis="y" offset={scroll} pad={10}>
         <dl class="det-facts">
           {facts
@@ -298,7 +300,7 @@ function BandedAbout({ still, lines, lineH }: { still?: string; lines: number; l
     };
   }, [still]);
   return (
-    <div class="det-about det-redact" style={{ height: `${lines * lineH}px` }}>
+    <div class="det-about det-redact" style={{ height: `calc(${lines * lineH}px * var(--sg-text))` }}>
       {Array.from({ length: lines }, (_, i) => (
         <i key={i} style={fills ? { background: fills[i % fills.length] } : undefined} />
       ))}
@@ -1101,8 +1103,8 @@ export function Detail({
                 : "Server nest unreachable"
               : null;
 
-  const [from, to] = windowOf(focus.row === 2 ? focus.col : 0, episodes.length, 2, 6);
-  const shift = focus.row === 2 ? Math.max(0, focus.col - 1) * EP_STRIDE : 0;
+  const { shift, from, to } = rowView(focus.row === 2 ? focus.col : 0, episodes.length, EP_STRIDE, LANDSCAPE.w, 1920 - 2 * PAD, PAD);
+  const sims = rowView(focus.row === 1 ? focus.col : 0, similar.length, SIM.stride, Math.round(POSTER.w * SIM_SCALE), 1920 - 2 * PAD, PAD);
 
   // The chips sit under the provider tabs, when there are tabs; the list starts under the chips.
   const chipsY = tabs.length ? 196 : 132;
@@ -1184,7 +1186,7 @@ export function Detail({
             <BandedAbout still={target?.thumbnail} lines={aboutBox.lines} lineH={aboutBox.lineH} />
           ) : (
             // Hide leaves the synopsis out; its room stays, so the buttons never move between episodes.
-            <p class="det-about" style={{ WebkitLineClamp: aboutBox.lines, height: `${aboutBox.lines * aboutBox.lineH}px` }}>
+            <p class="det-about" style={{ WebkitLineClamp: aboutBox.lines, height: `calc(${aboutBox.lines * aboutBox.lineH}px * var(--sg-text))` }}>
               {panel?.hidden ? "" : (about ?? aboutEmpty)}
             </p>
           )}
@@ -1202,9 +1204,7 @@ export function Detail({
           {!series && facts && <small class="det-credit det-fact">{facts}</small>}
           {progress && !series && (
             <div class="det-progress">
-              <span class="det-progress-bar">
-                <i style={{ transform: `scaleX(${progressPct})` }} />
-              </span>
+              <Progress at={progressPct} size="s" />
               <span>{progress}</span>
             </div>
           )}
@@ -1244,20 +1244,17 @@ export function Detail({
           <>
             <RowLabel x={PAD} y={SIM.labelY} label="More like this" count={similar.length} />
             <div class="sg-clip" style={{ left: "0px", top: `${SIM.y - 20}px`, width: "1920px", height: `${Math.round(POSTER.h * SIM_SCALE) + 40}px` }}>
-              <div class="sg-scroll" style={{ transform: `translate3d(${PAD - (focus.row === 1 ? Math.max(0, focus.col - 1) * SIM.stride : 0)}px,20px,0)` }}>
-                {(() => {
-                  const [sf, st] = windowOf(focus.row === 1 ? focus.col : 0, similar.length, 2, 10);
-                  return similar.slice(sf, st).map((t, k) => (
-                    <PosterTile
-                      key={t.id}
-                      x={(sf + k) * SIM.stride}
-                      y={0}
-                      scale={SIM_SCALE}
-                      src={posterUrl(t)}
-                      focused={focus.row === 1 && sf + k === focus.col && head == null && !sourcesOpen}
-                    />
-                  ));
-                })()}
+              <div class="sg-scroll" style={{ transform: `translate3d(${PAD - sims.shift}px,20px,0)` }}>
+                {similar.slice(sims.from, sims.to).map((t, k) => (
+                  <PosterTile
+                    key={t.id}
+                    x={(sims.from + k) * SIM.stride}
+                    y={0}
+                    scale={SIM_SCALE}
+                    src={posterUrl(t)}
+                    focused={focus.row === 1 && sims.from + k === focus.col && head == null && !sourcesOpen}
+                  />
+                ))}
               </div>
             </div>
           </>
@@ -1300,14 +1297,7 @@ export function Detail({
         {ctx && (
           <>
             <div class="det-scrim" />
-            <Glass x={1180} y={300} w={640} h={96 + ctx.lines.length * 64} class="det-menu">
-              <span class="cat-kicker">{series && focus.row === 2 && target ? `${episodeLabel(target)} ${target.name}` : meta.name}</span>
-              {ctx.lines.map((l, i) => (
-                <div key={l.id} class={`cat-style-line${ctx.at === i ? " is-focus" : ""}`}>
-                  {l.label}
-                </div>
-              ))}
-            </Glass>
+            <Menu x={1280} y={300} title={series && focus.row === 2 && target ? `${episodeLabel(target)} ${target.name}` : meta.name} lines={ctx.lines} at={ctx.at} class="det-menu" />
           </>
         )}
 
@@ -1315,7 +1305,7 @@ export function Detail({
           <>
             <div class="det-scrim" />
             <Glass {...SHEET} class="det-sheet det-about-sheet">
-              <span class="cat-kicker">About</span>
+              <Kicker>About</Kicker>
               <h2>{meta.name}</h2>
               {meta.description && <p class="det-about-full">{meta.description}</p>}
               <dl class="det-facts">
@@ -1329,9 +1319,9 @@ export function Detail({
           <>
             <div class="det-scrim" />
             <Glass {...SHEET} class="det-sheet">
-              <span class="cat-kicker">
+              <Kicker>
                 {sheetNote ?? `Sources · ${series && target ? `${episodeLabel(target)} ${target.name}` : meta.name}`}
-              </span>
+              </Kicker>
               <h2>
                 {listed
                   ? `${listed.length} source${listed.length === 1 ? "" : "s"}${searching ? " so far" : ""}${
@@ -1364,7 +1354,7 @@ export function Detail({
                 />
               )}
               {shown && !shown.length && hidden > 0 && (
-                <div class="det-sec" style={{ left: "36px", top: `${listTop}px` }}>
+                <div class="sg-sec" style={{ left: "36px", top: `${listTop}px` }}>
                   All hidden by the filters · OK shows all
                 </div>
               )}
@@ -1378,7 +1368,7 @@ export function Detail({
                       const idx = srcFrom + k;
                       if (it.kind === "header") {
                         return (
-                          <div key={it.key} class="det-sec" style={{ top: `${ys[idx]}px` }}>
+                          <div key={it.key} class="sg-sec" style={{ top: `${ys[idx]}px` }}>
                             {it.label}
                           </div>
                         );
@@ -1420,7 +1410,7 @@ export function Detail({
         )}
         {partyCard != null && (
           <Glass x={PAD} y={700} w={1060} h={300} class="pty-card">
-            <span class="cat-kicker">Watch together</span>
+            <Kicker>Watch together</Kicker>
             <h2>{series && target ? `${meta.name} · ${episodeLabel(target)}` : meta.name}</h2>
             <p>
               Start a party and share its code: every TV plays the same release from its own debrid account, with play,

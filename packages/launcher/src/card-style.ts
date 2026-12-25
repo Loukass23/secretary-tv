@@ -5,35 +5,31 @@
 export const LAYOUTS = ["poster", "stills", "grid", "row"] as const;
 /** `thumbs` is the YouTube card's own look (three wide thumbnails stacked); the menu does not offer it. */
 export type CardLayout = (typeof LAYOUTS)[number] | "thumbs";
-export const SIZES = ["s", "m", "l"] as const;
-export type CardSize = (typeof SIZES)[number];
 
+/** Every card of the row is as tall as the others: a style says what the card shows, and with that how wide it is. */
 export interface CardStyle {
   layout: CardLayout;
-  size: CardSize;
 }
 
 export const LAYOUT_LABEL: Record<CardLayout, string> = { poster: "Poster", stills: "Stills", grid: "Grid", row: "Row", thumbs: "Thumbnails" };
-export const SIZE_LABEL: Record<CardSize, string> = { s: "Small", m: "Medium", l: "Large" };
 
 /** Today's look: one poster for Cinema, two stills for Shows, a grid for Anime. */
 export const DEFAULT_STYLES: Record<string, CardStyle> = {
-  cinema: { layout: "poster", size: "l" },
-  shows: { layout: "stills", size: "l" },
-  anime: { layout: "grid", size: "l" },
+  cinema: { layout: "poster" },
+  shows: { layout: "stills" },
+  anime: { layout: "grid" },
 };
 /** The YouTube card, folded: three wide video thumbnails, one over the other. */
-export const THUMBS_STYLE: CardStyle = { layout: "thumbs", size: "l" };
+export const THUMBS_STYLE: CardStyle = { layout: "thumbs" };
 /** Whether the long-OK menu can restyle a card in this style (a fixed look, like the YouTube card's, cannot). */
 export const styleable = (style: CardStyle): boolean => (LAYOUTS as readonly string[]).includes(style.layout);
-const FALLBACK: CardStyle = { layout: "poster", size: "l" };
+const FALLBACK: CardStyle = { layout: "poster" };
 
 export const styleFor = (styles: Record<string, CardStyle>, key: string): CardStyle =>
   styles[key] ?? DEFAULT_STYLES[key] ?? FALLBACK;
 
-/** Card height at Large: the tallest layout fills it, the others sit at its top. Same as CARD_H in cards.tsx. */
-const FULL_H = 540;
-const SCALE: Record<CardSize, number> = { s: 0.7, m: 0.85, l: 1 };
+/** How tall every card of the home row is (cards.tsx draws the others to it too). */
+export const CARD_H = 540;
 
 export interface ItemBox {
   x: number;
@@ -54,10 +50,9 @@ export interface CardShape {
   boxes: ItemBox[];
 }
 
-/** Where each item of a collapsed media card sits, for a style. Every layout fills the same height at a size. */
+/** Where each item of a collapsed media card sits, for a style. Every layout fills the card's height. */
 export function collapsedShape(style: CardStyle): CardShape {
-  const k = SCALE[style.size];
-  const H = Math.round(FULL_H * k);
+  const H = CARD_H;
   const poster = (h: number) => Math.round((h * 2) / 3);
   switch (style.layout) {
     case "poster": {
@@ -65,19 +60,19 @@ export function collapsedShape(style: CardStyle): CardShape {
       return { w, h: H, count: 1, across: 1, boxes: [{ x: 0, y: 0, w, h: H, art: "poster" }] };
     }
     case "stills": {
-      const h = Math.floor((H - Math.round(22 * k)) / 2);
+      const h = Math.floor((H - 22) / 2);
       const gap = H - 2 * h;
-      const w = Math.round(436 * k);
+      const w = 436;
       return { w, h: H, count: 2, across: 1, boxes: [0, 1].map((i) => ({ x: 0, y: i * (h + gap), w, h, art: "still" as const })) };
     }
     case "thumbs": {
-      const gap = Math.round(18 * k);
+      const gap = 18;
       const h = Math.floor((H - 2 * gap) / 3);
-      const w = Math.round(420 * k);
+      const w = 420;
       return { w, h: H, count: 3, across: 1, boxes: [0, 1, 2].map((i) => ({ x: 0, y: i * (h + gap), w, h, art: "still" as const })) };
     }
     case "grid": {
-      const h = Math.floor((H - Math.round(16 * k)) / 2);
+      const h = Math.floor((H - 16) / 2);
       const gap = H - 2 * h;
       const w = poster(h);
       return {
@@ -90,7 +85,7 @@ export function collapsedShape(style: CardStyle): CardShape {
     }
     case "row": {
       const w = poster(H);
-      const gap = Math.round(18 * k);
+      const gap = 18;
       return { w: 3 * w + 2 * gap, h: H, count: 3, across: 3, boxes: [0, 1, 2].map((i) => ({ x: i * (w + gap), y: 0, w, h: H, art: "poster" as const })) };
     }
   }
@@ -124,39 +119,27 @@ export const MORE = { labelH: 52, gap: 72 } as const;
  */
 export const moreTop = (k: number, firstH: number = EXPANDED.h): number =>
   firstH + CAPTION.top + CAPTION.h + MORE.gap + k * (MORE.labelH + EXPANDED.h + CAPTION.top + CAPTION.h + MORE.gap);
-/** How far a row of `n` tiles (`stride` apart, `w` wide) scrolls so tile `i` stays in view, a few in from the left. */
-export function rowScroll(i: number, n: number, stride: number, w: number): number {
-  const max = Math.max(0, n * stride - stride + w - EXPANDED_W);
-  const lead = Math.max(1, Math.floor(EXPANDED_W / stride / 2));
-  return Math.max(0, Math.min(max, (i - lead) * stride));
-}
-
-/** The same for the poster row. */
-export const expandedScroll = (i: number, n: number): number => rowScroll(i, n, EXPANDED.stride, EXPANDED.w);
-
 // --- saved choices ---
 
 export const STYLES_KEY = "nest.cardStyles";
 
 const isStyle = (v: unknown): v is CardStyle =>
-  typeof v === "object" &&
-  v !== null &&
-  (LAYOUTS as readonly string[]).includes((v as CardStyle).layout) &&
-  SIZES.includes((v as CardStyle).size);
+  typeof v === "object" && v !== null && (LAYOUTS as readonly string[]).includes((v as CardStyle).layout);
 
-/** The styles the TV keeps, by card key; anything unreadable is dropped. */
+/** The styles the TV keeps, by card key; anything unreadable is dropped, and so is the size older ones had. */
 export function loadCardStyles(store: { getItem(k: string): string | null }): Record<string, CardStyle> {
   try {
     const raw = JSON.parse(store.getItem(STYLES_KEY) ?? "{}") as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(raw).filter((e): e is [string, CardStyle] => isStyle(e[1])));
+    return Object.fromEntries(Object.entries(raw).filter((e): e is [string, CardStyle] => isStyle(e[1])).map(([k, s]) => [k, { layout: s.layout }]));
   } catch {
     return {};
   }
 }
 
+/** Kept with the size a Secretary from before December 2026 asks for: the styles go to the profile's other TVs too (home-prefs.ts). */
 export function saveCardStyles(store: { setItem(k: string, v: string): void }, styles: Record<string, CardStyle>): void {
   try {
-    store.setItem(STYLES_KEY, JSON.stringify(styles));
+    store.setItem(STYLES_KEY, JSON.stringify(Object.fromEntries(Object.entries(styles).map(([k, s]) => [k, { layout: s.layout, size: "l" }]))));
   } catch {
     // the style still holds until the next start
   }
@@ -164,10 +147,9 @@ export function saveCardStyles(store: { setItem(k: string, v: string): void }, s
 
 // --- the long-OK menu ---
 
-/** The size line comes after the four layouts, then "Move", then "Remove from home". */
-export const SIZE_LINE = LAYOUTS.length;
-export const MOVE_LINE = SIZE_LINE + 1;
-export const REMOVE_LINE = SIZE_LINE + 2;
+/** After the four layouts, "Move", then "Remove from home". */
+export const MOVE_LINE = LAYOUTS.length;
+export const REMOVE_LINE = MOVE_LINE + 1;
 
 export interface StyleMenu {
   /** The card it styles. */
@@ -183,9 +165,9 @@ export function openStyleMenu(key: string, style: CardStyle): StyleMenu {
 }
 
 /**
- * One key in the menu. Up and Down walk the layouts (each one shows on the card at once), the size line and "Remove
- * from home"; Left and Right change the size on its line. "keep", "undo", "move" and "remove" close it: OK keeps `style`
- * (starts moving the card on the Move line, removes it on the last), Back puts `orig` back.
+ * One key in the menu. Up and Down walk the layouts (each one shows on the card at once), "Move" and "Remove from
+ * home". "keep", "undo", "move" and "remove" close it: OK keeps `style` (starts moving the card on the Move line, removes
+ * it on the last), Back puts `orig` back.
  */
 export function stepStyleMenu(m: StyleMenu, key: string): StyleMenu | "keep" | "undo" | "remove" | "move" {
   if (key === "Enter") return m.line === REMOVE_LINE ? "remove" : m.line === MOVE_LINE ? "move" : "keep";
@@ -193,12 +175,7 @@ export function stepStyleMenu(m: StyleMenu, key: string): StyleMenu | "keep" | "
   if (key === "Up" || key === "Down") {
     const line = Math.max(0, Math.min(REMOVE_LINE, m.line + (key === "Up" ? -1 : 1)));
     if (line === m.line) return m;
-    return line >= SIZE_LINE ? { ...m, line } : { ...m, line, style: { ...m.style, layout: LAYOUTS[line] } };
-  }
-  if ((key === "Left" || key === "Right") && m.line === SIZE_LINE) {
-    const i = SIZES.indexOf(m.style.size) + (key === "Left" ? -1 : 1);
-    if (i < 0 || i >= SIZES.length) return m;
-    return { ...m, style: { ...m.style, size: SIZES[i] } };
+    return line >= MOVE_LINE ? { ...m, line } : { ...m, line, style: { layout: LAYOUTS[line] } };
   }
   return m;
 }

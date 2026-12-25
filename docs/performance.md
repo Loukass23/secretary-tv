@@ -1023,3 +1023,78 @@ the next page of videos), then up and down over the same rows (2.8 s), a key eve
 - The YouTube home's rows: 1 frame over 34 ms in 3.6 s, with the old tiles.
 - The same page on a Chromecast HD, with the tile of one layer: 0 to 3 frames over 50 ms on new rows, none on the same rows again. During
   a video 297 frames in 5 s, one over 34 ms.
+
+## One layer to a tile, everywhere (2026-12-25, Chromecast HD)
+
+What the YouTube screens showed above, applied to the home, the catalog, search and the player: a tile that takes focus is
+one layer (its picture no longer fades on one of its own, its ring and its placeholder have none), and a folded card's tiles, which
+never take focus, are drawn in the card's. The card's step back is an opacity on that one layer, not on a group. The assistant's
+wave and buttons are hidden while they do not show, not only clear. Opening a card is one fade and slide in place of a zoom with
+every title rising in it. The home row now moves at almost every press, as the picked card stays in the middle.
+
+Layers asked for, counted in the workbench (`docs/design.md`), before and after:
+
+| Screen | Before | After |
+| --- | --- | --- |
+| Home, on the first card | 109 | 28 (before the rings had their layers back) |
+| Home, on Reminders | 146 | 30 |
+| Home, a row of 22 cards | 169 | 28 |
+| Home, a card opened, on its second row | 144 | 54 |
+| A child's home | 55 | 11 |
+| Catalog home, along a row | 113 | 42 |
+| Search with results | 128 | 55 |
+| Settings | 37 | 8 |
+| The conversation | 121 | 66 |
+
+It says what the screens ask for, not what a TV does with it.
+
+**On the Chromecast HD** (Android 14, WebView, a profile with 20 cards), `main` (`8c295a2`) and this change installed one after the
+other, 250 ms a key, each walk once to warm up and then three times. Page frames over 50 ms (`cdp.mjs walk`'s way of counting) and the
+screen's janky frames and missed refreshes (`dumpsys gfxinfo`), per walk:
+
+| Walk | | `main` | this change |
+| --- | --- | --- | --- |
+| The first four cards (`Right` x3, `Left` x3, twice) | page, over 50 ms | 2, 0, 0 | 3, 0, 0 and 2, 0, 0 |
+| | screen, janky | 20, 13, 16 | 17, 16, 19 and 18, 13, 18 |
+| Along the row (`Right` x10, `Left` x10) | page, over 50 ms | 8, 5, 2 | 3, 3, 3 |
+| | screen, janky | 47, 46, 77 | 24, 21, 25 |
+| The opened Cinema card (the walk of the sections above) | page, over 50 ms | 10, 7, 11 | 1, 2, 1 and 0, 2, 3 |
+| | screen, janky | 43, 50, 45 | 25, 31, 31 and 21, 26, 33 |
+| The catalog home (17 keys over three rows) | page, over 50 ms | 7, 10, 8 | 2, 1, 1, then 7, 12, 2, then 3, 6, 0 |
+| | screen, janky | 52, 80, 70 | 13, 16, 16, then 23, 35, 28, then 15, 17, 12 |
+| | screen, missed refreshes | 9, 14, 11 | 0, 0, 0, then 1, 4, 0, then 0, 0, 0 |
+
+- **The opened card and the catalog gain most**: about a fifth of the long frames on the card, and less than half the janky ones in the catalog.
+  The first four cards were smooth already and are the same, although the row now moves at almost every press.
+- The second set of catalog walks was taken two minutes after an install, over a slow connection (a walk of 4 s took up to 12), and
+  shows it; it is kept here for that. `main` was walked once, on a version installed a few minutes before.
+- **At rest:** 0 % of a core for the page and for the app, a minute after the last key. The first build of this change took 33 to 44 %: the
+  assistant's orb, now under `visibility: hidden`, went on breathing there. **An animation does not stop because its element is hidden: pause it.**
+  The workbench has a rule for it.
+- **With what came after** (the apps in a card, the assistant as a ball, the rings on their own layers; `a815ff5`, built together with
+  `claude/mdblist` at `fb907a3`, 21 cards), same walks, page frames over 50 ms: the first four cards 0, 0, 0; along the row 0, 3, 1; the opened
+  Cinema card 1, 3, 1; the catalog home 7, 0, 6. Janky on the screen: 12, 10, 10; 22, 22, 20; 24, 24, 14; 18, 15, 18. At rest, 0 to 1 % of a core.
+- **Not measured there:** YouTube's screens (the profile on this Chromecast follows no channel), and what the Samsung TV led to, below.
+
+**On a Samsung TV** (TU50CU7025, 2023, Tizen 8, Chromium 108, 2 GB), signed in to a profile of 18 cards full of pictures, the same walks,
+each version installed in place. Page frames over 50 ms, three runs each after one to warm up:
+
+| Walk | `main` (`8c295a2`) | first try (`ae9cde7`) | now (`33624a5`) |
+| --- | --- | --- | --- |
+| The first four cards | 6, 4, 6 | 22, 24, 16 | 1, 3, 7 |
+| Along the row | 44, 39, 44 | 46, 43, 48 | 20, 13, 13 |
+| The opened Cinema card | 37, 35, 33 | 24, 22, 12 | 28, 24, 27 |
+| The catalog home | 14, 8, 10 | 8, 18, 9 | 7, 7, 11 |
+
+- **The first try made the home worse here**, though not on the Chromecast. Each change was then tried live, as a style put in over the
+  inspector, on the first four cards: as it was 17 and 18; the picked card's ring on a layer of its own 10 and 11; no fade in the labels 19 and 17;
+  the row's marks on a layer 16 and 13; all three 4 and 3.
+- **A ring needs its own layer over pictures.** It has one while it fades and none after, so fading in the card's layer has the card,
+  pictures and all, painted again twice a press. The same holds for the ring of a tile in an opened card (7 and 7 without its layer, 1 and 1 with it);
+  in the catalog it made no difference that shows. So: one layer to what takes focus, one to its ring, none to the picture or its placeholder.
+- **Compare signed in with signed in.** A first set of walks was thrown away: `main` had started with nothing in its `localStorage`, signed out,
+  after `tizen.mjs debug` closed the app and opened it again, and showed fewer cards. The next start had everything. Look at who is signed in before
+  measuring; why it happens is not known.
+- The version now also has the TV's apps in a card and the assistant as a ball, which `main` has not.
+
+**Size:** 253.4 KB of the 256 KB for Tizen, with the owner's keys.
