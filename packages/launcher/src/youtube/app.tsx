@@ -1,9 +1,9 @@
 // YouTube inside Secretary (docs/youtube.md, "The screens"): home, search, channels and the player, one over the other. A
 // screen left for another keeps its place, so Back comes down on the video it was opened from.
-import { isAndroid, tr, useKeys } from "@secretary/tv-kit";
+import { currentLang, isAndroid, tr, useKeys } from "@secretary/tv-kit";
 import { Glass } from "@secretary/tv-kit/src/glass/index.ts";
 import type { FeedRow, Video } from "@secretary/youtube";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PanelHeader } from "../panel-header.tsx";
 import { networkApi, type YoutubeApi } from "./api.ts";
 import { ChannelScreen } from "./channel.tsx";
@@ -24,6 +24,8 @@ export interface YoutubeAppProps {
   news: readonly Video[];
   /** The shelves of a Google sign-in, or what is popular. */
   feed: readonly FeedRow[];
+  /** Not on show yet: only the player is made, so that a first video starts sooner. */
+  ahead?: boolean;
   /** What it opens on; the home without it. */
   open?: Place;
   /** The hosted player page; empty: videos play in the YouTube app. */
@@ -45,23 +47,12 @@ const DEEP = 6;
 const MENU_W = 560;
 const LINE = 76;
 
-export default function YoutubeApp({ lib, header, news, feed, open, playerUrl, desk, onApp, onWatching, flash, onClose, api: given, link }: YoutubeAppProps) {
-  const api = useMemo(() => given ?? networkApi(), [given]);
-  const n = useRef(0);
-  const [stack, setStack] = useState<{ key: number; place: Place }[]>(() => [{ key: 0, place: open ?? { on: "home" } }]);
-  const stackNow = useRef(stack);
-  stackNow.current = stack;
-  const go = (place: Place) =>
-    setStack((s) => {
-      // The player is never kept under another screen: the video would run on there.
-      const under = s.filter((x) => x.place.on !== "watch");
-      return [...under.slice(-DEEP), { key: ++n.current, place }];
-    });
-  const back = () => (stackNow.current.length > 1 ? setStack((s) => s.slice(0, -1)) : onClose());
-  const top = stack[stack.length - 1];
-  const watching = top.place.on === "watch";
+/** Making YouTube's player holds the page up for half a second on a TV: it waits until the remote has rested this long. */
+const REST_MS = 1_000;
 
-  // One player for as long as YouTube is open, its page loaded ahead of the first video.
+/** The one player for as long as YouTube is open, under its screens. */
+export default function YoutubeApp(props: YoutubeAppProps) {
+  const { ahead, playerUrl, link, onWatching } = props;
   const host = useRef<HTMLDivElement>(null);
   const made = useRef<YoutubePlayer | null>(null);
   const hears = useRef<YoutubeEvents | null>(null);
@@ -89,17 +80,58 @@ export default function YoutubeApp({ lib, header, news, feed, open, playerUrl, d
     [],
   );
   useEffect(() => {
-    if (plays) player.get().warm();
-    return () => player.drop();
+    if (!plays) return;
+    let rest: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      clearTimeout(rest);
+      rest = setTimeout(() => {
+        window.removeEventListener("keydown", wait);
+        player.get().warm(currentLang());
+      }, REST_MS);
+    };
+    window.addEventListener("keydown", wait);
+    wait();
+    return () => {
+      clearTimeout(rest);
+      window.removeEventListener("keydown", wait);
+      player.drop();
+    };
   }, []);
+
+  const [watching, setWatching] = useState(false);
+  const watch = useCallback((on: boolean) => {
+    setWatching(on);
+    onWatching(on);
+    // On Android the video is under Secretary's page, which lets it through.
+    document.documentElement.classList.toggle("yt-behind", on && isAndroid());
+  }, []);
+  return (
+    <div class={`yt-app${watching ? " is-watching" : ""}`}>
+      <div ref={host} class="yt-host" />
+      {!ahead && <Screens {...props} plays={plays} player={player} onWatching={watch} />}
+    </div>
+  );
+}
+
+function Screens({ lib, header, news, feed, open, desk, onApp, onWatching, flash, onClose, api: given, plays, player }: YoutubeAppProps & { plays: boolean; player: PlayerHandle }) {
+  const api = useMemo(() => given ?? networkApi(), [given]);
+  const n = useRef(0);
+  const [stack, setStack] = useState<{ key: number; place: Place }[]>(() => [{ key: 0, place: open ?? { on: "home" } }]);
+  const stackNow = useRef(stack);
+  stackNow.current = stack;
+  const go = (place: Place) =>
+    setStack((s) => {
+      // The player is never kept under another screen: the video would run on there.
+      const under = s.filter((x) => x.place.on !== "watch");
+      return [...under.slice(-DEEP), { key: ++n.current, place }];
+    });
+  const back = () => (stackNow.current.length > 1 ? setStack((s) => s.slice(0, -1)) : onClose());
+  const top = stack[stack.length - 1];
+  const watching = top.place.on === "watch";
+
   useEffect(() => {
     onWatching(watching);
-    // On Android the video is under Secretary's page, which lets it through.
-    document.documentElement.classList.toggle("yt-behind", watching && isAndroid());
-    return () => {
-      onWatching(false);
-      document.documentElement.classList.remove("yt-behind");
-    };
+    return () => onWatching(false);
   }, [watching]);
 
   const [menu, setMenu] = useState<{ v: Video; at: number } | null>(null);
@@ -127,8 +159,7 @@ export default function YoutubeApp({ lib, header, news, feed, open, playerUrl, d
   });
 
   return (
-    <div class={`yt-app${watching ? " is-watching" : ""}`}>
-      <div ref={host} class="yt-host" />
+    <>
       {stack.map(({ key, place }) => {
         const active = key === top.key && !menu;
         return (
@@ -155,7 +186,7 @@ export default function YoutubeApp({ lib, header, news, feed, open, playerUrl, d
           ))}
         </Glass>
       )}
-    </div>
+    </>
   );
 }
 

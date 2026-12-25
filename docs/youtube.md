@@ -48,8 +48,11 @@ On a Samsung TV (TU50CU7025, Tizen 8) on 2026-12-25, signed out of Nuvio, with k
 | A sponsor of 87 s marked on SponsorBlock | jumped over, and said so |
 | Jump, pause, speed, related videos, Back | as they should |
 
-With the page published then, YouTube's player showed English subtitles by itself, whatever the profile's setting. The page as it
-is now takes them off, also when they come after the video has started.
+YouTube's player showed English subtitles by itself, whatever the profile's setting, and on the Samsung TV it still did once the page
+put them away at the start of a video. On the Chromecast that was enough, also with the Samsung TV's name, a slowed processor or
+YouTube's own memory of them set to on, so the Samsung TV's reason is not known. The page now looks every second while a video plays
+and takes off subtitles nobody asked for: forced on inside YouTube's player on the Chromecast, they were gone within a second.
+**Not tried on the Samsung TV yet.**
 
 On a Chromecast HD (Android TV) the same night, with keys sent as the remote sends them for the player and Back:
 
@@ -136,8 +139,17 @@ On a Chromecast HD (Android TV) the same evening, with keys sent as the remote s
 | Memory of the whole app | 121 MB |
 | Ads | none shown, signed out |
 
-So the page and YouTube's script are loaded as soon as the YouTube screens open (`warm`). On a desktop the first picture then
-took 1.7 s (2026-12-25); not measured on a TV. A video opened straight from the home card has to wait for both. When a video is paused, YouTube's player shows its own title, share
+So YouTube's player is made **ahead, without a video** (`warm`), once the remote has rested for a second: when the YouTube card is
+opened on Secretary's home, and on the YouTube screens. It goes again when the card closes. Reading YouTube's script ahead was not
+enough: the player itself takes 2 to 3 s to be ready. Making it holds Secretary's page up for 0.4 to 0.6 s on a Chromecast HD, which is
+why it waits for a rest. Times to the first picture there, on 2026-12-25:
+
+| | Before | Player made ahead |
+| --- | --- | --- |
+| From the YouTube home, after 8 s | 8.5 to 9 s | 6.3 s |
+| From the card on Secretary's home, after 5 s | 9.1 to 10.3 s | 5.6 to 7.4 s |
+
+What is left is YouTube fetching the video. When a video is paused, YouTube's player shows its own title, share
 button and "More videos", controls hidden or not.
 
 **Still open:** what an ad does, as none has shown up on either device; picture, sound and smoothness on the Samsung TV as seen
