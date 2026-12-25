@@ -61,7 +61,7 @@ import { statusForInteraction, tailorAssistant, type AssistantPageContext } from
 import { clampConversation, type ConversationFocus, type ConversationShape, dockItemCount, stepConversation, stepDock } from "./conversation-nav.ts";
 import { AssistantDock, ConversationOverlay, MAX_INLINE_RESULTS } from "./conversation.tsx";
 import { DISCOVER, type DiscoverData, loadDiscover, refreshDiscover } from "./discover.ts";
-import { mylistItems } from "./mylist.ts";
+import { alternate, titleRows } from "./media-picks.ts";
 import {
   type CollectionCard,
   collectionLine,
@@ -1795,26 +1795,31 @@ export function App() {
         run: (i) => act.current.openRecent(shown[i]),
       });
     }
-    // Cinema, Shows and Anime: what is in progress first, then tonight's picks. The card shows as many as its style
-    // holds; OK opens it into its rows, Continue watching first, then the picks (card-rows.ts, cards.tsx).
-    // Titles watched whole and shows caught up carry the tick on their tiles (not on Continue watching).
+    // Cinema, Shows and Anime: what is in progress first, then My List and tonight's picks (media-picks.ts), without what
+    // was watched. The card shows as many as its style holds; OK opens it into its rows (card-rows.ts, cards.tsx).
     const ticked = tickedIds();
+    const saved: SearchResult[] = [...myList].sort((a, b) => b.addedAt - a.addedAt).map((l) => ({ type: l.type, title: l.title }));
     for (const m of MEDIA) {
       // What the assistant just recommended takes the card's place until it is left.
       const mine = !kids && found?.kind === m.kind ? found : null;
       const going = mine ? [] : byKind(m.kind).slice(0, MEDIA_MAX);
       // With them, what was left halfway in the device's other apps; not on a child's profile, whoever watched it.
       const mixed = mergeGoing(going, mine || kids || !prefs.otherApps ? [] : others.filter((o) => o.kind === m.kind), MEDIA_MAX);
-      // Titles without a poster would be blank slots, so a recommendation keeps only those that have one.
-      // A child has My List in their place: the day's titles are for everyone.
-      const picks: SearchResult[] = kids
-        ? shelf(m.kind, myList, animeIds).filter((l) => l.title.poster && !going.some((e) => e.title.id === l.title.id)).map((l) => ({ type: l.type, title: l.title })).slice(0, MEDIA_MAX)
-        : mine
-        ? (mine.items.some((r) => r.title.poster) ? mine.items.filter((r) => r.title.poster) : mine.items).slice(0, MEDIA_MAX)
-        : onlyKind(m.kind, trending[m.kind], animeIds).filter((r) => !going.some((e) => e.title.id === r.title.id) && !dismissed.includes(r.title.id)).slice(0, MEDIA_MAX);
-      if (!mixed.length && !picks.length) continue;
-      // Under the first row (Down in the opened card): tonight's picks when Continue watching leads, the profile's My List
-      // for this kind, its genre rows, then what "Recommend me" brought.
+      const rec = recs[m.key];
+      const day = onlyKind(m.kind, trending[m.kind], animeIds);
+      const rows = titleRows({
+        going: mixed.map((g) => (g.own ? g.own.title : { id: g.other.key, name: g.other.title })),
+        saved: shelf(m.kind, saved, animeIds),
+        day,
+        asked: mine?.items,
+        genres: DISCOVER.filter((d) => d.kind === m.kind).map((d) => ({ label: d.label, hits: onlyKind(m.kind, discover[d.key] ?? [], animeIds) })),
+        more: rec?.state.status === "ready" ? { label: PICKED_ROW, hits: onlyKind(m.kind, rec.state.items, animeIds) } : undefined,
+        seen: ticked,
+        dismissed,
+        kids,
+        max: MEDIA_MAX,
+      });
+      if (!mixed.length && !rows.length) continue;
       const tile = (r: SearchResult): MediaItem => ({
         poster: posterUrl(r.title),
         still: backdropUrl(r),
@@ -1860,47 +1865,35 @@ export function App() {
           e.title,
         ),
       );
-      // The day's list ranks the picks; the assistant's own picks have no ranking.
-      const ranked = mine || kids ? [] : onlyKind(m.kind, trending[m.kind], animeIds);
-      const pickItems: MediaItem[] = picks.map((r, k) => {
-        const place = ranked.findIndex((t) => t.title.id === r.title.id);
+      const drawn: MoreRow[] = rows.map((row, r) => {
+        const first = r === 0 && !mixed.length;
         return {
-          ...(k < ART_PER_CARD ? styled(tile(r), r.type, r.title) : tile(r)),
-          badge: k === 0 && !mixed.length && !mine && !kids ? m.pickBadge : undefined,
-          rank: place >= 0 ? `No. ${place + 1} in ${m.list}` : undefined,
+          label: row.label,
+          items: row.hits.map((h, k) => {
+            const it = first && k < ART_PER_CARD ? styled(tile(h), h.type, h.title) : tile(h);
+            if (row.from !== "day") return it;
+            // The day's list ranks its titles.
+            const place = day.findIndex((t) => t.title.id === h.title.id);
+            return { ...it, badge: first && k === 0 ? m.pickBadge : undefined, rank: place >= 0 ? `No. ${place + 1} in ${m.list}` : undefined };
+          }),
+          shape: rowLooks[`${m.key}/${row.look}`],
+          run: (i) => row.hits[i] && act.current.openHit(row.hits[i]),
+          target: (i) => (row.hits[i] ? { type: row.hits[i].type, title: row.hits[i].title, resume: false, suggestion: row.from === "day", row: `${m.key}/${row.look}` } : null),
         };
       });
-      const pickTarget = (i: number): TileTarget | null =>
-        picks[i] ? { type: picks[i].type, title: picks[i].title, resume: false, suggestion: !mine && !kids, row: `${m.key}/picks` } : null;
-      const listedHere = mylistItems(shelf(m.kind, myList, animeIds), MEDIA_MAX * 2).map((l) => ({ type: l.item.type, title: l.item.title }));
-      const rec = recs[m.key];
-      const recHits = rec?.state.status === "ready" ? onlyKind(m.kind, rec.state.items, animeIds) : [];
-      const rowsHere: { label: string; hits: SearchResult[] }[] = (kids ? [] : [
-        { label: "My List", hits: listedHere },
-        ...DISCOVER.filter((d) => d.kind === m.kind).map((d) => ({ label: d.label, hits: onlyKind(m.kind, discover[d.key] ?? [], animeIds).filter((r) => r.title.poster).slice(0, MEDIA_MAX) })),
-        { label: PICKED_ROW, hits: recHits },
-      ]).filter((r) => r.hits.length);
-      const more: MoreRow[] = [
-        // With Continue watching first, the picks get a row of their own under it.
-        ...(mixed.length && picks.length
-          ? [{ label: kids ? "My List" : "Tonight's picks", items: pickItems, shape: rowLooks[`${m.key}/picks`], run: (i: number) => picks[i] && act.current.openHit(picks[i]), target: pickTarget }]
-          : []),
-        ...rowsHere.map((r) => ({
-          label: r.label,
-          items: r.hits.map(tile),
-          shape: rowLooks[`${m.key}/${r.label}`],
-          run: (i: number) => r.hits[i] && act.current.openHit(r.hits[i]),
-          target: (i: number): TileTarget | null => (r.hits[i] ? { type: r.hits[i].type, title: r.hits[i].title, resume: false, row: `${m.key}/${r.label}` } : null),
-        })),
-      ];
-      const items = mixed.length ? goingItems : pickItems;
+      const [lead, more]: [MoreRow | null, MoreRow[]] = mixed.length ? [null, drawn] : [drawn[0], drawn.slice(1)];
+      const items = lead ? lead.items : goingItems;
       const style = shownStyle(styleMenu, m.key, styleFor(cardStyles, m.key));
-      // Folded, the card shows a few of what is in progress and the picks, moving on each turn (card-covers.ts).
-      const coverPool = [...mixed.map((g, k) => ({ it: goingItems[k], t: g.own ? g.own.title : { id: g.other.key, name: g.other.title } })).filter((c) => c.it.poster), ...picks.slice(0, ART_PER_CARD).map((r, k) => ({ it: pickItems[k], t: r.title }))];
-      const covers = coverPicks(coverPool, collapsedShape(style).count, coverTurn, onCovers, (c) => c.t).map((c) => c.it);
-      for (const t of [...going, ...picks].slice(0, ART_PER_CARD + going.length)) artWanted.push({ kind: t.type, title: t.title });
+      // Folded, the card shows a few of what is in progress and of My List, moving on each turn, and tonight's picks
+      // where those leave room (card-covers.ts). Drawn, and their artwork looked up, only once they are chosen.
+      type Cover = { t: { id: string; name: string }; it: () => MediaItem; hit?: SearchResult };
+      const coverOf = (h: SearchResult): Cover => ({ t: h.title, it: () => styled(tile(h), h.type, h.title), hit: h });
+      const hitsOf = (from: string) => rows.find((r) => r.from === from)?.hits.map(coverOf) ?? [];
+      const goingCovers = mixed.map((g, k): Cover => ({ t: g.own ? g.own.title : { id: g.other.key, name: g.other.title }, it: () => goingItems[k] })).filter((_, k) => goingItems[k].poster);
+      const chosen = coverPicks(mine ? hitsOf("asked") : alternate(goingCovers, hitsOf("list")), collapsedShape(style).count, coverTurn, onCovers, (c) => c.t, hitsOf("day").slice(0, ART_PER_CARD));
+      for (const t of [...going, ...chosen.flatMap((c) => c.hit ?? []), ...(lead ? rows[0].hits.slice(0, ART_PER_CARD) : [])]) artWanted.push({ kind: t.type, title: t.title });
       // Everything the card already shows, so the assistant's picks bring something new.
-      const shownIds = new Set([...going.map((e) => e.title.id), ...picks.map((r) => r.title.id), ...rowsHere.flatMap((r) => r.hits.map((h) => h.title.id))]);
+      const shownIds = new Set([...going.map((e) => e.title.id), ...rows.flatMap((r) => r.hits.map((h) => h.title.id))]);
       push(
         {
           kind: "media",
@@ -1909,33 +1902,32 @@ export function App() {
           unit: m.unit,
           label: m.name,
           items,
-          small: covers,
+          small: chosen.map((c) => c.it()),
           style,
-          heading: mine ? "For you" : mixed.length ? "Continue watching" : kids ? "My List" : "Tonight's picks",
+          heading: lead ? lead.label : "Continue watching",
           // Continue watching draws landscape stills unless the viewer picked another look for it.
-          shape: rowLooks[mixed.length ? `${m.key}/continue` : `${m.key}/picks`],
-          wide: mixed.length > 0,
+          shape: lead ? lead.shape : rowLooks[`${m.key}/continue`],
+          wide: !lead,
           // Shows and Anime list episodes in Continue watching: the bigger tiles.
           episodes: m.kind !== "movie",
           more,
           note: mine ? { prompt: mine.prompt, reply: mine.reply } : undefined,
           run: (i) => {
+            if (lead) return lead.run(i);
             const g = mixed[i];
-            if (!mixed.length) return void (picks[i] && act.current.openHit(picks[i]));
             if (g?.own) act.current.resume(g.own);
             else if (g?.other) void openOther(g.other).catch(() => act.current.flash(`Couldn't open ${g.other.app}`));
           },
           recommend: kids ? undefined : () => act.current.askRecommend(m.key, m.kind, shownIds),
           recs: rec?.state,
           seeAll: () => act.current.browse({ type: m.kind }),
-          target: (i) =>
-            mixed.length
-              ? mixed[i]?.own
-                ? { type: mixed[i].own!.type, title: mixed[i].own!.title, resume: true, row: `${m.key}/continue` }
-                : null
-              : pickTarget(i),
+          target: (i) => {
+            if (lead) return lead.target?.(i) ?? null;
+            const own = mixed[i]?.own;
+            return own ? { type: own.type, title: own.title, resume: true, row: `${m.key}/continue` } : null;
+          },
         },
-        // The opened card's art runs across all its rows (the picks, then My List and the genres), like focus.i does.
+        // The opened card's art runs across all its rows, like focus.i does.
         [...items, ...more.flatMap((r) => r.items)].map((it) => ({ src: it.poster, type: m.kind })),
       );
     }
