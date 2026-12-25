@@ -1071,7 +1071,7 @@ export function Detail({
             series,
             episode: focused ? episodeLabel(focused) : undefined,
             episodeWatched: !!focused && epWatched.has(episodeKey(focused)),
-            season: series && focus.row > 0 && seasonAired.length ? { label: seasonLabel(shownSeason), watched: seasonWatched } : undefined,
+            season: series && focus.row > 0 && seasonAired.length ? { n: shownSeason, watched: seasonWatched } : undefined,
             hasProgress: startSec > 0,
             watched,
             saved,

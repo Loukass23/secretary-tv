@@ -24,7 +24,30 @@ export const openOther = (o: OtherTitle): Promise<void> => askAndroid("resume", 
 
 export type Going = { own: UnifiedResumeEntry; other?: undefined } | { other: OtherTitle; own?: undefined };
 
-const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+/** A name in another alphabet keeps its own letters: with none left, all of them would be one title. */
+const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "") || s.trim().toLowerCase();
+
+/** What the viewer took off Continue watching, by name, and when. The app that has it is not told. */
+export type OthersOff = Readonly<Record<string, number>>;
+export const OTHERS_OFF_KEY = "nest.otherApps.off";
+const OFF_MAX = 200;
+
+export function loadOthersOff(store: { getItem(k: string): string | null }): OthersOff {
+  try {
+    const raw = JSON.parse(store.getItem(OTHERS_OFF_KEY) ?? "{}") as unknown;
+    return raw && typeof raw === "object" ? Object.fromEntries(Object.entries(raw).filter((e): e is [string, number] => typeof e[1] === "number")) : {};
+  } catch {
+    return {};
+  }
+}
+export const saveOthersOff = (store: { setItem(k: string, v: string): void }, off: OthersOff): void => store.setItem(OTHERS_OFF_KEY, JSON.stringify(off));
+
+/** `name` off the list, in every app that has it; the oldest go when there are too many. */
+export const othersWithout = (off: OthersOff, name: string, now = Date.now()): OthersOff =>
+  Object.fromEntries([...Object.entries(off).filter(([k]) => k !== plain(name)), [plain(name), now] as const].sort((a, b) => b[1] - a[1]).slice(0, OFF_MAX));
+
+/** Without what was taken off: a title comes back once it is watched again. */
+export const othersShown = (others: readonly OtherTitle[], off: OthersOff): OtherTitle[] => others.filter((o) => o.at > (off[plain(o.title)] ?? -Infinity));
 
 /**
  * One row of what is in progress, the last watched first. A title Secretary has itself is shown once, as its own: the

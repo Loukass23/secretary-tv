@@ -1,7 +1,7 @@
 # Secretary's language
 
 Secretary is in English and French. **In progress:** only the Settings screen, without the SmartThings and Accounts
-categories, and the YouTube screens have their French texts so far.
+categories, the YouTube screens and the menu of a title (a long OK) have their French texts so far.
 
 ## Which one
 

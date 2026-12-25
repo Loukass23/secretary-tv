@@ -35,10 +35,15 @@ export interface Seen {
   /** 0 for a live stream. */
   dur: number;
   at: number;
+  /** Taken off Continue watching by the viewer, until it is watched again. It keeps its place in the history. */
+  off?: true;
 }
 
 /** Where to start again; 0 from the beginning, for a video hardly begun or as good as over. */
 export const resumeAt = (s: Seen | undefined): number => (s && s.pos >= 15 && s.pos < s.dur * 0.95 && s.dur - s.pos > 10 ? s.pos : 0);
+
+/** On Continue watching: left halfway, and not taken off it. */
+export const isGoing = (s: Seen | undefined): boolean => resumeAt(s) > 0 && !s?.off;
 
 /** Watched to its end, or as good as. A live stream has none. */
 export const isSeen = (s: Seen | undefined): boolean => !!s && s.dur > 0 && (s.pos >= s.dur * 0.95 || s.dur - s.pos <= 10);
@@ -56,6 +61,8 @@ export interface Library {
   /** The last watched first. */
   history(): Seen[];
   watched(v: Video, pos: number, dur: number): void;
+  /** Off Continue watching; the history keeps it. */
+  leave(id: string): void;
   forget(id: string): void;
   clearHistory(): void;
   prefs(): Prefs;
@@ -121,6 +128,7 @@ export function createLibrary(store: Store, now: () => number = Date.now): Libra
     setLater: (v, on) => change(watchLater(tv(), v, on, now())),
     history,
     watched: (video, pos, dur) => saveHistory([{ video, pos: Math.floor(pos), dur: Math.floor(dur), at: now() }, ...history().filter((s) => s.video.id !== video.id)]),
+    leave: (id) => saveHistory(history().map((s) => (s.video.id === id ? { ...s, off: true } : s))),
     forget: (id) => saveHistory(history().filter((s) => s.video.id !== id)),
     clearHistory: () => saveHistory([]),
     prefs,

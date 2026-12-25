@@ -40,6 +40,7 @@ import {
 } from "../lib/collectionlayout.ts";
 import type { LookBox } from "@secretary/tv-kit/src/row-look.ts";
 import type { ClockFormat, DashboardSettings, OverlayTab } from "../lib/settings.ts";
+import { type MenuLine, stepTitleMenu, type TitleAction } from "../lib/titlemenu.ts";
 import type { CatalogType, HomeRow, Title } from "../lib/types.ts";
 import type { HostHeader } from "../host.ts";
 import { DWELL_MS, HeroLayers, TitleMark, useBase, useHeroArt, useLogo } from "./art.tsx";
@@ -100,6 +101,9 @@ interface Props {
   look: DashboardSettings["collections"];
   rowStyles: Record<string, RowStyle>;
   onRowStyle(rowId: string, style: RowStyle): void;
+  /** The menu of a title of Continue watching (a long OK), and what a line of it does. */
+  menuOf(title: Title): MenuLine[];
+  onMenu(line: TitleAction, title: Title): void;
   onDwell(title: Title): void;
   onOpenHub(tab?: OverlayTab, autoVoice?: boolean): void;
   onAssistant?(how: "voice" | "dock" | "chat"): void;
@@ -151,6 +155,8 @@ export function Home({
   look,
   rowStyles,
   onRowStyle,
+  menuOf,
+  onMenu,
   onDwell,
   onOpenHub,
   onAssistant,
@@ -199,10 +205,12 @@ export function Home({
     return () => clearInterval(t);
   }, [clockFormat]);
 
-  // A long OK on a collection row opens its style menu; a short one opens the folder on release. As OK on a source
+  // A long OK on a row opens its style menu, or on Continue watching the title's; a short one opens on release. As OK on a source
   // in the sheet (Detail.tsx): the remote sends no key repeats for a held OK, so the hold is a 600 ms timer from the
   // keydown, cancelled by the keyup.
   const [menu, setMenu] = useState<StyleMenu | null>(null);
+  /** The menu of a title of Continue watching. */
+  const [titled, setTitled] = useState<{ title: Title; lines: MenuLine[]; at: number } | null>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** The press that opened the menu is still down: its keydowns and keyup are not a choice in the menu. */
   const holding = useRef(false);
@@ -228,12 +236,8 @@ export function Home({
 
   const openMenu = () => {
     if (!activeRow) return;
-    // Continue watching is always stills: it has no look menu, so a long OK on it resumes like a short one.
-    if (activeRow.id === "continue") {
-      holding.current = false;
-      if (current) onOpen(current, true);
-      return;
-    }
+    // Continue watching is always stills, so its menu is the title's.
+    if (activeRow.id === "continue") return void (current && setTitled({ title: current, lines: menuOf(current), at: 0 }));
     const own = rowStyles[activeRow.id] ?? {};
     setMenu({ rowId: activeRow.id, title: activeRow.title, orig: own, style: own, line: MENU_SHAPES.indexOf(own.shape ?? "auto") });
   };
@@ -266,6 +270,13 @@ export function Home({
 
   useKeys(active, (key, e) => {
     if (menu) return void menuKey(menu, key);
+    if (titled) {
+      if (key === "Enter" && holding.current) return;
+      const r = stepTitleMenu(titled.at, titled.lines.length, key);
+      if (typeof r === "number") return void (r !== titled.at && setTitled({ ...titled, at: r }));
+      setTitled(null);
+      return void (r === "run" && onMenu(titled.lines[titled.at].id, titled.title));
+    }
     // CH- or Search opens search; CH+ back to Secretary's home is the catalog's own (app.tsx).
     if (key === "SearchVoice" && onAssistant) {
       setTopIdx(null);
@@ -455,6 +466,7 @@ export function Home({
         </div>
       </div>
       {menu && <RowStyleMenu menu={menu} />}
+      {titled && <Menu {...MENU} title={titled.title.name} lines={titled.lines} at={titled.at} />}
     </GlassRoot>
   );
 }

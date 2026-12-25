@@ -267,7 +267,7 @@ collection and its folders, then **Open collection** (the folder page at the fir
 
 Inside an opened Cinema, Shows or Anime card, a short OK on a title acts on the keyup (resumes it, or opens its page) and a
 held one (600 ms) opens the title's menu: Open details, Play or Resume, Mark watched, Add to or Remove from My List (the
-lines are catalog-kit's `titleMenu`, minus the ones that need the page). While OK is held a pill at the top right
+lines are catalog-kit's `titleMenu` with `tile`, without the ones that need the page). While OK is held a pill at the top right
 (`HoldPill` in tv-kit glass) shows after 150 ms with a bar that fills, "Hold for options", then "Release for options";
 a tap never shows it. The closed cards' long OK (below) shows it too. The rows under the picks (My List, genres) have the same menu, and on a pick it also holds "Remove from
 suggestions" (`src/dismissed.ts`; the next trending title takes its place). Watched and My List reach the Nuvio account at once. Marked
@@ -293,8 +293,19 @@ breadcrumb with a count ("Cinema › My List  12 films") and a hint on the right
 room of its own. The row under the focused one is drawn dimmed, its label and the top of its tiles showing under the
 caption, so Down has something to go to.
 
-On a title in progress the menu also holds "Remove from Continue": it takes the title off Continue watching on this TV,
+On a title in progress the menu also holds "Remove from Continue watching": it takes the title off Continue watching on this TV,
 in the Nuvio profile (every episode's progress row) and on the home server (`forgetProgress` in catalog-kit's `resume.ts`).
+
+The same long OK works wherever Continue watching shows:
+
+| Where | Its menu |
+| --- | --- |
+| Continue watching on the Films, Shows and Anime pages (`catalog-kit/src/ui/Home.tsx`) | the same as on the cards; the other rows there have their look |
+| A video in the opened YouTube card | YouTube's own (`src/youtube/menu.ts`, `docs/youtube.md`) |
+| A title of another app (Android) | Open in that app, and Remove from Continue watching. The app is not told: Secretary keeps the name and the time on the TV, and shows the title again once it is watched again (`src/other-apps.ts`). A title of Secretary's own taken off, or marked watched, takes the other app's one of the same name with it |
+
+A tile that is no title of Secretary's brings its lines itself (`own` in `src/cards.tsx`). A menu opens at the right, or at the left
+when at the right it would cover the tile it is about.
 
 Each row has its own look, set from the title menu's last line ("Row look", Left and Right or OK change it at once,
 kept per row on the TV, `src/row-look.ts`): Poster, Landscape, Square, Highlight 4:3 (the catalog's row looks, `tv-kit/src/row-look.ts`,

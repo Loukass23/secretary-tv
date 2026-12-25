@@ -3,7 +3,7 @@
 // cards.tsx draws the rows and app.tsx runs OK, both through these, so the caption, the focused tile, the header and
 // what OK opens always name the same title.
 import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
-import type { MediaItem, MoreRow, RowColumn, TileTarget } from "./cards.tsx";
+import type { MediaItem, MoreRow, RowColumn, TileOwn, TileTarget } from "./cards.tsx";
 import { atEnd, rowAt } from "./nest-nav.ts";
 
 type MediaColumn = Extract<RowColumn, { kind: "media" }>;
@@ -45,6 +45,13 @@ export function targetAt(c: MediaColumn, i: number): TileTarget | null {
   if (i < 0) return null;
   const { r, x } = rowAt(expandedRows(c), i);
   return (r === 0 ? c.target?.(x) : rowsOf(c)[r - 1]?.target?.(x)) ?? null;
+}
+
+/** The same for an item with a menu of its own (a video, a title of another app). */
+export function ownAt(c: MediaColumn, i: number): TileOwn | null {
+  if (i < 0) return null;
+  const { r, x } = rowAt(expandedRows(c), i);
+  return (r === 0 ? c.own?.(x) : rowsOf(c)[r - 1]?.own?.(x)) ?? null;
 }
 
 /**

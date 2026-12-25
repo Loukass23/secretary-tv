@@ -1,4 +1,4 @@
-import { type Focus, isTvImeOpen, mark, record, useKeys } from "@secretary/tv-kit";
+import { type Focus, isTvImeOpen, mark, record, tr, useKeys } from "@secretary/tv-kit";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { animeImdbIds, kindFor, withoutAnime } from "./lib/animeguard.ts";
 import { kidsMode } from "./lib/profilemode.ts";
@@ -13,7 +13,7 @@ import { setPartyRoom } from "./lib/presence.ts";
 import { cloud, cloudEnabled, nuvioCollections, nuvioLibrary, nuvioRemote, partyApi, shareCloud, startListSync } from "./lib/cloud.ts";
 import { playbackLights, playerRoom, runMovieScene } from "./lib/home.ts";
 import { createPartySession, LEAVE_TEXT, type PartySession, releaseOf, type SocketLike, streamFor } from "./lib/party.ts";
-import { loadLibrary, setLibraryRemote, syncLibrary } from "./lib/library.ts";
+import { inLibrary, loadLibrary, setLibraryRemote, syncLibrary, toggleLibrary } from "./lib/library.ts";
 import { continueWatching, findNext } from "./lib/going.ts";
 import { episodeHint } from "@secretary/core";
 import { episodeLabel, fileHintFor, nextEpisode } from "./lib/episodes.ts";
@@ -34,7 +34,10 @@ import {
 import { loadHome, saveHome } from "./lib/home-cache.ts";
 import {
   continueFor,
+  forgetProgress,
+  isTitleWatched,
   tickedIds,
+  toggleTitleWatched,
   setResumeServer,
   syncAllResume,
   setResumeRemote,
@@ -55,7 +58,8 @@ import { matchPref, prefOf } from "./lib/sourcepref.ts";
 import { isDead } from "./player/session.ts";
 import { createPluginStreamClient, createStreamClient, parseStreamInfo, type Stream } from "./lib/streams.ts";
 import { safeToCheck } from "./lib/verify.ts";
-import { type CatalogType, type HomeRow, streamType, type Title, type Video } from "./lib/types.ts";
+import { type TitleAction, titleMenu } from "./lib/titlemenu.ts";
+import { type CatalogType, type HomeRow, isSeries, streamType, type Title, type Video } from "./lib/types.ts";
 import { SagaTimeline } from "./ui/SagaTimeline.tsx";
 import { Detail } from "./ui/Detail.tsx";
 import { Home } from "./ui/Home.tsx";
@@ -596,6 +600,26 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
 
   const homeBack = () => embedded.onExit();
 
+  /** A title picked on the home, by itself or from its menu. */
+  const openTitle = (title: Title, autoPlay?: boolean) => {
+    fromContinue.current = Boolean(autoPlay);
+    setView({ name: "detail", itemType: title.catalogType ?? activeType, title, autoPlay });
+  };
+  /** One line of the menu on a title of Continue watching. */
+  const runTitleLine = (line: TitleAction, title: Title) => {
+    if (line === "details") return openTitle(title);
+    if (line === "play") return openTitle(title, true);
+    const kind = title.catalogType ?? activeType;
+    const { name } = title;
+    if (line === "leave") {
+      void forgetProgress(title.id).then((ok) => ok || flash(tr("Couldn't remove it everywhere; it may come back")));
+      flash(tr("{name} removed from Continue watching", { name }));
+    } else if (line === "watched") flash(toggleTitleWatched(title.id, kind) ? tr("{name} marked watched", { name }) : tr("{name} marked not watched", { name }));
+    else if (line === "mylist") flash(toggleLibrary(kind, title) ? tr("{name} added to My List", { name }) : tr("{name} removed from My List", { name }));
+    setResume(continueWatching());
+    setWatchedRev((v) => v + 1);
+  };
+
   const triggerCinemaAutoDim = () => {
     // The side lights go off (Nest's grant); without one, the movie scene or the server's cinema preset dims as before.
     if (settings.domotics.cinemaAutoDim) void playbackLights.start().then((took) => took || runMovieScene("movie", serverUrl));
@@ -660,15 +684,12 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
         person={embedded.person}
         header={embedded.header}
         onFocus={setFocus}
-        onOpen={(title, autoPlay) => {
-          fromContinue.current = Boolean(autoPlay);
-          setView({
-            name: "detail",
-            itemType: title.catalogType ?? activeType,
-            title,
-            autoPlay,
-          });
+        onOpen={openTitle}
+        menuOf={(title) => {
+          const kind = title.catalogType ?? activeType;
+          return titleMenu({ series: isSeries(kind), hasProgress: true, watched: isTitleWatched(title.id), saved: inLibrary(kind, title.id), saga: false, tile: true, going: true });
         }}
+        onMenu={runTitleLine}
         onOpenFolder={openFolder}
         look={settings.collections}
         rowStyles={rowStyles}

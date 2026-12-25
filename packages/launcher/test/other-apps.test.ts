@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { UnifiedResumeEntry } from "../src/apps.ts";
-import { mergeGoing, otherEpisode, type OtherTitle } from "../src/other-apps.ts";
+import { loadOthersOff, mergeGoing, otherEpisode, othersShown, othersWithout, type OtherTitle, saveOthersOff } from "../src/other-apps.ts";
 import { saverItems } from "../src/saver.ts";
 
 const own = (name: string, updated: number, background?: string): UnifiedResumeEntry => ({
@@ -23,6 +23,27 @@ test("a title Secretary has itself is there once, as its own", () => {
   assert.deepEqual(names(mergeGoing([own("Amélie", 5)], [other("Amelie", 90), other("Amélie ", 80)], 8)), ["Amélie"]);
   // The same title from two apps: once.
   assert.deepEqual(names(mergeGoing([], [other("F", 2), other("F", 1)], 8)), ["*F"]);
+});
+
+test("titles in another alphabet are told apart", () => {
+  assert.deepEqual(names(mergeGoing([], [other("千と千尋", 2), other("となり", 1)], 8)), ["*千と千尋", "*となり"]);
+});
+
+test("a title taken off stays away, in every app that has it, until it is watched again", () => {
+  const off = othersWithout({}, "Amélie", 100);
+  const left = (...l: OtherTitle[]) => othersShown(l, off).map((o) => o.title);
+  assert.deepEqual(left(other("Amélie", 90), other("Amelie", 100), other("B", 1)), ["B"]);
+  assert.deepEqual(left(other("Amélie", 101)), ["Amélie"]);
+  let many = off;
+  for (let i = 0; i < 250; i++) many = othersWithout(many, `Title ${i}`, 200 + i);
+  assert.deepEqual([Object.keys(many).length, "amelie" in many, "title249" in many], [200, false, true], "the oldest go");
+  const mem = new Map<string, string>();
+  const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  assert.deepEqual(loadOthersOff(store), {});
+  saveOthersOff(store, off);
+  assert.deepEqual(loadOthersOff(store), off);
+  mem.set("nest.otherApps.off", "{broken");
+  assert.deepEqual(loadOthersOff(store), {});
 });
 
 test("an episode's line holds what the app gave", () => {

@@ -5,7 +5,7 @@ import { ButtonRow, InfoPanel, ListCard, RowLabel, Scroller } from "@secretary/t
 import type { FeedRow, Subscription, Video } from "@secretary/youtube";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { usePanelHeader } from "../panel-header.tsx";
-import { resumeAt } from "./library.ts";
+import { isGoing } from "./library.ts";
 import { BAR, clampRows, type RowFocus, type RowLens, stepRows } from "./nav.ts";
 import { factsOf, PAD, PAGE_W, type ScreenProps, TILE, useLibrary, useSeen, VideoTile } from "./parts.tsx";
 
@@ -36,7 +36,7 @@ export function YoutubeHome({ active, lib, api, header, play, menu, channel, sea
   const rows = useMemo(() => {
     const history = lib.history();
     const all: Row[] = [
-      { key: "going", label: tr("Continue watching"), videos: history.filter((s) => resumeAt(s)).slice(0, 20).map((s) => s.video) },
+      { key: "going", label: tr("Continue watching"), videos: history.filter(isGoing).slice(0, 20).map((s) => s.video) },
       { key: "new", label: tr("New from your channels"), videos: [...news] },
       { key: "later", label: tr("Watch later"), videos: lib.later() },
       { key: "like", label: like ? tr("Because you watched “{title}”", { title: like.to.title }) : "", videos: like?.videos.slice(0, 20) ?? [] },
