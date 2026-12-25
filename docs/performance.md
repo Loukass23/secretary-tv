@@ -1051,6 +1051,9 @@ screen's janky frames and missed refreshes (`dumpsys gfxinfo`), per walk:
 - **At rest:** 0 % of a core for the page and for the app, a minute after the last key. The first build of this change took 33 to 44 %: the
   assistant's orb, now under `visibility: hidden`, went on breathing there. **An animation does not stop because its element is hidden: pause it.**
   The workbench has a rule for it.
+- **With what came after** (the apps in a card, the assistant as a ball, the rings on their own layers; `a815ff5`, built together with
+  `claude/mdblist` at `fb907a3`, 21 cards), same walks, page frames over 50 ms: the first four cards 0, 0, 0; along the row 0, 3, 1; the opened
+  Cinema card 1, 3, 1; the catalog home 7, 0, 6. Janky on the screen: 12, 10, 10; 22, 22, 20; 24, 24, 14; 18, 15, 18. At rest, 0 to 1 % of a core.
 - **Not measured there:** YouTube's screens (the profile on this Chromecast follows no channel), and what the Samsung TV led to, below.
 
 **On a Samsung TV** (TU50CU7025, 2023, Tizen 8, Chromium 108, 2 GB), signed in to a profile of 18 cards full of pictures, the same walks,
