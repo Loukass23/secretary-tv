@@ -11,6 +11,7 @@ import { coverPicks } from "@secretary/launcher/src/card-covers.ts";
 import type { MediaItem, RowColumn } from "@secretary/launcher/src/cards.tsx";
 import type { RecState } from "@secretary/launcher/src/recommend.ts";
 import { appIcon } from "@secretary/launcher/src/app-icons.ts";
+import { allApps, type ShelfItem, shelfItems, type TvInput } from "@secretary/launcher/src/shelf.ts";
 import { episodeLabel } from "@secretary/launcher/src/card-rows.ts";
 import { YOUTUBE_APP_ID } from "@secretary/launcher/src/config.ts";
 import type { AskView } from "@secretary/launcher/src/home.tsx";
@@ -403,3 +404,40 @@ export const SETTINGS_FIXTURE: DashboardSettings = {
   playback: { ...DEFAULT_SETTINGS.playback, spoilerProtection: "blur" },
   home: { ...DEFAULT_SETTINGS.home, homeAlerts: false, hiddenApps: ["FFFFFFFFFF.guide", "111299001912"] },
 };
+
+/** The TV's apps for the shelf (made-up names and ids): every third with a wide banner, as Android TV gives, the others an icon or only a name. */
+const SHELF_APPS = ["Harbour TV", "Kite Player", "Meadow", "Nightowl", "Orchard Radio", "Pebble Games", "Quarry", "Rooftop", "Signal Box", "Tidepool", "Umbrella", "Vantage", "Windmill", "Yonder", "Zephyr", "Almanac", "Beacon", "Cinder"];
+const INPUTS: readonly TvInput[] = [{ id: "hdmi1", label: "HDMI 1" }];
+const HIDDEN_APPS = ["app:16", "app:17"];
+const shelfApps = (art: Art) =>
+  SHELF_APPS.map((name, i) => ({
+    id: `app:${i}`,
+    name,
+    ...(i % 3 === 0 ? { banner: art.stills[i % art.stills.length] } : {}),
+    ...(i % 3 === 1 ? { iconPath: art.icons[i % art.icons.length] } : {}),
+  }));
+
+/** The app shelf under the home cards, and what All apps lists (launcher shelf.ts). */
+export const shelfFixture = (art: Art): ShelfItem[] => shelfItems(shelfApps(art), [], HIDDEN_APPS, INPUTS, appIcon);
+export const allAppsFixture = (art: Art): ShelfItem[] => allApps(shelfApps(art), [], HIDDEN_APPS, [{ id: "settings", name: "TV settings" }], appIcon);
+
+/** A profile with many collections: 22 cards, as the one the home was measured on (docs/performance.md, "Secretary as the home"). */
+export function longRow(art: Art, styles: Record<string, CardStyle> = {}, turn = 0): RowColumn[] {
+  const row = nestColumns(art, styles, turn);
+  const one = row.find((c) => c.key === "nuvio:example");
+  if (one?.kind !== "media") return row;
+  const more = Array.from({ length: 22 - row.length }, (_, k): RowColumn => {
+    const name = ["Studio picks", "Short films", "Classics", "Award winners", "Documentaries", "Family night", "Festival", "Shorts", "Travel", "Music on film", "Late night", "Sunday matinee"][k % 12];
+    const key = `nuvio:more${k}`;
+    return { ...one, key, name, label: name, style: styles[key] ?? { layout: k % 2 ? "grid" : "stills", size: "l" }, items: one.items.map((it, i) => ({ ...it, poster: art.posters[(i + k) % art.posters.length], still: art.stills[(i + k) % art.stills.length] })) };
+  });
+  const at = row.indexOf(one) + 1;
+  return [...row.slice(0, at), ...more, ...row.slice(at)];
+}
+
+/** A child's home: the weather, Cinema, Shows and the children's collection, and nothing else (launcher home-prefs.ts kidsCard). */
+export function childRow(art: Art, styles: Record<string, CardStyle> = {}, turn = 0): RowColumn[] {
+  return nestColumns(art, styles, turn)
+    .filter((c) => ["weather", "cinema", "shows", "nuvio:example"].includes(c.key))
+    .map((c) => (c.kind === "media" ? { ...c, recommend: undefined, recs: undefined, ...(c.key === "nuvio:example" ? { name: "Cartoons", label: "Cartoons" } : {}) } : c));
+}

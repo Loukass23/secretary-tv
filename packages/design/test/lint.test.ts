@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { durationMs, lintStyle, parseShadows, splitList } from "../src/lint.ts";
+import { durationMs, lintStyle, parseShadows, splitList, wantsLayer } from "../src/lint.ts";
 import { desktopKeyCode } from "../src/keymap.ts";
 
 const rules = (s: Parameters<typeof lintStyle>[0], opts?: Parameters<typeof lintStyle>[1]) =>
@@ -48,6 +48,17 @@ test("keyframes that move layout are errors", () => {
   const keyframes = new Map([["grow", new Set(["height"])], ["rise", new Set(["transform", "opacity"])]]);
   assert.deepEqual(rules({ animationName: "grow" }, { keyframes }), ["error:animated-layout"]);
   assert.deepEqual(rules({ animationName: "rise" }, { keyframes }), []);
+});
+
+test("what asks for a layer is counted: will-change, an inline translate3d, a moving animation; not what is hidden", () => {
+  const keyframes = new Map([["rise", new Set(["transform", "opacity"])], ["tint", new Set(["color"])]]);
+  assert.equal(wantsLayer({ willChange: "transform" }), true);
+  assert.equal(wantsLayer({ willChange: "auto", inlineTransform: "translate3d(80px, 0px, 0px)" }), true);
+  assert.equal(wantsLayer({ willChange: "auto", inlineTransform: "scaleX(0.4)" }), false);
+  assert.equal(wantsLayer({ animationName: "rise" }, keyframes), true);
+  assert.equal(wantsLayer({ animationName: "tint" }, keyframes), false);
+  assert.equal(wantsLayer({ willChange: "opacity", visibility: "hidden" }), false);
+  assert.equal(wantsLayer({}), false);
 });
 
 test("desktop keys stand in for the remote", () => {

@@ -6,7 +6,7 @@ import { type Backdrop, drawBackdrop, type GlassMode, TEXT_SIZES, type TextSize,
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Art, drawArt } from "./art.ts";
-import { type Finding, lintTree } from "./lint.ts";
+import { countLayers, type Finding, lintTree } from "./lint.ts";
 import { ComponentsPage } from "./pages/components.tsx";
 import { SCREENS, ScreensPage } from "./pages/screens.tsx";
 import { TokensPage } from "./pages/tokens.tsx";
@@ -142,6 +142,7 @@ export function App() {
   const screenRef = useRef<HTMLDivElement>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [nodes, setNodes] = useState(0);
+  const [layers, setLayers] = useState(0);
   const [hover, setHover] = useState<Finding | null>(null);
   useEffect(() => {
     if (!s.lint) {
@@ -153,6 +154,7 @@ export function App() {
       if (!el) return;
       setFindings(lintTree(el, { liveGlass: s.mode === "live" }).filter((f) => s.warn || f.issues.some((i) => i.severity === "error")));
       setNodes(el.querySelectorAll("*").length);
+      setLayers(countLayers(el));
     };
     run();
     const t = setInterval(run, 700);
@@ -230,7 +232,7 @@ export function App() {
             <>
               <p class="dz-sum">
                 <span class={errors ? "is-bad" : "is-good"}>{errors ? `${errors} breaking` : "Nothing breaking"}</span>
-                {findings.length - errors > 0 && ` · ${findings.length - errors} to check`} · {nodes} nodes
+                {findings.length - errors > 0 && ` · ${findings.length - errors} to check`} · {nodes} nodes · <span class="dz-layers">{layers} layers</span>
               </p>
               <ul class="dz-findings">
                 {findings.map((f, i) => (

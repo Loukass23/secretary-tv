@@ -156,6 +156,18 @@ export function lintStyle(s: StyleLike, opts: LintOptions = {}): Issue[] {
   return out;
 }
 
+/**
+ * Whether an element asks for a compositor layer of its own. The TV blends every layer again on each frame, so their
+ * number is what a moving screen costs (docs/performance.md, "YouTube screens": one layer to a tile). A count to
+ * compare two builds by, not the compositor's own: it may merge some, or add one for what lies over another.
+ */
+export function wantsLayer(s: StyleLike & { visibility?: string; display?: string }, keyframes?: LintOptions["keyframes"]): boolean {
+  if (s.display === "none" || s.visibility === "hidden") return false;
+  if (/transform|opacity|filter/.test(s.willChange ?? "")) return true;
+  if (/3d\(/.test(s.inlineTransform ?? "")) return true;
+  return splitList(s.animationName ?? "none").some((n) => n !== "none" && [...(keyframes?.get(n) ?? [])].some((p) => p === "transform" || p === "opacity"));
+}
+
 export interface Finding {
   el: Element;
   pseudo: "" | "::before" | "::after";
@@ -200,6 +212,22 @@ const pick = (s: CSSStyleDeclaration): StyleLike => ({
 
 const describe = (el: Element) =>
   el.tagName.toLowerCase() + Array.from(el.classList).slice(0, 3).map((c) => `.${c}`).join("");
+
+/** How many layers `root` and everything in it ask for, pseudo-elements included. */
+export function countLayers(root: Element): number {
+  const keyframes = keyframeProps(root.ownerDocument);
+  const win = root.ownerDocument.defaultView!;
+  let n = 0;
+  for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+    for (const pseudo of ["", "::before", "::after"] as const) {
+      const s = win.getComputedStyle(el, pseudo || null);
+      if (pseudo && (s.content === "none" || s.content === "normal")) continue;
+      const inlineTransform = pseudo ? undefined : (el as HTMLElement).style?.transform;
+      if (wantsLayer({ ...pick(s), visibility: s.visibility, display: s.display, inlineTransform }, keyframes)) n++;
+    }
+  }
+  return n;
+}
 
 /** Lints `root` and everything in it, pseudo-elements included. */
 export function lintTree(root: Element, opts: Omit<LintOptions, "keyframes"> = {}): Finding[] {

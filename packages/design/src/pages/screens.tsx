@@ -18,6 +18,7 @@ import { Glass, GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/
 import { type CardStyle, openStyleMenu, type StyleMenu, stepStyleMenu } from "@secretary/launcher/src/card-style.ts";
 import { applyOrder, keepOrder, moveKey } from "@secretary/launcher/src/card-order.ts";
 import { expands, rowLayout } from "@secretary/launcher/src/cards.tsx";
+import { APPS_ACROSS } from "@secretary/launcher/src/shelf.ts";
 import { HEADER_ITEMS, headerButtons, Home as NestHome } from "@secretary/launcher/src/home.tsx";
 import { MoodPanel } from "@secretary/launcher/src/mood.tsx";
 import { activeMood, allMoods, setActiveMood } from "@secretary/launcher/src/moods.ts";
@@ -34,14 +35,14 @@ import { tailorAssistant } from "@secretary/launcher/src/assistant-context.ts";
 import { enter, type Focus, HEADER_LIGHTS, HEADER_PROFILE, type Layout, leave, step } from "@secretary/launcher/src/nest-nav.ts";
 
 import "@secretary/launcher/src/style.css";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Art } from "../art.ts";
 import type { PageProps } from "../app.tsx";
 import { SearchScreen } from "@secretary/launcher/src/search.tsx";
 import YoutubeApp, { type Place } from "@secretary/launcher/src/youtube/app.tsx";
 import { youtubeTab } from "@secretary/launcher/src/youtube/settings.tsx";
 import { fakePlayer, youtubeFixture, youtubeLibrary, youtubeVideos } from "../youtube.ts";
-import { ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, nestColumns, RECENT_SEARCHES, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, smartThingsFixture } from "../fixtures.ts";
+import { allAppsFixture, ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, childRow, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, longRow, nestColumns, RECENT_SEARCHES, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, shelfFixture, smartThingsFixture } from "../fixtures.ts";
 
 /** Nest home is the row; Nest assistant has the assistant under the cards focused; Nest chat is the full-screen one. */
 /** Secretary's screens: its home (with the assistant and the chat), then the catalog pages it opens inside itself. */
@@ -50,6 +51,9 @@ export const SCREENS = [
   "Home · assistant",
   "Home · chat",
   "Home · mood strip",
+  "Home · all apps",
+  "Home · long row",
+  "Home · child",
   "Mood",
   "Cinema",
   "Shows",
@@ -100,10 +104,13 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   if (name === "Player · paused") return <PausedPlayer art={props.art} />;
   if (name.includes("page")) return <DetailScreen key={name} variant={name} art={props.art} />;
   if (type) return <Catalog key={type} type={type} art={props.art} />;
-  return <Nest key={name} {...props} start={name === "Home · chat" ? "chat" : name === "Home · assistant" ? "ask" : name === "Home · mood strip" ? "moods" : "row"} />;
+  return <Nest key={name} {...props} start={HOME_START[name] ?? "row"} row={name === "Home · long row" ? longRow : name === "Home · child" ? childRow : nestColumns} child={name === "Home · child"} />;
 }
 
-function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; start: "row" | "ask" | "chat" | "moods" }) {
+type HomeStart = "row" | "ask" | "chat" | "moods" | "apps";
+const HOME_START: Record<string, HomeStart> = { "Home · chat": "chat", "Home · assistant": "ask", "Home · mood strip": "moods", "Home · all apps": "apps" };
+
+function Nest({ mode, theme, backdrop, art, start, row, child }: PageProps & { art: Art; start: HomeStart; row: typeof nestColumns; child: boolean }) {
   // The card styles live in this page only: the TV keeps its own (nest.cardStyles).
   const [styles, setStyles] = useState<Record<string, CardStyle>>({});
   const [styleMenu, setStyleMenu] = useState<StyleMenu | null>(null);
@@ -117,11 +124,20 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
     const t = setInterval(() => setTurn((n) => n + 1), 6000);
     return () => clearInterval(t);
   }, []);
-  const base = useMemo(() => nestColumns(art, shown, turn), [art, JSON.stringify(shown), turn]);
+  const base = useMemo(() => row(art, shown, turn), [art, JSON.stringify(shown), turn]);
   const columns = useMemo(() => applyOrder(base, order), [base, order]);
   const [focus, setFocus] = useState<Focus>(start === "row" ? { area: "row", col: 0, i: 0 } : { area: start, i: 0 });
+  // The app shelf and All apps, as on the TV; a child's home has neither, nor the assistant's bar.
+  const shelf = useMemo(() => (child ? [] : shelfFixture(art)), [art, child]);
+  const apps = useMemo(() => allAppsFixture(art), [art]);
+  const lastCol = useRef(0);
+  const lastShelf = useRef(0);
+  if (focus.area === "row") lastCol.current = focus.col ?? 0;
+  if (focus.area === "shelf") lastShelf.current = focus.i;
   const [convFocus, setConvFocus] = useState<ConversationFocus>({ zone: "chips", i: 0 });
   const chatTurns = useMemo(() => askConversationFixture(art), [art]);
+  /** The screens of the assistant show an answer; the others the home at rest. */
+  const answered = start === "ask" || start === "chat" || start === "moods";
   const [menuOpen, setMenuOpen] = useState(false);
   // The mood strip under the lights button (launcher mood-strip.tsx), on the workbench's routines (LIGHT_SCENES).
   const [stripOpen, setStripOpen] = useState(start === "moods");
@@ -135,7 +151,10 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
   const pickedMedia = !styleMenu && !moving && focus.area === "row" && !focus.inside && expands(columns[focus.col ?? 0]);
   const holdable = !styleMenu && !moving && focus.area === "row" && !focus.inside;
   const layout: Layout = {
-    ask: dockItemCount(3),
+    ask: child ? 0 : dockItemCount(3),
+    shelf: shelf.length,
+    apps: focus.area === "apps" ? apps.length : 0,
+    appsAcross: APPS_ACROSS,
     cols: rowLayout(columns, openCol).nav,
     menu: menuOpen ? MENU.length : 0,
     moods: stripOpen ? moods.length + 1 : 0,
@@ -195,7 +214,8 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
       if (menuOpen) {
         setMenuOpen(false);
         setFocus({ area: "header", i: HEADER_PROFILE });
-      } else if (focus.area === "chat" || focus.area === "ask") setFocus({ area: "row", col: 0, i: 0 });
+      } else if (focus.area === "apps") setFocus({ area: "shelf", i: shelf.length - 1 });
+      else if (focus.area === "chat" || focus.area === "ask" || focus.area === "shelf") setFocus({ area: "row", col: lastCol.current, i: 0 });
       else setFocus(leave(focus));
       return true;
     }
@@ -206,6 +226,8 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
       } else if (focus.area === "header" && focus.i === HEADER_LIGHTS) {
         setStripOpen(true);
         setFocus({ area: "moods", i: Math.max(0, moods.findIndex((m) => m.key === mood)) });
+      } else if (focus.area === "shelf") {
+        if (shelf[focus.i]?.kind === "all") setFocus({ area: "apps", i: 0 });
       } else if (focus.area === "row" && !focus.inside && columns[focus.col ?? 0]?.kind === "assistant") setFocus({ area: "chat", i: 0 });
       else if (focus.area !== "ask" && focus.area !== "chat") setFocus(enter(focus, layout));
       return true;
@@ -214,7 +236,12 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
       setConvFocus((cur) => stepConversation(cur, key, { resultRows: [6], chips: 4, controls: 3 }));
       return true;
     }
-    const next = step(focus, key, layout);
+    if (focus.area === "shelf" && key === "Up") {
+      setFocus({ area: "row", col: lastCol.current, i: 0 });
+      return true;
+    }
+    const to = step(focus, key, layout);
+    const next = to.area === "shelf" && focus.area !== "shelf" ? { ...to, i: Math.min(lastShelf.current, shelf.length - 1) } : to;
     if (next !== focus) setFocus(next);
     return true;
   });
@@ -224,7 +251,7 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
       <NestHome
         focus={focus}
         time="16:20"
-        ask={{ ...(start === "row" ? ASK_IDLE : ASK_ANSWER), focused: focus.area === "ask", full: focus.area === "chat" }}
+        ask={{ ...(answered ? ASK_ANSWER : ASK_IDLE), focused: focus.area === "ask", full: focus.area === "chat" }}
         menu={menuOpen ? MENU : null}
         glow={glow}
         columns={columns}
@@ -237,25 +264,27 @@ function Nest({ mode, theme, backdrop, art, start }: PageProps & { art: Art; sta
         me={{ name: "Robin", color: "#5b52e6" }}
         mood={mood}
         moodStrip={stripOpen ? { moods, active: mood } : null}
+        shelf={shelf}
+        apps={focus.area === "apps" ? apps : null}
       />
-      <AssistantDock
-        wave={(start === "row" ? ASK_IDLE : ASK_ANSWER).wave}
-        status={(start === "row" ? ASK_IDLE : ASK_ANSWER).status}
-        reply={(start === "row" ? ASK_IDLE : ASK_ANSWER).reply}
+      {!child && <AssistantDock
+        wave={(answered ? ASK_ANSWER : ASK_IDLE).wave}
+        status={(answered ? ASK_ANSWER : ASK_IDLE).status}
+        reply={(answered ? ASK_ANSWER : ASK_IDLE).reply}
         tailored={tailorAssistant({ screen: "home", card: columns[focus.col ?? 0]?.key, userName: "Robin", hasContinue: true }, chatTurns[chatTurns.length - 1])}
         focused={focus.area === "ask"}
         focusIndex={focus.area === "ask" ? focus.i : 0}
-        compact={openCol >= 0}
-        hidden={focus.area === "chat"}
+        compact={openCol >= 0 || shelf.length > 0}
+        hidden={focus.area === "chat" || openCol >= 0}
         listening={start === "ask"}
         canListen
         audio={{ hasMic: true, roomMic: true, bluetooth: true }}
-      />
+      />}
       <ConversationOverlay
         open={focus.area === "chat"}
-        turns={start === "row" ? [] : chatTurns}
-        wave={(start === "row" ? ASK_IDLE : ASK_ANSWER).wave}
-        status={(start === "row" ? ASK_IDLE : ASK_ANSWER).status}
+        turns={answered ? chatTurns : []}
+        wave={(answered ? ASK_ANSWER : ASK_IDLE).wave}
+        status={(answered ? ASK_ANSWER : ASK_IDLE).status}
         listening={false}
         asking={false}
         tailored={tailorAssistant({ screen: "home", card: columns[focus.col ?? 0]?.key, userName: "Robin", hasContinue: true }, chatTurns[chatTurns.length - 1])}
