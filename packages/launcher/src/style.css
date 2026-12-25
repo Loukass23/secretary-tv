@@ -332,6 +332,9 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
 .nest-dock-wrap.is-focused .nest-dock-wave { opacity: 1; visibility: visible; transition-delay: 0s; }
 .nest-dock-wave.is-shown { transform: none; }
 .nest-dock-wrap.is-focused .nest-dock-wave { transform: translate3d(0, -68px, 0); }
+/* And its orb stands still: an animation goes on behind `visibility: hidden`, over a third of a Chromecast's core for as
+   long as the home is up (docs/performance.md, "One layer to a tile"). */
+.nest-dock-wrap:not(.is-focused) .nest-dock-wave:not(.is-shown) .sg-wave-orb { animation-play-state: paused !important; }
 .nest-dock-rest {
   position: absolute;
   left: 280px;

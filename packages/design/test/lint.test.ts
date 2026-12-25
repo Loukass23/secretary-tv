@@ -52,6 +52,14 @@ test("keyframes that move layout are errors", () => {
   assert.deepEqual(rules({ animationName: "rise" }, { keyframes }), []);
 });
 
+test("an endless animation behind visibility: hidden is an error, unless it is paused", () => {
+  const orb = { animationName: "sgOrb", animationIterationCount: "infinite", animationPlayState: "running", visibility: "hidden" };
+  assert.deepEqual(rules(orb), ["error:hidden-motion"]);
+  assert.deepEqual(rules({ ...orb, animationPlayState: "paused" }), []);
+  assert.deepEqual(rules({ ...orb, visibility: "visible" }), []);
+  assert.deepEqual(rules({ ...orb, animationIterationCount: "1" }), [], "one that ends");
+});
+
 test("what asks for a layer is counted: will-change, an inline translate3d, a moving animation; not what is hidden", () => {
   const keyframes = new Map([["rise", new Set(["transform", "opacity"])], ["tint", new Set(["color"])]]);
   assert.equal(wantsLayer({ willChange: "transform" }), true);

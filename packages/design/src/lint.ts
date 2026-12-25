@@ -4,7 +4,7 @@
 
 export type Severity = "error" | "warn";
 
-export type RuleId = "backdrop-filter" | "soft-shadow" | "css-gradient" | "filter-blur" | "animated-layout" | "no-layer";
+export type RuleId = "backdrop-filter" | "soft-shadow" | "css-gradient" | "filter-blur" | "animated-layout" | "no-layer" | "hidden-motion";
 
 export interface Issue {
   rule: RuleId;
@@ -22,6 +22,9 @@ export interface StyleLike {
   transitionDuration?: string;
   animationName?: string;
   animationDuration?: string;
+  animationPlayState?: string;
+  animationIterationCount?: string;
+  visibility?: string;
   willChange?: string;
   /** The element's own (inline) transform: a translate3d there already gives it a layer, which computed styles hide. */
   inlineTransform?: string;
@@ -141,6 +144,16 @@ export function lintStyle(s: StyleLike, opts: LintOptions = {}): Issue[] {
       out.push({ rule: "animated-layout", severity: "error", message: `@keyframes ${name} animates ${props.join(", ")}.` });
     }
   }
+  // Each with its own state and count (CSS repeats the shorter lists).
+  const states = splitList(s.animationPlayState ?? "running");
+  const counts = splitList(s.animationIterationCount ?? "1");
+  if (s.visibility === "hidden" && splitList(s.animationName ?? "none").some((n, i) => n !== "none" && states[i % states.length] === "running" && counts[i % counts.length] === "infinite")) {
+    out.push({
+      rule: "hidden-motion",
+      severity: "error",
+      message: `${s.animationName} goes on for ever while hidden. It keeps the screen drawing, over a third of a Chromecast's core: pause it.`,
+    });
+  }
   const layered = s.willChange ?? "auto";
   const own3d = /3d\(/.test(s.inlineTransform ?? "");
   const unlayered = own3d
@@ -161,7 +174,7 @@ export function lintStyle(s: StyleLike, opts: LintOptions = {}): Issue[] {
  * number is what a moving screen costs (docs/performance.md, "YouTube screens": one layer to a tile). A count to
  * compare two builds by, not the compositor's own: it may merge some, or add one for what lies over another.
  */
-export function wantsLayer(s: StyleLike & { visibility?: string; display?: string }, keyframes?: LintOptions["keyframes"]): boolean {
+export function wantsLayer(s: StyleLike & { display?: string }, keyframes?: LintOptions["keyframes"]): boolean {
   if (s.display === "none" || s.visibility === "hidden") return false;
   if (/transform|opacity|filter/.test(s.willChange ?? "")) return true;
   if (/3d\(/.test(s.inlineTransform ?? "")) return true;
@@ -207,6 +220,9 @@ const pick = (s: CSSStyleDeclaration): StyleLike => ({
   transitionDuration: s.transitionDuration,
   animationName: s.animationName,
   animationDuration: s.animationDuration,
+  animationPlayState: s.animationPlayState,
+  animationIterationCount: s.animationIterationCount,
+  visibility: s.visibility,
   willChange: s.willChange,
 });
 
@@ -223,7 +239,7 @@ export function countLayers(root: Element): number {
       const s = win.getComputedStyle(el, pseudo || null);
       if (pseudo && (s.content === "none" || s.content === "normal")) continue;
       const inlineTransform = pseudo ? undefined : (el as HTMLElement).style?.transform;
-      if (wantsLayer({ ...pick(s), visibility: s.visibility, display: s.display, inlineTransform }, keyframes)) n++;
+      if (wantsLayer({ ...pick(s), display: s.display, inlineTransform }, keyframes)) n++;
     }
   }
   return n;

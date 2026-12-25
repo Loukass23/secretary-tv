@@ -79,6 +79,7 @@ hovering a line in the panel outlines its element.
 | CSS gradient | breaking | The slowest fill on the TV; paint it once on a canvas |
 | `filter: blur()` | breaking | Blur once on a canvas (`backdrop.ts`) |
 | Transition or `@keyframes` on layout, size, filter or shadow | breaking | Only transform and opacity move |
+| An endless animation on a hidden element, not paused | breaking | It keeps the screen drawing: over a third of a Chromecast's core at rest |
 | `transition: all` | to check | It can animate layout |
 | Transform animated without `will-change` or an inline `translate3d` | to check | What moves with the focus goes on its own layer; a fade gets one while it runs |
 
