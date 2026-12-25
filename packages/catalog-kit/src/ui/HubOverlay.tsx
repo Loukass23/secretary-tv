@@ -136,7 +136,7 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
 
   /** The TV keyboard for one line of text (a repository URL, a key, a pattern). */
   const askText = (seed: string, onCommit: (value: string) => void) => {
-    const opened = getTvInputBridge()?.open(seed, { onCommit: (v) => onCommit(v.trim()) });
+    const opened = getTvInputBridge()?.open(seed, { label: "Text", onCommit: (v) => onCommit(v.trim()) });
     if (!opened) flash(tr("No TV keyboard here"));
   };
 

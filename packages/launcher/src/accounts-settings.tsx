@@ -11,6 +11,7 @@ import { anilist, anilistRows } from "./anilist-account.tsx";
 import { askWho, cloudEnabled, setAskWho } from "./cloud.ts";
 import { presenceTracker } from "./friends.ts";
 import { dropMdblist, mdblistNow, mdblistRows, mdblistState } from "./mdblist-account.tsx";
+import type { AccountLink } from "./phone-links.ts";
 import { QrCode } from "./qr.tsx";
 import { youtubeAuth, youtubeRows } from "./youtube-account.tsx";
 
@@ -78,6 +79,27 @@ function connect(c: SimklClient): void {
     },
   );
 }
+
+/** The same sign-in, asked for by the phone (phone-links.ts); null when this build has no Simkl. */
+export function simklLink(): AccountLink | null {
+  const c = simkl();
+  return c && {
+    signedIn: () => c.signedIn(),
+    start(redraw) {
+      connect(c);
+      listeners.add(redraw);
+      drop = () => void listeners.delete(redraw);
+    },
+    stop() {
+      drop();
+      stop?.abort();
+      pin = { phase: "idle" };
+      changed();
+    },
+    now: () => (pin.phase === "waiting" ? { phase: "waiting", code: pin.code.userCode, url: pin.code.urlWithCode } : { phase: pin.phase }),
+  };
+}
+let drop = () => {};
 
 function since(at: number, now = Date.now()): string {
   if (!at) return "Not synced yet";

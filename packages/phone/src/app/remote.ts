@@ -46,6 +46,9 @@ export function pick(id: string): void {
 const lines = new Map<string, Line>();
 const update = (id: string, part: Partial<Tv>) => tvs.set(tvs.get().map((t) => (t.id === id ? { ...t, ...part } : t)));
 
+const GRACE_MS = 3000;
+const gone = new Map<string, ReturnType<typeof setTimeout>>();
+
 const waiting = new Map<number, (r: Answer) => void>();
 let n = Date.now();
 
@@ -56,7 +59,12 @@ function connect(p: Paired): void {
     openLine({
       url: `${location.origin}/tv/${p.tv}`,
       hello: { hello: "phone", phone: p.phone, key: p.key },
-      onLine: (line) => update(p.tv, line ? { line } : { line, here: false }),
+      onLine(line) {
+        clearTimeout(gone.get(p.tv));
+        if (line) return update(p.tv, { line });
+        // A phone put down for a moment drops its line: what the TV showed stays until it is clear that it will not come back.
+        gone.set(p.tv, setTimeout(() => update(p.tv, { line, here: false, state: null }), GRACE_MS));
+      },
       onRefused: () => forgetTv(p.tv),
       onMessage(m) {
         const tv = m.tv as { name?: unknown; here?: unknown } | undefined;

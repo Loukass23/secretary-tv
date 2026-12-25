@@ -130,6 +130,8 @@ interface Props {
   resume: ResumeEntry | undefined;
   active: boolean;
   autoPlay?: boolean;
+  /** The episode to open on, and to play with `autoPlay`, in place of the next one to watch. */
+  startOn?: Pick<Video, "season" | "episode">;
   clockFormat?: ClockFormat;
   /** Secretary's header (host.ts): drawn collapsed to the clock, expanded by Up from the top of the page. */
   header?: HostHeader;
@@ -315,6 +317,7 @@ export function Detail({
   resume,
   active,
   autoPlay,
+  startOn,
   clockFormat = "24h",
   header,
   spoilerProtection = "off",
@@ -442,7 +445,10 @@ export function Detail({
   const videos = meta.videos ?? [];
 
   const seasons = useMemo(() => seasonsOf(videos), [videos]);
-  const start = useMemo(() => defaultEpisode(videos, resume?.episode?.id, Date.now(), epWatched), [videos, resume?.episode?.id, epWatched]);
+  const start = useMemo(
+    () => (startOn && videos.find((v) => v.season === startOn.season && v.episode === startOn.episode)) ?? defaultEpisode(videos, resume?.episode?.id, Date.now(), epWatched),
+    [videos, resume?.episode?.id, epWatched, startOn?.season, startOn?.episode],
+  );
   const [season, setSeason] = useState<number | null>(null);
   const shownSeason = season ?? start?.season ?? seasons[0] ?? 1;
   const episodes = useMemo(() => episodesOf(videos, shownSeason), [videos, shownSeason]);
@@ -906,7 +912,7 @@ export function Detail({
       else if (key === "Enter") {
         setPartyCard(null);
         if (partyCard === 1) {
-          const ok = getTvInputBridge().open("", { onCommit: (code) => code.trim() && party.join(code) });
+          const ok = getTvInputBridge().open("", { label: "Party code", onCommit: (code) => code.trim() && party.join(code) });
           if (!ok) island.push({ key: "party", text: "The TV keyboard isn't available here", level: "error" });
           return;
         }

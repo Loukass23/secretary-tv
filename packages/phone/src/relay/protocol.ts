@@ -51,6 +51,8 @@ export interface Playing {
   dur: number;
   playing: boolean;
   waiting?: boolean;
+  /** No source of it plays there. */
+  failed?: boolean;
   /** The next episode's name, when there is one to go to. */
   next?: string;
   audio?: Choice[];
@@ -110,7 +112,7 @@ export type PhoneMessage =
   | { do: "link"; service: Service }
   | { do: "unlink" }
   /** The phone changed the profile's lists or marks on Nuvio: a TV with the same profile reads them again. */
-  | { do: "changed"; mark: string; watched?: { type: Kind; id: string; on: boolean; episodes?: { season: number; episode: number }[] } };
+  | { do: "changed"; mark: string; watched?: { type: Kind; id: string; on: boolean; /** The film or the show itself, not some episodes of it. */ whole?: boolean; episodes?: { season: number; episode: number }[] } };
 export type Asked = PhoneMessage & { n: number };
 
 /** Longest text typed: a sign-in token or an address fits. */
@@ -180,7 +182,7 @@ function readMessage(m: Obj): PhoneMessage | null {
       if (w.episodes !== undefined && (!Array.isArray(w.episodes) || w.episodes.length > EPISODES_MAX)) return null;
       const episodes = (w.episodes as unknown[] | undefined)?.map(episodeOf);
       if (episodes?.some((e) => !e)) return null;
-      return { do: "changed", mark, watched: { type: w.type, id: w.id, on: w.on, ...(episodes && { episodes: episodes as { season: number; episode: number }[] }) } };
+      return { do: "changed", mark, watched: { type: w.type, id: w.id, on: w.on, ...(w.whole === true && { whole: true }), ...(episodes && { episodes: episodes as { season: number; episode: number }[] }) } };
     }
     default:
       return null;

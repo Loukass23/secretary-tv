@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { rowsFor } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
+import { langName } from "@secretary/catalog-kit/src/player/tracks.ts";
 import { ACCENTS, FONTS, MOTION, NIGHT, PAGE_BG, RADII } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { FR } from "../src/app/fr.ts";
 
@@ -24,10 +25,12 @@ test("the phone has the TV's colours, corners, movement and faces", () => {
 const TEXT = String.raw`"((?:[^"\\]|\\.)*)"`;
 /** What `tr` is handed from elsewhere: names of lists and kinds, what the TV calls its fields, and why a sign-in there failed. */
 const FROM_TABLES = [...(["movie", "series", "anime"] as const).flatMap((k) => rowsFor(k).map((r) => r.title)), "Film", "Show", "Anime"];
-const TOLD = ["Search films, shows and anime", "Search YouTube", "Ask Secretary", "New reminder", "Party code", "Text", "The code ran out or was refused.", "The service did not answer."];
+const TOLD = ["Search films, shows and anime", "Search YouTube", "Ask Secretary", "New reminder", "Party code", "Friend code", "This TV's name", "Text", "The code ran out or was refused.", "The service did not answer."];
+/** The languages the TV names on its tracks (catalog-kit player/tracks.ts). */
+const SPOKEN = [...new Set(["en", "fr", "es", "de", "it", "pt", "ja", "ko", "hi", "ru", "zh", "ar", "nl", "pl", "tr"].map((c) => langName(c).name))];
 
 test("every text has its French, and no French is left over", () => {
-  const used = new Set([...FROM_TABLES, ...TOLD]);
+  const used = new Set([...FROM_TABLES, ...TOLD, ...SPOKEN]);
   for (const m of code.matchAll(new RegExp(String.raw`\btr\(\s*${TEXT}`, "g"))) used.add(JSON.parse(`"${m[1]}"`));
   for (const m of code.matchAll(new RegExp(String.raw`\btrn\((?:[^"]|\n)*?,\s*${TEXT},\s*${TEXT}`, "g"))) for (const t of [m[1], m[2]]) used.add(JSON.parse(`"${t}"`));
   assert.ok(used.size > 150, `only ${used.size} found: has tr() changed its shape?`);

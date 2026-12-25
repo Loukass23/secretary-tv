@@ -2,6 +2,7 @@
 // keydown is used, repeats and presses inside 250 ms are dropped, and it is
 // re-sent as Escape so every view closes on one key (docs/lessons.md, Input).
 import { askAndroid, isAndroid, onAndroid, postAndroid } from "./android.ts";
+import { offerField, type Offered } from "./typing.ts";
 
 export const BACK_KEYCODE = 10009;
 export const BACK_DEBOUNCE_MS = 250;
@@ -126,6 +127,8 @@ export function registerMediaKeys(): void {
 // session on an off-screen field: the views read what it holds and never see the keys pressed inside it.
 
 export interface TvImeCallbacks {
+  /** What is typed here, in English: with it a paired phone may type it too (typing.ts). Never for a password. */
+  label?: string;
   /** The text so far, while typing. */
   onChange?(value: string): void;
   /** Done (or OK), or the keyboard left with changed text. */
@@ -158,7 +161,7 @@ const CANCEL_KEYS = new Set([IME_CANCEL_KEYCODE, 27, BACK_KEYCODE]);
 const PASS_KEYS = new Set([427, 428]);
 
 export function createTvInputBridge(doc: Document = document): TvInputBridge {
-  type Session = { opened: string; text: string; callbacks: TvImeCallbacks };
+  type Session = { opened: string; text: string; callbacks: TvImeCallbacks; offered?: Offered };
   let session: Session | null = null;
   let lastText = "";
 
@@ -166,6 +169,7 @@ export function createTvInputBridge(doc: Document = document): TvInputBridge {
     const s = session;
     if (!s) return;
     session = null;
+    s.offered?.close();
     lastText = s.text;
     if (isAndroid()) postAndroid("keyboard", { open: false });
     doc.getElementById(FIELD_ID)?.blur();
@@ -188,6 +192,7 @@ export function createTvInputBridge(doc: Document = document): TvInputBridge {
     f.addEventListener("input", () => {
       if (!session || f.value === session.text) return;
       session.text = f.value;
+      session.offered?.update(f.value);
       session.callbacks.onChange?.(f.value);
     });
     // The keyboard closed some other way (its own hide key, a focus change): keep the text only if it changed.
@@ -234,6 +239,17 @@ export function createTvInputBridge(doc: Document = document): TvInputBridge {
       if (doc.activeElement === f) {
         // Focus alone does not bring Android's keyboard up.
         if (isAndroid()) postAndroid("keyboard", { open: true });
+        const mine = session;
+        if (callbacks.label) {
+          mine.offered = offerField(callbacks.label, initialValue, {
+            onText(text) {
+              if (session !== mine) return;
+              f.value = mine.text = text;
+              callbacks.onChange?.(text);
+            },
+            onEnter: () => session === mine && end("commit"),
+          });
+        }
         return true;
       }
       session = null;

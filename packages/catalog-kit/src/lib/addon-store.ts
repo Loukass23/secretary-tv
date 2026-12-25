@@ -15,6 +15,9 @@ export const addons = createAddonClient(addonStore, undefined, undefined, listsA
 // Addon meta first in fetchMeta, Cinemeta/Kitsu after; anime metas are "anime" or "series" depending on the addon.
 setAddonMeta((type, id) => addons.meta<RawMeta>(type === "anime" ? ["anime", "series"] : [type], id));
 
+/** Whether one of the addons this profile may read describes a title: on a child's profile, whether it may be opened. */
+export const described = async (type: CatalogType, id: string): Promise<boolean> => (await addons.meta(type === "anime" ? ["anime", "series"] : [type], id)) !== null;
+
 /** The search of a child's profile: its own addon's, and no other catalog. Throws when none of it answers. */
 export async function searchLists(query: string): Promise<{ type: CatalogType; title: Title }[]> {
   const asked = (["movie", "series"] as const).flatMap((type) => addons.catalogs(type, { search: query }).map((c) => ({ type, ...c })));

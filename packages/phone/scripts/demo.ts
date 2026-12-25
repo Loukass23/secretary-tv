@@ -40,7 +40,7 @@ const progress = [
 ];
 const watched = [1, 2, 3, 4, 5, 6].map((e) => ({ content_id: id(2, 3), content_type: "series", season: 1, episode: e, watched_at: at(400 - e) })).concat([1, 2].map((e) => ({ content_id: id(2, 3), content_type: "series", season: 2, episode: e, watched_at: at(60 - e) })));
 
-const lists = (key: string) => [{ url: `${here}/${key}/manifest.json`, name: "Example lists" }];
+const lists = (key: string) => [{ url: `${here}/${key}/manifest.json`, name: "Example lists" }, { url: `${here}/sound/manifest.json`, name: "Example sound" }];
 const nuvio = fakeNuvio(here, [
   {
     id: "home",
@@ -66,6 +66,28 @@ function more(path: string, body: Record<string, unknown>): unknown {
   return undefined;
 }
 
+/** The code of the last sign-in that was started. */
+let newest = "";
+
+/** Fifty minutes of silence, for the TV's player to have something to play. */
+const SILENCE = (() => {
+  const [rate, seconds] = [4000, 3000];
+  const wav = Buffer.alloc(44 + rate * seconds, 128);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + rate * seconds, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(rate * seconds, 40);
+  return wav;
+})();
+
 function picture(shape: string, i: number): string {
   const [w, h] = shape === "poster" ? [400, 600] : [1280, 720];
   const hue = HUES[i % HUES.length];
@@ -83,8 +105,20 @@ createServer(async (req, res) => {
   const pic = /^\/tmdb\.art\/(poster|wide)\/(\d+)\.svg$/.exec(url.pathname);
   if (pic) return void res.writeHead(200, { ...cors, "content-type": "image/svg+xml", "cache-control": "max-age=3600" }).end(picture(pic[1], Number(pic[2])));
   if (url.pathname === "/tv-login") {
+    // `?code=last`: the newest sign-in, for a TV whose code is only in its picture.
+    if (url.searchParams.get("code") === "last") url.searchParams.set("code", newest);
     nuvio.approve(url.href, "home");
     return void res.writeHead(200, { "content-type": "text/plain" }).end("Approved. Go back to Secretary.");
+  }
+  if (url.pathname === "/sound/manifest.json") return void send({ id: "org.example.sound", version: "1.0.0", name: "Example sound", resources: ["stream", "subtitles"], types: ["movie", "series"], idPrefixes: ["tt"], catalogs: [] });
+  if (url.pathname.startsWith("/sound/stream/")) return void send({ streams: [{ name: "Example 1080p", title: "Example.1080p.WEB-DL.x264\n1.2 GB", url: `${here}/silence.wav` }] });
+  if (url.pathname.startsWith("/sound/subtitles/")) return void send({ subtitles: ["fra", "eng"].map((lang) => ({ id: lang, lang, url: `${here}/${lang}.srt` })) });
+  if (url.pathname.endsWith(".srt")) return void res.writeHead(200, { ...cors, "content-type": "text/plain" }).end("1\n00:00:01,000 --> 00:49:00,000\nExample subtitle\n");
+  if (url.pathname === "/silence.wav") {
+    const [, a, b] = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? "") ?? [];
+    const from = Number(a ?? 0);
+    const to = Math.min(Number(b || SILENCE.length - 1), SILENCE.length - 1);
+    return void res.writeHead(a ? 206 : 200, { ...cors, "content-type": "audio/wav", "accept-ranges": "bytes", "content-length": to - from + 1, ...(a && { "content-range": `bytes ${from}-${to}/${SILENCE.length}` }) }).end(req.method === "HEAD" ? undefined : SILENCE.subarray(from, to + 1));
   }
   const addon = /^\/(addon|kids)\/(.+)$/.exec(decodeURIComponent(url.pathname));
   if (addon) {
@@ -104,6 +138,11 @@ createServer(async (req, res) => {
   const extra = req.method === "POST" && text ? more(url.pathname, JSON.parse(text)) : undefined;
   if (extra !== undefined) return void send(extra);
   if (/library_items$/.test(url.pathname)) return void res.writeHead(204, cors).end();
+  const rpc = url.pathname.replace("/rest/v1/rpc/", "");
+  // An approved phone or TV approves another one, as nuvio.tv's page does.
+  if (rpc === "approve_tv_login_session") return void (nuvio.approve(`${here}/?code=${(JSON.parse(text) as { p_code: string }).p_code}`, "home"), send([{ success: true }]));
   const out = await nuvio.fetch(url, { method: req.method, headers: { authorization: req.headers.authorization ?? "" }, body: text || undefined });
-  res.writeHead(out.status, { ...cors, "content-type": "application/json" }).end(out.status === 204 ? undefined : Buffer.from(await out.arrayBuffer()));
+  const answer = out.status === 204 ? undefined : Buffer.from(await out.arrayBuffer());
+  if (rpc === "start_tv_login_session" && answer) newest = (JSON.parse(answer.toString()) as { code: string }[])[0]?.code ?? "";
+  res.writeHead(out.status, { ...cors, "content-type": "application/json" }).end(answer);
 }).listen(port, "127.0.0.1", () => console.log(`Make-believe Nuvio: ${here}`));

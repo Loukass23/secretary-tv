@@ -16,6 +16,7 @@
     "@secretary/mdblist": "workspace:*",
     "@secretary/nuvio": "workspace:*",
     "@secretary/party": "workspace:*",
+    "@secretary/phone": "workspace:*",
     "@secretary/simkl": "workspace:*",
     "@secretary/smartthings": "workspace:*",
     "@secretary/tv-kit": "workspace:*",

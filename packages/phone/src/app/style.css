@@ -274,7 +274,7 @@ button.line:active { background: var(--sg-fill); }
 .sheet-in .thumb { width: 44px; height: 62px; }
 .sheet-in > :is(p, .btn, .stack) { margin: 0 14px 14px; }
 .sheet-in .line { border-radius: 16px; }
-.toast-place { position: fixed; z-index: 9; inset: auto 0 calc(var(--dock) + 20px); display: grid; justify-items: center; pointer-events: none; padding: 0 24px; }
+.toast-place { position: fixed; z-index: 9; inset: auto 0 calc(var(--dock) + 84px); display: grid; justify-items: center; pointer-events: none; padding: 0 24px; }
 .toast { padding: 12px 20px; border-radius: 22px; background: var(--sg-ink); color: #16100d; font-size: 14.5px; font-weight: 600; text-align: center; animation: page-in var(--sg-fade) var(--sg-ease); }
 .empty { padding: 12vh 32px 0; display: grid; gap: 12px; justify-items: center; text-align: center; }
 .page-pad .empty { padding-inline: 0; }

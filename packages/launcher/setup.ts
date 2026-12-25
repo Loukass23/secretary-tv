@@ -11,6 +11,8 @@ export const SETUP: Record<string, string> = {
   __SYNC_BACKEND__: "SYNC_BACKEND",
   // Watch together (docs/watch-party.md): the room service's origin. Empty hides the feature.
   __PARTY_URL__: "PARTY_URL",
+  // The phone app that types here, opens titles and controls what plays (docs/phone.md): its address. Empty hides it.
+  __PHONE_URL__: "PHONE_URL",
   // SmartThings from the TV (docs/smartthings.md): the OAuth app, or a short-lived personal token to try things out.
   __ST_CLIENT_ID__: "SMARTTHINGS_CLIENT_ID",
   __ST_CLIENT_SECRET__: "SMARTTHINGS_CLIENT_SECRET",

@@ -48,6 +48,8 @@ import type { PageProps } from "../app.tsx";
 import { SearchScreen } from "@secretary/launcher/src/search.tsx";
 import YoutubeApp, { type Place } from "@secretary/launcher/src/youtube/app.tsx";
 import { youtubeTab } from "@secretary/launcher/src/youtube/settings.tsx";
+import { setPhoneState } from "@secretary/launcher/src/phone.ts";
+import { phonesTab } from "@secretary/launcher/src/phone-settings.tsx";
 import { updatesTab } from "@secretary/launcher/src/updates-settings.tsx";
 import { updatesFixture } from "../updates.ts";
 import { fakePlayer, youtubeFixture, youtubeLibrary, youtubeVideos } from "../youtube.ts";
@@ -97,11 +99,15 @@ export const SCREENS = [
   "Profile",
   "Who's watching",
   "Watch together",
+  "Settings · phones",
+  "Search · phone here",
+  "Phone app",
 ] as const;
 
 /** Settings' look rows, shared with the toolbar: a change in either shows in both (catalog-kit applyLook). */
 type Look = DashboardSettings["general"];
-const SETTINGS_TABS: Record<string, SettingTab | "SmartThings" | "YouTube" | "Updates"> = {
+const SETTINGS_TABS: Record<string, SettingTab | "SmartThings" | "YouTube" | "Updates" | "Phones"> = {
+  "Settings · phones": "Phones",
   "Settings · updates": "Updates",
   "Settings · YouTube": "YouTube",
   "Settings · SmartThings": "SmartThings",
@@ -117,7 +123,8 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   const name = SCREENS[props.screen] ?? SCREENS[0];
   const type = CATALOG[name];
   if (name.startsWith("Settings")) return <SettingsPage key={name} tab={SETTINGS_TABS[name] ?? "Watching"} look={props.look} onLook={props.onLook} />;
-  if (name.startsWith("Search")) return <SearchPage key={name} {...props} results={name !== "Search"} offline={name === "Search · offline"} />;
+  if (name.startsWith("Search")) return <SearchPage key={name} {...props} results={name !== "Search"} offline={name === "Search · offline"} phone={name === "Search · phone here"} />;
+  if (name === "Phone app") return <PhoneApp />;
   if (name.startsWith("YouTube")) return <YoutubePage key={name} {...props} name={name} />;
   if (name === "Player · options" || name === "Control centre") return <OverVideo key={name} art={props.art} centre={name === "Control centre"} />;
   if (name === "Timeline") return <SagaTimeline collection={sagaFixture(props.art)} active onOpenTitle={noop} onStateChange={noop} onBack={noop} />;
@@ -414,7 +421,6 @@ function YoutubePage({ mode, theme, backdrop, art, name }: PageProps & { art: Ar
         feed={name === "YouTube · new" ? [] : [{ label: "Popular on YouTube", videos: youtubeVideos(art, 5, 8) }]}
         open={open[name]}
         playerUrl=""
-        desk=""
         onApp={(id) => setSaid(id ? `YouTube app: ${id}` : "YouTube app")}
         onWatching={setWatching}
         flash={setSaid}
@@ -431,26 +437,35 @@ function YoutubePage({ mode, theme, backdrop, art, name }: PageProps & { art: Ar
   );
 }
 
-/** A documentation-only address for the phone keyboard's QR code; its polling is answered here, never sent. */
-const DESK = "http://192.0.2.10:7000";
+/** Paired phones and a code that pairs nothing: the workbench has no line to a relay. */
+function phoneFixture(here: boolean): void {
+  setPhoneState({ code: { url: "https://secretary.example.com/#/pair/a-code-for-the-workbench-only", letters: "K7WM-3XQA" }, phones: [{ id: "a", name: "Pixel 9", here }, { id: "b", name: "iPhone", here: false }] });
+}
+
+/** The phone app itself (packages/phone), beside the TV's screens: it runs on its own, against a make-believe Nuvio. */
+function PhoneApp() {
+  return (
+    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: "90px", background: "#0b0807", color: "#f4f4f6", font: "28px/1.5 system-ui" }}>
+      <iframe title="Secretary on the phone" src="http://localhost:5182/" style={{ width: "390px", height: "844px", border: "0", borderRadius: "44px", transform: "scale(1.18)", outline: "10px solid #26201c" }} />
+      <p style={{ width: "640px" }}>
+        The app runs in two terminals: <code>pnpm --filter @secretary/phone demo</code> and <code>pnpm --filter @secretary/phone dev</code>. Its Nuvio is make-believe and keeps nothing.
+      </p>
+    </div>
+  );
+}
 
 /**
  * The one search (launcher/src/search.tsx) on fixture titles: "Search" opens empty on the recent searches, "Search ·
  * results" with a query typed, "Search · offline" with no catalog answering (the error state). Type with the keyboard's
  * letters or the panel's keys; the results follow.
  */
-function SearchPage({ mode, theme, backdrop, art, results, offline }: PageProps & { art: Art; results: boolean; offline: boolean }) {
+function SearchPage({ mode, theme, backdrop, art, results, offline, phone }: PageProps & { art: Art; results: boolean; offline: boolean; phone: boolean }) {
   const find = useMemo(() => (offline ? searchOffline : searchFixture(art)), [art, offline]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     localStorage.setItem("sectv:recent-searches:v1", JSON.stringify(RECENT_SEARCHES));
-    const real = window.fetch;
-    window.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).startsWith(DESK) ? Promise.resolve(new Response(JSON.stringify({ text: "", rev: 0 }))) : real(input, init)) as typeof fetch;
+    phoneFixture(phone);
     setReady(true);
-    return () => {
-      window.fetch = real;
-    };
   }, []);
   if (!ready) return null;
   return (
@@ -461,7 +476,6 @@ function SearchPage({ mode, theme, backdrop, art, results, offline }: PageProps 
         buttons={headerButtons(undefined, true, 2)}
         find={find}
         initialQuery={offline ? "harbour" : results ? "the" : ""}
-        desk={DESK}
         onOpen={noop}
         onHeader={noop}
         onClose={noop}
@@ -475,7 +489,7 @@ function SearchPage({ mode, theme, backdrop, art, results, offline }: PageProps 
  * Watching, the others on Home screen's feature switches, the Apps picker and Appearance. Changes live in this page
  * only, except the look (accent, type style, text size, Reduce motion), which goes to the toolbar and the page.
  */
-function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" | "YouTube" | "Updates"; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
+function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" | "YouTube" | "Updates" | "Phones"; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
   // The language is the workbench's own (main.tsx follows it): picking one here turns the page into it.
   const [own, setSettings] = useState<DashboardSettings>(() => ({ ...SETTINGS_FIXTURE, general: { ...SETTINGS_FIXTURE.general, language: loadSettings().general.language } }));
   // Settings › SmartThings, as Secretary adds it, on the fixture home (its switches redraw this page).
@@ -483,6 +497,7 @@ function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" |
   const devices = useMemo(() => LIGHT_DEVICES.map((d) => ({ ...d })), []);
   const st = smartThingsTab(smartThingsFixture(devices, () => setRev((n) => n + 1)));
   const updates = useMemo(updatesFixture, []);
+  useMemo(() => phoneFixture(true), []);
   const settings = { ...own, general: { ...own.general, ...look } };
   return (
     <HubOverlay
@@ -494,7 +509,7 @@ function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" |
       }}
       header={HEADER}
       apps={SETTINGS_APPS}
-      hostTabs={[st, youtubeTab(youtubeLibrary(false)), accountsTab(), updatesTab(updates)]}
+      hostTabs={[st, youtubeTab(youtubeLibrary(false)), accountsTab(), phonesTab(), updatesTab(updates)]}
       initialTab={tab}
       onSearch={noop}
       onOpenNest={noop}

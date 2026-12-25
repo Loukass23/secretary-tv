@@ -246,6 +246,8 @@ export interface Mark {
   type: CatalogType;
   id: string;
   on: boolean;
+  /** The film or the show itself, not some episodes of it. */
+  whole?: boolean;
   episodes?: { season: number; episode: number }[];
 }
 /** Told of each change, so that a TV with the same profile shows it at once (remote.ts). */
@@ -266,7 +268,7 @@ export function markTitle(type: CatalogType, t: Title, on: boolean): void {
   const aired = (t.videos ?? []).filter((v) => hasAired(v));
   if (aired.length) markEpisodesWatched(t.id, aired, on);
   bump();
-  changed.mark({ type, id: t.id, on, ...(aired.length && aired.length <= 400 ? { episodes: aired.map(({ season, episode }) => ({ season, episode })) } : {}) });
+  changed.mark({ type, id: t.id, on, whole: true, ...(aired.length && aired.length <= 400 ? { episodes: aired.map(({ season, episode }) => ({ season, episode })) } : {}) });
 }
 
 /** Episodes of a show, kept with the profile: Nuvio has a row for each. */

@@ -48,7 +48,7 @@ export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
         <span class="thumb"><Picture src={p.art} name="" eager /></span>
         <span class="line-text"><b>{p.title}</b><small>{[p.sub, tv.name].filter(Boolean).join(" · ")}</small></span>
       </button>
-      <Button icon={p.playing ? "pause" : "play"} quiet label={p.playing ? tr("Pause") : tr("Play")} onClick={() => void act(tv.id, { act: "toggle" })} />
+      <Button icon={p.playing ? "pause" : "play"} quiet label={p.playing ? tr("Pause") : tr("Play")} disabled={!p.dur && !p.playing} onClick={() => void act(tv.id, { act: "toggle" })} />
       {p.dur > 0 && <i class="bar"><b style={{ width: `${(pos / p.dur) * 100}%` }} /></i>}
     </div>
   );
@@ -67,7 +67,9 @@ function Player({ tv, p }: { tv: Tv; p: Playing }) {
     void act(tv.id, { act: "seek", to: Math.max(0, Math.min(p.dur, to)) });
   };
   const choices = list === "audio" ? p.audio : p.subs;
-  const chosen = (c: Playing["audio"]) => c?.find((x) => x.on)?.label;
+  /** The TV names languages in English, with the track's format after them. */
+  const named = (label: string) => label.replace(/^[^·]+/, (name) => tr(name.trim()) + (label.includes("·") ? " " : ""));
+  const chosen = (c: Playing["audio"]) => c?.filter((x) => x.on).map((x) => named(x.label))[0];
   return (
     <section class="player">
       <div class="player-art"><Picture key={p.art} src={p.art} name={p.title} eager /></div>
@@ -82,11 +84,11 @@ function Player({ tv, p }: { tv: Tv; p: Playing }) {
           <span>{clock(pos)}</span>
           <span>−{clock(p.dur - pos)}</span>
         </div>
-      ) : <div class="scrub is-live"><span>{p.waiting ? tr("Loading…") : tr("Live")}</span></div>}
+      ) : <div class="scrub is-live" role="status"><span>{p.failed ? tr("No source of it plays on the TV") : p.waiting ? tr("Loading…") : tr("Live")}</span></div>}
       <div class="keys">
         <Button icon="stop" quiet label={tr("Stop")} onClick={() => void act(tv.id, { act: "stop" })} />
         <Button icon="back10" quiet label={tr("Back 10 seconds")} disabled={!p.dur} onClick={() => seek(pos - 10)} />
-        <Button icon={p.playing ? "pause" : "play"} primary label={p.playing ? tr("Pause") : tr("Play")} onClick={() => void act(tv.id, { act: "toggle" })} />
+        <Button icon={p.playing ? "pause" : "play"} primary label={p.playing ? tr("Pause") : tr("Play")} disabled={p.failed || (p.waiting && !p.dur)} onClick={() => void act(tv.id, { act: "toggle" })} />
         <Button icon="on10" quiet label={tr("On 10 seconds")} disabled={!p.dur} onClick={() => seek(pos + 10)} />
         <Button icon="next" quiet label={p.next ? tr("Next: {name}", { name: p.next }) : tr("Next episode")} disabled={!p.next} onClick={() => void act(tv.id, { act: "next" })} />
       </div>
@@ -98,7 +100,7 @@ function Player({ tv, p }: { tv: Tv; p: Playing }) {
       )}
       {list && (
         <Sheet title={list === "audio" ? tr("Audio") : tr("Subtitles")} sub={p.title} onClose={() => setList(null)}>
-          {choices?.map((c) => <Line key={c.id} title={c.label} on={c.on} onClick={() => (setList(null), void act(tv.id, { act: list, id: c.id }))} />)}
+          {choices?.map((c) => <Line key={c.id} title={named(c.label)} on={c.on} onClick={() => (setList(null), void act(tv.id, { act: list, id: c.id }))} />)}
         </Sheet>
       )}
     </section>
@@ -210,7 +212,8 @@ export function TvScreen() {
               </span>
             </header>
           )}
-          <Typing key={tv.id} tv={tv} />
+          {/* With no field open, typing opens the search there: not over a film. */}
+          {(st.field || !st.playing) && <Typing key={tv.id} tv={tv} />}
           {!st.playing && <p class="quiet">{tr("Nothing is playing. Pick a title on Home and play it there.")}</p>}
         </>
       )}

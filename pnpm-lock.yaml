@@ -279,6 +279,9 @@ importers:
       '@secretary/party':
         specifier: workspace:*
         version: link:../party
+      '@secretary/phone':
+        specifier: workspace:*
+        version: link:../phone
       '@secretary/simkl':
         specifier: workspace:*
         version: link:../simkl

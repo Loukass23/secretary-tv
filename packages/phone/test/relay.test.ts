@@ -82,7 +82,7 @@ function relay() {
   };
 }
 const search = (n: number, text = "dune"): { m: Asked } => ({ m: { do: "search", text, n } });
-const phones = (tv: FakeSocket) => (tv.got.findLast((m) => m.phones)?.phones ?? []) as PhoneInfo[];
+const phones = (tv: FakeSocket) => (tv.got.filter((m) => m.phones).at(-1)?.phones ?? []) as PhoneInfo[];
 
 test("a phone pairs with the code on the TV, then each hears the other", async () => {
   const r = relay();

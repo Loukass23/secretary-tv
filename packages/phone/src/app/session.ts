@@ -2,7 +2,7 @@
 // catalog's stores are told the same way, so its code runs here unchanged.
 import { shareCloud } from "@secretary/catalog-kit/src/lib/profile-sync.ts";
 import { forgetUser, setOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
-import { createAccounts, nuvioConfig, type Profile } from "@secretary/nuvio";
+import { createAccounts, nuvioConfig, type Profile, type Session } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit/src/storage.ts";
 
 declare const __NUVIO_URL__: string;
@@ -17,6 +17,21 @@ const session = cloud.session.get();
 export const owner = session && !session.anonymous ? `${session.userId}:${cloud.session.profile()}` : null;
 setOwner(owner);
 shareCloud(cloud);
+
+/**
+ * The app may be open twice, in a tab and from the home screen. Nuvio takes each renewal token once: the one that renewed
+ * last has written it down, and the other goes on from there instead of losing the session for both.
+ */
+const newest = () => {
+  const s = readJson<Session>(`sectv.nuvio.session#${accounts.activeId()}`);
+  if (s && !s.anonymous && s.refresh !== cloud.session.get()?.refresh) cloud.session.set(s);
+};
+if (owner) {
+  addEventListener("storage", (e) => e.key?.startsWith("sectv.nuvio.session#") && newest());
+  document.addEventListener("visibilitychange", newest);
+  // Nuvio ended it: the way in is shown instead of lists that no longer change.
+  cloud.session.subscribe(() => !cloud.session.signedIn() && location.reload());
+}
 
 export const profileNow = () => cloud.session.profile();
 
