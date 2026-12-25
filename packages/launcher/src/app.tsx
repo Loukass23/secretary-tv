@@ -2948,6 +2948,9 @@ export function App() {
     watchYoutube,
   };
 
+  /** Its card is open: a video from it is likely next, and YouTube's player takes seconds to make. */
+  const youtubeAhead = view === "home" && !kids && YOUTUBE_PLAYER_URL !== "" && columns[openCol]?.key === "youtube";
+
   /** The one header over a panel (Lights, Watch together): picture and sound act in place, the rest leave for home. */
   const panelHeader: PanelHeader = {
     time,
@@ -3031,20 +3034,7 @@ export function App() {
       ) : view === "catalog" && catalog ? (
         <CatalogHost entry={catalog} host={embeddedHost} serverUrl={SERVER_URL} />
       ) : view === "youtube" ? (
-        <YoutubeHost
-          key={currentOwner() ?? ""}
-          lib={youtubeNow().lib}
-          header={panelHeader}
-          news={youtubeNews}
-          feed={youtubeFeed.rows}
-          open={youtubeOpen}
-          playerUrl={YOUTUBE_PLAYER_URL}
-          desk={SERVER_URL && serverOnline ? SERVER_URL : ""}
-          onApp={(id) => launchYoutube(id && watchPayload(id))}
-          onWatching={setYoutubeOn}
-          flash={flash}
-          onClose={() => setView("home")}
-        />
+        null // under the screens, below
       ) : view === "profile" ? (
         <ProfilePage
           header={panelHeader}
@@ -3141,6 +3131,24 @@ export function App() {
           appMenu={appMenu?.menu}
           movingApp={movingApp?.id}
           moodStrip={stripOpen ? { moods: stripMoods, active: moodKey } : null}
+        />
+      )}
+      {/* One place for both, so that the player made while its card is open is there when YouTube opens. */}
+      {(view === "youtube" || youtubeAhead) && (
+        <YoutubeHost
+          key={currentOwner() ?? ""}
+          ahead={view !== "youtube"}
+          lib={youtubeNow().lib}
+          header={panelHeader}
+          news={youtubeNews}
+          feed={youtubeFeed.rows}
+          open={youtubeOpen}
+          playerUrl={YOUTUBE_PLAYER_URL}
+          desk={SERVER_URL && serverOnline ? SERVER_URL : ""}
+          onApp={(id) => launchYoutube(id && watchPayload(id))}
+          onWatching={setYoutubeOn}
+          flash={flash}
+          onClose={() => setView("home")}
         />
       )}
       {showAssistantBar && (

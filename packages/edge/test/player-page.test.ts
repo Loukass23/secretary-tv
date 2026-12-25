@@ -36,13 +36,14 @@ function page({ alone = false, blocked = false } = {}) {
     loadModule = log("loadModule");
     unloadModule = log("unloadModule");
     setOption = log("setOption");
-    getOptions = () => parts;
+    getOption = () => shows;
   }
   const parent = { postMessage: (m: Msg) => told.push(m) };
   const win: Msg = { location: { origin: "https://example.com" }, addEventListener: (_: string, f: typeof onMessage) => (onMessage = f) };
   win.window = win;
   win.parent = alone ? win : parent;
-  const parts: string[] = [];
+  let shows: { languageCode?: string } = {};
+  const every: (() => void)[] = [];
   const scripts: string[] = [];
   const document = {
     createElement: () => ({}) as { src: string; onerror(): void },
@@ -57,17 +58,17 @@ function page({ alone = false, blocked = false } = {}) {
       },
     },
   };
-  vm.runInNewContext(SOURCE, { window: win, document, setInterval: () => 0, Math, Number, String, Promise, Error });
+  vm.runInNewContext(SOURCE, { window: win, document, setInterval: (f: () => void) => every.push(f), Math, Number, String, Promise, Error });
   const settle = () => new Promise((r) => setTimeout(r, 0));
   return {
     told, calls, scripts, win, settle,
     made: () => made,
     ready: () => events.onReady(),
-    /** The player has read a part of itself, or put it away. */
-    has: (...now: string[]) => {
-      parts.splice(0, parts.length, ...now);
-      events.onApiChange();
-    },
+    /** YouTube's player shows subtitles in this language, "" for none. */
+    shows: (lang: string) => void (shows = lang ? { languageCode: lang } : {}),
+    changed: () => events.onApiChange(),
+    /** Time goes by. */
+    tick: () => every.forEach((f) => f()),
     turned: (state: number) => events.onStateChange({ data: state }),
     fail: (code: number) => events.onError({ data: code }),
     say: (data: unknown, source: unknown = parent) => onMessage({ source, data }),
@@ -162,22 +163,45 @@ test("player page: play, pause, seek, speed and stop", async () => {
   assert.deepEqual(p.calls, [["pause"], ["play"], ["seek", 40, true], ["seek", 0, true], ["rate", 1.5], ["stop"]]);
 });
 
-test("player page: YouTube's script can be read ahead, once", async () => {
+test("player page: the player can be made ahead, without a video, and the first one then plays in it", async () => {
+  const p = page();
+  p.say({ yt: 1, op: "warm", lang: "fr" });
+  await p.settle();
+  assert.deepEqual([p.scripts.length, p.made()!.videoId, p.made()!.playerVars.autoplay, p.made()!.playerVars.hl], [1, undefined, 0, "fr"]);
+  p.ready();
+  p.fail(2);
+  assert.deepEqual([p.calls, p.last().error, p.last().token], [[], 0, 0], "nothing plays, and that is no failure");
+  p.say({ yt: 1, op: "open", id: A, at: 12, token: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(p.calls)), [["load", { videoId: A, startSeconds: 12 }], ["rate", 1]]);
+});
+
+test("player page: a video asked for while the player is made ahead plays once it is there", async () => {
   const p = page();
   p.say({ yt: 1, op: "warm" });
   await p.settle();
-  assert.deepEqual([p.scripts.length, p.made()], [1, null]);
+  p.say({ yt: 1, op: "open", id: A, at: 5, token: 1 });
+  await p.settle();
+  p.ready();
+  assert.deepEqual([p.scripts.length, JSON.parse(JSON.stringify(p.calls[0]))], [1, ["load", { videoId: A, startSeconds: 5 }]]);
+  // Asked for first, the player is made with it, and only once.
+  const q = page();
+  q.say({ yt: 1, op: "open", id: A, token: 1 });
+  q.say({ yt: 1, op: "warm" });
+  await q.settle();
+  assert.equal(q.made()!.videoId, A);
+});
+
+test("player page: made ahead without YouTube answering, it tries again with the video", async () => {
+  const p = page({ blocked: true });
+  p.say({ yt: 1, op: "warm" });
+  await p.settle();
+  assert.equal(p.last().error, 0, "nobody asked for a video yet");
   p.say({ yt: 1, op: "open", id: A });
   await p.settle();
-  assert.deepEqual([p.scripts.length, p.made()!.videoId], [1, A]);
-  const off = page({ blocked: true });
-  off.say({ yt: 1, op: "warm" });
-  await off.settle();
-  assert.equal(off.last().error, 0, "nobody asked for a video yet");
-  off.say({ yt: 1, op: "open", id: A });
-  await off.settle();
-  assert.equal(off.scripts.length, 2);
+  assert.equal(p.scripts.length, 2);
 });
+
+const OFF = [["setOption", "captions", "track", {}], ["unloadModule", "captions"]];
 
 test("player page: subtitles are set for each video as it starts, and taken off", async () => {
   const p = page();
@@ -193,24 +217,44 @@ test("player page: subtitles are set for each video as it starts, and taken off"
   assert.equal(p.last().captions, "fr");
   p.calls.length = 0;
   p.say({ yt: 1, op: "captions", lang: "" });
-  assert.deepEqual([p.calls, p.last().captions], [[["unloadModule", "captions"]], ""]);
+  assert.deepEqual([JSON.parse(JSON.stringify(p.calls)), p.last().captions], [OFF, ""]);
 });
 
-test("player page: subtitles that come late take the language, or go when nobody asked for them", async () => {
+test("player page: subtitles nobody asked for go, whenever YouTube brings them", async () => {
   const p = page();
   p.say({ yt: 1, op: "open", id: A, token: 1 });
   await p.settle();
   p.ready();
   p.turned(1);
   p.calls.length = 0;
-  p.has("captions");
-  assert.deepEqual(p.calls, [["unloadModule", "captions"]], "YouTube brought them by itself");
-  p.has();
-  assert.equal(p.calls.length, 1, "gone: nothing more to do");
+  p.changed();
+  p.tick();
+  assert.deepEqual(p.calls, [], "none show");
+  p.shows("en");
+  p.tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(p.calls)), OFF);
+  p.calls.length = 0;
+  p.changed();
+  assert.deepEqual(JSON.parse(JSON.stringify(p.calls)), OFF);
+});
+
+test("player page: a language asked for is told again as the player can take it, but not for ever", async () => {
+  const p = page();
+  p.say({ yt: 1, op: "captions", lang: "fr" });
+  p.say({ yt: 1, op: "open", id: A, token: 1 });
+  await p.settle();
+  p.ready();
+  p.turned(1);
+  p.calls.length = 0;
+  // A video without French ones.
+  for (let i = 0; i < 20; i++) p.changed();
+  assert.equal(p.calls.length, 5);
   p.say({ yt: 1, op: "captions", lang: "fr" });
   p.calls.length = 0;
-  p.has("captions");
-  assert.deepEqual(JSON.parse(JSON.stringify(p.calls)), [["setOption", "captions", "track", { languageCode: "fr" }]]);
+  p.shows("fr");
+  p.changed();
+  p.tick();
+  assert.deepEqual(p.calls, [], "they show");
 });
 
 test("player page: tells when the TV's own interfaces reach it", () => {

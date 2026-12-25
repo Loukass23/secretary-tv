@@ -43,8 +43,8 @@ export interface YoutubePlayer {
   setRate(rate: number): void;
   /** Subtitles in this language, "" for none. */
   setCaptions(lang: string): void;
-  /** Has YouTube's script read before the first video, which then starts sooner. */
-  warm(): void;
+  /** Has YouTube's player made before the first video, which then starts sooner; `lang` is for its own words. */
+  warm(lang: string): void;
   /** Stops the video and keeps the page for the next one. */
   stop(): void;
   isPlaying(): boolean;
@@ -174,7 +174,7 @@ export function createYoutubePlayer(events: YoutubeEvents, link: OpenLink): Yout
     seekTo,
     setRate: (rate) => page.send({ op: "rate", rate }),
     setCaptions: (lang) => page.send({ op: "captions", lang }),
-    warm: () => page.send({ op: "warm" }),
+    warm: (lang) => page.send({ op: "warm", lang }),
     stop() {
       if (settle) clearTimeout(settle);
       settle = wanted = last = asked = null;
