@@ -36,11 +36,10 @@
 .pty-reactions { display: flex; gap: 14px; margin-top: auto; }
 .pty-emoji { width: 84px; height: 84px; border-radius: 50%; background: var(--sg-fill); display: flex; align-items: center; justify-content: center; font-size: var(--sg-t-xxl); transition: transform var(--sg-fade) var(--sg-ease); }
 .pty-emoji.is-focus { background: var(--sg-focus); transform: scale(var(--sg-grow-s)); }
-.pty-actions { display: flex; gap: 18px; }
+.pty-main .sg-btn-row { margin-top: 0; }
 
 /* Detail's Watch together card (Detail.tsx): start a party or type a code. */
 .pty-card { padding: 34px 40px; display: flex; flex-direction: column; gap: 14px; }
 .pty-card h2 { margin: 0; font-size: var(--sg-t-xl); font-weight: 700; }
 .pty-card p { margin: 0; font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
-.pty-card .pty-actions { margin-top: auto; }
 .pty-card .sg-btn-row { margin-top: auto; }

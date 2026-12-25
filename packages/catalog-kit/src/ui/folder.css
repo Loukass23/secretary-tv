@@ -4,10 +4,7 @@
 .nf-head { position: absolute; width: 1200px; }
 .nf-head h1 { margin: 8px 0 0; font-size: var(--sg-t-title); font-weight: 700; letter-spacing: -0.02em; line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nf-head p { margin: 6px 0 0; font-size: var(--sg-t-s); color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* A row's name and where it comes from, over its posters (LABEL_H in NuvioFolder.tsx). */
-.nf .cat-row-head { position: absolute; top: 0; display: flex; align-items: baseline; gap: 18px; white-space: nowrap; }
-.nf .cat-row-head h2 { margin: 0; font-size: var(--sg-t-m); font-weight: 600; }
-.nf .cat-row-head span { font-size: var(--sg-t-xs); color: var(--sg-ink-dim); }
+
 .nf-empty { position: absolute; top: 40px; font-size: var(--sg-t-m); color: var(--sg-ink-dim); }
 /* A name too long for its tab is cut at its end, not at both ends as a centred one would be. */
 .nf .sg-seg-item { min-width: 0; white-space: nowrap; overflow: hidden; justify-content: flex-start; padding: 0 20px; }
@@ -17,9 +14,6 @@
 .nf-pill { display: flex; align-items: center; justify-content: space-between; padding: 0 30px; font-size: var(--sg-t-m); border-radius: var(--sg-r-pill); }
 .nf-pill small { font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
 .sg-glass.is-focus.nf-pill small { color: var(--sg-focus-ink-dim); }
-.nf-popup { padding: 26px 30px; display: flex; flex-direction: column; gap: 2px; z-index: 30; }
-.nf-popup .cat-kicker { margin-bottom: 8px; }
-.nf-popup small { margin-top: 10px; font-size: var(--sg-t-xs); color: var(--sg-ink-dim); }
 
 /* Timeline: posters along a line, the year on its dot where it changes. */
 .nf-tl-line { position: absolute; top: 31px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }

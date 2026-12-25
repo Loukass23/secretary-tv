@@ -160,7 +160,7 @@ export function MediaTile({ x, y, w, h, focused, class: cls, src, emoji, title, 
       )}
       {count != null && <span class="sg-tile-count">{count}</span>}
       {progress != null && progress > 0 && (
-        <span class="sg-tile-progress">
+        <span class="sg-bar is-s sg-tile-progress">
           <i style={{ transform: `scaleX(${Math.min(1, progress)})` }} />
         </span>
       )}

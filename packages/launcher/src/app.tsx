@@ -2738,7 +2738,7 @@ export function App() {
   const tileHold = useOkHold(tilePicked, activate, () => {
     const target = tileCol?.kind === "media" ? targetAt(tileCol, focus.i) : null;
     if (!target || tileCol?.kind !== "media") return;
-    const lines: { id: string; label: string }[] = titleMenu({
+    const lines: TileMenu["lines"] = titleMenu({
       series: target.type !== "movie",
       hasProgress: target.resume,
       watched: isTitleWatched(target.title.id),
@@ -2752,7 +2752,7 @@ export function App() {
     setTileMenu({ menu: { name: target.title.name, lines, at: 0 }, target });
   }, undefined, setHoldSince);
   /** The menu's "Row look" line: Left and Right (or OK) change how the whole row draws, at once. */
-  const lookLine = (shape: RowShape) => ({ id: "look", label: `▦ Row look  ‹ ${ROW_SHAPE_LABEL[shape]} ›` });
+  const lookLine = (shape: RowShape) => ({ id: "look", label: "▦ Row look", value: `‹ ${ROW_SHAPE_LABEL[shape]} ›` });
   /** A row's look: the one picked for it, else stills for Continue watching, else posters. */
   const lookOf = (row: string): RowShape => rowLooks[row] ?? (row.endsWith("/continue") ? "landscape" : rowShape(rowLooks, row));
   const stepLook = (m: { menu: TileMenu; target: TileTarget }, dir: 1 | -1) => {

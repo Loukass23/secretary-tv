@@ -16,7 +16,9 @@ import {
   Kicker,
   ListCard,
   MediaTile,
+  Progress,
   RankNumber,
+  RowLabel,
   Scroller,
   WAVE_ORB,
 } from "@secretary/tv-kit/src/glass/index.ts";
@@ -159,8 +161,6 @@ const PAGE_WIDTH = 1920;
 /** A list card: its lines on one panel, three and its button filling the card; more lines scroll. */
 const LIST = { w: 420, h: 136, gap: 8, pad: 14, add: 76 };
 const HOME_W = 380;
-/** The Home card's buttons (Cinema, Warm, Off, Music): four under its title and the bulb. */
-const ACTION_H = 60;
 const ASSIST_W = 440;
 const PANEL_W = 460;
 
@@ -529,14 +529,11 @@ const continueArt = (it: MediaItem, w: number, h: number) => {
  */
 function ContinueTile({ x, box, it, focused }: { x: number; box: TileBox; it: MediaItem; focused: boolean }) {
   const h = artH(box.w);
-  const p = Math.max(0, Math.min(1, it.progress ?? 0));
   return (
     <>
       <MediaTile x={x} y={0} w={box.w} h={h} {...continueArt(it, box.w, h)} focused={focused} class="nest-cw-art" />
       <div class={`nest-cw-below${focused ? " is-focus" : ""}`} style={{ transform: `translate(${x}px,${h + 22}px)`, width: `${box.w}px` }}>
-        <span class="nest-cw-bar">
-          <i style={{ transform: `scaleX(${p})` }} />
-        </span>
+        <Progress at={it.progress ?? 0} size="l" />
         <span class="nest-cw-line">
           <b>{it.episode ?? (it.resume ? "Resume" : it.sub)}</b>
           {it.left && <small>{it.left}</small>}
@@ -589,7 +586,7 @@ class MoreBlock extends Component<MoreBlockProps> {
     const hit = at >= 0 ? items[at] : undefined;
     return (
       <div class={`nest-more${gone ? " is-gone" : ""}${peek ? " is-peek" : ""}`} style={{ top: `${top}px` }}>
-        <span class="nest-more-label">{label}</span>
+        <RowLabel x={2} y={6} label={label} />
         <Scroller x={0} y={MORE.labelH} w={EXPANDED_W} h={box.h} axis="x" offset={view.shift} pad={BLEED}>
           <Tiles items={items} box={box} view={view} at={at} />
         </Scroller>
@@ -748,16 +745,11 @@ function drawCard({ col, x, page, picked, focus: inside, dim, away, lifted, behi
             <i class="nest-home-bulb" />
             <b>{col.title}</b>
             <small>{col.sub}</small>
-            {col.actions.map((a, i) => (
-              <span
-                key={a.label}
-                class={`nest-home-action${focus === i ? " is-focus" : ""}`}
-                style={{ top: `${CARD_H - (col.actions.length - i) * (ACTION_H + 8) - 16}px` }}
-              >
-                <Icon name={a.icon} size={30} />
-                {a.label}
-              </span>
-            ))}
+            <div class="nest-home-actions">
+              {col.actions.map((a, i) => (
+                <Button key={a.label} icon={a.icon} label={a.label} focused={focus === i} />
+              ))}
+            </div>
           </Glass>
         )}
         {col.kind === "assistant" && (

@@ -12,16 +12,17 @@ import {
   Header,
   type HeaderAt,
   type HeaderButton,
-  headerStart,
   type HeaderPerson,
+  headerStart,
   Kicker,
   LANDSCAPE,
   LandscapeTile,
   MediaTile,
+  Menu,
   RankNumber,
   RowLabel,
-  stepHeader,
   showImg,
+  stepHeader,
 } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { backgroundUrl, fetchMeta, posterUrl, ratingLabel } from "../lib/cinemeta.ts";
@@ -46,8 +47,8 @@ import "./home.css";
 
 const PAD = 80;
 /** The style menu of a collection row (a long OK): beside the info panel, over the art. */
-const MENU = { x: 1000, y: 150, w: 620 };
-const MENU_LINE = 58;
+/** The menu of a row, over the art at the right. */
+const MENU = { x: 1280, y: 150 };
 /**
  * The focused title's caption, over the art between the header and the rows, anchored by its foot so the rows' label
  * never meets it; the mark is the logo (else the name) in its box, and the synopsis keeps its two lines' height.
@@ -461,22 +462,11 @@ export function Home({
 /** The style menu of a collection row: a line per card shape, then the size; the row behind is the preview. */
 function RowStyleMenu({ menu }: { menu: StyleMenu }) {
   const shape = menu.style.shape ?? "auto";
-  const size = menu.style.size ?? "auto";
-  return (
-    <Glass x={MENU.x} y={MENU.y} w={MENU.w} h={(SIZE_LINE + 1) * MENU_LINE + 72} class="cat-style">
-      <Kicker>{menu.title} · row look</Kicker>
-      {MENU_SHAPES.map((s, i) => (
-        <div key={s} class={`cat-style-line${menu.line === i ? " is-focus" : ""}${shape === s ? " is-picked" : ""}`}>
-          <span>{CARD_SHAPE_LABELS[s]}</span>
-          {shape === s && <b>✓</b>}
-        </div>
-      ))}
-      <div class={`cat-style-line${menu.line === SIZE_LINE ? " is-focus" : ""}`}>
-        <span>Size</span>
-        <b>‹ {CARD_SIZE_LABELS[size]} ›</b>
-      </div>
-    </Glass>
-  );
+  const lines = [
+    ...MENU_SHAPES.map((s) => ({ id: s, label: CARD_SHAPE_LABELS[s], picked: shape === s })),
+    { id: "size", label: "Size", value: `‹ ${CARD_SIZE_LABELS[menu.style.size ?? "auto"]} ›` },
+  ];
+  return <Menu {...MENU} title={`${menu.title} · row look`} lines={lines} at={menu.line} />;
 }
 
 /**

@@ -1,6 +1,5 @@
 // Secretary's page-tailored bottom Assistant Dock and full-screen Conversation view.
-import type { ComponentChildren } from "preact";
-import { MediaTile, VoiceWave, WAVE_ORB, WAVE_ORB_LISTEN, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
+import { Button, MediaTile, VoiceWave, WAVE_ORB, WAVE_ORB_LISTEN, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { posterUrl, type SearchResult } from "./apps.ts";
 import type { TailoredAssistant } from "./assistant-context.ts";
@@ -17,10 +16,6 @@ const KIND_TAG: Record<SearchResult["type"], string> = { movie: "Film", series: 
 
 const Orb = ({ cls, cool }: { cls: string; cool?: boolean }) => (
   <span class={cls} style={{ backgroundImage: cool ? WAVE_ORB_LISTEN : WAVE_ORB }} />
-);
-
-const Chip = ({ on, kind, children }: { on: boolean; kind?: string; children: ComponentChildren }) => (
-  <span class={`nest-chip${kind ? ` nest-chip-${kind}` : ""}${on ? " is-focus" : ""}`}>{children}</span>
 );
 
 function audioBadgeText(a: AudioRouteState): string {
@@ -65,14 +60,11 @@ export function AssistantDock({ wave, status, reply, tailored, focused, focusInd
           <span class="nest-dock-sub">{status || tailored.hint}</span>
         </div>
         <div class="nest-dock-items">
-          <Chip on={focusIndex === 0} kind="primary">
-            <Orb cls="nest-chip-dot" cool={listening} />
-            {!canListen ? "Type" : listening ? "Stop listening" : "Speak"}
-          </Chip>
+          <Button small primary focused={focusIndex === 0} lead={<Orb cls="nest-chip-dot" cool={listening} />} label={!canListen ? "Type" : listening ? "Stop listening" : "Speak"} />
           {chips.map((c, idx) => (
-            <Chip key={c} on={focusIndex === idx + 1}>{c}</Chip>
+            <Button key={c} small focused={focusIndex === idx + 1} label={c} />
           ))}
-          <Chip on={focusIndex === chips.length + 1} kind="chat">Conversation</Chip>
+          <Button small focused={focusIndex === chips.length + 1} label="Conversation" />
         </div>
       </div>
     </div>
@@ -216,7 +208,7 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
         {chips.length > 0 && (
           <div class="nest-conv-chips">
             {chips.map((c, i) => (
-              <Chip key={c} on={focus.zone === "chips" && focus.i === i}>{c}</Chip>
+              <Button key={c} small focused={focus.zone === "chips" && focus.i === i} label={c} />
             ))}
           </div>
         )}
@@ -224,16 +216,15 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
           <VoiceWave x={0} y={0} w={1920} h={76} state={wave} />
         </div>
         <div class="nest-conv-controls">
-          <Chip on={focus.zone === "controls" && focus.i === 0} kind="primary">
-            <Orb cls="nest-chip-dot" cool={listening} />
-            {!canListen ? "Type question" : listening ? (status || "Listening · OK to finish") : "Speak"}
-          </Chip>
-          {canListen && <Chip on={focus.zone === "controls" && focus.i === 1}>Type question</Chip>}
-          {canSpeak && (
-            <Chip on={focus.zone === "controls" && focus.i === 2}>
-              {speakOn ? "🔊 Voice replies: On" : "🔇 Voice replies: Off"}
-            </Chip>
-          )}
+          <Button
+            small
+            primary
+            focused={focus.zone === "controls" && focus.i === 0}
+            lead={<Orb cls="nest-chip-dot" cool={listening} />}
+            label={!canListen ? "Type question" : listening ? (status || "Listening · OK to finish") : "Speak"}
+          />
+          {canListen && <Button small focused={focus.zone === "controls" && focus.i === 1} label="Type question" />}
+          {canSpeak && <Button small focused={focus.zone === "controls" && focus.i === 2} label={speakOn ? "🔊 Voice replies: On" : "🔇 Voice replies: Off"} />}
           {status && !listening && <span class="nest-conv-state">{status}</span>}
         </div>
       </div>

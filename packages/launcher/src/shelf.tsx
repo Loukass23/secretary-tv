@@ -64,7 +64,7 @@ export function AllApps({ items, at }: { items: readonly ShelfItem[]; at: number
   const it = items[at];
   const h = GRID.top + Math.min(lines, LINES) * LINE + GRID.foot;
   return (
-    <Glass x={GRID.x} y={GRID.y} w={GRID.w} h={h} class="nest-menu nest-allapps">
+    <Glass x={GRID.x} y={GRID.y} w={GRID.w} h={h} class="nest-allapps">
       <span class="nest-allapps-head">
         All apps <em>{it?.hidden ? `${it.label} · not on the shelf` : it?.label}</em>
       </span>

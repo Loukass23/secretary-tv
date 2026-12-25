@@ -22,9 +22,14 @@ import {
   LandscapeTile,
   ListCard,
   MediaTile,
+  Menu,
+  MENU,
+  menuHeight,
+  type MenuLine,
   PosterTile,
   PreviewList,
   type PreviewListItem,
+  Progress,
   RankNumber,
   RowLabel,
   Scroller,
@@ -78,7 +83,13 @@ const LOOK_LINES: readonly PreviewListItem[] = [
 const SEASONS = Array.from({ length: 12 }, (_, i) => `Season ${i + 1}`);
 const ABOUT = "A lighthouse keeper on a remote island finds a message in a bottle, and starts a long correspondence with a stranger who seems to know the island better than anyone.";
 /** The groups drawn under the header, which start lower so it stays clear. */
-const UNDER_HEADER = [3, 4, 5];
+const UNDER_HEADER = [3, 4, 5, 6];
+const MENU_LINES: readonly MenuLine[] = [
+  { id: "poster", label: "Poster" },
+  { id: "stills", label: "Stills", picked: true },
+  { id: "look", label: "Row look", value: "‹ Highlight 4:3 ›" },
+  { id: "long", label: "A line too long for its menu ends in an ellipsis" },
+];
 const ACTIONS = NAMES.slice(0, NAMES.indexOf("clear"));
 const WEATHER = NAMES.slice(NAMES.indexOf("clear"));
 
@@ -313,6 +324,33 @@ export function ComponentsPage({ mode, theme, backdrop, art, group, focusAll }: 
         })),
       },
     ],
+    // One of each on every screen: the menu, the bar, the small button.
+    [
+      {
+        title: "Menu (OK moves its line)",
+        specs: [
+          { name: "with a title", w: MENU.w, h: menuHeight(4), render: (b, f) => <Menu x={b.x} y={b.y} title="Glass Mountain" lines={MENU_LINES} at={f ? line % 4 : -1} /> },
+          { name: "with what is connected over it", w: MENU.w, h: menuHeight(3, false, 2), render: (b, f) => <Menu x={b.x} y={b.y} info={["Nuvio · synced as Robin", "Server offline · apps still work"]} lines={MENU_LINES.slice(0, 3)} at={f ? line % 3 : -1} /> },
+        ],
+      },
+      {
+        title: "Progress and small buttons",
+        specs: [
+          ...(["s", "m", "l"] as const).map((size, k) => ({
+            name: `Progress ${size}`,
+            w: 300,
+            h: 54,
+            render: (b: Box) => (
+              <div style={{ position: "absolute", left: `${b.x}px`, top: `${b.y + 20}px`, width: `${b.w}px` }}>
+                <Progress at={0.3 + k * 0.2} size={size} />
+              </div>
+            ),
+          })),
+          { name: "Button small", w: 220, h: 54, render: (b, f) => <ButtonRow x={b.x} y={b.y} items={[{ id: "a", label: "Movie night", small: true }]} focusIndex={f ? 0 : -1} /> },
+          { name: "Button small, primary", w: 220, h: 54, render: (b, f) => <ButtonRow x={b.x} y={b.y} items={[{ id: "a", label: "Speak", small: true, primary: true }]} focusIndex={f ? 0 : -1} /> },
+        ],
+      },
+    ],
   ];
   const rows = groups[group] ?? groups[0];
 
@@ -335,7 +373,7 @@ export function ComponentsPage({ mode, theme, backdrop, art, group, focusAll }: 
       if (scroller) setInside(0);
       else if (current.name.startsWith("VoiceWave")) setWave((wave + 1) % WAVES.length);
       else if (current.name.startsWith("Header")) setHeadOpen(!headOpen);
-      else if (current.name.startsWith("PreviewList")) setLine((line + 1) % LOOK_LINES.length);
+      else if (current.name.startsWith("PreviewList") || current.name.startsWith("with ")) setLine((line + 1) % LOOK_LINES.length);
       return true;
     }
     const dir = ({ Left: "left", Right: "right", Up: "up", Down: "down" } as Record<string, Dir>)[key];

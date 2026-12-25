@@ -3,7 +3,7 @@
 // and their state, reactions to send, and the host's controls.
 import { REACTIONS, type MemberView, type Reaction } from "@secretary/party/src/protocol.ts";
 import { useKeys } from "@secretary/tv-kit";
-import { Glass, GlassRoot } from "@secretary/tv-kit/src/glass/index.ts";
+import { ButtonRow, Glass, GlassRoot } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { encode } from "uqr";
 import { LEAVE_TEXT, PARTY, type PartySession, type PartyView } from "../lib/party.ts";
@@ -195,13 +195,7 @@ export function PartyOverlay({ session, view, open, onClose, onLeave }: Props) {
                 </span>
               ))}
             </div>
-            <div class="pty-actions">
-              {actions.map((a, i) => (
-                <span key={a} class={`cat-btn${row === 2 && col === i ? " is-focus" : ""}`}>
-                  {a}
-                </span>
-              ))}
-            </div>
+            <ButtonRow items={actions.map((a) => ({ id: a, label: a }))} focusIndex={row === 2 ? col : -1} />
           </div>
         </Glass>
       )}

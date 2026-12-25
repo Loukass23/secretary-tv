@@ -64,7 +64,7 @@
 /* An overlay over the page: darker (smoked) glass so its text reads over any part of the art. */
 .det-sheet::after { background: rgba(10, 11, 14, 0.62); }
 @keyframes detSheetIn { from { opacity: 0; } to { opacity: 1; } }
-.det-sheet .cat-kicker { padding: 0 10px; }
+
 .det-sheet h2 { margin: 10px 10px 0; font-size: var(--sg-t-xl); font-weight: 700; line-height: 1.15; }
 .det-sheet .sg-card-row { font-size: var(--sg-t-m); }
 .det-sheet .sg-card small { font-size: var(--sg-t-xs); margin-left: 26px; }
@@ -72,8 +72,7 @@
    smaller than the glass default. */
 .det-sheet > .det-tabs { position: absolute; }
 .det-tabs .sg-seg-item { font-size: var(--sg-t-xs); white-space: nowrap; }
-/* Section headers in the sources sheet (ui/sheet.ts): small caps text, no surface. */
-.det-sec { position: absolute; left: 6px; width: 700px; height: 46px; white-space: nowrap; display: flex; align-items: flex-end; padding-bottom: 8px; font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sg-ink-dim); }
+
 /* Filter chips over the source list: placed like the tabs, smaller text so six fit. */
 .det-sheet > .det-chips { position: absolute; }
 .det-chips .sg-seg-item { font-size: var(--sg-t-xs); white-space: nowrap; }
@@ -94,13 +93,11 @@
 /* "16% watched · 38 min left" over the Resume button: a thin accent bar, moved by transform. */
 .det-progress { display: flex; align-items: center; gap: 14px; margin-top: 16px; font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
 .det-progress + .det-actions { margin-top: 8px; }
-.det-progress-bar { display: block; width: 180px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
-.det-progress-bar i { display: block; height: 100%; background: var(--sg-accent); transform-origin: left; }
+.det-progress > .sg-bar { width: 180px; }
 
 /* The context menu (a long OK on an action or an episode): a small glass list over the scrim. */
-.det-menu { padding: 26px 30px; display: flex; flex-direction: column; gap: 4px; }
 .det-menu::after { background: rgba(10, 11, 14, 0.62); }
-.det-menu .cat-kicker { margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* Waiting for the title's details: only the art and the bird show, then the page appears whole. */
 .detail-glass.is-waiting .sg-head-items,
 .detail-glass.is-waiting .sg-head-clock,

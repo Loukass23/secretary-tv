@@ -46,9 +46,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.tl-actions { display: flex; gap: 12px; margin-top: auto; }
+.tl-why .sg-btn-row { margin-top: auto; }
 .tl-about h3 { margin: 0; font-size: var(--sg-t-xl); font-weight: 700; }
-.tl-about .cat-bar { width: 100%; }
 .tl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; margin-top: auto; }
 .tl-grid small { font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .tl-grid b { display: block; font-size: var(--sg-t-s); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

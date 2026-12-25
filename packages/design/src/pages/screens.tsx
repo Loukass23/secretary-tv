@@ -6,6 +6,13 @@ import { PauseMenu } from "@secretary/catalog-kit/src/ui/PauseMenu.tsx";
 import { pauseActions, stepPause } from "@secretary/catalog-kit/src/lib/pausemenu.ts";
 import { endsAtLabel, shortSynopsis } from "@secretary/catalog-kit/src/lib/pausepanel.ts";
 import { PlayerSources } from "@secretary/catalog-kit/src/ui/PlayerSources.tsx";
+import { PlayerMenu } from "@secretary/catalog-kit/src/ui/PlayerMenu.tsx";
+import { ControlCentre } from "@secretary/catalog-kit/src/ui/ControlCentre.tsx";
+import { SagaTimeline } from "@secretary/catalog-kit/src/ui/SagaTimeline.tsx";
+import { NuvioFolder } from "@secretary/catalog-kit/src/ui/NuvioFolder.tsx";
+import { Profiles } from "@secretary/launcher/src/account.tsx";
+import { ProfilePage } from "@secretary/launcher/src/profile.tsx";
+import { WatchTogether } from "@secretary/launcher/src/party.tsx";
 import type { Stream } from "@secretary/catalog-kit/src/lib/streams.ts";
 import type { CatalogType } from "@secretary/catalog-kit/src/lib/types.ts";
 import { Home as CatalogHome } from "@secretary/catalog-kit/src/ui/Home.tsx";
@@ -42,7 +49,7 @@ import { SearchScreen } from "@secretary/launcher/src/search.tsx";
 import YoutubeApp, { type Place } from "@secretary/launcher/src/youtube/app.tsx";
 import { youtubeTab } from "@secretary/launcher/src/youtube/settings.tsx";
 import { fakePlayer, youtubeFixture, youtubeLibrary, youtubeVideos } from "../youtube.ts";
-import { allAppsFixture, ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, childRow, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, longRow, nestColumns, RECENT_SEARCHES, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, shelfFixture, smartThingsFixture } from "../fixtures.ts";
+import { allAppsFixture, ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, childRow, FOLDER_FIXTURE, folderAnswer, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, longRow, nestColumns, playerPage, RECENT_SEARCHES, sagaFixture, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, shelfFixture, smartThingsFixture } from "../fixtures.ts";
 
 /** Nest home is the row; Nest assistant has the assistant under the cards focused; Nest chat is the full-screen one. */
 /** Secretary's screens: its home (with the assistant and the chat), then the catalog pages it opens inside itself. */
@@ -79,6 +86,13 @@ export const SCREENS = [
   "YouTube · channel",
   "YouTube · player",
   "Settings · YouTube",
+  "Player · options",
+  "Control centre",
+  "Timeline",
+  "Folder",
+  "Profile",
+  "Who's watching",
+  "Watch together",
 ] as const;
 
 /** Settings' look rows, shared with the toolbar: a change in either shows in both (catalog-kit applyLook). */
@@ -100,6 +114,10 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   if (name.startsWith("Settings")) return <SettingsPage key={name} tab={SETTINGS_TABS[name] ?? "Watching"} look={props.look} onLook={props.onLook} />;
   if (name.startsWith("Search")) return <SearchPage key={name} {...props} results={name !== "Search"} offline={name === "Search · offline"} />;
   if (name.startsWith("YouTube")) return <YoutubePage key={name} {...props} name={name} />;
+  if (name === "Player · options" || name === "Control centre") return <OverVideo key={name} art={props.art} centre={name === "Control centre"} />;
+  if (name === "Timeline") return <SagaTimeline collection={sagaFixture(props.art)} active onOpenTitle={noop} onStateChange={noop} onBack={noop} />;
+  if (name === "Folder") return <Folder art={props.art} />;
+  if (name === "Profile" || name === "Who's watching" || name === "Watch together") return <People key={name} {...props} name={name} />;
   if (name === "Mood") return <Lights {...props} />;
   if (name === "Player · paused") return <PausedPlayer art={props.art} />;
   if (name.includes("page")) return <DetailScreen key={name} variant={name} art={props.art} />;
@@ -296,6 +314,61 @@ function Nest({ mode, theme, backdrop, art, start, row, child }: PageProps & { a
 }
 
 const noop = () => {};
+
+/** What opens over a film: the player's options (OK opens a page, Back leaves it) and the control centre. */
+function OverVideo({ art, centre }: { art: Art; centre: boolean }) {
+  const [settings, setSettings] = useState<DashboardSettings>(SETTINGS_FIXTURE);
+  return (
+    <div class="player" style={{ position: "absolute", inset: 0, background: "#000" }}>
+      <img src={art.backgrounds[2 % art.backgrounds.length]} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+      {centre ? <ControlCentre open settings={settings} clock="20:41" onChange={setSettings} onClose={noop} /> : <PlayerMenu open pageOf={playerPage} heading="The Quiet Harbour · S1E3" onPick={noop} onClose={noop} />}
+    </div>
+  );
+}
+
+/** A collection's folder (catalog-kit ui/NuvioFolder.tsx) of three lists; `fetch` answers from the fixtures while it is up. */
+function Folder({ art }: { art: Art }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const real = window.fetch;
+    window.fetch = (async (input: RequestInfo | URL) => ({ ok: true, json: async () => folderAnswer(art, String(input)) })) as typeof fetch;
+    setReady(true);
+    return () => {
+      window.fetch = real;
+    };
+  }, []);
+  if (!ready) return null;
+  return <NuvioFolder type="movie" {...FOLDER_FIXTURE} keys={{}} look={{ ...DEFAULT_SETTINGS.collections, folderView: "rows" }} active onOpen={noop} onBack={noop} />;
+}
+
+/** The profile page, the picker (no account signed in here) and Watch together, over the home's wallpaper. */
+function People({ mode, theme, backdrop, art, name }: PageProps & { art: Art; name: string }) {
+  return (
+    <GlassRoot mode={mode} wallpaper={backdrop?.wallpaper} frost={backdrop?.frost} sheen={{ palette: null }} class={theme === "day" ? "nest sg-day" : "nest"}>
+      {name === "Profile" ? (
+        <ProfilePage
+          header={PANEL_HEADER}
+          person={PANEL_HEADER.person}
+          menu={MENU}
+          onMenu={noop}
+          accounts={[
+            { label: "Nuvio", value: "Watching as Alex", run: noop },
+            { label: "Simkl", value: "Not connected", run: noop },
+            { label: "SmartThings", value: "Connected", run: noop },
+          ]}
+          recent={art.posters.slice(0, 10).map((poster, i) => ({ poster, title: `Title ${i + 1}`, open: noop }))}
+          onJoinRoom={noop}
+          flash={noop}
+          onClose={noop}
+        />
+      ) : name === "Watch together" ? (
+        <WatchTogether header={PANEL_HEADER} onClose={noop} onJoinHere={noop} />
+      ) : (
+        <Profiles onPicked={noop} onSignIn={noop} onSignedOut={noop} onClose={noop} />
+      )}
+    </GlassRoot>
+  );
+}
 
 /**
  * YouTube's screens (launcher/src/youtube) on made-up videos and a player that only counts: "YouTube" with channels, a

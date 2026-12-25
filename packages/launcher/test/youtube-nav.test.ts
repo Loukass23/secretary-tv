@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { step } from "../src/search-nav.ts";
-import { BAR, clampRows, type RowLens, rowOffset, stepGrid, stepRows, stepWatch } from "../src/youtube/nav.ts";
+import { BAR, clampRows, type RowLens, stepGrid, stepRows, stepWatch } from "../src/youtube/nav.ts";
 
 const lens = (o: Partial<RowLens> = {}): RowLens => ({ bar: 2, rows: [{ key: "going", n: 3 }, { key: "new", n: 8 }], last: {}, ...o });
 
@@ -29,9 +29,6 @@ test("youtube grid: a shorter last row ends on its last tile", () => {
   assert.equal(stepGrid(8, "Down", 9, 4), 8);
   assert.equal(stepGrid(3, "Right", 9, 4), 3);
   assert.equal(stepGrid(2, "Up", 9, 4), "up");
-  assert.equal(rowOffset(0, 9, 100, 400), 0);
-  assert.equal(rowOffset(8, 9, 100, 400), 500);
-  assert.equal(rowOffset(2, 3, 100, 400), 0, "a row that fits does not move");
 });
 
 test("youtube search: three tiles a row", () => {

@@ -1,5 +1,5 @@
 import { keyName } from "@secretary/tv-kit";
-import { Glass, GlassRoot } from "@secretary/tv-kit/src/glass/index.ts";
+import { Glass, GlassRoot, MENU, MenuLines } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type DashboardSettings, SETTING_ITEMS, type SettingItemDef } from "../lib/settings.ts";
 
@@ -27,7 +27,6 @@ const SHORTCUTS = [
 const ITEMS: SettingItemDef[] = SHORTCUTS.flatMap((id) => SETTING_ITEMS.filter((i) => i.id === id));
 
 const W = 620;
-const ROW_H = 74;
 const HEAD_H = 170;
 
 /**
@@ -80,7 +79,7 @@ export function ControlCentre({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, settings]);
 
-  const h = HEAD_H + ITEMS.length * ROW_H + 20;
+  const h = HEAD_H + ITEMS.length * MENU.step + MENU.pad;
   return (
     <GlassRoot mode="flat" class="cc-root">
       <Glass x={1920 - 80 - W} y={40} w={W} h={h} frost={false} class={`cc${open ? " is-open" : ""}`}>
@@ -97,12 +96,7 @@ export function ControlCentre({
             )}
           </span>
         </div>
-        {ITEMS.map((item, i) => (
-          <div key={item.id} class={`cc-row${open && i === row ? " is-focus" : ""}`} style={{ top: `${HEAD_H + i * ROW_H}px` }}>
-            <span>{item.label}</span>
-            <span class="cc-val">{item.getValue(settings)}</span>
-          </div>
-        ))}
+        <MenuLines top={HEAD_H} lines={ITEMS.map((item) => ({ id: item.id, label: item.label, value: item.getValue(settings) }))} at={open ? row : -1} />
       </Glass>
     </GlassRoot>
   );

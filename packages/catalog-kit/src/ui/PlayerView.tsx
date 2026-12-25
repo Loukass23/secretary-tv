@@ -1,5 +1,5 @@
 import { mark, measure, useKeys } from "@secretary/tv-kit";
-import { ButtonRow, Glass, GlassRoot } from "@secretary/tv-kit/src/glass/index.ts";
+import { ButtonRow, Glass, GlassRoot, Progress } from "@secretary/tv-kit/src/glass/index.ts";
 import { LoadingScreen } from "./Loading.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SkipSource, tryInOrder } from "../lib/autopick.ts";
@@ -953,9 +953,7 @@ export function PlayerView({
               <span class="ply-title">{`${episodeLabel(next)} · ${next.name}`}</span>
               <span class="ply-dim">{cardCount != null ? `Starts in ${cardCount} s · Back cancels` : "Back cancels"}</span>
               {cardCount != null && (
-                <span class="ply-bar">
-                  <i class="ply-count" style={{ animationDuration: `${cardCount}s` }} />
-                </span>
+                <Progress at={1} barClass="ply-count" barStyle={{ animationDuration: `${cardCount}s` }} />
               )}
               <ButtonRow
                 items={[
@@ -999,9 +997,7 @@ export function PlayerView({
               <span class="ply-title">{heading}</span>
               <span class="ply-state">{party && partyView ? partyLine(partyView) : buffering ? "Buffering…" : playing ? "Playing" : "Paused"}</span>
             </div>
-            <span class="ply-bar">
-              <i style={{ transform: `scaleX(${pct})` }} />
-            </span>
+            <Progress at={pct} />
             <div class="ply-row">
               <div class="ply-badges">
                 {badges.map((b) => (

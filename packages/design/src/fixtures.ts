@@ -4,6 +4,9 @@ import type { HostApp } from "@secretary/catalog-kit/src/host.ts";
 import { type DashboardSettings, DEFAULT_SETTINGS } from "@secretary/catalog-kit/src/lib/settings.ts";
 import type { HomeRow, Title } from "@secretary/catalog-kit/src/lib/types.ts";
 import type { SearchResult } from "@secretary/launcher/src/apps.ts";
+import type { MenuPage } from "@secretary/catalog-kit/src/lib/playermenu.ts";
+import type { SagaDef } from "@secretary/catalog-kit/src/lib/sagas.ts";
+import type { NuvioFolder } from "@secretary/catalog-kit/src/ui/NuvioFolder.tsx";
 import type { Weather } from "@secretary/launcher/src/assistant.ts";
 import type { AssistantTurn } from "@secretary/launcher/src/assistant.ts";
 import { type CardStyle, collapsedShape, styleFor, THUMBS_STYLE } from "@secretary/launcher/src/card-style.ts";
@@ -441,3 +444,67 @@ export function childRow(art: Art, styles: Record<string, CardStyle> = {}, turn 
     .filter((c) => ["weather", "cinema", "shows", "nuvio:example"].includes(c.key))
     .map((c) => (c.kind === "media" ? { ...c, recommend: undefined, recs: undefined, ...(c.key === "nuvio:example" ? { name: "Cartoons", label: "Cartoons" } : {}) } : c));
 }
+
+/** A made-up saga for the timeline: nine steps, none watched yet. */
+export const sagaFixture = (art: Art): SagaDef => ({
+  id: "dz-saga",
+  title: "The Harbour Cycle",
+  subtitle: "Nine stories of one coast, in the order they happened",
+  kicker: "Saga",
+  type: "movie",
+  steps: TITLES.slice(0, 9).map((name, i) => ({
+    id: `dz:saga${i}`,
+    name,
+    year: String(2003 + ((i * 5) % 17)),
+    rating: "7.8",
+    runtimeMin: 96 + i * 7,
+    catalogType: "movie" as const,
+    chronologicalRank: i + 1,
+    releaseRank: ((i * 4) % 9) + 1,
+    eraLabel: `Year ${1890 + i * 12}`,
+    curatorNote: "Drawn by the design workbench: a line or two on why this one sits here, long enough to run onto a second line of the panel and stop there.",
+    poster: art.posters[i],
+    background: art.backgrounds[i % art.backgrounds.length],
+  })),
+});
+
+type FolderProps = Parameters<typeof NuvioFolder>[0];
+/** A collection's folder of three lists, answered by `folderAnswer` (documentation-only addresses). */
+export const FOLDER_FIXTURE: Pick<FolderProps, "collection" | "folder" | "sources"> = (() => {
+  const lists = ["Space operas", "Slow burns", "Heists"];
+  const source = (title: string, i: number) => ({ provider: "addon" as const, addonId: "example.lists", type: "movie", catalogId: `list${i}`, title });
+  const folder: FolderProps["folder"] = { id: "f1", title: "Weekend marathons", tileShape: "POSTER", hideTitle: false, catalogSources: lists.map(source) };
+  const catalog = (title: string, i: number) => ({ type: "movie", id: `list${i}`, name: title, extra: [{ name: "skip" }] });
+  const addon = {
+    url: "https://lists.example.com/manifest.json", name: "Example Lists", enabled: true, sort_order: 0, fetchedAt: 0,
+    manifest: { id: "example.lists", name: "Example Lists", version: "1.0.0", description: "", resources: ["catalog"], types: ["movie"], catalogs: lists.map(catalog) },
+  };
+  return {
+    collection: { id: "c1", title: "Example collection", pinToTop: false, viewMode: "ROWS", showAllTab: true, folders: [folder] },
+    folder,
+    sources: lists.map((title, i) => ({ key: `k${i}`, title, kind: "movie" as const, source: source(title, i), addon, catalog: catalog(title, i) })),
+  };
+})();
+export const folderAnswer = (art: Art, url: string) => {
+  const from = Number(url.match(/list(\d)/)?.[1] ?? 0) * 3;
+  return { metas: /skip=[1-9]/.test(url) ? [] : TITLES.map((_, k) => { const i = (from + k) % TITLES.length; return { id: `kitsu:${900000 + from * 100 + i}`, type: "movie", name: TITLES[i], releaseInfo: String(1990 + k * 3), imdbRating: "7.4", poster: art.posters[i], background: art.backgrounds[i % art.backgrounds.length] }; }) };
+};
+
+/** The player's options, as PlayerView builds them: a page of pages, a list with one in use, values that cycle. */
+const PLAYER_PAGES: Record<string, MenuPage> = {
+  top: { id: "top", title: "Options", rows: [
+    { id: "audio", label: "Audio", value: "English", go: "audio" },
+    { id: "subs", label: "Subtitles", value: "Off", go: "subs" },
+    { id: "picture", label: "Picture", value: "Fit", cycles: true },
+    { id: "lights", label: "Lights while playing", value: "Dimmed", cycles: true },
+    { id: "info", label: "Information", go: "info" },
+  ] },
+  audio: { id: "audio", title: "Audio", rows: [
+    { id: "a0", label: "English", value: "Dolby Digital 5.1", checked: true },
+    { id: "a1", label: "French", value: "AAC 2.0" },
+    { id: "a2", label: "English, with the director's comments over the whole film", value: "AAC 2.0" },
+  ] },
+  subs: { id: "subs", title: "Subtitles", rows: ["Off", "English", "French", "Spanish", "German", "Italian", "Dutch", "Danish", "Norwegian", "Swedish"].map((label, i) => ({ id: `s${i}`, label, checked: i === 0 })) },
+  info: { id: "info", title: "Information", rows: [], empty: "Nothing here yet" },
+};
+export const playerPage = (id: string): MenuPage | undefined => PLAYER_PAGES[id];

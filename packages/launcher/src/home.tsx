@@ -3,7 +3,7 @@
 // edge. App.tsx renders the shared bottom AssistantDock and ConversationOverlay across screens.
 import { useRef } from "preact/hooks";
 import { centreScroll, isAndroid } from "@secretary/tv-kit";
-import { Glass, Glow, Header, type HeaderButton, Icon, type IconName, Scroller, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
+import { Glow, Header, type HeaderButton, Icon, type IconName, Menu, MENU, menuHeight, type MenuLine, Scroller, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, LAYOUT_LABEL, LAYOUTS, type StyleMenu } from "./card-style.ts";
 import { CARD_H, columnShape, expands, isNear, itemBox, LABEL_H, RowCard, type RowColumn, rowLayout } from "./cards.tsx";
 import { WATCH_TOGETHER } from "./config.ts";
@@ -48,7 +48,8 @@ function pictureIcon(mode: string | undefined): IconName {
 const ROW = { x: PAD, y: 236, h: LABEL_H + CARD_H + 240 };
 /** What the row's cards are centred in: the screen between its insets. */
 const VIEW_W = 1920 - 2 * PAD;
-const MENU = { x: PAD, y: 150, w: 480, item: 76 };
+/** The profile's menu, under the person. */
+const PROFILE_MENU = { x: PAD, y: 150 };
 
 export interface AskView {
   wave: WaveState;
@@ -92,9 +93,6 @@ interface Props {
   movingApp?: string | null;
 }
 
-const INFO_H = 36;
-const menuTop = (info: readonly string[]) => (info.length ? 22 + info.length * INFO_H + 20 : 12);
-
 function Links({ links }: { links: readonly { icon: IconName; off?: boolean }[] }) {
   return (
     <span class="nest-links">
@@ -108,26 +106,12 @@ function Links({ links }: { links: readonly { icon: IconName; off?: boolean }[] 
   );
 }
 
-const STYLE_W = 460;
-const STYLE_LINE = 72;
-
-function CardStyleMenu({ m, x, y, name }: { m: StyleMenu; x: number; y: number; name: string }) {
-  const lines = [...LAYOUTS.map((l) => LAYOUT_LABEL[l]), "Move", "Remove from home"];
-  return (
-    <Glass x={x} y={y} w={STYLE_W} h={96 + lines.length * STYLE_LINE + 24} class="nest-menu nest-style">
-      <span class="nest-kicker nest-style-head">{name} · card style</span>
-      {lines.map((label, i) => (
-        <span
-          key={i}
-          class={`nest-menu-item${m.line === i ? " is-focus" : ""}${LAYOUTS[i] === m.style.layout ? " is-picked" : ""}`}
-          style={{ top: `${76 + i * STYLE_LINE}px` }}
-        >
-          {label}
-        </span>
-      ))}
-    </Glass>
-  );
-}
+/** Move, then Remove from home: the last lines of every card's menu. */
+const CARD_LINES: readonly MenuLine[] = [
+  { id: "move", label: "Move" },
+  { id: "remove", label: "Remove from home" },
+];
+const styleLines = (m: StyleMenu): MenuLine[] => [...LAYOUTS.map((l) => ({ id: l, label: LAYOUT_LABEL[l], picked: l === m.style.layout })), ...CARD_LINES];
 
 export interface CardMenu {
   key: string;
@@ -136,51 +120,14 @@ export interface CardMenu {
 
 export interface TileMenu {
   name: string;
-  lines: { id: string; label: string }[];
+  lines: MenuLine[];
   at: number;
-}
-
-function TitleTileMenu({ m }: { m: TileMenu }) {
-  return (
-    <Glass x={1920 - PAD - STYLE_W} y={ROW.y + LABEL_H} w={STYLE_W} h={96 + m.lines.length * STYLE_LINE + 24} class="nest-menu nest-style">
-      <span class="nest-kicker nest-style-head">{m.name}</span>
-      {m.lines.map((l, i) => (
-        <span key={l.id} class={`nest-menu-item${m.at === i ? " is-focus" : ""}`} style={{ top: `${76 + i * STYLE_LINE}px` }}>
-          {l.label}
-        </span>
-      ))}
-    </Glass>
-  );
 }
 
 /** The menu on an app: over its tile on the shelf, or at the side of All apps. */
 function AppMenu({ m, at }: { m: TileMenu; at: number }) {
-  const h = 96 + m.lines.length * STYLE_LINE + 24;
-  const { x, y } = at >= 0 ? shelfMenuAt(at, STYLE_W, h) : { x: 1920 - PAD - STYLE_W, y: 320 };
-  return (
-    <Glass x={x} y={y} w={STYLE_W} h={h} class="nest-menu nest-style">
-      <span class="nest-kicker nest-style-head">{m.name}</span>
-      {m.lines.map((l, i) => (
-        <span key={l.id} class={`nest-menu-item${m.at === i ? " is-focus" : ""}`} style={{ top: `${76 + i * STYLE_LINE}px` }}>
-          {l.label}
-        </span>
-      ))}
-    </Glass>
-  );
-}
-
-function RemoveMenu({ m, x, y, name }: { m: CardMenu; x: number; y: number; name: string }) {
-  const lines = ["Move", "Remove from home"];
-  return (
-    <Glass x={x} y={y} w={STYLE_W} h={96 + lines.length * STYLE_LINE + 24} class="nest-menu nest-style">
-      <span class="nest-kicker nest-style-head">{name}</span>
-      {lines.map((label, i) => (
-        <span key={label} class={`nest-menu-item${m.line === i ? " is-focus" : ""}`} style={{ top: `${76 + i * STYLE_LINE}px` }}>
-          {label}
-        </span>
-      ))}
-    </Glass>
-  );
+  const place = at >= 0 ? shelfMenuAt(at, MENU.w, menuHeight(m.lines.length)) : { x: 1920 - PAD - MENU.w, y: 320 };
+  return <Menu {...place} title={m.name} lines={m.lines} at={m.at} />;
 }
 
 const NO_SHELF: readonly ShelfItem[] = [];
@@ -199,7 +146,6 @@ function RowMarks({ n, at, gone }: { n: number; at: number; gone: boolean }) {
 export const shownStyle = (m: StyleMenu | null | undefined, key: string, saved: CardStyle): CardStyle => (m?.key === key ? m.style : saved);
 
 export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, columns, open, status, me, styleMenu, removeMenu, tileMenu, moving, pictureMode, soundOn, mood = null, moodStrip, shelf = NO_SHELF, apps = null, marks = true, appMenu = null, movingApp = null }: Props) {
-  const on = (area: Focus["area"], i: number) => focus?.area === area && focus.i === i;
   const openCol = focus?.area === "row" && focus.inside && expands(columns[focus.col ?? 0]) ? (focus.col ?? 0) : -1;
   const layout = rowLayout(columns, openCol);
   const lastCol = useRef(0);
@@ -258,32 +204,23 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
       {apps && focus?.area === "apps" && <AllApps items={apps} at={focus.i} />}
       {appMenu && <AppMenu m={appMenu} at={focus?.area === "shelf" ? focus.i : -1} />}
 
-      {tileMenu && <TitleTileMenu m={tileMenu} />}
+      {tileMenu && <Menu x={1920 - PAD - MENU.w} y={ROW.y + LABEL_H} title={tileMenu.name} lines={tileMenu.lines} at={tileMenu.at} />}
       {menuKey && !moving && (() => {
         const c = columns.findIndex((k) => k.key === menuKey);
         if (c < 0) return null;
         const cardX = ROW.x + layout.x[c] - rowScroll;
+        // Beside the card, right of it when there is room, else left; over the edge of one too wide for either.
         const right = cardX + columnShape(columns[c]).w + 28;
-        const mx = right + STYLE_W > 1920 - PAD ? cardX - STYLE_W - 28 : right;
+        const left = cardX - MENU.w - 28;
+        const last = 1920 - PAD - MENU.w;
+        const mx = right <= last ? right : left >= PAD ? left : last;
         const k = columns[c];
         const name = k.kind === "media" ? k.name : k.label;
-        return styleMenu ? <CardStyleMenu m={styleMenu} x={mx} y={ROW.y + LABEL_H} name={name} /> : <RemoveMenu m={removeMenu!} x={mx} y={ROW.y + LABEL_H} name={name} />;
+        const m = styleMenu ? { title: `${name} · card style`, lines: styleLines(styleMenu), at: styleMenu.line } : { title: name, lines: CARD_LINES, at: removeMenu!.line };
+        return <Menu x={mx} y={ROW.y + LABEL_H} {...m} />;
       })()}
       {moodStrip && <MoodStrip {...moodStrip} at={focus?.area === "moods" ? focus.i : -1} />}
-      {menu && (
-        <Glass x={MENU.x} y={MENU.y} w={MENU.w} h={menuTop(menuInfo) + menu.length * MENU.item + 12} class="nest-menu">
-          {menuInfo.map((line, i) => (
-            <small key={line} class="nest-menu-info" style={{ top: `${22 + i * INFO_H}px` }}>
-              {line}
-            </small>
-          ))}
-          {menu.map((m, i) => (
-            <span key={m} class={`nest-menu-item${on("menu", i) ? " is-focus" : ""}`} style={{ top: `${menuTop(menuInfo) + i * MENU.item}px` }}>
-              {m}
-            </span>
-          ))}
-        </Glass>
-      )}
+      {menu && <Menu {...PROFILE_MENU} info={menuInfo} lines={menu.map((label) => ({ id: label, label }))} at={focus?.area === "menu" ? focus.i : -1} />}
     </>
   );
 }

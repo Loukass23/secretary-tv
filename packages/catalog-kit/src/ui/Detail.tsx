@@ -10,8 +10,10 @@ import {
   LANDSCAPE,
   LandscapeTile,
   ListCard,
+  Menu,
   POSTER,
   PosterTile,
+  Progress,
   RowLabel,
   Scroller,
   Segmented,
@@ -198,7 +200,7 @@ function SourceDetails({
   ];
   return (
     <Glass x={20} y={120} w={SHEET.w - 40} h={SHEET.h - 150} frost={false} class="det-details">
-      <span class="cat-kicker det-details-k">Source details</span>
+      <Kicker>Source details</Kicker>
       <Scroller x={30} y={84} w={SHEET.w - 120} h={SHEET.h - 290} axis="y" offset={scroll} pad={10}>
         <dl class="det-facts">
           {facts
@@ -1178,9 +1180,7 @@ export function Detail({
           {!series && facts && <small class="det-credit det-fact">{facts}</small>}
           {progress && !series && (
             <div class="det-progress">
-              <span class="det-progress-bar">
-                <i style={{ transform: `scaleX(${progressPct})` }} />
-              </span>
+              <Progress at={progressPct} size="s" />
               <span>{progress}</span>
             </div>
           )}
@@ -1273,14 +1273,7 @@ export function Detail({
         {ctx && (
           <>
             <div class="det-scrim" />
-            <Glass x={1180} y={300} w={640} h={96 + ctx.lines.length * 64} class="det-menu">
-              <span class="cat-kicker">{series && focus.row === 2 && target ? `${episodeLabel(target)} ${target.name}` : meta.name}</span>
-              {ctx.lines.map((l, i) => (
-                <div key={l.id} class={`cat-style-line${ctx.at === i ? " is-focus" : ""}`}>
-                  {l.label}
-                </div>
-              ))}
-            </Glass>
+            <Menu x={1280} y={300} title={series && focus.row === 2 && target ? `${episodeLabel(target)} ${target.name}` : meta.name} lines={ctx.lines} at={ctx.at} class="det-menu" />
           </>
         )}
 
@@ -1288,7 +1281,7 @@ export function Detail({
           <>
             <div class="det-scrim" />
             <Glass {...SHEET} class="det-sheet det-about-sheet">
-              <span class="cat-kicker">About</span>
+              <Kicker>About</Kicker>
               <h2>{meta.name}</h2>
               {meta.description && <p class="det-about-full">{meta.description}</p>}
               <dl class="det-facts">
@@ -1302,9 +1295,9 @@ export function Detail({
           <>
             <div class="det-scrim" />
             <Glass {...SHEET} class="det-sheet">
-              <span class="cat-kicker">
+              <Kicker>
                 {sheetNote ?? `Sources · ${series && target ? `${episodeLabel(target)} ${target.name}` : meta.name}`}
-              </span>
+              </Kicker>
               <h2>
                 {listed
                   ? `${listed.length} source${listed.length === 1 ? "" : "s"}${searching ? " so far" : ""}${
@@ -1337,7 +1330,7 @@ export function Detail({
                 />
               )}
               {shown && !shown.length && hidden > 0 && (
-                <div class="det-sec" style={{ left: "36px", top: `${listTop}px` }}>
+                <div class="sg-sec" style={{ left: "36px", top: `${listTop}px` }}>
                   All hidden by the filters · OK shows all
                 </div>
               )}
@@ -1351,7 +1344,7 @@ export function Detail({
                       const idx = srcFrom + k;
                       if (it.kind === "header") {
                         return (
-                          <div key={it.key} class="det-sec" style={{ top: `${ys[idx]}px` }}>
+                          <div key={it.key} class="sg-sec" style={{ top: `${ys[idx]}px` }}>
                             {it.label}
                           </div>
                         );
@@ -1393,7 +1386,7 @@ export function Detail({
         )}
         {partyCard != null && (
           <Glass x={PAD} y={700} w={1060} h={300} class="pty-card">
-            <span class="cat-kicker">Watch together</span>
+            <Kicker>Watch together</Kicker>
             <h2>{series && target ? `${meta.name} · ${episodeLabel(target)}` : meta.name}</h2>
             <p>
               Start a party and share its code: every TV plays the same release from its own debrid account, with play,

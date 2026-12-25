@@ -417,17 +417,13 @@
   font-size: var(--sg-t-xs);
   font-weight: 600;
 }
-.sg-tile-progress {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 8px;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.25);
-  overflow: hidden;
-}
-.sg-tile-progress i { display: block; height: 100%; background: var(--sg-accent); transform-origin: left; }
+/* --- progress (pieces.tsx Progress): the accent on a quiet track, moved by transform --- */
+.sg-bar { position: relative; display: block; width: 100%; height: 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.sg-bar.is-s { height: 5px; }
+.sg-bar.is-l { height: 10px; }
+.sg-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--sg-accent); transform-origin: left; }
+.sg-day .sg-bar { background: rgba(42, 24, 16, 0.16); }
+.sg-bar.sg-tile-progress { position: absolute; left: 20px; right: 20px; bottom: 8px; width: auto; background: rgba(255, 255, 255, 0.25); }
 
 /* --- user row, action button --- */
 .sg-user { position: absolute; display: flex; align-items: center; gap: 22px; font-size: var(--sg-t-l); }
@@ -644,11 +640,15 @@
 /* --- shared pieces (pieces.tsx): the home screen's type, spacing and focus for the catalog screens --- */
 .sg-kicker {
   display: block;
+  flex: none;
   font-size: var(--sg-t-xs);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--sg-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sg-row-label { position: absolute; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
 .sg-row-label em { margin-left: 14px; font-size: var(--sg-t-s); font-style: normal; font-weight: 500; }
@@ -705,6 +705,38 @@
 .sg-btn.is-focus { transform: scale(var(--sg-grow-s)); }
 .sg-btn.is-focus::before,
 .sg-tab.is-focus::before { opacity: 1; }
+
+/* A suggestion among several: a step smaller, cut with an ellipsis rather than pushing the others off. */
+.sg-btn.is-small { flex: 0 1 auto; min-width: 0; max-width: 410px; height: 54px; padding: 0 22px; gap: 10px; font-size: var(--sg-t-s); }
+.sg-btn.is-small > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.sg-glass > .sg-btn-row.is-placed { position: absolute; margin-top: 0; }
+
+/* --- menu (pieces.tsx Menu): its title, then lines; the one under the remote takes the focus fill --- */
+.sg-glass > .sg-menu-title { position: absolute; left: 34px; right: 34px; top: 28px; }
+.sg-glass > .sg-menu-info { position: absolute; left: 34px; right: 34px; font-size: var(--sg-t-s); line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-glass > .sg-menu-line { position: absolute; left: 14px; right: 14px; height: 60px; }
+.sg-menu-line {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 20px;
+  border-radius: var(--sg-r-chip);
+  font-family: var(--sg-font-label);
+  font-size: var(--sg-t-m);
+  font-weight: 600;
+  white-space: nowrap;
+  isolation: isolate;
+}
+.sg-menu-line::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--sg-focus); opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); }
+.sg-menu-line.is-focus { color: var(--sg-focus-ink); }
+.sg-menu-line.is-focus::before { opacity: 1; }
+.sg-menu-line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sg-menu-line > em { flex: none; max-width: 58%; overflow: hidden; text-overflow: ellipsis; font-style: normal; font-weight: 500; opacity: 0.74; }
+.sg-menu-line > b { flex: none; color: var(--sg-accent); }
+.sg-menu-line.is-focus > b { color: inherit; }
+
+/* A list's section (the sources sheet, on the title page and in the player): small capitals, no surface. */
+.sg-sec { position: absolute; left: 6px; width: 700px; height: 46px; display: flex; align-items: flex-end; padding-bottom: 8px; font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; color: var(--sg-ink-dim); }
 
 /* Tabs: each as wide as its label (at least TAB.w, pieces.tsx), the run scrolled by transform; picked is raised, focus
    the white sheet. A label longer than any category name is cut with an ellipsis rather than spilling. */

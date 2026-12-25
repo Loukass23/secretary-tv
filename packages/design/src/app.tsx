@@ -20,7 +20,7 @@ export interface PageProps {
 }
 
 const PAGES = ["tokens", "components", "screens"] as const;
-const GROUPS = ["Controls and cards", "Media and motion", "Icons", "Header and panels", "Catalog tiles", "Preview and rank"];
+const GROUPS = ["Controls and cards", "Media and motion", "Icons", "Header and panels", "Catalog tiles", "Preview and rank", "Menus and bars"];
 const MODES: readonly GlassMode[] = ["fake", "flat", "live"];
 const TINT_NAMES = Object.keys(TINTS) as TintName[];
 /** The theme accent (Settings › Appearance), the display faces, the type styles and the text sizes, as the TV's settings set them. */
