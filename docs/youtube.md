@@ -52,7 +52,7 @@ YouTube's player showed English subtitles by itself, whatever the profile's sett
 put them away at the start of a video. On the Chromecast that was enough, also with the Samsung TV's name, a slowed processor or
 YouTube's own memory of them set to on, so the Samsung TV's reason is not known. The page now looks every second while a video plays
 and takes off subtitles nobody asked for: forced on inside YouTube's player on the Chromecast, they were gone within a second.
-**Not tried on the Samsung TV yet.**
+On the Samsung TV the video that had shown them ran without, 10 s in (one video, one capture).
 
 On a Chromecast HD (Android TV) the same night, with keys sent as the remote sends them for the player and Back:
 
@@ -148,6 +148,8 @@ why it waits for a rest. Times to the first picture there, on 2026-12-25:
 | --- | --- | --- |
 | From the YouTube home, after 8 s | 8.5 to 9 s | 6.3 s |
 | From the card on Secretary's home, after 5 s | 9.1 to 10.3 s | 5.6 to 7.4 s |
+
+On the TU50CU7025, from YouTube's search with the player ready, 10.9 s in place of 14.4 s (one video each).
 
 What is left is YouTube fetching the video. When a video is paused, YouTube's player shows its own title, share
 button and "More videos", controls hidden or not.
