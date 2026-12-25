@@ -273,8 +273,20 @@ held one (600 ms) opens the title's menu: Open details, Play or Resume, Mark wat
 lines are catalog-kit's `titleMenu`, minus the ones that need the page). While OK is held a pill at the top right
 (`HoldPill` in tv-kit glass) shows after 150 ms with a bar that fills, "Hold for options", then "Release for options";
 a tap never shows it. The closed cards' long OK (below) shows it too. The rows under the picks (My List, genres) have the same menu, and on a pick it also holds "Remove from
-suggestions" (`src/dismissed.ts`; the next trending title takes its place). Watched and My List are written through catalog-kit's local stores; they reach the Nuvio account the next
-time the catalog runs.
+suggestions" (`src/dismissed.ts`; the next trending title takes its place). Watched and My List reach the Nuvio account at once. Marked
+watched, a title leaves Continue watching and the card's rows.
+
+### What the Cinema, Shows and Anime cards hold
+
+In this order (`src/media-picks.ts`): Continue watching, My List, tonight's picks, the genres, "Picked for you". A child's card
+has the first two only.
+
+- **What was watched is left out**, and so is a show that is up to date, until its next episode airs. What the assistant was
+  just asked for shows whether watched or not. Collections keep every title, with a tick on the watched ones, so rankings and
+  timelines stay whole.
+- **No title is there twice**, in two rows or under two ids.
+- **Folded**, the covers alternate between what is in progress and My List, moving on at each turn. Tonight's picks only fill
+  the places left (`src/card-covers.ts`).
 
 ### Opened card: rows, headers and looks
 
@@ -285,8 +297,7 @@ room of its own. The row under the focused one is drawn dimmed, its label and th
 caption, so Down has something to go to.
 
 On a title in progress the menu also holds "Remove from Continue": it takes the title off Continue watching on this TV,
-in the Nuvio profile (every episode's progress row) and on the home server (`forgetProgress` in `app.tsx`,
-`removeResume` in catalog-kit).
+in the Nuvio profile (every episode's progress row) and on the home server (`forgetProgress` in catalog-kit's `resume.ts`).
 
 Each row has its own look, set from the title menu's last line ("Row look", Left and Right or OK change it at once,
 kept per row on the TV, `src/row-look.ts`): Poster, Landscape, Square, Highlight 4:3 (the catalog's row looks, `tv-kit/src/row-look.ts`,

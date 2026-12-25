@@ -1,5 +1,5 @@
 // Settings › Accounts (a category Secretary adds to the catalog's Settings, catalog-kit host.ts): the watch trackers,
-// Simkl (docs/simkl.md) and AniList for anime (anilist-account.tsx, docs/anilist.md). Connect shows a code and a QR for simkl.com/pin; the phone signs in and the TV checks
+// MDBList (mdblist-account.tsx, docs/mdblist.md), Simkl (docs/simkl.md) and AniList for anime (anilist-account.tsx, docs/anilist.md). Connect shows a code and a QR for simkl.com/pin; the phone signs in and the TV checks
 // until the code is used. Signed in, what plays is scrobbled and the history comes back on each sync.
 import type { HostSettingRow, HostSettingsTab } from "@secretary/catalog-kit/src/host.ts";
 import { setResumeTrackers, syncAllResume } from "@secretary/catalog-kit/src/lib/resume.ts";
@@ -10,6 +10,7 @@ import { currentOwner, kvNow, onOwner } from "@secretary/catalog-kit/src/lib/own
 import { anilist, anilistRows } from "./anilist-account.tsx";
 import { askWho, cloudEnabled, setAskWho } from "./cloud.ts";
 import { presenceTracker } from "./friends.ts";
+import { dropMdblist, mdblistNow, mdblistRows, mdblistState } from "./mdblist-account.tsx";
 import { QrCode } from "./qr.tsx";
 import { youtubeAuth, youtubeRows } from "./youtube-account.tsx";
 
@@ -35,7 +36,7 @@ export function simkl(): SimklClient | null {
 export function startTrackers(): void {
   const s = simkl();
   const a = anilist();
-  setResumeTrackers([presenceTracker, ...(s ? [simklTracker(s)] : []), ...(a ? [anilistTracker(a)] : [])]);
+  setResumeTrackers([presenceTracker, ...(s ? [simklTracker(s)] : []), ...(a ? [anilistTracker(a)] : []), ...mdblistNow()]);
 }
 
 type Pin = { phase: "idle" } | { phase: "asking" } | { phase: "waiting"; code: PinCode } | { phase: "failed"; why: string };
@@ -48,6 +49,7 @@ const changed = () => listeners.forEach((l) => l());
 onOwner(() => {
   stop?.abort();
   pin = { phase: "idle" };
+  dropMdblist();
   startTrackers();
   changed();
 });
@@ -190,11 +192,11 @@ const askRow = (): HostSettingRow => ({
 });
 
 export function accountsTab(): HostSettingsTab {
-  const on = [simkl()?.signedIn() && "Simkl", anilist()?.signedIn() && "AniList", youtubeAuth().signedIn() && "YouTube"].filter(Boolean);
+  const on = [mdblistState() !== "none" && "MDBList", simkl()?.signedIn() && "Simkl", anilist()?.signedIn() && "AniList", youtubeAuth().signedIn() && "YouTube"].filter(Boolean);
   return {
     name: ACCOUNTS_TAB,
     blurb: on.length ? `${on.join(" and ")} connected.` : "Connect a watch tracker to keep history in step, and YouTube for your own feed.",
-    rows: () => [...(cloudEnabled ? [askRow()] : []), ...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
+    rows: () => [...(cloudEnabled ? [askRow()] : []), ...mdblistRows(changed, since), ...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
     subscribe(redraw) {
       listeners.add(redraw);
       return () => void listeners.delete(redraw);

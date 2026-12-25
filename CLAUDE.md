@@ -42,6 +42,7 @@ shell, for Android TV.
 | `server` | Home server and Secretary Desk (phone companion) |
 | `nuvio` | Nuvio Cloud client |
 | `simkl` | Simkl client: device sign-in, scrobbling, watch history and stats (`docs/simkl.md`) |
+| `mdblist` | MDBList client: history, scrobbling, watchlist, ratings and episode numbers; shared by the TV, Edge and the manager (`docs/mdblist.md`) |
 | `anilist` | AniList client for anime: pasted-token sign-in, list progress, lists and stats (`docs/anilist.md`) |
 | `smartthings` | SmartThings client used from the TV: devices, scenes, OAuth refresh, home alerts and by-name commands |
 | `party` | Watch-party Cloudflare Worker and Durable Object |

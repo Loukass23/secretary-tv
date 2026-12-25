@@ -176,9 +176,9 @@ test("saveProgress with the cloud: the next episode first, then the finished one
   const v = (s: number, e: number) => ({ id: `tt1:${s}:${e}`, season: s, episode: e, name: `E${e}` });
   saveProgress("series", title("tt1"), v(1, 1), 3590, 3600, v(1, 2));
   saveProgress("movie", title("tt2"), undefined, 5990, 6000);
-  saveProgress("movie", title("tt3"), undefined, 100, 6000);
+  saveProgress("movie", title("tt3"), undefined, 600, 6000);
   await new Promise((res) => setTimeout(res, 10));
-  assert.deepEqual([...log].sort(), ["finished movie tt2", "finished series tt1 s1e1", "push tt1@0", "push tt3@100"]);
+  assert.deepEqual([...log].sort(), ["finished movie tt2", "finished series tt1 s1e1", "push tt1@0", "push tt3@600"]);
   assert.ok(log.indexOf("push tt1@0") < log.indexOf("finished series tt1 s1e1"), "next episode before the finished one");
   assert.deepEqual(loadWatchedIds(), ["tt2"]);
   log.length = 0;

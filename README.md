@@ -112,6 +112,7 @@ Upcoming:
 | `packages/catalog-kit` (`@secretary/catalog-kit`) | **Secretary Catalog Kit** | The catalog screens Secretary embeds: rows, title pages, search, sources, settings, and the AVPlay player. Not an app of its own. |
 | `packages/server` (`@secretary/server`) | **Secretary Desk & Server** | The home server and the phone companion. |
 | `packages/nuvio` (`@secretary/nuvio`) | **Secretary Nuvio** | Nuvio Cloud client: auth, profiles, library, progress, collections. |
+| `packages/mdblist` (`@secretary/mdblist`) | **Secretary MDBList** | MDBList client: history, scrobbling, watchlist, ratings and episode numbers. |
 | `packages/simkl` (`@secretary/simkl`) | **Secretary Simkl** | Simkl client: device sign-in, scrobbling, watch history and stats. |
 | `packages/anilist` (`@secretary/anilist`) | **Secretary AniList** | AniList client for anime: list progress, lists and stats. |
 | `packages/party` (`@secretary/party`) | **Secretary Party** | Watch-party rooms: a Cloudflare Worker and Durable Object, signed in with Nuvio Cloud. |
@@ -152,6 +153,7 @@ pnpm typecheck
 - `docs/addons.md`: Stremio-protocol addons.
 - `docs/nuvio-cloud.md`: accounts, profiles and sync.
 - `docs/simkl.md`: Simkl as a watch tracker.
+- `docs/mdblist.md`: MDBList on the TV: what is sent, what comes back, ratings.
 - `docs/manager.md`: the family account manager, and hosting it.
 - `docs/anilist.md`: AniList as the anime tracker.
 - `docs/watch-party.md`: watching together, and deploying the Worker.

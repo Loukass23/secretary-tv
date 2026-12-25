@@ -8,6 +8,7 @@
   "dependencies": {
     "@secretary/anilist": "workspace:*",
     "@secretary/core": "workspace:*",
+    "@secretary/mdblist": "workspace:*",
     "@secretary/nuvio": "workspace:*",
     "@secretary/party": "workspace:*",
     "@secretary/plugins": "workspace:*",
