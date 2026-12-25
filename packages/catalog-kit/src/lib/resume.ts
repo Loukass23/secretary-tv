@@ -1,8 +1,9 @@
 import { stageOf } from "@secretary/nuvio/src/progress.ts";
-import { readMine as readJson, sameOwner, writeMine as writeJson } from "./owner.ts";
+import { currentOwner, readMine as readJson, sameOwner, storeFor, writeMine as writeJson } from "./owner.ts";
 import { kindFor } from "./animeguard.ts";
 import { hasAired } from "./episodes.ts";
 import { stripSeasonSuffix } from "./cinemeta.ts";
+import { mdblistStartOver } from "./mdblist-state.ts";
 import { simklStartOver } from "./simkl.ts";
 import type { CatalogType, Title, Video } from "./types.ts";
 
@@ -106,14 +107,20 @@ export function toggleTitleWatched(id: string, type?: CatalogType): boolean {
 
 export const episodeKey = (v: Pick<Video, "season" | "episode">): string => `${v.season}:${v.episode}`;
 
-function loadEpisodeMap(): Record<string, string[]> {
+const own = storeFor(currentOwner);
+/** The last read, for as long as what is stored is the same: 17,000 episodes took a Chromecast HD 13 ms each time. */
+let episodesRead: { raw: string | null; map: Readonly<Record<string, string[]>> } = { raw: null, map: {} };
+
+function loadEpisodeMap(): Readonly<Record<string, string[]>> {
+  const raw = own.getItem(EPISODES_KEY);
+  if (raw === episodesRead.raw) return episodesRead.map;
+  const map: Record<string, string[]> = {};
   const m = readJson<Record<string, unknown>>(EPISODES_KEY);
-  if (!m || typeof m !== "object" || Array.isArray(m)) return {};
-  const out: Record<string, string[]> = {};
-  for (const [id, keys] of Object.entries(m)) {
-    if (Array.isArray(keys)) out[id] = keys.filter((k): k is string => typeof k === "string");
+  if (m && typeof m === "object" && !Array.isArray(m)) {
+    for (const [id, keys] of Object.entries(m)) if (Array.isArray(keys)) map[id] = keys.filter((k): k is string => typeof k === "string");
   }
-  return out;
+  episodesRead = { raw, map };
+  return map;
 }
 
 /** The episodes of a title watched to the end, here or (after a sync) on another device. */
@@ -176,7 +183,7 @@ export function isCaughtUp(videos: readonly Pick<Video, "season" | "episode" | "
 export function markEpisodesWatched(titleId: string, episodes: readonly Pick<Video, "season" | "episode">[], watched = true, type?: CatalogType): void {
   if (!titleId || !episodes.length) return;
   if (type) for (const t of trackers) void t.episodes?.(type, titleId, episodes, watched).catch(() => {});
-  const all = loadEpisodeMap();
+  const all = { ...loadEpisodeMap() };
   const keys = new Set(all[titleId] ?? []);
   for (const v of episodes) {
     if (watched) keys.add(episodeKey(v));
@@ -415,6 +422,7 @@ export function clearLocalResume(): void {
   writeJson(LAST_WATCHED, 0);
   // Simkl only sends changes: without this, the history just cleared would never come back.
   simklStartOver();
+  mdblistStartOver();
 }
 
 /**

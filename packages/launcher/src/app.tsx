@@ -164,6 +164,7 @@ import { MoodPanel } from "./mood.tsx";
 import { activeMood, allMoods, mainMoods, type Mood, setActiveMood } from "./moods.ts";
 import { readTvPicture } from "./picture-mode.ts";
 import { ACCOUNTS_TAB, accountsTab, simkl, startTrackers } from "./accounts-settings.tsx";
+import { connectMdblist } from "./mdblist-account.tsx";
 import { settled, SMARTTHINGS_TAB, smartThingsTab } from "./smartthings-settings.tsx";
 import type { PanelHeader } from "./panel-header.tsx";
 import { WatchTogether } from "./party.tsx";
@@ -378,7 +379,7 @@ export function App() {
   const [continueItems, setContinueItems] = useState<UnifiedResumeEntry[]>(() => (cloudEnabled ? continueWatching() : []));
   // The home cards' artwork (catalog-kit titleArt: Fanart.tv thumbs and logos), by `kind:id`; the cache's art until then.
   const [arts, setArts] = useState<Record<string, TitleArt>>({});
-  // The profile's My List (catalog-kit library.ts); the last pull shows at once.
+  // The profile's My List, with MDBList's watchlist (catalog-kit library.ts); the last pull shows at once.
   const [myList, setMyList] = useState<LibraryEntry[]>(loadLibrary);
   // Genre rows after My List (discover.ts); the last pull shows at once.
   const [discover, setDiscover] = useState<DiscoverData>(() => loadDiscover(storage).data);
@@ -1186,6 +1187,12 @@ export function App() {
       );
     }
     await refreshLists();
+    // Only now is it known whether the profile is a child's, which has no MDBList. What it brings shows as it comes.
+    await homeSync.current;
+    if (await connectMdblist().catch(() => false)) {
+      startTrackers();
+      await refreshLists();
+    }
   };
 
   const seenNow = useRef("");
