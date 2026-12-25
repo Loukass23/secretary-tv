@@ -56,7 +56,7 @@ The TV makes its own id and key the first time. Both are random; the first to co
 ## Setting it up
 
 ```bash
-pnpm --filter @secretary/phone ship      # build and deploy to Cloudflare; prints the address
+pnpm --filter @secretary/phone ship      # build and deploy to Cloudflare as "secretary-remote"; prints the address
 ```
 
 Then put the address in `.env.tizen` as `PHONE_URL` and deploy Secretary to each TV once: a release carries no address
@@ -83,4 +83,5 @@ TV's search with the code. The workbench has the TV's screens and the app: "Sett
 
 Checked this way on 2026-12-25: pairing by letters, typing, opening and playing a title and one chosen episode, pause, seeking,
 subtitles, next, stop, the Nuvio sign-in, My List and marks reaching the TV, a child's profile refusing a title, and a phone removed
-on the TV. **Not checked yet:** a real phone, a real TV, YouTube's and Simkl's codes, and the MDBList key.
+on the TV. Published the same day: a made-up TV and phone paired and talked through the live relay (75 ms there and back), and a wrong
+key, a used code and a removed phone were refused. **Not checked yet:** a real phone, a real TV, YouTube's and Simkl's codes, and the MDBList key.

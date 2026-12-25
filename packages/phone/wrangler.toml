@@ -1,5 +1,5 @@
 # Secretary on the phone (docs/phone.md): the app's files, and the relay between a phone and a TV. It has no secrets.
-name = "secretary-phone"
+name = "secretary-remote"
 main = "src/relay/worker.ts"
 compatibility_date = "2026-12-01"
 workers_dev = true
