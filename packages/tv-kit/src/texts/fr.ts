@@ -337,4 +337,15 @@ export const FR: Texts = {
   "{n} videos": "{n} vidéos",
   "How videos play in Secretary. A Google sign-in is under Accounts.": "Comment les vidéos se lisent dans Secretary. La connexion Google est dans Accounts.",
   "Popular on YouTube": "Populaire sur YouTube",
+  // MDBList in Settings › Accounts (launcher/src/mdblist-account.tsx)
+  "Add this profile's MDBList key in the family manager. Secretary finds it by itself.": "Ajoutez la clé MDBList de ce profil dans le gestionnaire familial. Secretary la trouve toute seule.",
+  "What you watch here goes to MDBList, and what you watched elsewhere comes back as watched. Its watchlist shows with My List, and its ratings on title pages.": "Ce que vous regardez ici va sur MDBList, et ce que vous avez vu ailleurs revient comme vu. Sa liste à voir s'affiche avec My List, et ses notes sur les fiches des titres.",
+  "Not connected": "Non connecté",
+  Connected: "Connecté",
+  "No key on this profile": "Pas de clé sur ce profil",
+  "With this profile's key": "Avec la clé de ce profil",
+  "Send what I watch": "Envoyer ce que je regarde",
+  "Off, MDBList is only read": "Désactivé, MDBList est seulement lu",
+  "Sync now": "Synchroniser",
+  "Reads MDBList's history and watchlist again": "Relit l'historique et la liste à voir de MDBList",
 };

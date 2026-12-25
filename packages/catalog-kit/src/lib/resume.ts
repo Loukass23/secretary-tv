@@ -3,6 +3,7 @@ import { readMine as readJson, sameOwner, writeMine as writeJson } from "./owner
 import { kindFor } from "./animeguard.ts";
 import { hasAired } from "./episodes.ts";
 import { stripSeasonSuffix } from "./cinemeta.ts";
+import { mdblistStartOver } from "./mdblist-state.ts";
 import { simklStartOver } from "./simkl.ts";
 import type { CatalogType, Title, Video } from "./types.ts";
 
@@ -415,6 +416,7 @@ export function clearLocalResume(): void {
   writeJson(LAST_WATCHED, 0);
   // Simkl only sends changes: without this, the history just cleared would never come back.
   simklStartOver();
+  mdblistStartOver();
 }
 
 /**

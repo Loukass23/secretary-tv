@@ -20,6 +20,8 @@ COPY packages/nuvio/package.json packages/nuvio/
 COPY packages/nuvio/src packages/nuvio/src
 COPY packages/edge/package.json packages/edge/
 COPY packages/edge/src packages/edge/src
+COPY packages/mdblist/package.json packages/mdblist/
+COPY packages/mdblist/src packages/mdblist/src
 COPY packages/meta/package.json packages/meta/
 COPY packages/meta/src packages/meta/src
 COPY packages/presets/package.json packages/presets/
@@ -32,6 +34,8 @@ COPY --from=build /app/packages/manager-web/dist packages/manager-web/dist
 # pnpm's links stay links: @secretary/nuvio is then packages/nuvio, and Node only runs TypeScript outside node_modules.
 COPY --from=deps /app/node_modules node_modules
 COPY --from=deps /app/packages/manager/node_modules packages/manager/node_modules
+# Edge's own links: its MDBList and sync code, which the manager runs, load @secretary/mdblist.
+COPY --from=deps /app/packages/edge/node_modules packages/edge/node_modules
 RUN mkdir -p /data && chown node:node /data
 
 USER node

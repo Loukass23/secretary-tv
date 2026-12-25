@@ -47,6 +47,8 @@ import {
 } from "../lib/resume.ts";
 import { audioLangsOf, type ClockFormat, type SpoilerMode, subLangsOf } from "../lib/settings.ts";
 import type { HostHeader } from "../host.ts";
+import { hasRatings, titleRatings } from "../lib/mdblist.ts";
+import type { Rating } from "@secretary/mdblist";
 import { aboutFacts, creditLines, type EpisodeLook, episodeLook, episodePanel, episodeTag, factLine, seasonsLabel, type SpoilerState } from "../lib/titlepage.ts";
 import { css } from "../lib/spoilerbands.ts";
 import { bandedStill, BLANK, readableStill, stillBands } from "./stillbands.ts";
@@ -423,6 +425,18 @@ export function Detail({
   // One title on a page that does not move: its art, its readable copy and its frost go up at once, under the veil.
   const hero = useHeroArt(meta.id, artSrc, active, true, 0, true);
   const logo = useLogo(type, meta);
+  // MDBList's ratings (lib/mdblist.ts), for a profile that has a key: they may come after the page shows, so their line
+  // keeps its place.
+  const rated = hasRatings(meta.id);
+  const [ratings, setRatings] = useState<readonly Rating[]>([]);
+  useEffect(() => {
+    if (!rated || !active) return;
+    let live = true;
+    void titleRatings(type, meta.id).then((r) => live && setRatings(r));
+    return () => {
+      live = false;
+    };
+  }, [rated, active, type, meta.id]);
   const videos = meta.videos ?? [];
 
   const seasons = useMemo(() => seasonsOf(videos), [videos]);
@@ -1115,7 +1129,7 @@ export function Detail({
   const metaLine = (
     panel
       ? [...panel.meta.slice(1), progress, target && epWatched.has(episodeKey(target)) ? "✓ Watched" : ""]
-      : [ratingLabel(meta.rating), meta.year, meta.runtime, meta.genre?.slice(0, 3).join(", "), watched && "✓ Watched"]
+      : [!ratings.length && ratingLabel(meta.rating), meta.year, meta.runtime, meta.genre?.slice(0, 3).join(", "), watched && "✓ Watched"]
   ).filter((x): x is string => Boolean(x));
   const about = panel ? (panel.hidden ? undefined : panel.about) : meta.description;
   const aboutEmpty = !about && !panel?.hidden ? (metaState === "loading" ? "Loading synopsis…" : "No synopsis for this title.") : undefined;
@@ -1157,6 +1171,15 @@ export function Detail({
             </b>
           )}
           <small class="det-meta">{metaLine.join(" · ") || " "}</small>
+          {rated && (
+            <small class="det-meta det-ratings">
+              {ratings.map((r) => (
+                <span key={r.source}>
+                  <em>{r.source}</em> {r.value}
+                </span>
+              ))}
+            </small>
+          )}
           {panel?.hidden && look === "blur" && panel.about ? (
             <BandedAbout still={target?.thumbnail} lines={aboutBox.lines} lineH={aboutBox.lineH} />
           ) : (
