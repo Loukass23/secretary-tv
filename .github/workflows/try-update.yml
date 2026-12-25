@@ -8,7 +8,7 @@ concurrency: { group: try, cancel-in-progress: true }
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       SECRETARY_UPDATES_URL: http://10.0.2.2:8123
     steps:
@@ -51,7 +51,7 @@ jobs:
           "$apksigner" sign --ks $RUNNER_TEMP/wrong.p12 --ks-key-alias secretary --ks-pass env:SECRETARY_ANDROID_KEYSTORE_PASSWORD release/wrong.apk
           ls -la release; cat release/latest.json; echo "::notice title=Built::signed with $got, $(ls release | tr '\n' ' ')"
       - name: An Android TV
-        timeout-minutes: 12
+        timeout-minutes: 18
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -59,12 +59,16 @@ jobs:
           sdk=$ANDROID_HOME/cmdline-tools/latest/bin
           (yes || true) | $sdk/sdkmanager --install "emulator" "platform-tools" "system-images;android-34;android-tv;x86" > /dev/null
           echo no | $sdk/avdmanager create avd -n tv -k "system-images;android-34;android-tv;x86" -d tv_1080p
-          nohup $ANDROID_HOME/emulator/emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > $RUNNER_TEMP/emulator.log 2>&1 &
-          for i in $(seq 1 140); do
-            [ "$(timeout 5 $ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo "booted after $((i * 3)) s" && exit 0
-            sleep 3
+          adb=$ANDROID_HOME/platform-tools/adb
+          for try in 1 2 3; do
+            nohup $ANDROID_HOME/emulator/emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -wipe-data -gpu swiftshader_indirect -memory 3072 > $RUNNER_TEMP/emulator-$try.log 2>&1 &
+            for i in $(seq 1 60); do
+              if [ "$(timeout 5 $adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then echo "::notice title=Emulator::try $try, up after about $((i * 3)) s"; sleep 15; exit 0; fi
+              sleep 3
+            done
+            state=$(timeout 5 $adb devices | tail -n +2 | tr '\n' ' '); echo "::warning title=Emulator::try $try: $state $(tail -c 1500 $RUNNER_TEMP/emulator-$try.log | tr '\r\n' '  ')"
+            pkill -9 -f qemu-system || true; sleep 5; timeout 10 $adb kill-server || true
           done
-          echo "::error title=No emulator::$(tail -25 $RUNNER_TEMP/emulator.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')$($ANDROID_HOME/platform-tools/adb devices | tr '\n' ' ')"
           exit 1
       - run: node .github/try/update.mjs
         timeout-minutes: 12
