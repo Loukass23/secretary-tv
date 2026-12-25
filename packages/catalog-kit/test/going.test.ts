@@ -161,6 +161,22 @@ test("an episode watched elsewhere: the next one is looked up once, and shows", 
   assert.deepEqual(continueWatching().map((e) => e.title.id), ["tt3"], "and that one watched, it moves on again");
 });
 
+test("episode marks are read again when they change, and are each profile's own", async () => {
+  const { setOwner } = await import("../src/lib/owner.ts");
+  reset();
+  setOwner("u:1");
+  markEpisodesWatched("tt1", [v(1, 1)]);
+  assert.deepEqual([...watchedEpisodes("tt1")], ["1:1"]);
+  markEpisodesWatched("tt1", [v(1, 2)]);
+  assert.deepEqual([...watchedEpisodes("tt1")], ["1:1", "1:2"]);
+  setOwner("u:2");
+  assert.deepEqual([...watchedEpisodes("tt1")], []);
+  setOwner("u:1");
+  markEpisodesWatched("tt1", [v(1, 1)], false);
+  assert.deepEqual([...watchedEpisodes("tt1")], ["1:2"]);
+  setOwner(null);
+});
+
 test("the last episode there is leaves the show caught up, not watched for good", () => {
   reset();
   saveProgress("series", title("tt1"), v(1, 3), 1430, 1440, null);

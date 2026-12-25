@@ -43,8 +43,8 @@ export async function connectMdblist(): Promise<boolean> {
   if (!still()) return false;
   dropMdblist();
   if (!m) return had;
-  // `fetch` called as another object's method is refused by some engines.
-  const c = m.createMdblist({ key, fetch: (i, o) => fetch(i, o) });
+  // MDBList lets a device keep its answers for a quarter of an hour: one from before a change would undo it here.
+  const c = m.createMdblist({ key, fetch: (i, o) => fetch(i, { ...o, cache: "no-store" }) });
   kept = { owner, key, tracker: m.mdblistTracker(c, { sending }), stop: () => m.setRatings(null) };
   setLibraryBeside(m.mdblistWatchlist(c, { language: () => (currentLang() === "fr" ? "fr" : undefined) }));
   m.setRatings(c);

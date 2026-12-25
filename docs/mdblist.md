@@ -59,4 +59,20 @@ placed for certain is not sent**, and neither is a title known only by a Kitsu i
 `packages/mdblist` is the client, shared with Secretary Edge and the family manager. The TV's side is
 `catalog-kit/src/lib/mdblist.ts`, a chunk loaded only for a profile with a key, and `launcher/src/mdblist-account.tsx`.
 
-Checked on a desktop on 2026-12-25 with made-up answers. **Not tried:** a real account, and a TV.
+MDBList allows its answers to be kept for 15 minutes (`cache-control: max-age=900`), so the TV asks with `cache: "no-store"`:
+an older answer would bring back what was just taken off.
+
+## Tried on a TV
+
+On a Chromecast HD on 2026-12-25, with a real account, a film was played and then taken away again:
+
+| What | Result |
+| --- | --- |
+| A long history (some 17,000 episodes), first time | in under a minute |
+| The film opened for half a minute | nothing saved, nothing sent |
+| Played at 10 minutes, then paused | the place on Nuvio; start and pause on MDBList at 11% |
+| Left at 92% | watched on both, its progress cleared on Nuvio |
+| Marked not watched | gone from both. MDBList keeps the play itself in its list of plays, which only its site removes |
+| Ratings | from all five sources |
+
+**Not tried:** an episode with a real account, a change to the watchlist, and a Samsung TV.
