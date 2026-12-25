@@ -50,6 +50,23 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Check the signing key
+        # Before the build, so a secret that was pasted wrong shows at once.
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          fail() { echo "::error::$1 (docs/releases.md, \"The signing key\")"; exit 1; }
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then fail "The signing key is not set up"; fi
+          file="$RUNNER_TEMP/check.jks"
+          trap 'rm -f "$file"' EXIT
+          printf %s "$KEYSTORE" | base64 --decode --ignore-garbage > "$file" || fail "ANDROID_KEYSTORE_BASE64 is not a key file as text"
+          if ! said=$(keytool -list -keystore "$file" -storepass:env PASSWORD 2>&1); then
+            case "$said" in
+              *"password was incorrect"*) fail "ANDROID_KEYSTORE_PASSWORD does not open the key: paste the password alone, with no name before it and no empty line after it" ;;
+              *) fail "ANDROID_KEYSTORE_BASE64 is not a key file as text" ;;
+            esac
+          fi
       - run: pnpm install --frozen-lockfile
       - id: version
         env:
@@ -69,10 +86,6 @@ jobs:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           SECRETARY_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE" ] || [ -z "$SECRETARY_ANDROID_KEYSTORE_PASSWORD" ]; then
-            echo "::error::The signing key is not set up: docs/releases.md, \"The signing key\""
-            exit 1
-          fi
           export SECRETARY_ANDROID_KEYSTORE="$RUNNER_TEMP/secretary.jks"
           trap 'rm -f "$SECRETARY_ANDROID_KEYSTORE"' EXIT
           printf %s "$KEYSTORE" | base64 --decode --ignore-garbage > "$SECRETARY_ANDROID_KEYSTORE"
