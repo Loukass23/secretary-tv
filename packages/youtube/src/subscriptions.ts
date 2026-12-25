@@ -10,7 +10,7 @@ export interface Subscription {
 
 /** More than anyone follows: a guard against the wrong file. */
 export const MAX_SUBSCRIPTIONS = 1000;
-const cleanName = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, 100) : "");
+export const cleanName = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, 100) : "");
 
 export interface Imported {
   channels: Subscription[];
@@ -99,7 +99,7 @@ export function cleanSubscriptions(raw: unknown): Subscription[] {
 }
 
 /** Something the viewer did on a TV, and when: taking away is kept too, or another TV would bring it back. */
-interface Mark {
+export interface Mark {
   on: boolean;
   at: number;
 }
@@ -121,8 +121,8 @@ const DAY = 86_400_000;
 export const FORGET_MS = 180 * DAY;
 export const MAX_LATER = 200;
 
-const entries = (raw: unknown): [string, Record<string, unknown>][] => (raw && typeof raw === "object" && !Array.isArray(raw) ? Object.entries(raw).filter((e) => e[1] && typeof e[1] === "object") : []);
-const markOf = (m: Record<string, unknown>): Mark | null => (typeof m.on === "boolean" && typeof m.at === "number" && Number.isFinite(m.at) ? { on: m.on, at: m.at } : null);
+export const entries = (raw: unknown): [string, Record<string, unknown>][] => (raw && typeof raw === "object" && !Array.isArray(raw) ? Object.entries(raw).filter((e) => e[1] && typeof e[1] === "object") : []);
+export const markOf = (m: Record<string, unknown>): Mark | null => (typeof m.on === "boolean" && typeof m.at === "number" && Number.isFinite(m.at) ? { on: m.on, at: m.at } : null);
 
 /** What is stored, read leniently: what is not understood is left out. */
 export function readTvYoutube(raw: unknown): TvYoutube {
@@ -146,7 +146,8 @@ export function readTvYoutube(raw: unknown): TvYoutube {
 /** For storage; null when there is nothing to say. */
 export const writeTvYoutube = (t: TvYoutube): Record<string, unknown> | null => (t.follows.size || t.later.size ? { v: 1, follows: Object.fromEntries(t.follows), later: Object.fromEntries(t.later) } : null);
 
-function mergeMarks<M extends Mark>(a: ReadonlyMap<string, M>, b: ReadonlyMap<string, M>, now: number): [string, M][] {
+/** Two TVs' marks of one kind, each thing as it was last left. */
+export function mergeMarks<M extends Mark>(a: ReadonlyMap<string, M>, b: ReadonlyMap<string, M>, now: number): [string, M][] {
   const out = new Map<string, M>();
   for (const [id, m] of [...a, ...b]) {
     // A TV whose clock is ahead must not win for ever.

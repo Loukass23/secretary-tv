@@ -9,7 +9,7 @@ export const INNERTUBE = "https://www.youtube.com/youtubei/v1";
 export const TV_CLIENT_VERSION = "7.20251201.10.00";
 
 /** The pages the home card reads. */
-export const BROWSE = { home: "FEwhat_to_watch", subscriptions: "FEsubscriptions", history: "FEhistory" } as const;
+export const BROWSE = { home: "FEwhat_to_watch", subscriptions: "FEsubscriptions", history: "FEhistory", channels: "FEchannels" } as const;
 
 export async function browse(
   token: string,

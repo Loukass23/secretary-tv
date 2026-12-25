@@ -1,6 +1,6 @@
 # YouTube on the home screen
 
-Secretary has YouTube screens of its own: a home, search, channels and a player, with no Google account needed. The YouTube
+Secretary has YouTube screens of its own: a home, the channels followed, search and a player, with no Google account needed. The YouTube
 card on the home screen shows what was left halfway, the new videos of the channels the profile follows and Watch later, then a
 Google sign-in's own feed or what is popular. OK plays a video inside Secretary.
 
@@ -20,12 +20,15 @@ InnerTube itself, signed in the way the TV web app signs in.
 
 ## The screens
 
-`packages/launcher/src/youtube`, a chunk read when YouTube first opens (`host.tsx`). `app.tsx` there holds the screens one over
-the other, so Back comes down on the video one was opened from, and the one player they share.
+`packages/launcher/src/youtube`, a chunk read when YouTube first opens (`host.tsx`). `app.tsx` there holds the parts under one
+line of tabs (`tabs.tsx`), the screens one over the other above them, so Back comes down on the video one was opened from, and
+the one player they share. Left and Right on the tabs change the part; each keeps its place. A video opened from Secretary's home
+has no tabs under it: Back goes home.
 
 | Screen | What it has |
 | --- | --- |
-| Home (`home.tsx`) | Continue watching, New from your channels, Watch later, more like the last video, the channels, History, then the Google feed or what is popular |
+| Home (`home.tsx`) | Continue watching, New from your channels, Watch later, more like the last video, History, then the Google feed or what is popular. No video is there twice, but in the history, and none watched to its end. With no channel followed: subjects to pick from, each with channels to follow and videos of the last month |
+| Channels (`channels.tsx`) | The channels followed, with their picture and newest video: all, a group, the quiet ones, or ideas for more |
 | Search (`search.tsx`) | Secretary's keyboard (`launcher/src/keyboard.tsx`), three channels at most, then videos |
 | Channel (`channel.tsx`) | Follow, and its videos, the next page as the remote comes near the end |
 | Player (`watch.tsx`) | Play and pause, 10 s jumps, from the start, speed, subtitles, Watch later, follow; related videos under it and at the end |
@@ -33,14 +36,42 @@ the other, so Back comes down on the video one was opened from, and the one play
 - **A long OK on a video**, here or in the home's opened card, opens its menu (`menu.ts`): off Continue watching, Watch later, its
   channel, follow, out of the history, the YouTube app. Off Continue watching, a video stays in the history with its place, and
   comes back once it is watched again.
-- **What a profile keeps** is `library.ts`. The channels and Watch later go to Nuvio (`secretary-tv-youtube`,
-  `docs/nuvio-cloud.md`); the history (200 videos, with the place each stopped at) and the player's settings stay on the TV.
+- **What a profile keeps** is `library.ts`. The channels and Watch later go to Nuvio (`secretary-tv-youtube`), and so do the
+  groups and the quiet channels (`secretary-tv-media`, `docs/nuvio-cloud.md`); the history (200 videos, with the place each
+  stopped at), the channels' pictures and the player's settings stay on the TV.
 - **Settings › YouTube:** skipping sponsors (on), speed, subtitles, clearing the history.
 - **A child's profile has none of it:** no card, no screens, no settings, nothing asked of Nuvio.
 - A video whose owner forbids embedding opens in the YouTube app. Without `NEST_YOUTUBE_PLAYER_URL` every video does.
 - What SponsorBlock marked shows on the time bar and is jumped over once: going back into it plays it.
 
-The workbench has all of them on made-up videos ("YouTube", "YouTube · search" and so on).
+### Channels
+
+- **OK on a group** changes the order of its channels: newest video first, by name, most watched first (kept for the profile).
+- **A long OK on a channel**, here, in Search or among the ideas, opens its menu (`menu.ts`).
+- **A group** (`group.tsx`) is one of the ready ones, one in use, or a name typed on the keyboard; a channel is in one at most. The
+  ready ones are kept under their English name and shown in the viewer's language. A typed name finds a group that is there
+  already, whatever its capitals and accents. A group with no channel left is gone.
+- **A quiet channel** is still followed, and its videos are left out of the new ones, here and on the home's card.
+- **Ideas** (`ideas.ts`): for a subject, YouTube's channels for a few words in the viewer's language, the best followed first
+  (a single word finds channels of any country); and the channels YouTube puts beside the last four videos watched.
+- **A channel's picture** comes from its own page's search tab, 28 KB where the page with its videos is 150. It is asked for once the remote
+  rests, for the channels in view, one after the other, and kept.
+
+**Bringing in the channels of a Google account** (`import.tsx`, "From Google" beside the groups). The viewer types a code on their phone;
+Secretary reads the list once, all of it ticked, and follows what is left ticked. A sign-in made for this is not kept, and is ended at Google
+as soon as the list is read; on a TV that is signed in to YouTube already (Settings › Accounts, "Home feed") there is no code. YouTube's TV client
+gives the whole list in one answer (`packages/youtube/src/account.ts`): tried once with a real account on 2026-12-25, 894 channels in 1.2 MB.
+Its order is YouTube's.
+
+**Hundreds of channels.** The feed of a channel is 15 KB, and 50 to read through. So 60 are read in one go at most, those never read
+first, and the rest a minute later each time, not while something plays: 894 channels take a quarter of an hour the first time. After that a feed is read
+again after an hour when the channel posted within two weeks, 12 hours within three months, else three days; with no video, a day. Above a hundred
+channels, only the newest video of each is kept once it is a month old. What comes in does not move under the remote: the list of
+channels keeps its order while the remote is in it, a row of videos keeps the one it is on, and the home's card waits until it is closed.
+`docs/performance.md`, "894 channels", has how a Chromecast HD copes.
+
+The workbench has all of them on made-up videos ("YouTube", "YouTube · channels", "YouTube · import" with 894 channels, "YouTube · search"
+and so on).
 
 On a Samsung TV (TU50CU7025, Tizen 8) on 2026-12-25, signed out of Nuvio, with keys sent over the inspector:
 
@@ -183,9 +214,9 @@ for an hour (`nest.youtube.feed`). A sign-in or sign-out reads it again at once.
 
 | What | Function | From |
 | --- | --- | --- |
-| Search for videos or channels, a channel's page, the videos beside a video | `searchVideos`, `searchChannels`, `channelPage`, `relatedVideos` | InnerTube with the phone site's client (`MWEB`): the same videos as the desktop site's in a third of the size |
+| Search for videos or channels, a channel's page or its picture alone, the videos beside a video | `searchVideos`, `recentVideos`, `searchChannels`, `channelPage`, `channelFace`, `relatedVideos` | InnerTube with the phone site's client (`MWEB`): the same videos as the desktop site's in a third of the size |
 | The channel or video behind a link, an @name or an id | `resolveLink` (`readLink` asks nobody) | InnerTube |
-| New videos of the channels followed | `createUploads` | each channel's public feed, without Shorts and live streams, once an hour, six at a time, five videos of each |
+| New videos of the channels followed | `createUploads` | each channel's public feed, without Shorts and live streams, once an hour at most, six at a time, five videos of each |
 | The parts of a video that sell something | `createSponsors` | SponsorBlock |
 
 All of it is unofficial but the feeds. The parsers look for the items anywhere in an answer, and read the desktop site's newer

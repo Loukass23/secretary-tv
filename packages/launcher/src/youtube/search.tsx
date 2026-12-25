@@ -5,10 +5,10 @@ import type { Channel, Video } from "@secretary/youtube";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PANEL, SearchKeyboard, useTyping } from "../keyboard.tsx";
 import { liveSearch, type LiveSearchState } from "../live-search.ts";
-import { usePanelHeader } from "../panel-header.tsx";
 import { recentSearches } from "../recent-searches.ts";
 import { clamp, keyAt, type SearchFocus, type SearchLens, START, step, typeKey } from "../search-nav.ts";
-import { CAPTION_H, factsOf, Grid, PAD, type ScreenProps, useLibrary, useSeen, VideoTile } from "./parts.tsx";
+import { CAPTION_H, factsOf, Grid, PAD, type TabProps, useLibrary, useSeen, VideoTile } from "./parts.tsx";
+import { INFO_Y, ROWS_Y } from "./tabs.tsx";
 
 const COLS = 3;
 const GAP = 26;
@@ -16,7 +16,7 @@ const GRID_W = PANEL.x - PAD - 60;
 const W = Math.floor((GRID_W - (COLS - 1) * GAP) / COLS);
 const H = Math.round((W * 9) / 16);
 const STRIDE = H + CAPTION_H + GAP;
-const RECENT = { y: 278, w: 680, h: 80, stride: 94 } as const;
+const RECENT = { y: ROWS_Y, w: 680, h: 80, stride: 94 } as const;
 /** A whole row of channels at most: most searches are for a video. */
 const CHANNELS = COLS;
 const recents = recentSearches("nest.youtube.recent");
@@ -24,10 +24,9 @@ const recents = recentSearches("nest.youtube.recent");
 type Hit = { channel: Channel; video?: undefined } | { video: Video; channel?: undefined };
 const NOTHING: LiveSearchState<Hit> = { query: "", results: [], answered: "", searching: false, failed: false };
 
-export function YoutubeSearch({ active, lib, api, header, play, menu, channel, back, desk, initial = "" }: ScreenProps & { desk?: string; initial?: string }) {
+export function YoutubeSearch({ active, lib, api, play, menu, channel, channelMenu, back, up, desk, initial = "" }: TabProps & { desk?: string; initial?: string }) {
   useLanguage();
   const seen = useSeen(lib, useLibrary(lib, active));
-  const ph = usePanelHeader(header, -1);
   const { text, setText, ime, code, tvKeyboard } = useTyping(initial, desk, active);
   const [found, setFound] = useState(NOTHING);
   const [focus, setFocus] = useState<SearchFocus>(START);
@@ -61,30 +60,24 @@ export function YoutubeSearch({ active, lib, api, header, play, menu, channel, b
 
   const hit = focus.area === "results" ? hits[focus.i] : undefined;
   const video = hit?.video;
-  const mine = active && ph.head === null;
   const remember = () => setRecent((l) => recents.add(l, q));
   const toKeys = () => setFocus({ area: "keys", ...lastKey.current });
   const start = () => {
-    if (!video) return;
+    if (!hit) return;
     remember();
-    play(video);
+    if (hit.video) play(hit.video);
+    else channel(hit.channel);
   };
-  useOkHold(mine && !!video, start, () => video && menu(video));
+  useOkHold(active && !!hit, start, () => (hit?.video ? menu(hit.video) : hit?.channel && channelMenu(hit.channel)));
   useKeys(active, (key, e) => {
-    if (ph.key(key)) return;
     if (key === "Back" || key === "ChannelUp") return back();
     if (key === "ChannelDown" || key === "Search") return toKeys();
     if (key === "SearchVoice") return tvKeyboard();
-    if (key === "PlayPause" || key === "Play") return start();
+    if (key === "PlayPause" || key === "Play") return video && start();
     if (key === "Enter") {
       const k = keyAt(focus);
       if (k) return setText((t) => typeKey(t, k));
-      if (video || e.repeat) return;
-      if (hit?.channel) {
-        remember();
-        return channel(hit.channel);
-      }
-      if (focus.area !== "recent") return;
+      if (hit || e.repeat || focus.area !== "recent") return;
       if (focus.i < recent.length) {
         setText(recent[focus.i]);
         return toKeys();
@@ -94,40 +87,39 @@ export function YoutubeSearch({ active, lib, api, header, play, menu, channel, b
     }
     if (key !== "Left" && key !== "Right" && key !== "Up" && key !== "Down") return false;
     const next = step(focus, key, lens);
-    if (next.area === "header") ph.enter();
+    if (next.area === "header") up();
     else setFocus(next);
   });
 
   const said = !q
-    ? { kicker: showRecent ? tr("Recent searches") : tr("Search"), title: tr("Search videos and channels") }
+    ? { title: tr("Search videos and channels"), meta: showRecent ? tr("Recent searches") : undefined }
     : q.length < 2
-      ? { kicker: tr("Search"), title: tr("Keep typing…") }
+      ? { title: tr("Keep typing…") }
       : hits.length
-        ? { kicker: found.searching ? tr("Searching…") : trn(hits.length, "{n} result", "{n} results"), title: tr("Results for “{query}”", { query: found.answered }) }
+        ? { title: tr("Results for “{query}”", { query: found.answered }), meta: found.searching ? tr("Searching…") : trn(hits.length, "{n} result", "{n} results") }
         : found.searching
-          ? { kicker: tr("Searching…"), title: `“${q}”` }
+          ? { title: `“${q}”`, meta: tr("Searching…") }
           : found.failed
-            ? { kicker: tr("Search"), title: tr("YouTube is not answering"), meta: tr("Check the TV's internet connection, then type again") }
-            : { kicker: tr("Search"), title: tr("Nothing found for “{query}”", { query: q }) };
+            ? { title: tr("YouTube is not answering"), meta: tr("Check the TV's internet connection, then type again") }
+            : { title: tr("Nothing found for “{query}”", { query: q }) };
   const at = focus.area === "results" ? focus.i : Math.min(lastResult.current, Math.max(0, hits.length - 1));
   return (
     <>
-      {ph.view}
       {video ? (
-        <InfoPanel x={PAD} y={150} w={GRID_W} kicker={video.channel} title={video.title} meta={factsOf(video)} />
+        <InfoPanel x={PAD} y={INFO_Y} w={GRID_W} title={video.title} meta={[video.channel, ...factsOf(video)]} />
       ) : hit?.channel ? (
-        <InfoPanel x={PAD} y={150} w={GRID_W} kicker={tr("Channel")} title={hit.channel.name} meta={[hit.channel.handle ?? "", hit.channel.subscribers ?? ""]} />
+        <InfoPanel x={PAD} y={INFO_Y} w={GRID_W} title={hit.channel.name} meta={[tr("Channel"), hit.channel.handle ?? "", hit.channel.subscribers ?? ""]} />
       ) : (
-        <InfoPanel x={PAD} y={150} w={GRID_W} {...said} />
+        <InfoPanel x={PAD} y={INFO_Y} w={GRID_W} {...said} />
       )}
       {showRecent &&
         [...recent, tr("Clear recent searches")].map((term, i) => (
-          <ListCard key={`${i}:${term}`} x={PAD} y={RECENT.y + i * RECENT.stride} w={RECENT.w} h={RECENT.h} frost={false} title={term} class={i === recent.length ? "nest-recent-clear" : undefined} focused={mine && focus.area === "recent" && focus.i === i} />
+          <ListCard key={`${i}:${term}`} x={PAD} y={RECENT.y + i * RECENT.stride} w={RECENT.w} h={RECENT.h} frost={false} title={term} class={i === recent.length ? "nest-recent-clear" : undefined} focused={active && focus.area === "recent" && focus.i === i} />
         ))}
       {hits.length > 0 && (
         <Grid
           x={PAD}
-          y={290}
+          y={ROWS_Y}
           w={GRID_W}
           n={hits.length}
           cols={COLS}
@@ -135,12 +127,12 @@ export function YoutubeSearch({ active, lib, api, header, play, menu, channel, b
           at={at}
           tile={(i) => {
             const h = hits[i];
-            const box = { x: (i % COLS) * (W + GAP), y: Math.floor(i / COLS) * STRIDE, focused: mine && focus.area === "results" && focus.i === i };
+            const box = { x: (i % COLS) * (W + GAP), y: Math.floor(i / COLS) * STRIDE, focused: active && focus.area === "results" && focus.i === i };
             return h.video ? <VideoTile key={h.video.id} v={h.video} w={W} seen={seen.get(h.video.id)} {...box} /> : <ChannelTile key={h.channel.id} c={h.channel} {...box} />;
           }}
         />
       )}
-      <SearchKeyboard text={text} ime={ime} hint={tr("Search YouTube")} focus={mine ? focus : { area: "header", i: 0 }} desk={desk} code={code} />
+      <SearchKeyboard text={text} ime={ime} hint={tr("Search YouTube")} focus={active ? focus : { area: "header", i: 0 }} desk={desk} code={code} />
     </>
   );
 }

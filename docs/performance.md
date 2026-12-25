@@ -1155,3 +1155,23 @@ the inspector. The TU50CU7025 is still to do. "Long" is over 34 ms.
 - Lost frames of the Short on the screen while the next one loads: 0 to 3 of 70 to 180. Memory available: 293 MB, 225 at the lowest over
   twenty Shorts.
 - This device leaves the video out of its screenshots: how the pictures look was not seen.
+
+## 894 channels (2026-12-25)
+
+YouTube's tabs and the Channels screen on a Chromecast HD, in a test app beside Secretary, signed out, following 894 public channels found by searching.
+Keys through Android, as the remote's.
+
+| What | Result |
+| --- | --- |
+| YouTube's home, from the card | 0.5 s (1.2 s the first time) |
+| No channel followed: channels to pick from, then videos of a subject | 1.3 s, then 1.0 s |
+| The Channels tab | 0.6 s |
+| Walking down and up the 894 channels, 9 s | 58 frames a second, 3 over 34 ms, worst 50 ms |
+| Secretary's home while 60 feeds are read, about 8 s of it | 54 to 58 frames a second, worst 83 ms; 55 to 60 otherwise |
+| The first 60 feeds, from a cold start | there after 12 s |
+| A search; a channel's page; its video running | 1.9 s; 1.6 s; 6.3 s |
+| Memory available, with a video running | 265 MB |
+| Kept on the TV | follows 75 KB, pictures 136 KB, videos of 540 channels 168 KB |
+| The code for a Google account | 1.5 s |
+
+**Not measured:** a Samsung TV, and the 1.2 MB list of a real Google account on a TV.

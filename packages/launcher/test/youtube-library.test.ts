@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type NuvioClient, TV_YOUTUBE_SETTINGS, YOUTUBE_SETTINGS } from "@secretary/nuvio";
+import { type NuvioClient, TV_MEDIA_SETTINGS, TV_YOUTUBE_SETTINGS, YOUTUBE_SETTINGS } from "@secretary/nuvio";
 import type { Video } from "@secretary/youtube";
 import { createLibrary, MAX_HISTORY, resumeAt } from "../src/youtube/library.ts";
 
@@ -61,6 +61,37 @@ test("youtube library: two TVs come to the same end", async () => {
   assert.deepEqual(b.later().map((v) => v.id), [id(2)]);
 });
 
+test("youtube library: groups and quiet channels go from one TV to the other, each as it was last left", async () => {
+  // A newer Secretary keeps more in the same entry.
+  const cloud = nuvio({ [TV_MEDIA_SETTINGS]: { v: 2, music: { liked: ["x"] } } });
+  const [a, b] = [createLibrary(memory(), () => 1000), createLibrary(memory(), () => 2000)];
+  for (const n of [1, 2]) a.follow(channel(n), true);
+  a.setGroup(channel(1).id, "Cooking");
+  a.setQuiet(channel(2).id, true);
+  await a.sync(cloud.client, 1);
+  await b.sync(cloud.client, 1);
+  assert.deepEqual([b.notes().get(channel(1).id)?.group, b.loud().map((c) => c.name)], ["Cooking", ["Channel 1"]]);
+  b.setGroup(channel(1).id, "");
+  b.setQuiet(channel(2).id, false);
+  await b.sync(cloud.client, 1);
+  await a.sync(cloud.client, 1);
+  assert.deepEqual([a.notes().size, a.loud().length], [0, 2]);
+  assert.deepEqual((cloud.kept[TV_MEDIA_SETTINGS] as { music: unknown }).music, { liked: ["x"] }, "what this one does not know stays");
+  const pushes = cloud.pushes.length;
+  await a.sync(cloud.client, 1);
+  assert.equal(cloud.pushes.length, pushes, "nothing new to say");
+});
+
+test("youtube library: an older Secretary's entry is not where the groups are", async () => {
+  const cloud = nuvio();
+  const lib = createLibrary(memory(), () => 1000);
+  lib.follow(channel(1), true);
+  lib.setGroup(channel(1).id, "News");
+  await lib.sync(cloud.client, 1);
+  assert.deepEqual(cloud.pushes, [TV_YOUTUBE_SETTINGS, TV_MEDIA_SETTINGS]);
+  assert.ok(!JSON.stringify(cloud.kept[TV_YOUTUBE_SETTINGS]).includes("News"));
+});
+
 test("youtube library: a change made while Nuvio answers is not lost, nor one made offline", async () => {
   const cloud = nuvio();
   const lib = createLibrary(memory(), () => 1000);
@@ -95,4 +126,18 @@ test("youtube library: the history keeps each video once, the last first, and sa
   assert.deepEqual(lib.history(), []);
   const at = (pos: number, dur: number) => resumeAt({ video: video(1), pos, dur, at: 0 });
   assert.deepEqual([at(5, 600), at(590, 600), at(200, 0), resumeAt(undefined)], [0, 0, 0, 0], "hardly begun, over, live, never seen");
+});
+
+test("youtube library: hundreds of channels at once are one change, and bring their pictures", async () => {
+  const cloud = nuvio();
+  const lib = createLibrary(memory(), () => 1000);
+  lib.follow(channel(1), false);
+  const heard: string[] = [];
+  lib.onChange((w) => heard.push(w));
+  lib.followAll(Array.from({ length: 900 }, (_, n) => ({ ...channel(n), ...(n % 2 && { avatar: `https://example.com/${n}.jpg` }) })));
+  assert.deepEqual([lib.channels().length, lib.follows(channel(1).id), lib.faces().size, heard], [900, true, 450, ["tv"]]);
+  await lib.sync(cloud.client, 1);
+  const other = createLibrary(memory(), () => 2000);
+  await other.sync(cloud.client, 1);
+  assert.deepEqual([other.channels().length, cloud.pushes.length], [900, 1]);
 });

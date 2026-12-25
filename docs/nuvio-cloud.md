@@ -87,13 +87,16 @@ there are two, with one writer each (`packages/nuvio/src/settings.ts`), beside t
 - Tried against the fake server only, not yet on Nuvio Cloud.
 
 ## YouTube channels
-Two more entries of the same store, for YouTube without an account (`docs/youtube.md`), again with one writer each:
+Three more entries of the same store, for YouTube without an account (`docs/youtube.md`), again with one writer each:
 
 | Platform | Written by | Holds |
 |---|---|---|
 | `secretary-youtube` | the family manager | `channels`: the id and name of each |
 | `secretary-tv-youtube` | the TV | `follows` and `later`, each entry with whether it is on and when that was said |
+| `secretary-tv-media` | the TV | `channels`: the `group` of each and whether it is `quiet`, with when that was said |
 
+- `secretary-tv-media` is apart because a Secretary from before it writes the other entry whole, and would take the groups away. Each writer of it
+  keeps what it does not know. It has not been tried on Nuvio Cloud yet.
 - Nuvio Cloud keeps `secretary-youtube` (tried on 2026-12-24). The other name is written by the TV once a viewer follows a channel or keeps a video for later; that has not been tried on Nuvio Cloud yet.
 - **Nuvio Cloud limits how fast it is asked.** That test sent about a hundred requests within seconds, and was refused with 429
   (Cloudflare, error 1015) for less than a minute, for the whole home's address. Reading a profile whole (`readState`) takes

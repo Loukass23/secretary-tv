@@ -34,6 +34,20 @@ export function cardRows({ history, news, later, feed }: { history: readonly See
   ].filter((r) => r.videos.length);
 }
 
+/** The rows of the YouTube home: the card's, with more like the last video watched before the shelves, and the history, which has everything. */
+export function homeRows({ history, news, later, like, feed }: { history: readonly Seen[]; news: readonly Video[]; later: readonly Video[]; like?: { to: Video; videos: readonly Video[] } | null; feed: readonly FeedRow[] }): { key: string; label: string; videos: Video[] }[] {
+  const used = new Set(history.filter(isSeen).map((s) => s.video.id));
+  const take = (list: readonly Video[]): Video[] => list.filter((v) => !used.has(v.id) && used.add(v.id)).slice(0, ROW_MAX);
+  return [
+    { key: "going", label: tr("Continue watching"), videos: take(history.filter(isGoing).map((s) => s.video)) },
+    { key: "new", label: tr("New from your channels"), videos: take(news) },
+    { key: "later", label: tr("Watch later"), videos: take(later) },
+    { key: "like", label: like ? tr("Because you watched “{title}”", { title: like.to.title }) : "", videos: take(like?.videos ?? []) },
+    { key: "history", label: tr("History"), videos: history.slice(0, 2 * ROW_MAX).map((s) => s.video) },
+    ...feed.map((r, i) => ({ key: `feed:${i}`, label: tr(r.label), videos: take(r.videos) })),
+  ].filter((r) => r.videos.length);
+}
+
 /** What the folded card shows: two videos left halfway at most, so there is always something new when there is any. */
 export function foldedVideos(rows: readonly CardRow[], count: number): CardVideo[] {
   const all = rows.flatMap((r) => r.videos);
