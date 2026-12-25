@@ -238,6 +238,11 @@ class MainActivity : Activity() {
         } else web.onResume()
         player.show()
         youtube.show()
+    }
+
+    // Not onStart: a TV's settings are a panel over the app, which never stops behind them.
+    override fun onResume() {
+        super.onResume()
         updates.show()
     }
 
