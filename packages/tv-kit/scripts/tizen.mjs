@@ -6,6 +6,7 @@ import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileS
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readApplicationId, renderManifest } from "./manifest.mjs";
+import { stamp } from "./version.mjs";
 
 // Run from packages/launcher (Secretary, the one app): that folder is the app, the repo root holds .env.tizen.
 const KIT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -85,9 +86,16 @@ function build() {
   run("node", [join(KIT, "scripts/check-budget.mjs")]);
 }
 
+/** The page alone, in one file and without keys: what a release holds for Samsung TVs (docs/releases.md). */
+function page() {
+  Object.assign(process.env, { SECRETARY_RELEASE: "1", SECRETARY_TV_PAGE: "1" });
+  run("pnpm", ["exec", "vite", "build"]);
+  run("node", [join(KIT, "scripts/check-budget.mjs"), "dist-page"]);
+}
+
 function pack() {
   if (!existsSync(join(DIST, "index.html"))) throw new Error("dist has no build; run build first");
-  const { version } = appPkg;
+  const { version } = stamp(REPO);
   const template = readFileSync(join(APP, "tizen/config.xml.tpl"), "utf8");
   writeFileSync(
     join(DIST, "config.xml"),
@@ -135,6 +143,7 @@ function debug() {
 
 const commands = {
   build,
+  page,
   package: pack,
   install,
   reinstall,
@@ -155,7 +164,9 @@ if (requested.length === 0 || unknown.length) {
   process.exit(1);
 }
 
-loadEnv();
+// The page is for everyone: what is in the .env files stays out of its way.
+if (!requested.includes("page")) loadEnv();
+stamp(REPO);
 try {
   for (const command of requested) await commands[command]();
 } catch (err) {

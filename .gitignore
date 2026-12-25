@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-android/
+dist-page/
 .env*
 !.env.example
 !.env.tizen.example
