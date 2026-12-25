@@ -13,8 +13,9 @@ them drops frames the viewer sees.
   `IconButton`, backdrops), imported as `@secretary/tv-kit/src/glass/index.ts`. Preact and plain DOM.
 - **Faked blur only** (`GlassRoot mode="fake"`). Never `backdrop-filter`.
 - **No large soft shadows** (`box-shadow: 0 18px 40px` and the like). Inset hairlines are fine.
-- **Focus by opacity and transform** on elements with their own layer (`will-change`). Never animate layout, size or
-  filters. Flat fills, no gradients.
+- **Focus by opacity and transform**, one layer (`will-change`) to a thing that takes focus and none to its parts. Never
+  animate layout, size or filters. Flat fills, no gradients. Speeds and sizes are tokens (`docs/design.md`, "Motion").
+- One of each: `Menu`, `Progress`, `Button`, `Kicker`, `RowLabel` (`glass/pieces.tsx`); rows scroll by `rowView` (tv-kit).
 - Full-page art on its own layer, decoded before it is shown. Long lists render only the rows around focus.
 - Tokens live in `glass/tokens.ts` and `glass.css` together; a test keeps them in step.
 - Everything is reached with the remote: arrows, OK, Back, colour keys. Every new control is focusable through the

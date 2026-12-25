@@ -1003,3 +1003,30 @@ the next page of videos), then up and down over the same rows (2.8 s), a key eve
 - The YouTube home's rows: 1 frame over 34 ms in 3.6 s, with the old tiles.
 - The same page on a Chromecast HD, with the tile of one layer: 0 to 3 frames over 50 ms on new rows, none on the same rows again. During
   a video 297 frames in 5 s, one over 34 ms.
+
+## One layer to a tile, everywhere (2026-12-25, not yet measured on a TV)
+
+What the YouTube screens showed above, applied to the home, the catalog, search and the player: a tile that takes focus is
+one layer (its picture no longer fades on one of its own, its ring and its placeholder have none), and a folded card's tiles, which
+never take focus, are drawn in the card's. The card's step back is an opacity on that one layer, not on a group. The assistant's
+wave and buttons are hidden while they do not show, not only clear. Opening a card is one fade and slide in place of a zoom with
+every title rising in it. The home row now moves at almost every press, as the picked card stays in the middle.
+
+Layers asked for, counted in the workbench (`docs/design.md`), before and after:
+
+| Screen | Before | After |
+| --- | --- | --- |
+| Home, on the first card | 109 | 28 |
+| Home, on Reminders | 146 | 30 |
+| Home, a row of 22 cards | 169 | 28 |
+| Home, a card opened, on its second row | 144 | 54 |
+| A child's home | 55 | 11 |
+| Catalog home, along a row | 113 | 42 |
+| Search with results | 128 | 55 |
+| Settings | 37 | 8 |
+| The conversation | 121 | 66 |
+
+It says what the screens ask for, not what a TV does with it. **To measure**, `main` and this change one after the other on the
+Chromecast HD and the Samsung: the home row, the opened Cinema card, the catalog home and a YouTube channel.
+
+**Size:** the build without keys is 249.2 KB of the 256 KB.

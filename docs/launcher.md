@@ -185,12 +185,12 @@ in two modes (below). `src/nest-nav.ts` moves focus between them and is unit tes
 | Cinema | a tall poster (the card's style); the label is one word, whatever the card holds | opens the card: every film; a film resumes or opens; with nothing in progress, tonight's picks |
 | Shows | two stacked stills with the title's logo (catalog-kit `titleArt`, Fanart.tv, else the name) | opens the card: every show; resumes the episode or opens the show |
 | Anime | a 3×2 grid of covers | opens the card: every title; resumes or opens the title |
-| My List, genre rows | not cards of their own: rows under the picks inside each opened media card (`src/mylist.ts`, `src/discover.ts`) | The rows are drawn like the picks row: same tiles, each rising in a beat apart when the row is reached, and the focused title's caption (name, line, three lines of synopsis in a fixed panel with room of its own) under them (a line of synopsis). Down from the picks in an opened Cinema, Shows or Anime card goes to its My List (that kind's titles from the Nuvio library, cached per profile), then its genre rows , the stack sliding up by transform; OK on a title opens its page inside Secretary; Down from the last row reaches the end bar (Back to top; Recommend me: the assistant's picks as a row on the card, `src/recommend.ts`; See all: the catalog home for that kind). With something in progress the first row is Continue watching: large landscape thumbs with the title's logo (Fanart.tv), a thick progress bar, and the episode ("S1 · E5 · its name", a generic "Episode 5" left out) with the time left under it (bigger tiles for Shows and Anime than for films); the picks follow as a row of their own. Posters in the opened rows are 280×420. Up from the picks folds the card |
+| My List, genre rows | not cards of their own: rows under the picks inside each opened media card (`src/mylist.ts`, `src/discover.ts`) | The rows are drawn like the picks row: same tiles, and the focused title's caption (name, line, three lines of synopsis in a fixed panel with room of its own) under them (a line of synopsis). Down from the picks in an opened Cinema, Shows or Anime card goes to its My List (that kind's titles from the Nuvio library, cached per profile), then its genre rows , the stack sliding up by transform; OK on a title opens its page inside Secretary; Down from the last row reaches the end bar (Back to top; Recommend me: the assistant's picks as a row on the card, `src/recommend.ts`; See all: the catalog home for that kind). With something in progress the first row is Continue watching: large landscape thumbs with the title's logo (Fanart.tv), a thick progress bar, and the episode ("S1 · E5 · its name", a generic "Episode 5" left out) with the time left under it (bigger tiles for Shows and Anime than for films); the picks follow as a row of their own. Posters in the opened rows are 280×420. Up from the picks folds the card |
 | YouTube | three wide thumbnails: the new videos of the channels the profile follows, else the first row of the viewer's own feed once signed in (Settings › Accounts › YouTube: their home feed, or their subscriptions), else what is popular (`NEST_YOUTUBE_API_KEY`); without either a one-line card. See `docs/youtube.md` | opens the card: the feed's rows; OK plays the video in Secretary, and "Open YouTube" opens its YouTube screens. A video that cannot play there opens in the TV's YouTube app (a view app-control with the PAYLOAD `v=<id>`, measured on the TV, else a plain launch; `NEST_YOUTUBE_APP_ID` if the TV's app id differs) |
 | Nuvio collections | one card per collection of the profile, drawn as a media card: its folders' covers in the card style picked for it (a 3×2 grid by default, two stills when most covers are landscape), each folder's name on its cover (`src/collections.ts`, pulled with the Nuvio session, cached per profile) | opens the card in place, as Cinema does (see "Collection cards"). Cards are `nuvio:<id>`, so they can be styled, moved and removed like the others |
 | Home | the lights, the room's lux, then Cinema / Warm / Off | runs that scene (SmartThings from the TV, else through the server) |
 | Reminders | up to three cards and "+ Add reminder"; under each, where it came from only when the reminders came from more than one place (or not from the TV) | marks it done or open again; adds one with the TV keyboard. Left and Right at the card's edges go on to the cards beside it (the bell lands inside it) |
-| Add to home | the last card, listing what was removed | puts that element back on the home screen; with nothing removed it says so |
+| Add to home | the last card, listing what was removed | puts that element back on the home screen; there is no such card while nothing is removed |
 
 ### The app shelf
 
@@ -204,15 +204,27 @@ open or the assistant has the remote.
   brings it back). In All apps, "First on the shelf" puts an app there. The order is the profile's (`nest.appOrder`,
   `src/home-prefs.ts`); what is hidden is the TV's (Settings › Apps).
 - The `apps` card key now stands for the shelf, so the family manager's switch still works. A child's profile has none.
-- The tiles are flat, on one layer: a frosted surface each would be eight more layers to blend under every move.
+- The tiles are flat: a frosted surface each would be eight more layers to blend under every move.
 
-Left and Right move from card to card, a ring around the whole card. The card picked as a whole moves a little towards
-the viewer: 4% larger about its centre, on its own layer, while the other cards step back to 72% opacity and, behind a
-card of artwork, the glow moves with it (transform and opacity only). OK goes inside it, on its first item. A long OK on
+Left and Right move from card to card, a ring around the whole card. **The card picked stays in the middle of the screen**
+while the row slides under it; the first and the last ones rest at the screen's insets, with no empty room beside them. That
+is the one scrolling rule of every row in Secretary (tv-kit `centreScroll` and `rowView`, `grid.ts`): the titles of an opened
+card, the catalog's rows, a show's episodes, YouTube's. The card picked grows 4% about its centre while the others step
+back to 72% opacity and, behind a card of artwork, the glow moves with it (transform and opacity only). A row longer than the
+screen has a mark over it, a tick a card, with the current one in the accent; a child's home has none. Up to the header, or Down to the shelf
+and the assistant, and back lands on the card that was left (`nest-nav.ts`, `Layout.col`).
+
+**Play** on a card goes on with the first title in progress on it at once, whatever Settings says of resuming, and names it in the toast;
+with nothing in progress it opens the card, as OK does. On a title of an opened card it plays that title.
+
+List cards (Recent, Reminders, Add to home, YouTube without videos) are one panel as tall as the others, their lines on it; more lines
+than fit scroll. The Home card shows only with SmartThings on the TV or the server set up.
+
+OK goes inside the card, on its first item. A long OK on
 a card (`useOkHold`, 600 ms) opens its menu: on a media card the style menu with "Remove from home" as its last line, on
 the others a menu with that one line. What the viewer removed or put back is kept with the profile, over what the family manager chose (`src/home-prefs.ts`,
 `docs/nuvio-cloud.md` "Home settings"). Without an Anime card, anime in progress or in My List shows under Shows or Cinema;
-the Assistant and Add to home cards stay. A card is removed or put back without restarting. Inside,
+the Assistant card stays. A card is removed or put back without restarting. Inside,
 the arrows move within the card; past its left or right edge they go on to the card beside it (a card that opens across
 the screen keeps its sides), Up from the top goes back to the card, and Back leaves it.
 
@@ -231,9 +243,8 @@ the saved keys of removed cards are kept so a card put back finds its place.
 ### Opening a media card
 
 Cinema, Shows and Anime hold up to 8 titles each: what is in progress first, then the catalog's picks. OK opens the card
-in place into its rows (`src/cards.tsx`, `MediaRow`). The opened rows open out of the card's place: they grow from a
-smaller copy at the card's top left to full size while the folded tiles grow and fade out (`nest-open-in`, 380 ms),
-and the titles rise in a beat apart. The cards after it slide right by transform and every other card fades out
+in place into its rows (`src/cards.tsx`, `MediaRow`). The opened rows come in as one piece: a fade and a short
+slide (`nest-open-in`, 240 ms) while the folded tiles fade out; nothing in them moves by itself. The cards after it slide right by transform and every other card fades out
 (opacity and transform only, on their own layers). Focus lands on the
 first title. The focused title's name, its line (episode or year) and a line of its synopsis sit in a fixed
 panel at the left under the row (from the catalog, or Cinemeta and Kitsu for titles in progress). Up or Back folds the card again.
@@ -266,8 +277,7 @@ time the catalog runs.
 
 The opened card has no Open tile any more (the catalog runs inside Nest). The header names where the remote is, as a
 breadcrumb with a count ("Cinema › My List  12 films") and a hint on the right; the first row is "Continue watching",
-"Tonight's picks" or "For you". Every row below (My List, genres) is drawn like the first: the same tiles rising in a
-beat apart when the row is reached, and the focused title's caption (name, line, three lines of synopsis) in a panel with
+"Tonight's picks" or "For you". Every row below (My List, genres) is drawn like the first: the same tiles, and the focused title's caption (name, line, three lines of synopsis) in a panel with
 room of its own. The row under the focused one is drawn dimmed, its label and the top of its tiles showing under the
 caption, so Down has something to go to.
 
@@ -335,12 +345,11 @@ Nest menu's "Play" always plays.
 ### Card styles (long OK)
 
 A long OK (held 600 ms; `useOkHold` in tv-kit, as the catalog's collection rows) on Cinema, Shows, Anime or a collection opens a menu
-beside it: Poster, Stills, Grid or Row, and a size (Small, Medium, Large); every layout is the same height at a size. The card previews each line as the remote
+beside it: Poster, Stills, Grid or Row, then Move and Remove from home. Every card of the row is 540 px tall, whatever its layout (the sizes went in December 2026: they made heights differ; a saved one is ignored). The card previews each line as the remote
 reaches it; OK keeps it, Back puts the old style back. Styles are saved on the TV (`localStorage["nest.cardStyles"]`,
 `src/card-style.ts`); the defaults are today's (a poster, two stills, a grid). A short OK on such a card acts on the
-keyup, so the hold can be told apart; OK everywhere else still acts on the keydown. Up from a card goes to the header. The row and the assistant scroll as one strip: once a card would pass the right edge, the row moves left and the
-assistant slides off and fades with it (transform and opacity, on the row's timing), so the cards get the whole width.
-Back at the first cards, or on Ask Assistant, it slides back in. All the cards are drawn (seven at most).
+keyup, so the hold can be told apart; OK everywhere else still acts on the keydown. Up from a card goes to the header. The cards drawn are those
+around the screen.
 Trending titles come from the catalogs straight from the TV once a day (`localStorage["nest.trending.2"]`).
 
 Focus starts on the first card. CH- or Search opens search from anywhere, CH+ jumps to the Search button, the microphone
