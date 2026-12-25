@@ -632,54 +632,6 @@ async function fetchMetaFirst(type: CatalogType, id: string, f: typeof fetch): P
   return fetchCinemetaMeta(type, id, f);
 }
 
-/**
- * Direct client-side unified search across Movies, Series (Cinemeta), and Anime (Kitsu),
- * used as an instant fallback when the LAN server is unreachable or on a different subnet.
- */
-export async function searchCatalogsClient(
-  query: string,
-  f: typeof fetch = fetch,
-): Promise<{ type: CatalogType; title: Title }[]> {
-  const q = query.trim();
-  if (!q) return [];
-  const enc = encodeURIComponent(q);
-  const endpoints: { type: CatalogType; url: string }[] = [
-    { type: "movie", url: `${META}/catalog/movie/top/search=${enc}.json` },
-    { type: "series", url: `${META}/catalog/series/top/search=${enc}.json` },
-    { type: "anime", url: `${KITSU}/catalog/anime/kitsu-anime-list/search=${enc}.json` },
-  ];
-
-  const settled = await Promise.allSettled(
-    endpoints.map(async ({ type, url }) => {
-      const titles = await fetchRow(url, f);
-      return titles.slice(0, 12).map((title) => ({ type, title }));
-    }),
-  );
-
-  const raw: { type: CatalogType; title: Title }[] = [];
-  for (const res of settled) {
-    if (res.status === "fulfilled") raw.push(...res.value);
-  }
-
-  const lower = q.toLowerCase();
-  const seen = new Set<string>();
-  return raw
-    .filter((hit) => {
-      const key = `${hit.type}:${hit.title.id}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .sort((a, b) => {
-      const aName = a.title.name.toLowerCase();
-      const bName = b.title.name.toLowerCase();
-      const aScore = aName === lower ? 3 : aName.startsWith(lower) ? 2 : aName.includes(lower) ? 1 : 0;
-      const bScore = bName === lower ? 3 : bName.startsWith(lower) ? 2 : bName.includes(lower) ? 1 : 0;
-      return bScore - aScore;
-    })
-    .slice(0, 24);
-}
-
 const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
 
 /**

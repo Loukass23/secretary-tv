@@ -7,7 +7,7 @@ const store = new Map<string, string>();
   setItem: (k: string, v: string) => void store.set(k, v),
 };
 
-const { MOODS, activeMood, moodRoutines, routineMoods, setActiveMood, toggleMoodRoutine, withMood } = await import("../src/moods.ts");
+const { MOODS, activeMood, moodRoutines, routineMoods, setActiveMood, toggleMoodRoutine } = await import("../src/moods.ts");
 const { LIGHT_FX_DEFAULT } = await import("../src/light-fx.ts");
 
 test("four moods, each one lights command and the effects it switches", () => {
@@ -15,12 +15,12 @@ test("four moods, each one lights command and the effects it switches", () => {
   const by = Object.fromEntries(MOODS.map((m) => [m.key, m]));
   // Cinema: dim, and the side lights follow the poster.
   assert.deepEqual(by.cinema.lights, { scene: "cinema" });
-  assert.equal(withMood({ ...LIGHT_FX_DEFAULT, sync: false }, by.cinema).sync, true);
+  assert.equal(by.cinema.fx.sync, true);
   // Music: the dance on.
-  assert.equal(withMood({ ...LIGHT_FX_DEFAULT, dance: false }, by.music).dance, true);
+  assert.equal(by.music.fx.dance, true);
   // Dining and Off stop the side lights following; neither touches the splash or the shimmer.
   for (const k of ["dining", "off"]) {
-    const fx = withMood({ ...LIGHT_FX_DEFAULT, sync: true, dance: true }, by[k]);
+    const fx = { ...LIGHT_FX_DEFAULT, sync: true, dance: true, ...by[k].fx };
     assert.equal(fx.sync, false);
     assert.equal(fx.dance, false);
     assert.equal(fx.splash, LIGHT_FX_DEFAULT.splash);

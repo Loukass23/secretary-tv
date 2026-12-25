@@ -87,9 +87,6 @@ export function routineMoods(scenes: readonly Pick<StScene, "id" | "name">[], sh
     }));
 }
 
-/** The effects after a mood: its own switches over the current ones. */
-export const withMood = (fx: LightFx, mood: Pick<Mood, "fx">): LightFx => ({ ...fx, ...mood.fx });
-
 /** The little room of the effects' previews (style.css .lfx-*), lit the way a mood leaves it. */
 export function moodStage(m: Pick<Mood, "lights" | "fx">): string {
   const scene = "scene" in m.lights ? m.lights.scene : null;

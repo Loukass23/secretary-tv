@@ -29,15 +29,8 @@ export const ROW_POSTER = { w: 252, h: 378, gap: 26 } as const;
 /** The legacy app's factors; the home sets each row's height from its look, so a large row pushes the next one down. */
 const SCALE: Record<CardSize, number> = { compact: 0.85, standard: 1, large: 1.15 };
 
-export const shapeOfTile = (t: TileShape): CardShape => (t === "POSTER" ? "poster" : t === "LANDSCAPE" ? "landscape" : "square");
-
 /** The full box of a look at a size: the tile, its stride, which art, the ranking numeral's room, a caption. */
 export const cardLook = (shape: CardShape, size: CardSize): LookBox => lookBox(shape, ROW_POSTER, SCALE[size]);
-
-export function cardBox(shape: CardShape, size: CardSize): { w: number; h: number } {
-  const { w, h } = cardLook(shape, size);
-  return { w, h };
-}
 
 /** The titles a row shows in its look: a ranking is a Top 10. */
 export const itemsFor = <T>(shape: CardShape, items: readonly T[]): readonly T[] => (shape === "ranking" ? items.slice(0, RANKING_MAX) : items);

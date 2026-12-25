@@ -64,10 +64,6 @@ export function setWaveLevel(v: number | null) {
   for (const l of listeners) l();
 }
 
-export function currentWaveLevel(): number | null {
-  return level;
-}
-
 const ATTACK = [0.65, 0.48, 0.34];
 const RELEASE = [0.22, 0.16, 0.11];
 const GAIN = [1.32, 1.0, 0.74];

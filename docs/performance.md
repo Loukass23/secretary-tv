@@ -80,7 +80,10 @@ Method notes:
 - Heap is read after `HeapProfiler.collectGarbage`. Run it with
   `node ../tv-kit/scripts/cdp.mjs <port> soak <minutes>`.
 
-## Glass lab (launcher, `?lab=` or `localStorage["nest.lab"]`)
+## Glass lab
+
+(The lab screen was removed in December 2026: the design workbench, `design.md`, shows the same three modes. The numbers
+stand.)
 
 One home screen in a floating translucent "glass" style (clock, segmented pill, weather panel, two tiles, a scrolling date strip
 and a scrolling list of 10 cards whose focused card turns white), rendered three ways to choose how the glass UI is built. It

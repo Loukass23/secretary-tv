@@ -1,9 +1,8 @@
 // Weather on Nest without the server (docs/launcher.md, "Weather"): Open-Meteo straight from the TV, for the
 // SmartThings home's coordinates, else the build's WEATHER_LAT/LON or WEATHER_CITY. The place and the last forecast
 // are kept on the TV, so the header has weather from the first frame after a restart.
-import { fetchForecast, geocode, type Weather, type WeatherGlyph, weatherPlaceFromEnv } from "@secretary/assistant";
+import { fetchForecast, geocode, type Weather, weatherPlaceFromEnv } from "@secretary/assistant";
 import type { StLocation } from "@secretary/smartthings";
-import { iconMask } from "@secretary/tv-kit/src/glass/icons.ts";
 import type { KeyValue } from "./brain.ts";
 
 const PLACE_KEY = "nest.place";
@@ -93,11 +92,4 @@ export async function refreshWeather(deps: PlaceDeps): Promise<Weather | null> {
   const w = await fetchForecast(place, deps.fetch);
   if (w) write(deps.store, WEATHER_KEY, { at: deps.now ?? Date.now(), w });
   return w;
-}
-
-// --- the weather glyphs are tv-kit's line icons (glass/icons.ts), named as the forecast names them ---
-
-/** The glyph as a CSS mask image (`-webkit-mask-image`), made once per glyph. */
-export function glyphMask(g: WeatherGlyph): string {
-  return iconMask(g);
 }

@@ -145,7 +145,7 @@ text is kept: the next search opened without a query of its own opens on it (Cle
   the field. The server keeps the last 32 codes in memory for 30 minutes. On a hosted server the QR code carries the
   server key, like Desk's own address. It goes with the server (`docs/server-retirement.md`, row 2).
 
-## Glass components and the lab
+## Glass components
 
 `packages/tv-kit/src/glass` holds the floating translucent ("glass") components for the home screen: `GlassRoot`,
 `Glass`, `Segmented`, `IconButton`, `DateChip`, `ListCard`, `MediaTile`, `Avatar`, `Fab` and `Scroller`. Import them by path
@@ -153,12 +153,7 @@ text is kept: the next search opened without a query of its own opens on it (Cle
 the page backdrop once and each surface shows its own piece of it, because a live `backdrop-filter` runs at about 15 fps on
 the reference TV. Measurements are in `performance.md`.
 
-To see the lab screen built from them, run this over the inspector, then press Red to cycle `flat`, `live` and `fake`, and Back
-to return to the launcher:
-
-```bash
-node ../tv-kit/scripts/cdp.mjs <port> eval "localStorage.setItem('nest.lab','fake');location.reload()"
-```
+See them in the design workbench (`pnpm design`, `design.md`).
 
 ## Home screen layout and keys
 

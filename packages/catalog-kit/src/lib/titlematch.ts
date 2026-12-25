@@ -39,6 +39,3 @@ export function titleMatch(text: string, title: TitleRef): TitleMatch {
   if (wanted && years.length && years.every((y) => y < wanted - 1)) return "mismatch";
   return named ? "exact" : "unknown";
 }
-
-/** Sort key for rankSources: lower first. */
-export const matchRank = (m: TitleMatch): number => (m === "exact" ? 0 : m === "unknown" ? 1 : 2);

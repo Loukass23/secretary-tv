@@ -30,9 +30,6 @@ export const DISCOVER: readonly DiscoverDef[] = [
   def("anime", "Action", "Action anime"),
 ];
 
-export const isDiscoverKey = (key: string) => key.startsWith(DISCOVER_PREFIX);
-export const discoverLabel = (key: string) => DISCOVER.find((d) => d.key === key)?.label ?? key;
-
 export type DiscoverData = Record<string, SearchResult[]>;
 
 export function loadDiscover(store: { getItem(k: string): string | null }, now = Date.now()): { data: DiscoverData; fresh: boolean } {

@@ -5,14 +5,12 @@ export {
   clearRecentSearches,
   type DashboardSettings,
   DEFAULT_SETTINGS,
-  fetchRemindersForMode,
   loadRecentSearches,
   loadSettings,
   mergeSettings,
   saveRecentSearch,
   saveSettings,
   SETTING_ITEMS,
-  toggleReminderForMode,
 } from "./lib/settings.ts";
 export type { CatalogType } from "./lib/types.ts";
 import "./style.css";

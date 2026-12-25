@@ -13,14 +13,7 @@ try {
 }
 
 const root = document.getElementById("root")!;
-// The glass lab (src/lab) loads as its own chunk, only when asked for.
-let lab: string | null = null;
-try {
-  lab = new URLSearchParams(location.search).get("lab") ?? localStorage.getItem("nest.lab");
-} catch {
-  // no storage: normal launcher
-}
-// The proof of YouTube's player on this TV (src/lab/youtube.tsx), likewise.
+// The proof of YouTube's player on this TV (src/lab/youtube.tsx) loads as its own chunk, only when asked for.
 let proof = false;
 try {
   proof = new URLSearchParams(location.search).has("yt") || localStorage.getItem("nest.yt") !== null;
@@ -31,11 +24,6 @@ if (proof) {
   void import("./lab/youtube.tsx").then(({ YoutubeProof, proofVideo }) => {
     const id = proofVideo();
     render(id ? <YoutubeProof initial={id} /> : <App />, root);
-  });
-} else if (lab) {
-  void import("./lab/lab.tsx").then(({ Lab, labMode }) => {
-    const mode = labMode();
-    render(mode ? <Lab initial={mode} /> : <App />, root);
   });
 } else {
   // app.tsx has said by now who is watching, so the first frame is in their language already.

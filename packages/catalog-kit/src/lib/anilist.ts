@@ -1,4 +1,4 @@
-import { type AniListClient, type AniListStats, recordWatched, stats, viewer, watchedEntries } from "@secretary/anilist";
+import { type AniListClient, recordWatched, viewer, watchedEntries } from "@secretary/anilist";
 import { readJson, writeJson } from "@secretary/tv-kit";
 import { kvNow, readMine, writeMine } from "./owner.ts";
 import type { ResumeTracker } from "./resume.ts";
@@ -10,7 +10,6 @@ const IDS_MAX = 400;
 const LAST_PULL = "sectv.anilist.lastPull";
 const LAST_SYNC = "sectv.anilist.lastSync";
 const VIEWER = "sectv.anilist.viewer";
-const STATS = "sectv.anilist.stats";
 /** At most one full list pull this often; the sync runs on every return to the home. */
 const PULL_EVERY_MS = 15 * 60_000;
 /** List entries mapped back to catalog ids per pull (each one a mapping lookup the first time). */
@@ -144,21 +143,6 @@ export function anilistLastSync(): number {
   return readMine<number>(LAST_SYNC) ?? 0;
 }
 
-/** The viewer's AniList numbers for the profile page, kept for a day; the cached ones while offline. */
-export async function anilistStats(c: AniListClient, { now = Date.now }: { now?: () => number } = {}): Promise<AniListStats | null> {
-  const kv = kvNow();
-  if (!c.signedIn()) return null;
-  const cached = kv.get<{ at: number; stats: AniListStats }>(STATS);
-  if (cached && now() - cached.at < 86_400_000) return cached.stats;
-  try {
-    const s = await stats(c);
-    kv.set(STATS, { at: now(), stats: s });
-    return s;
-  } catch {
-    return cached?.stats ?? null;
-  }
-}
-
 /** Checks a pasted token with AniList and keeps it when it works; the viewer's name, or null when refused. */
 export async function anilistSignIn(c: AniListClient, token: string): Promise<string | null> {
   try {
@@ -175,7 +159,6 @@ export async function anilistSignIn(c: AniListClient, token: string): Promise<st
 export function anilistSignOut(c: AniListClient): void {
   c.setToken(null);
   writeMine(VIEWER, null);
-  writeMine(STATS, null);
   writeMine(LAST_PULL, 0);
   writeMine(LAST_SYNC, 0);
 }

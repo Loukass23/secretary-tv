@@ -147,15 +147,6 @@ export function onPluginStatus(fn: (s: ProviderStatus[]) => void): () => void {
 /** "Example Provider (Source A + Source B)" to "Example Provider": what the provider is, without its sources. */
 export const shortName = (p: Pick<ProviderStatus, "name">) => p.name.replace(/\s*\(.*\)\s*/g, "").trim() || p.name;
 
-/** "Alpha 12 · Beta searching · Gamma failed" */
-export function statusLine(s: readonly ProviderStatus[]): string {
-  return s
-    .map((p) =>
-      p.state === "searching" ? `${shortName(p)} searching` : p.state === "error" ? `${shortName(p)} failed` : `${shortName(p)} ${p.count}`,
-    )
-    .join(" · ");
-}
-
 // Debug handle for the CDP scripts, next to the player's (ui/PlayerView.tsx).
 const dbg = globalThis as unknown as { __sectv?: Record<string, unknown> };
 dbg.__sectv ??= {};
