@@ -83,6 +83,9 @@ own in `.env.tizen`, whose comments say where to get each:
   SponsorBlock's viewers skipped ([docs/youtube.md](docs/youtube.md)).
 - **Lights** that follow the film and the poster in focus ([docs/smartthings.md](docs/smartthings.md)).
 
+**On the phone**, an app to install from its web page: the same catalog, My List and Continue watching, and the TV's keyboard and
+remote. It pairs with a code on the TV ([docs/phone.md](docs/phone.md)).
+
 Debrid services: [TorBox](https://torbox.app) and [Premiumize](https://www.premiumize.me), tried in the order you choose.
 Checking a TorBox source adds it to the account, so those are checked ahead only when you turn that on. Real-Debrid,
 AllDebrid and Debrid-Link are planned (`packages/core`, one file per service).
@@ -107,6 +110,7 @@ There is also a home server with a phone companion, Secretary Desk (`packages/se
 | `edge` | Lists, collection pictures and history sync on a Cloudflare Worker |
 | `presets` | The manager's ready-made collections |
 | `party` | Watch-party rooms on a Cloudflare Worker |
+| `phone` | The phone app and its relay to the TV, on a Cloudflare Worker |
 | `server` | The home server and Secretary Desk |
 
 ## Development

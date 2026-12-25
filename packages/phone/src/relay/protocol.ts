@@ -21,7 +21,8 @@ export const SHORT = 8;
 export const showShort = (s: string) => `${s.slice(0, 4)}-${s.slice(4)}`.toUpperCase();
 /** What was typed, as the relay has it; null when it cannot be a code. */
 export function readShort(typed: string): string | null {
-  const s = typed.toLowerCase().replace(/[^a-z0-9]/g, "");
+  // There is no 1 and no L in a code: what looks like one is an I.
+  const s = typed.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/[1l]/g, "i");
   return s.length === SHORT && [...s].every((c) => ALPHABET.includes(c)) ? s : null;
 }
 

@@ -8,9 +8,9 @@
     "dev": "vite --port 5182 --strictPort",
     "build": "vite build",
     "demo": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/demo.ts",
-    "relay": "pnpm dlx wrangler@4 dev --port 8788",
-    "check": "pnpm dlx wrangler@4 deploy --dry-run",
-    "ship": "vite build && pnpm dlx wrangler@4 deploy"
+    "relay": "pnpm dlx wrangler@4.45.0 dev --port 8788 --compatibility-date 2025-10-01",
+    "check": "pnpm dlx wrangler@4.45.0 deploy --dry-run",
+    "ship": "vite build && pnpm dlx wrangler@4.45.0 deploy"
   },
   "dependencies": {
     "@secretary/assistant": "workspace:*",

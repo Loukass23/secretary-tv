@@ -71,6 +71,7 @@ export const FR: Texts = {
   "Sign out of this account": "Se déconnecter de ce compte",
   "Titles and pictures: TMDB and TheTVDB. Secretary uses the TMDB API but is not endorsed or certified by TMDB.": "Titres et images : TMDB et TheTVDB. Secretary utilise l'API de TMDB sans être approuvé ni certifié par TMDB.",
   "Secretary's TV": "La TV de Secretary",
+  "{tv} no longer knows this phone": "{tv} ne connaît plus ce téléphone",
   "Open its page": "Ouvrir sa page",
   "Forget this TV": "Oublier cette TV",
   "To use it again, scan its code again": "Pour la réutiliser, scannez de nouveau son code",

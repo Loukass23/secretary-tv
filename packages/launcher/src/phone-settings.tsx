@@ -27,6 +27,16 @@ function PairPreview() {
   );
 }
 
+function PhonePreview({ name, here, asked }: { name: string; here: boolean; asked: boolean }) {
+  return (
+    <div class="lfx-pv acc-pv">
+      <b class="lfx-title">{name}</b>
+      <p class="lfx-about">{here ? tr("Secretary is open on it now. What it types lands in the field open here.") : tr("It may type here, open titles and control what plays, whoever watches.")}</p>
+      <p class="lfx-about">{asked ? <b>{tr("OK again removes it")}</b> : tr("OK removes this phone")}</p>
+    </div>
+  );
+}
+
 /** The phone whose removal was asked for once. */
 let sure: string | null = null;
 
@@ -46,7 +56,7 @@ export function phonesTab(): HostSettingsTab {
           title: p.name,
           sub: sure === p.id ? tr("OK again removes it") : tr("OK removes this phone"),
           value: p.here ? tr("Open now") : "",
-          on: p.here,
+          preview: <PhonePreview name={p.name} here={p.here} asked={sure === p.id} />,
           act(key) {
             if (key !== "Enter") return void (sure = null);
             if (sure !== p.id) return void (sure = p.id);
@@ -59,6 +69,12 @@ export function phonesTab(): HostSettingsTab {
           title: tr("This TV's name"),
           sub: tr("What your phone calls it. OK changes it"),
           value: tvName(),
+          preview: (
+            <div class="lfx-pv acc-pv">
+              <b class="lfx-title">{tvName()}</b>
+              <p class="lfx-about">{tr("What your phone calls it. OK changes it")}</p>
+            </div>
+          ),
           act: (key) => key === "Enter" && void getTvInputBridge().open(tvName(), { label: "This TV's name", onCommit: renameTv }),
         },
       ];

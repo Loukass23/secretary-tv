@@ -1120,3 +1120,11 @@ as an update. Cold starts: the app killed, then opened with the inspector. In ms
   could not.
 - Sign-ins, lists and the keys of the TV's own build were there after the install, the update, going back and the broken page.
 - **Not measured:** a TV with Tizen 9.
+
+## The phone's line (2026-12-25)
+
+**Size:** 271.4 KB of JS gzip for Tizen without keys, against 263.9 for `main` at `b6ba875`. Of the 7.5 KB, 2.8 are a chunk that
+loads once a phone was paired, and 0.5 are French texts. `main` was 0.1 KB under its limit, so `budget.json` went from 264 to 276 KB
+(`282624`).
+
+**Not measured yet:** a walk on a TV with a phone connected, against one without.

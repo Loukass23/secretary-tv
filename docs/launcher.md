@@ -141,11 +141,8 @@ text is kept: the next search opened without a query of its own opens on it (Cle
   the results comes back to the keyboard row the remote was on; Up from the top goes to the header. OK on a header
   button leaves the search and does what it does on the home screen. Back leaves (from the header it first comes
   down to the keyboard). The microphone key still opens the TV's own keyboard, which can dictate.
-- **Phone keyboard**: with a server, the panel shows a QR code for Secretary Desk's `/type/<code>` page (`server/src/
-  phone-keys.ts`). The code is random for each time the search opens; the phone sends its text there (at most every
-  250 ms), and the TV reads it back about once a second while the search is open (`src/phone-keys.ts`) and puts it in
-  the field. The server keeps the last 32 codes in memory for 30 minutes. On a hosted server the QR code carries the
-  server key, like Desk's own address. It goes with the server (`docs/server-retirement.md`, row 2).
+- **Phone**: with the phone app (`PHONE_URL`, `docs/phone.md`) the panel shows the code that pairs a phone, and which phone types
+  here once one is open. Done on the phone goes on to the results. A child's search shows no code.
 
 ## Glass components
 

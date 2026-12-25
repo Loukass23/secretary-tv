@@ -88,7 +88,7 @@ function PhoneTyping() {
             </span>
             <span class="nest-kb-phone-text">
               <b>{tr("Type on your phone")}</b>
-              <small>{tr("Scan with the camera, or type in the app:")}</small>
+              <small>{tr("Scan it, or type in the app:")}</small>
               <b class="nest-kb-letters">{code.letters}</b>
             </span>
           </>

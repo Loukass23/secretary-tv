@@ -174,7 +174,7 @@ import { ProfilePage } from "./profile.tsx";
 import { dimLevel } from "./dim.ts";
 import { listOthers, mergeGoing, openOther, otherEpisode, type OtherTitle } from "./other-apps.ts";
 import { ownerMark } from "@secretary/phone/src/relay/protocol.ts";
-import { type PhoneHost, phoneChanged, startPhone } from "./phone.ts";
+import { mayOpen, type PhoneHost, phoneChanged, startPhone } from "./phone.ts";
 import { phonesTab } from "./phone-settings.tsx";
 import { saverItems, sendSaver } from "./saver.ts";
 import { listInputs, openInput } from "./tv-inputs.ts";
@@ -1643,8 +1643,7 @@ export function App() {
     },
     async open(t, play, episode) {
       if (view === "profiles" || view === "signin" || waiting) return "nobody";
-      // On a child's profile only what the child's own lists know, whoever's phone it is; no answer is a no.
-      if (kidsMode() && !(await import("@secretary/catalog-kit").then((m) => m.described(t.type, t.id)).catch(() => false))) return "child";
+      if (!(await mayOpen(t))) return "child";
       setSearchFrom(null);
       settingsFrom.current = null;
       const title = { id: t.id, name: t.name, year: t.year ?? "", rating: "", ...(t.poster && { poster: t.poster }), ...(t.background && { background: t.background }) };

@@ -409,5 +409,7 @@ export const FR: Texts = {
   "{phone} is connected": "{phone} est connecté",
   "{phone} types here": "{phone} écrit ici",
   "What is typed in the phone app lands in this field.": "Ce qui est saisi dans l'appli du téléphone arrive dans ce champ.",
-  "Scan with the camera, or type in the app:": "Scannez avec l'appareil photo, ou saisissez dans l'appli :",
+  "Scan it, or type in the app:": "Scannez, ou saisissez dans l'appli :",
+  "Secretary is open on it now. What it types lands in the field open here.": "Secretary y est ouvert. Ce qu'il écrit arrive dans le champ ouvert ici.",
+  "It may type here, open titles and control what plays, whoever watches.": "Il peut écrire ici, ouvrir des titres et contrôler la lecture, qui que ce soit qui regarde.",
 };

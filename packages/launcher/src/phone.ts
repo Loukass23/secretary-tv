@@ -97,6 +97,13 @@ export function startPhone(h: PhoneHost): void {
 /** No pairing and no new accounts for a child, nor while a child was the last to watch. */
 export const childHere = (): boolean => kidsMode() || kidsLocked();
 
+/**
+ * Whether a phone may open this title here. On a child's profile, only what the child's own lists describe, whoever's
+ * phone it is; no answer is a no.
+ */
+export const mayOpen = async (t: Pick<TitleRef, "type" | "id">, described = (type: TitleRef["type"], id: string) => import("@secretary/catalog-kit").then((m) => m.described(type, id))): Promise<boolean> =>
+  !kidsMode() || described(t.type, t.id).catch(() => false);
+
 /** A pairing code for as long as the caller shows it: another one once it is used or runs out. Returns the way to stop. */
 export function showCode(): () => void {
   if (!PHONE_URL || !host) return () => {};

@@ -16,7 +16,8 @@ test("a short code is read however it is typed", () => {
   assert.equal(readShort(" abcd 2345 "), "abcd2345");
   assert.equal(readShort("ABCD-2345"), "abcd2345");
   assert.equal(readShort("abcd234"), null);
-  assert.equal(readShort("abcd234l"), null, "no letter that looks like a digit");
+  assert.deepEqual([readShort("2WB4-U15Q"), readShort("2wb4 ul5q")], ["2wb4ui5q", "2wb4ui5q"], "an I read as a 1 or an L");
+  assert.equal(readShort("abcd2340"), null);
 });
 
 test("a profile's mark is the same on both ends and names nobody", () => {

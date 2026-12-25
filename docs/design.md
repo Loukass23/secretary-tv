@@ -40,7 +40,8 @@ room, on a fake SmartThings that switches after a short wait): each category is 
   compact list beside a preview of what the focused setting does (`ui/setting-preview.tsx`). Its look rows (accent, font, type
   style, text size, Reduce motion) and the toolbar's switches are the same values, so a change in either shows in both. Up from a title page's buttons expands the header. The home also shows with All apps open, with the TV's apps on their shelf in place of their card, with a row of 22 cards and as a
   child's. After Settings come the player's options, the control centre, a saga's timeline, a collection's folder, the profile page, the
-  picker and Watch together. The data is fixtures
+  picker and Watch together, then Settings › Phones, the search while a phone types, and the phone app itself, which runs apart
+  (`docs/phone.md`, "Trying it out"). The data is fixtures
   (`packages/design/src/fixtures.ts`, typed against the screens' props, so `pnpm typecheck` catches drift), and the
   artwork is drawn on canvases at boot (`art.ts`): no network, no keys, no real titles.
 

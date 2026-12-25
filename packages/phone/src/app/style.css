@@ -255,6 +255,7 @@ button.line:active { background: var(--sg-fill); }
 .who li span:last-child { font-weight: 600; text-align: center; overflow-wrap: anywhere; }
 .who [aria-current] .avatar { outline: 3px solid var(--sg-accent); outline-offset: 4px; }
 .gate { min-height: 100%; padding: calc(var(--top) + 18vh) 32px 40px; display: grid; gap: 16px; align-content: start; justify-items: center; text-align: center; }
+.crest { border-radius: 28px; }
 .gate h1 { font-size: 40px; }
 .gate p { max-width: 32ch; text-wrap: balance; }
 .gate .btn { min-width: 240px; margin-top: 12px; }

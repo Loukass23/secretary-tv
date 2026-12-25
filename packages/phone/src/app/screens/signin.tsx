@@ -50,7 +50,7 @@ export function SignIn({ onDone, onClose }: { onDone: (account: string) => void;
   }, [turn]);
   return (
     <div class="gate">
-      <img src="/icon.svg" alt="" width="72" height="72" />
+      <img class="crest" src="/icon-192.png" alt="" width="112" height="112" />
       <h1>Secretary</h1>
       <p>{tr("Your films and series on the phone, and the phone as your TV's keyboard and remote.")}</p>
       {failed ? (

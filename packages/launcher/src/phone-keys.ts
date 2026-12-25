@@ -1,5 +1,5 @@
-// The TV's half of the phone keyboard (server/src/phone-keys.ts): the search screen shows a QR code for Secretary
-// Desk's /type/<code> page, and reads what is typed there back while the search is open.
+// Reads what a phone pasted into the watch-party Worker's paste box (party/src/paste.ts): AniList's sign-in token, for
+// anilist-account.tsx. Typing from the phone goes through the phone app instead (phone.ts).
 import type { Timers } from "@secretary/assistant/src/live-search.ts";
 
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";

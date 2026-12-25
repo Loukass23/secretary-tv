@@ -1,11 +1,13 @@
 // The TVs this phone is paired with, and the line to each (src/relay/socket.ts). A key of the phone's own opens the line;
 // it is kept in the phone's storage only.
 import { currentOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import { readJson, writeJson } from "@secretary/tv-kit/src/storage.ts";
 import { type Line, openLine } from "../relay/socket.ts";
 import { type Asked, isKey, ownerMark, type PhoneMessage, readTold, type TitleRef, type TvState } from "../relay/protocol.ts";
 import { type CatalogType, changed, type Title } from "./data.ts";
 import { createStore } from "./store.ts";
+import { say } from "./ui.tsx";
 
 export interface Paired {
   tv: string;
@@ -65,7 +67,10 @@ function connect(p: Paired): void {
         // A phone put down for a moment drops its line: what the TV showed stays until it is clear that it will not come back.
         gone.set(p.tv, setTimeout(() => update(p.tv, { line, here: false, state: null }), GRACE_MS));
       },
-      onRefused: () => forgetTv(p.tv),
+      onRefused() {
+        forgetTv(p.tv);
+        say(tr("{tv} no longer knows this phone", { tv: p.name }));
+      },
       onMessage(m) {
         const tv = m.tv as { name?: unknown; here?: unknown } | undefined;
         if (tv) {
