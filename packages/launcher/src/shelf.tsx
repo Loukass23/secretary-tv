@@ -4,7 +4,8 @@ import { Component } from "preact";
 import { Glass, Icon, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import { APPS_ACROSS, type ShelfItem } from "./shelf.ts";
 
-export const SHELF = { x: 80, y: 862, w: 200, h: 112, gap: 22 } as const;
+/** Low enough that the row's marks stand between the cards and it (style.css .nest-marks). */
+export const SHELF = { x: 80, y: 876, w: 200, h: 112, gap: 22 } as const;
 const GRID = { x: 200, y: 150, w: 1520, h: 800, pad: 60, top: 124, foot: 46, tile: { w: 216, h: 122 }, gap: { x: 21, y: 26 } } as const;
 const LINE = GRID.tile.h + GRID.gap.y;
 /** Lines of All apps on the screen at once. */

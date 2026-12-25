@@ -86,7 +86,7 @@ interface Props {
   /** The app shelf's tiles (none: no shelf), and All apps' while it is open. */
   shelf?: readonly ShelfItem[];
   apps?: readonly ShelfItem[] | null;
-  /** A mark over a row too long for the screen says where the remote is in it; never on a child's home. */
+  /** A mark under a row too long for the screen says where the remote is in it; never on a child's home. */
   marks?: boolean;
   /** The menu on an app (a long OK), and the app being moved. */
   appMenu?: TileMenu | null;

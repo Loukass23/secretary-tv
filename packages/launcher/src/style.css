@@ -63,9 +63,10 @@ html, body {
 /* High enough that the picked card, a little larger, and its ring stay clear of it. */
 .nest-col-label { position: absolute; left: 2px; top: -8px; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
 .nest-col-label.is-answer { top: -6px; font-size: var(--sg-t-l); color: var(--sg-ink); }
-/* Where the remote is in a row longer than the screen (home.tsx RowMarks). On a layer of its own: it changes at every press,
+/* Where the remote is in a row longer than the screen (home.tsx RowMarks): right under the cards, clear of the picked
+   one's ring and of the app shelf. On a layer of its own: it changes at every press,
    and in the page's it had the wallpaper under it painted again. */
-.nest-marks { will-change: transform; position: absolute; left: 0; top: 192px; width: 1920px; display: flex; justify-content: center; gap: 8px; transition: opacity var(--sg-fade) var(--sg-ease); }
+.nest-marks { will-change: transform; position: absolute; left: 0; top: 858px; width: 1920px; display: flex; justify-content: center; gap: 8px; transition: opacity var(--sg-fade) var(--sg-ease); }
 .nest-marks.is-gone { opacity: 0; }
 .nest-marks i { width: 18px; height: 5px; border-radius: 3px; background: var(--sg-ink); opacity: 0.22; }
 .nest-marks i.is-on { background: var(--sg-accent); opacity: 1; }

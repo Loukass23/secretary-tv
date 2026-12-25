@@ -214,7 +214,7 @@ while the row slides under it; the first and the last ones rest at the screen's 
 is the one scrolling rule of every row in Secretary (tv-kit `centreScroll` and `rowView`, `grid.ts`): the titles of an opened
 card, the catalog's rows, a show's episodes, YouTube's. The card picked grows 4% about its centre while the others step
 back to 72% opacity and, behind a card of artwork, the glow moves with it (transform and opacity only). A row longer than the
-screen has a mark over it, a tick a card, with the current one in the accent; a child's home has none. Up to the header, or Down to the shelf
+screen has a mark right under it, a tick a card, with the current one in the accent; a child's home has none. Up to the header, or Down to the shelf
 and the assistant, and back lands on the card that was left (`nest-nav.ts`, `Layout.col`).
 
 **Play** on a card goes on with the first title in progress on it at once, whatever Settings says of resuming, and names it in the toast;
