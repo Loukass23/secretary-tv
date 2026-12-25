@@ -15,6 +15,8 @@ export default defineConfig({
   define: {
     ...Object.fromEntries(GLOBALS.map((k) => [`__${k}__`, JSON.stringify("")])),
     __SYNC_BACKEND__: JSON.stringify("secretary"),
+    // Documentation-only, so that the screens show what a paired phone changes; nothing is asked of it.
+    __PHONE_URL__: JSON.stringify("https://secretary.example.com"),
   },
   server: { port: 5180, strictPort: true },
 });

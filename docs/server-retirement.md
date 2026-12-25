@@ -23,7 +23,7 @@ address as `serverUrl` (`launcher/src/catalog-host.tsx` → `catalog-kit/src/app
 | # | Feature | Server route | Where on the TV | Replacement on the TV, or removal | Effort |
 | --- | --- | --- | --- | --- | --- |
 | 1 | **Search** | `GET /search` | `findTitles` in `launcher/src/app.tsx` | **Done in this round.** `findCatalogs` (`assistant/src/search.ts`) queries the catalogs straight from the TV, with an 8 s timeout, cancellation per keystroke and an error instead of an endless wait. | done |
-| 2 | **Phone keyboard by QR code** | `GET/POST /type/<code>/text` | `launcher/src/phone-keys.ts`; the QR code in `search.tsx` (`desk` prop) | Remove the QR code and `phone-keys.ts`: the TV's own keyboard (the remote's voice/IME key, `getTvInputBridge`), the panel's keys and a USB keyboard remain. If phone typing is wanted later, relay it through the watch-party Worker (`packages/party`), which already pairs devices by code. | S remove, M relay |
+| 2 | **Phone keyboard by QR code** | `GET/POST /type/<code>/text` | the QR code in the two searches (`keyboard.tsx`) | **Done.** The phone app types on the TV through its own relay (`docs/phone.md`); the server's page is gone. `launcher/src/phone-keys.ts` stays for AniList's token, over the watch-party Worker. | done |
 | 3 | **Reminders** | `GET /reminders`, `POST /reminders`, `POST /reminders/<id>/toggle` | `fetchReminders`, `addReminder`, `toggleReminder` in `launcher/src/apps.ts`; their calls in `app.tsx` (adding, the home poll, `refreshServer`, toggling a card item) | Keep only the TV's own reminders (`localReminders` in `launcher/src/brain.ts`, already used when there is no server) and drop the merge with the server's list. Reminders then live on one TV; no phone sync. | S |
 | 4 | **The assistant's answers** | `POST /ai/ask`, `GET /ai/state` | `askNest`, `fetchAssistant` (`launcher/src/assistant.ts`); `app.tsx` asks the server first when it is online and polls `/ai/state` on the home screen | **Done.** `localBrain` (`launcher/src/brain.ts`) answers every prompt on the TV with `route()` from `packages/assistant`; `askNest`, `fetchAssistant`, the `/ai/state` poll and `mergeTurns` are removed. | done |
 | 5 | **Speech-to-text fallback** | `POST /ai/transcribe` | `transcribeClip` in `assistant.ts`; `app.tsx` uses it when the TV has neither `GEMINI_KEY` nor `GROQ_KEY` | **Done.** The TV transcribes itself with either key (`transcribeOnTv`), and `transcribeClip` is removed. Without a key, voice and auto-listen are off (`mayListen` / `speaksReply`) and Settings › Home screen says why. | done |
@@ -45,5 +45,5 @@ address as `serverUrl` (`launcher/src/catalog-host.tsx` → `catalog-kit/src/app
    the server branch and its tests. They can go in one PR.
 2. Row 10 after that, with a check that a fresh TV signed in to Nuvio fills Continue watching.
 3. Row 13 needs a TV session to compare what plays with and without the server; do it before row 16.
-4. Row 2 whenever the search screen is next touched (it is the last server call on that screen).
+4. Row 2 is done.
 5. Row 16 closes the retirement.

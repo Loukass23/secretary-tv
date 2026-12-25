@@ -37,6 +37,7 @@ jobs:
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm --filter @secretary/manager-web build
+      - run: pnpm --filter @secretary/phone build
 
   # Secretary for both TVs, as a release builds it but with a throwaway signing key (docs/releases.md).
   tv-app:

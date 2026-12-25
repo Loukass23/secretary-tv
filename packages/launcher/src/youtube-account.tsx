@@ -18,6 +18,7 @@ import {
   type YoutubeAuth,
 } from "@secretary/youtube";
 import { YOUTUBE_API_KEY } from "./config.ts";
+import type { AccountLink } from "./phone-links.ts";
 import { QrCode } from "./qr.tsx";
 import { type FeedSources, regionOf } from "./youtube.ts";
 
@@ -111,6 +112,17 @@ function connect(way: YoutubeWay, changed: () => void): void {
     signedInListeners.forEach((l) => l());
   }, () => failed("Something went wrong. Press OK again."));
 }
+
+/** The same sign-in, asked for by the phone (phone-links.ts). */
+export const youtubeLink: AccountLink = {
+  signedIn: () => Boolean(youtubeAuth().signedIn()),
+  start: (changed) => connect(pickedWay(), changed),
+  stop() {
+    stop?.abort();
+    sign = { phase: "idle" };
+  },
+  now: () => (sign.phase === "waiting" ? { phase: "waiting", code: sign.code.userCode, url: sign.code.url } : { phase: sign.phase }),
+};
 
 function signOut(changed: () => void): void {
   stop?.abort();

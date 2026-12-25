@@ -31,7 +31,6 @@ export interface YoutubeAppProps {
   open?: Place;
   /** The hosted player page; empty: videos play in the YouTube app. */
   playerUrl: string;
-  desk?: string;
   /** YouTube's own app, on a video or as it opens. */
   onApp(id?: string): void;
   /** A video is on, with the whole screen. */
@@ -112,7 +111,7 @@ export default function YoutubeApp(props: YoutubeAppProps) {
   );
 }
 
-function Screens({ lib, header, news, feed, open, desk, onApp, onWatching, flash, onClose, api: given, plays, player }: YoutubeAppProps & { plays: boolean; player: PlayerHandle }) {
+function Screens({ lib, header, news, feed, open, onApp, onWatching, flash, onClose, api: given, plays, player }: YoutubeAppProps & { plays: boolean; player: PlayerHandle }) {
   const api = useMemo(() => given ?? networkApi(), [given]);
   const n = useRef(0);
   const [stack, setStack] = useState<{ key: number; place: Place }[]>(() => [{ key: 0, place: open ?? { on: "home" } }]);
@@ -170,7 +169,7 @@ function Screens({ lib, header, news, feed, open, desk, onApp, onWatching, flash
             {place.on === "home" ? (
               <YoutubeHome {...act} active={active} news={news} feed={feed} />
             ) : place.on === "search" ? (
-              <YoutubeSearch {...act} active={active} desk={desk} initial={place.text} />
+              <YoutubeSearch {...act} active={active} initial={place.text} />
             ) : place.on === "channel" ? (
               <ChannelScreen {...act} active={active} of={place} />
             ) : (

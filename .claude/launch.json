@@ -24,6 +24,24 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["packages/edge/scripts/pages.mjs", "5181"],
       "port": 5181
+    },
+    {
+      "name": "phone-nuvio",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@secretary/phone", "demo"],
+      "port": 5183
+    },
+    {
+      "name": "phone-relay",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@secretary/phone", "relay"],
+      "port": 8788
+    },
+    {
+      "name": "phone",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@secretary/phone", "dev"],
+      "port": 5182
     }
   ]
 }

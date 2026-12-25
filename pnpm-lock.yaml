@@ -279,6 +279,9 @@ importers:
       '@secretary/party':
         specifier: workspace:*
         version: link:../party
+      '@secretary/phone':
+        specifier: workspace:*
+        version: link:../phone
       '@secretary/simkl':
         specifier: workspace:*
         version: link:../simkl
@@ -361,6 +364,34 @@ importers:
   packages/nuvio: {}
 
   packages/party: {}
+
+  packages/phone:
+    dependencies:
+      '@secretary/assistant':
+        specifier: workspace:*
+        version: link:../assistant
+      '@secretary/catalog-kit':
+        specifier: workspace:*
+        version: link:../catalog-kit
+      '@secretary/mdblist':
+        specifier: workspace:*
+        version: link:../mdblist
+      '@secretary/nuvio':
+        specifier: workspace:*
+        version: link:../nuvio
+      '@secretary/tv-kit':
+        specifier: workspace:*
+        version: link:../tv-kit
+      preact:
+        specifier: ^10.24.0
+        version: 10.29.8
+    devDependencies:
+      '@preact/preset-vite':
+        specifier: ^2.9.0
+        version: 2.10.6(@babel/core@7.29.7)(preact@10.29.8)(rollup@4.65.0)(vite@6.4.5(@types/node@22.20.5))
+      vite:
+        specifier: ^6.0.0
+        version: 6.4.5(@types/node@22.20.5)
 
   packages/plugins:
     dependencies:

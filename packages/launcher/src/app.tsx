@@ -48,7 +48,7 @@ import {
 } from "./assistant.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
 import { accounts, askWho, cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
-import { GEMINI_KEY, GROQ_KEY, HIDE, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
+import { GEMINI_KEY, GROQ_KEY, HIDE, PHONE_URL, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "./card-order.ts";
 import { type CardStyle, collapsedShape, loadCardStyles, openStyleMenu, saveCardStyles, styleable, type StyleMenu, stepStyleMenu, styleFor } from "./card-style.ts";
@@ -174,6 +174,9 @@ import { WatchTogether } from "./party.tsx";
 import { ProfilePage } from "./profile.tsx";
 import { dimLevel } from "./dim.ts";
 import { listOthers, loadOthersOff, mergeGoing, openOther, otherEpisode, othersShown, othersWithout, type OtherTitle, saveOthersOff } from "./other-apps.ts";
+import { ownerMark } from "@secretary/phone/src/relay/protocol.ts";
+import { mayOpen, type PhoneHost, phoneChanged, startPhone } from "./phone.ts";
+import { phonesTab } from "./phone-settings.tsx";
 import { saverItems, sendSaver } from "./saver.ts";
 import { listInputs, openInput } from "./tv-inputs.ts";
 import { allApps, APP_ORDER_KEY, APPS_ACROSS, CARD_ACROSS, loadAppOrder, moveApp, orderApps, type ShelfItem, shelfItems, type TvInput } from "./shelf.ts";
@@ -789,6 +792,7 @@ export function App() {
   /** Types a new reminder with the TV keyboard and saves it on the server, or on the TV without one. */
   const newReminder = () => {
     const opened = getTvInputBridge().open("", {
+      label: "New reminder",
       onCommit: (val) => {
         const text = val.trim();
         if (!text) return;
@@ -1021,6 +1025,7 @@ export function App() {
   const openAsk = () => {
     setListening(true);
     const opened = getTvInputBridge().open("", {
+      label: "Ask Secretary",
       onCommit: (val) => {
         setListening(false);
         if (val.trim()) void send(val.trim());
@@ -1641,6 +1646,50 @@ export function App() {
     void refreshCloud();
   };
 
+  // The phones paired with this TV (phone.ts): what they may ask of these screens.
+  const phoneHost: PhoneHost = {
+    who: () => (currentOwner() && me ? { name: me.name, color: me.color, img: me.img, kids, mark: ownerMark(currentOwner()) } : null),
+    search(text) {
+      if (view === "profiles" || view === "signin" || waiting) return "nobody";
+      if (view === "youtube") setView("home");
+      if (view === "catalog") searchFromCatalog(text);
+      else openSearch(text);
+      return null;
+    },
+    async open(t, play, episode) {
+      if (view === "profiles" || view === "signin" || waiting) return "nobody";
+      if (!(await mayOpen(t))) return "child";
+      setSearchFrom(null);
+      settingsFrom.current = null;
+      const title = { id: t.id, name: t.name, year: t.year ?? "", rating: "", ...(t.poster && { poster: t.poster }), ...(t.background && { background: t.background }) };
+      phoneNow.current.browse({ type: t.type, open: { type: t.type, title, autoPlay: play, episode }, turn: ++phoneTurn.current });
+      return null;
+    },
+    signedIn(account) {
+      setSignedInto(account);
+      setCatalog(null);
+      setView("profiles");
+    },
+    changed: () => void refreshCloud(),
+    say: (text) => flash(text, 4000),
+  };
+  const phoneTurn = useRef(0);
+  const phoneNow = useRef({ host: phoneHost, browse });
+  phoneNow.current = { host: phoneHost, browse };
+  useEffect(
+    () =>
+      startPhone({
+        who: () => phoneNow.current.host.who(),
+        search: (text) => phoneNow.current.host.search(text),
+        open: (t, play, episode) => phoneNow.current.host.open(t, play, episode),
+        signedIn: (account) => phoneNow.current.host.signedIn(account),
+        changed: () => phoneNow.current.host.changed(),
+        say: (text) => phoneNow.current.host.say(text),
+      }),
+    [],
+  );
+  useEffect(phoneChanged, [me?.name, me?.img, mode, view]);
+
   // The Home button (home-button.ts): from a film, a title page or a menu here, or from another app, the first card.
   const goHome = () => {
     recording.current?.cancel();
@@ -1714,6 +1763,7 @@ export function App() {
         : []),
       ...(kids ? [] : [youtubeTab(youtubeNow().lib)]),
       accountsTab(),
+      ...(PHONE_URL ? [phonesTab()] : []),
       updatesTab(),
     ],
     voice: VOICE_KEYS,
@@ -3167,7 +3217,6 @@ export function App() {
           find={findTitles}
           initialQuery={query}
           onQuery={(q) => (lastSearch = q)}
-          desk={SERVER_URL && serverOnline ? SERVER_URL : ""}
           onOpen={(hit) => {
             setSearchFrom(null);
             browse({ type: hit.type, open: { type: hit.type, title: hit.title } });
@@ -3221,7 +3270,6 @@ export function App() {
           feed={youtubeFeed.rows}
           open={youtubeOpen}
           playerUrl={YOUTUBE_PLAYER_URL}
-          desk={SERVER_URL && serverOnline ? SERVER_URL : ""}
           onApp={(id) => launchYoutube(id && watchPayload(id))}
           onWatching={setYoutubeOn}
           flash={flash}

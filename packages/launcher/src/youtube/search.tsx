@@ -4,9 +4,9 @@ import { InfoPanel, ListCard } from "@secretary/tv-kit/src/glass/index.ts";
 import type { Channel, Video } from "@secretary/youtube";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PANEL, SearchKeyboard, useTyping } from "../keyboard.tsx";
-import { liveSearch, type LiveSearchState } from "../live-search.ts";
+import { liveSearch, type LiveSearchState } from "@secretary/assistant/src/live-search.ts";
 import { usePanelHeader } from "../panel-header.tsx";
-import { recentSearches } from "../recent-searches.ts";
+import { recentSearches } from "@secretary/catalog-kit/src/lib/recent-searches.ts";
 import { clamp, keyAt, type SearchFocus, type SearchLens, START, step, typeKey } from "../search-nav.ts";
 import { CAPTION_H, factsOf, Grid, PAD, type ScreenProps, useLibrary, useSeen, VideoTile } from "./parts.tsx";
 
@@ -24,11 +24,12 @@ const recents = recentSearches("nest.youtube.recent");
 type Hit = { channel: Channel; video?: undefined } | { video: Video; channel?: undefined };
 const NOTHING: LiveSearchState<Hit> = { query: "", results: [], answered: "", searching: false, failed: false };
 
-export function YoutubeSearch({ active, lib, api, header, play, menu, channel, back, desk, initial = "" }: ScreenProps & { desk?: string; initial?: string }) {
+export function YoutubeSearch({ active, lib, api, header, play, menu, channel, back, initial = "" }: ScreenProps & { initial?: string }) {
   useLanguage();
   const seen = useSeen(lib, useLibrary(lib, active));
   const ph = usePanelHeader(header, -1);
-  const { text, setText, ime, code, tvKeyboard } = useTyping(initial, desk, active);
+  const toResults = useRef(() => {});
+  const { text, setText, ime, tvKeyboard } = useTyping(initial, "Search YouTube", active, () => toResults.current());
   const [found, setFound] = useState(NOTHING);
   const [focus, setFocus] = useState<SearchFocus>(START);
   const [recent, setRecent] = useState(recents.load);
@@ -56,6 +57,7 @@ export function YoutubeSearch({ active, lib, api, header, play, menu, channel, b
   const q = text.trim();
   const hits = q ? found.results : [];
   const showRecent = !q && recent.length > 0;
+  toResults.current = () => hits.length > 0 && setFocus({ area: "results", i: 0 });
   const lens: SearchLens = { results: hits.length, cols: COLS, recent: showRecent ? recent.length + 1 : 0, buttons: 0, home: 0, lastKey: lastKey.current, lastResult: lastResult.current };
   useEffect(() => setFocus((f) => clamp(f, lens)), [lens.results, lens.recent]);
 
@@ -140,7 +142,7 @@ export function YoutubeSearch({ active, lib, api, header, play, menu, channel, b
           }}
         />
       )}
-      <SearchKeyboard text={text} ime={ime} hint={tr("Search YouTube")} focus={mine ? focus : { area: "header", i: 0 }} desk={desk} code={code} />
+      <SearchKeyboard text={text} ime={ime} hint={tr("Search YouTube")} focus={mine ? focus : { area: "header", i: 0 }} />
     </>
   );
 }

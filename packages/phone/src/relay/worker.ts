@@ -1,0 +1,23 @@
+// The Worker's entry (docs/phone.md). Workers takes every export for a handler or a Durable Object class, so there is
+// nothing else here.
+import type { Env } from "./cf.ts";
+import { passToMdblist } from "./mdblist.ts";
+import { isKey } from "./protocol.ts";
+
+export { Codes } from "./codes.ts";
+export { TvLink } from "./link.ts";
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith("/mdblist/")) return passToMdblist(req, url.pathname.slice("/mdblist".length));
+    // Pairing is asked by the app's own page. A TV's page has no origin of its own, and proves itself with its key.
+    const own = req.method === "POST" && req.headers.get("origin") === url.origin;
+    if (url.pathname === "/tv/code") return own ? env.CODES.get(env.CODES.idFromName("codes")).fetch(new Request("https://codes/find", { method: "POST", body: (await req.text()).slice(0, 200) })) : new Response("Not found", { status: 404 });
+    const m = /^\/tv\/([^/]+)\/(ws|pair)$/.exec(url.pathname);
+    if (!m || !isKey(m[1])) return url.pathname.startsWith("/tv/") ? new Response("Not found", { status: 404 }) : env.ASSETS.fetch(req);
+    if (m[2] === "pair" && !own) return new Response("Not found", { status: 404 });
+    const init = m[2] === "pair" ? { method: "POST", body: (await req.text()).slice(0, 2000) } : { headers: req.headers };
+    return env.LINKS.get(env.LINKS.idFromName(m[1])).fetch(new Request(`https://link/${m[2]}?tv=${m[1]}`, init));
+  },
+};

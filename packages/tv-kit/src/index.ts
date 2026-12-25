@@ -5,5 +5,6 @@ export * from "./i18n.ts";
 export * from "./keys.ts";
 export * from "./perf.ts";
 export * from "./storage.ts";
+export * from "./typing.ts";
 export * from "./use-hold.ts";
 export * from "./use-keys.ts";

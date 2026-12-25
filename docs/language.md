@@ -37,3 +37,6 @@ the table to `fromTables` there.
 
 `launcher/src/language.ts` reads the choice before the first frame, then at each change of the setting, the profile or what
 the manager says. If the texts cannot be read, the page keeps the language it has.
+
+The phone app (`docs/phone.md`) is French throughout and has texts of its own (`packages/phone/src/app/fr.ts`,
+`packages/phone/test/look.test.ts`). It follows what was picked on the phone, else the family manager, else the phone.

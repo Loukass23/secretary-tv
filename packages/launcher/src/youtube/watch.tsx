@@ -1,6 +1,7 @@
 // The video, with Secretary's controls over it. OK plays and pauses, Left and Right jump 10 s, Down goes to the buttons and
 // on to more videos. The player itself outlives this screen (app.tsx): YouTube's script takes seconds to load.
 import { LANG_NAME } from "@secretary/catalog-kit/src/lib/language.ts";
+import { offerControls, playerChanged, type PlayerAct } from "@secretary/catalog-kit/src/lib/playerremote.ts";
 import { currentLang, rowView, tr, useKeys, useLanguage } from "@secretary/tv-kit";
 import { BirdLoader, ButtonRow, Progress, RowLabel, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import { type Segment, skipFrom, type Video } from "@secretary/youtube";
@@ -227,6 +228,32 @@ export function WatchScreen({ active, lib, api, play, channel, back, app, flash,
             ]
           : []),
       ];
+
+  // The phone's controls (catalog-kit lib/playerremote.ts).
+  const byPhone = (a: PlayerAct): boolean => {
+    if (a.act === "stop") return back(), true;
+    const p = failed ? null : player.now();
+    if (!p) return false;
+    show();
+    if (a.act === "toggle") return p.toggle(), true;
+    if (a.act !== "seek" || video.live) return false;
+    now.current.jumping = true;
+    p.seekTo(a.to);
+    now.current.jumping = false;
+    return true;
+  };
+  const remote = useRef({ now: () => null as ReturnType<Parameters<typeof offerControls>[0]["now"]>, run: byPhone });
+  remote.current = {
+    now: () => (failed || ended ? null : { title: video.title, sub: video.channel, art: video.thumb, pos: now.current.pos, dur: video.live ? 0 : now.current.dur, playing: on, waiting: waiting || !started }),
+    run: byPhone,
+  };
+  useEffect(() => offerControls({ now: () => remote.current.now(), run: (a) => remote.current.run(a) }), []);
+  useEffect(playerChanged, [on, waiting, started, ended, failed, time.dur]);
+  const lastPos = useRef(0);
+  useEffect(() => {
+    if (Math.abs(time.pos - lastPos.current) > 3) playerChanged();
+    lastPos.current = time.pos;
+  }, [time.pos]);
 
   // Each key starts the wait again, and so does a move to another part (the effect above).
   useKeys(active, (key, e) => {

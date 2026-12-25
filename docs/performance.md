@@ -1155,3 +1155,24 @@ the inspector. The TU50CU7025 is still to do. "Long" is over 34 ms.
 - Lost frames of the Short on the screen while the next one loads: 0 to 3 of 70 to 180. Memory available: 293 MB, 225 at the lowest over
   twenty Shorts.
 - This device leaves the video out of its screenshots: how the pictures look was not seen.
+
+## The phone's line (2026-12-25)
+
+**Size:** 271.4 KB of JS gzip for Tizen without keys, against 263.9 for `main` at `b6ba875`. Of the 7.5 KB, 2.8 are a chunk that
+loads once a phone was paired, and 0.5 are French texts. `main` was 0.1 KB under its limit, so `budget.json` went from 264 to 276 KB
+(`282624`). With the long OK's menus from `main` merged in: 272.9 KB.
+
+**On a Chromecast HD** (Android 14, signed in, the 22-key walk of `cdp.mjs walk 250`), median, p95 and frames over 50 ms:
+
+| Home | Walks |
+| --- | --- |
+| The version before the phone | 17, 50, 19 · 17, 83, 20 · 17, 33, 15 |
+| With the phone's code, none paired | 17, 50, 22 · 17, 17, 7 · 17, 33, 12 |
+| A phone connected, 3 minutes later | 17, 17, 0 · 17, 17, 0 · 17, 17, 1 |
+| The same, the phone gone | 17, 17, 1 |
+
+- **A connected phone costs nothing that shows:** compare the last two rows, measured one after the other. The first two rows vary as
+  much from walk to walk as from each other, and were walked at other moments, so they only show that the new code is not slower.
+- **Typing:** a letter was in the TV's field and answered in 92 to 246 ms, over the internet and back, from a stand-in phone on a
+  computer.
+- **Not measured:** a Samsung TV.

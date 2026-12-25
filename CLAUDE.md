@@ -40,7 +40,7 @@ shell, for Android TV.
 | `plugins` | Runs Nuvio-format plugin repositories on the TV, one Worker per provider |
 | `launcher` | **Secretary, the app**: the glass home screen, with the catalog and player mounted inside |
 | `catalog-kit` | The catalog screens Secretary embeds: home rows, detail, Hub (search, settings), sources, AVPlay player |
-| `server` | Home server and Secretary Desk (phone companion) |
+| `server` | Home server and Secretary Desk, its old phone page; being retired (`docs/server-retirement.md`) |
 | `nuvio` | Nuvio Cloud client |
 | `simkl` | Simkl client: device sign-in, scrobbling, watch history and stats (`docs/simkl.md`) |
 | `mdblist` | MDBList client: history, scrobbling, watchlist, ratings and episode numbers; shared by the TV, Edge and the manager (`docs/mdblist.md`) |
@@ -48,6 +48,7 @@ shell, for Android TV.
 | `smartthings` | SmartThings client used from the TV: devices, scenes, OAuth refresh, home alerts and by-name commands |
 | `youtube` | YouTube client: sign-in, feeds, search, channels, sponsor marks (`docs/youtube.md`) |
 | `party` | Watch-party Cloudflare Worker and Durable Object |
+| `phone` | Secretary's phone app (catalog, keyboard and remote for the TV) and its relay, on a Cloudflare Worker (`docs/phone.md`) |
 | `manager` | Secretary Manager: the family's Nuvio accounts, logins and backups on a small server (`docs/manager.md`) |
 | `manager-web` | The manager's web app, French and English |
 | `meta` | TMDB and TheTVDB client for the manager's addon, with a cache |

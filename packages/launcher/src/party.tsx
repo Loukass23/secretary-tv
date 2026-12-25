@@ -61,6 +61,7 @@ export function WatchTogether({
   const type = () => {
     setStep({ kind: "typing" });
     const ok = getTvInputBridge().open("", {
+      label: "Party code",
       onCommit: look,
       onCancel: () => setStep({ kind: "idle" }),
     });

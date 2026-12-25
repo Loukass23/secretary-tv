@@ -12,6 +12,8 @@ export interface CatalogEntry {
   open?: CatalogConfig["open"];
   folder?: CatalogConfig["folder"];
   hub?: CatalogConfig["hub"];
+  /** Tells one opening from the next of the same title (the phone's: play what is already open). */
+  turn?: number;
 }
 
 const HEADING = { movie: "Cinema", series: "Shows", anime: "Anime" } as const;
@@ -28,7 +30,7 @@ export function CatalogHost({ entry, host, serverUrl }: { entry: CatalogEntry; h
   if (!App) return <div class="nest-catalog-loading"><BirdLoader /></div>;
   // The catalog comes in by opacity, on its own layer, so it feels like the card opening rather than a new page.
   // Keyed by what it opened on: the header's Settings button, pressed on a title page, opens the catalog anew on the Hub.
-  const key = `${entry.type}|${entry.open?.title.id ?? ""}|${entry.folder?.folderId ?? ""}|${entry.hub?.tab ?? ""}`;
+  const key = `${entry.type}|${entry.open?.title.id ?? ""}|${entry.folder?.folderId ?? ""}|${entry.hub?.tab ?? ""}|${entry.turn ?? ""}`;
   return (
     <div class="nest-catalog-in">
       <App key={key} type={entry.type} heading={HEADING[entry.type]} serverUrl={serverUrl} embedded={host} open={entry.open} folder={entry.folder} hub={entry.hub} />

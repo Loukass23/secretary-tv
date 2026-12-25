@@ -6,6 +6,7 @@ declare const __NUVIO_URL__: string | undefined;
 declare const __NUVIO_KEY__: string | undefined;
 declare const __SYNC_BACKEND__: string | undefined;
 declare const __PARTY_URL__: string | undefined;
+declare const __PHONE_URL__: string | undefined;
 declare const __ST_CLIENT_ID__: string | undefined;
 declare const __ST_CLIENT_SECRET__: string | undefined;
 declare const __ST_TOKEN__: string | undefined;
@@ -26,6 +27,8 @@ export const NUVIO_URL = typeof __NUVIO_URL__ !== "undefined" ? __NUVIO_URL__ : 
 export const NUVIO_KEY = typeof __NUVIO_KEY__ !== "undefined" ? __NUVIO_KEY__ : "";
 /** The watch-party room service (packages/party), no trailing slash; empty when this build has none. */
 export const PARTY_URL = (typeof __PARTY_URL__ !== "undefined" ? __PARTY_URL__ : "").replace(/\/$/, "");
+/** Secretary's phone app (packages/phone, docs/phone.md), whose address the pairing code opens; empty when this build has none. */
+export const PHONE_URL = typeof __PHONE_URL__ !== "undefined" && /^https:\/\/|^http:\/\/localhost\b/.test(__PHONE_URL__) ? __PHONE_URL__.replace(/\/+$/, "") : "";
 /**
  * The Watch together button in the header: hidden until Secretary's own party service is deployed. Setting `PARTY_URL`
  * in `.env.tizen` turns it back on.
