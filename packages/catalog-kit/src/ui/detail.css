@@ -56,12 +56,11 @@
 .det-ep.is-soon img { opacity: 0.5; }
 /* Spoiler protection, Bands: the still is flat bands of its colours (ui/stillbands.ts), already dark enough for the
    title; it shows at once, with no fade and no skeleton. Hide: no still, the number and the title on the flat fill. */
-.det-ep.is-blur img.sg-fade { transition: none; }
 .det-ep.is-hide { background: var(--sg-raised); }
 
 /* --- sources sheet --- */
 .det-scrim { left: 0; top: 0; width: 1920px; height: 1080px; background: rgba(0, 0, 0, 0.45); }
-.det-sheet { padding: 34px 30px; animation: detSheetIn 220ms var(--sg-ease) both; }
+.det-sheet { padding: 34px 30px; animation: detSheetIn var(--sg-open) var(--sg-ease) both; }
 /* An overlay over the page: darker (smoked) glass so its text reads over any part of the art. */
 .det-sheet::after { background: rgba(10, 11, 14, 0.62); }
 @keyframes detSheetIn { from { opacity: 0; } to { opacity: 1; } }
@@ -129,7 +128,7 @@
 .det-loading { left: 0; top: 0; width: 1920px; height: 1080px; z-index: 30; will-change: opacity; }
 .det-loading.is-out { opacity: 0; transition: opacity 320ms var(--sg-ease); }
 /* The "Will play" line fades in when it replaces the search status. */
-.det-will { animation: detWillIn 240ms var(--sg-ease) both; }
+.det-will { animation: detWillIn var(--sg-open) var(--sg-ease) both; }
 @keyframes detWillIn {
   from { opacity: 0; }
   to { opacity: 1; }

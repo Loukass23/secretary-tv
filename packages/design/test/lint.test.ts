@@ -37,6 +37,8 @@ test("only transform and opacity may animate, on their own layer", () => {
   ]);
   assert.deepEqual(rules({ transitionProperty: "transform", transitionDuration: "220ms", willChange: "auto" }), ["warn:no-layer"]);
   assert.deepEqual(rules({ transitionProperty: "transform", transitionDuration: "220ms", willChange: "transform" }), []);
+  // A fade has a layer while it runs; one kept for good costs every frame.
+  assert.deepEqual(rules({ transitionProperty: "opacity", transitionDuration: "180ms", willChange: "auto" }), []);
   // An inline translate3d (the frost, scrolled rows) is its own layer already.
   assert.deepEqual(rules({ transitionProperty: "transform", transitionDuration: "280ms", inlineTransform: "translate3d(-80px,-96px,0) scale(4)" }), []);
   // The computed default: all, 0s, animates nothing.

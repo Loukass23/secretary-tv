@@ -13,7 +13,7 @@ const GLYPH = { all: "apps", input: "input", settings: "settings" } as const;
 
 function Tile({ it, x, y, w, h, on, lifted }: { it: ShelfItem; x: number; y: number; w: number; h: number; on: boolean; lifted?: boolean }) {
   return (
-    <div class="nest-app-at" style={{ transform: `translate3d(${x}px,${y}px,0)`, width: `${w}px`, height: `${h}px` }}>
+    <div class="nest-app-at" style={{ transform: `translate(${x}px,${y}px)`, width: `${w}px`, height: `${h}px` }}>
       <div class={`nest-app${on ? " is-focus" : ""}${lifted ? " is-lifted" : ""}${it.hidden ? " is-off" : ""}`}>
         {it.banner ? (
           <img class="nest-app-wide" src={it.banner} alt={it.label} decoding="async" />
@@ -47,7 +47,7 @@ export class Shelf extends Component<ShelfProps> {
   }
   render({ items, at, gone, moving }: ShelfProps) {
     return (
-      <div class={`nest-shelf${gone ? " is-gone" : ""}`} style={{ left: `${SHELF.x}px`, top: `${SHELF.y}px` }}>
+      <div class={`nest-shelf${gone ? " is-gone" : ""}${moving ? " is-moving" : ""}`} style={{ left: `${SHELF.x}px`, top: `${SHELF.y}px` }}>
         {items.map((it, i) => (
           <Tile key={it.key} it={it} x={i * (SHELF.w + SHELF.gap)} y={0} w={SHELF.w} h={SHELF.h} on={at === i} lifted={moving === it.key} />
         ))}

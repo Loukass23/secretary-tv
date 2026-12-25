@@ -27,7 +27,7 @@ import { captionMeta, expandedRows, focusedItem, onRow, rowItems, rowsOf, rowTit
 import { stillArt } from "./card-covers.ts";
 import { recLine, type RecState } from "./recommend.ts";
 import { FOLDER_SCALE, type RowShape, type TileBox, tileBox } from "./row-look.ts";
-import { Component } from "preact";
+import { Component, Fragment } from "preact";
 import { type Column, END_ALL, END_BUTTONS, END_RECOMMEND, END_TOP, rowAt } from "./nest-nav.ts";
 
 export { expandedRows, rowTitle, targetAt };
@@ -330,48 +330,46 @@ function WeatherDetail({ w, page }: { w: Weather | null; page: [number, number] 
   const hours = w?.hours ?? [];
   const days = w?.days ?? [];
   return (
-    <div class="nest-rise">
-      <Glass x={0} y={0} w={EXPANDED_W} h={CARD_H} page={page} class="nest-weather-detail">
-        {w ? (
-          <>
-            <div class="nest-wd-now" style={{ width: `${WD.now}px` }}>
-              {w.glyph && <Icon name={w.glyph} size={120} />}
-              <b>{w.tempC}°</b>
-              <span>{w.label}</span>
-              {w.place && <small>{w.place}</small>}
+    <Glass x={0} y={0} w={EXPANDED_W} h={CARD_H} page={page} class="nest-weather-detail">
+      {w ? (
+        <>
+          <div class="nest-wd-now" style={{ width: `${WD.now}px` }}>
+            {w.glyph && <Icon name={w.glyph} size={120} />}
+            <b>{w.tempC}°</b>
+            <span>{w.label}</span>
+            {w.place && <small>{w.place}</small>}
+          </div>
+          <div class="nest-wd-side" style={{ left: `${WD.now + WD.pad}px` }}>
+            <Kicker>Next hours</Kicker>
+            <div class="nest-wd-hours">
+              {hours.map((h) => (
+                <div key={h.hour}>
+                  <small>{h.hour}h</small>
+                  <Icon name={h.glyph} size={44} />
+                  <b>{h.tempC}°</b>
+                </div>
+              ))}
+              {!hours.length && <small>No hourly forecast</small>}
             </div>
-            <div class="nest-wd-side" style={{ left: `${WD.now + WD.pad}px` }}>
-              <Kicker>Next hours</Kicker>
-              <div class="nest-wd-hours">
-                {hours.map((h) => (
-                  <div key={h.hour}>
-                    <small>{h.hour}h</small>
-                    <Icon name={h.glyph} size={44} />
-                    <b>{h.tempC}°</b>
-                  </div>
-                ))}
-                {!hours.length && <small>No hourly forecast</small>}
-              </div>
-              <Kicker>Next days</Kicker>
-              <div class="nest-wd-days">
-                {days.map((d, k) => (
-                  <div key={d.date}>
-                    <small>{dayName(d.date, k)}</small>
-                    <Icon name={d.glyph} size={44} />
-                    <b>
-                      {d.maxC}° <span>{d.minC}°</span>
-                    </b>
-                  </div>
-                ))}
-                {!days.length && <small>No daily forecast</small>}
-              </div>
+            <Kicker>Next days</Kicker>
+            <div class="nest-wd-days">
+              {days.map((d, k) => (
+                <div key={d.date}>
+                  <small>{dayName(d.date, k)}</small>
+                  <Icon name={d.glyph} size={44} />
+                  <b>
+                    {d.maxC}° <span>{d.minC}°</span>
+                  </b>
+                </div>
+              ))}
+              {!days.length && <small>No daily forecast</small>}
             </div>
-          </>
-        ) : (
-          <small class="nest-wc-none">No weather yet</small>
-        )}
-      </Glass>
-    </div>
+          </div>
+        </>
+      ) : (
+        <small class="nest-wc-none">No weather yet</small>
+      )}
+    </Glass>
   );
 }
 
@@ -461,6 +459,7 @@ function MediaSmall({ col, out }: { col: MediaColumn; out: boolean }) {
               badge={badgeOf(it, small)}
               progress={it.progress}
               watched={it.watched}
+              flat
             />
           );
         })}
@@ -474,7 +473,7 @@ const BLEED = 80;
 const openView = (i: number, n: number, b: TileBox): RowView => rowView(i, n, b.stride, b.w, EXPANDED_W, BLEED);
 
 /**
- * One row's tiles in the shape it is drawn in: the window in view, each rising in a beat after the one before it. Each
+ * One row's tiles in the shape it is drawn in: the window in view. Each
  * tile is keyed by its title (card-rows.ts tileKey), so a slot never shows one title's picture under another's caption.
  */
 function Tiles({ items, box: b, view: { from, to }, at }: { items: MediaItem[]; box: TileBox; view: RowView; at: number }) {
@@ -486,7 +485,7 @@ function Tiles({ items, box: b, view: { from, to }, at }: { items: MediaItem[]; 
         const it = items[i];
         const x = i * b.stride;
         return (
-          <div key={keys[i]} class="nest-rise" style={{ animationDelay: `${Math.min(i, 7) * 30}ms` }}>
+          <Fragment key={keys[i]}>
             {b.lead > 0 && <RankNumber x={x} w={b.lead} h={b.h} n={i + 1} focused={at === i} />}
             {isContinue(b) ? (
               <ContinueTile x={x} box={b} it={it} focused={at === i} />
@@ -504,7 +503,7 @@ function Tiles({ items, box: b, view: { from, to }, at }: { items: MediaItem[]; 
                 focused={at === i}
               />
             )}
-          </div>
+          </Fragment>
         );
       })}
     </>
@@ -534,7 +533,7 @@ function ContinueTile({ x, box, it, focused }: { x: number; box: TileBox; it: Me
   return (
     <>
       <MediaTile x={x} y={0} w={box.w} h={h} {...continueArt(it, box.w, h)} focused={focused} class="nest-cw-art" />
-      <div class={`nest-cw-below${focused ? " is-focus" : ""}`} style={{ transform: `translate3d(${x}px,${h + 22}px,0)`, width: `${box.w}px` }}>
+      <div class={`nest-cw-below${focused ? " is-focus" : ""}`} style={{ transform: `translate(${x}px,${h + 22}px)`, width: `${box.w}px` }}>
         <span class="nest-cw-bar">
           <i style={{ transform: `scaleX(${p})` }} />
         </span>
@@ -566,7 +565,7 @@ interface MoreBlockProps {
 }
 
 /**
- * One row under the first, drawn as the first is: the same tiles, rising in when the row is reached, and the focused
+ * One row under the first, drawn as the first is: the same tiles, and the focused
  * title's caption under them. The row below the focused one is drawn dimmed, so the top of it shows under the caption.
  * Each key press re-renders the card, so a row repaints only when its own focus, scroll, place or titles changed
  * (docs/performance.md).
@@ -629,7 +628,7 @@ function MediaRow({ col, focus: flat }: { col: MediaColumn; focus: number }) {
       {more.map((m, k) => {
         const r = k + 1;
         // The focused row, the one just left and the one just below (a peek) are drawn; a row is mounted as it
-        // comes into view, so it rises in.
+        // comes into view.
         if (r < on - 1 || r > on + 1) return null;
         const bm = lookBox(m);
         return (
@@ -725,7 +724,7 @@ function drawCard({ col, x, page, picked, focus: inside, dim, away, lifted, behi
   return (
     <div
       class={`nest-col nest-kind-${col.kind}${dim ? " is-dim" : ""}${away ? " is-away" : ""}${lifted ? " is-lifted" : ""}${picked ? " is-picked" : ""}${behind ? " is-behind" : ""}`}
-      style={{ transform: `translate3d(${x}px,0,0)` }}
+      style={{ transform: `translate(${x}px,0)` }}
     >
       <span class={`nest-col-label${open ? " is-answer" : ""}`}>{open ? <OpenHeader col={col} flat={focus} /> : col.label}</span>
       {open && col.kind === "media" && col.note && (
@@ -738,7 +737,7 @@ function drawCard({ col, x, page, picked, focus: inside, dim, away, lifted, behi
         {/* The whole card picked: pushed in a little towards the viewer (transform, style.css), its ring faded in. */}
         <i class={`nest-col-ring${picked ? " is-on" : ""}`} style={{ width: `${w}px`, height: `${h}px` }} />
         {col.kind === "media" && <MediaSmall col={col} out={open} />}
-        {/* Opened, the rows open out of the card's place: scale and opacity from its top left (style.css nest-open-in). */}
+        {/* Opened, the rows fade and slide in as one piece (style.css nest-open-in). */}
         {col.kind === "media" && open && (
           <div class="nest-open-in">
             <MediaRow col={col} focus={focus} />

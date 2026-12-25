@@ -4,8 +4,8 @@
 :root {
   --bg: #0b0807;
   --text: #f4f4f6;
-  --accent: #ff5a26;
-  --tinta: #ffffff;
+  --accent: #e2703a;
+  --tinta: #1c120c;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -24,7 +24,7 @@ html.avplay, html.avplay body { background: transparent !important; }
 /* The island (ui/Island.tsx): a fixed-size pill that grows from its centre by transform; its text fades in after.
    Its page is transparent and takes no clicks, and it sits above every screen and the player. */
 .sg-root.island-root { z-index: 20; background: transparent; pointer-events: none; }
-.island { transform: scaleX(0.2); opacity: 0; transition: transform 260ms var(--sg-ease), opacity 160ms ease-out; will-change: transform, opacity; display: flex; align-items: center; justify-content: center; }
+.island { transform: scaleX(0.2); opacity: 0; transition: transform var(--sg-open) var(--sg-ease), opacity var(--sg-fade) var(--sg-ease); will-change: transform, opacity; display: flex; align-items: center; justify-content: center; }
 .island::after { background: rgba(10, 11, 14, 0.86); }
 .island.is-open { transform: scaleX(1); opacity: 1; }
 .island-text { position: relative; z-index: 2; font-size: var(--sg-t-s); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 28px; opacity: 0; transition: opacity 160ms ease-out 140ms; }
@@ -33,7 +33,7 @@ html.avplay, html.avplay body { background: transparent !important; }
 
 /* The control centre (ui/ControlCentre.tsx): smoked glass grown down from the top by transform, above everything. */
 .sg-root.cc-root { z-index: 21; background: transparent; pointer-events: none; }
-.cc { transform-origin: top center; transform: scaleY(0.1); opacity: 0; transition: transform 240ms var(--sg-ease), opacity 160ms ease-out; will-change: transform, opacity; }
+.cc { transform-origin: top center; transform: scaleY(0.1); opacity: 0; transition: transform var(--sg-open) var(--sg-ease), opacity var(--sg-fade) var(--sg-ease); will-change: transform, opacity; }
 .cc.is-open { transform: scaleY(1); opacity: 1; }
 .cc::after { background: rgba(10, 11, 14, 0.9); }
 /* Placed by top/left inside the pill: more specific than the glass rule that keeps a surface's children in flow. */

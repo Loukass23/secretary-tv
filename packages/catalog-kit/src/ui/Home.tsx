@@ -520,7 +520,7 @@ function FolderTile({ item, x, w, h, focused }: { item: Title; x: number; w: num
   return (
     <div class={`sg-tile cat-folder${focused ? " is-focus" : ""}`} style={{ left: `${x}px`, top: "0px", width: `${w}px`, height: `${h}px` }}>
       {cover ? (
-        <img class="sg-fade" src={cover} alt="" decoding="async" onLoad={showImg} onError={hideImg} />
+        <img class="sg-art" src={cover} alt="" decoding="async" onLoad={showImg} onError={hideImg} />
       ) : (
         item.folder?.emoji && <span class="cat-folder-emoji">{item.folder.emoji}</span>
       )}

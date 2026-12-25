@@ -145,12 +145,12 @@ export function lintStyle(s: StyleLike, opts: LintOptions = {}): Issue[] {
   const own3d = /3d\(/.test(s.inlineTransform ?? "");
   const unlayered = own3d
     ? []
-    : moving.map((t) => t.prop).filter((p) => (p === "transform" || p === "opacity") && !layered.includes(p) && !layered.includes("transform"));
+    : moving.map((t) => t.prop).filter((p) => (p === "transform") && !layered.includes("transform"));
   if (unlayered.length) {
     out.push({
       rule: "no-layer",
       severity: "warn",
-      message: `Animates ${unlayered.join(", ")} without will-change. Moving and fading elements go on their own layer.`,
+      message: `Animates ${unlayered.join(", ")} without will-change. What moves with the focus goes on its own layer.`,
     });
   }
   return out;

@@ -63,7 +63,7 @@ html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 /* The pause menu (PauseMenu.tsx): the whole screen, no box. The smoke is flat stepped bands on one layer of its own
    (no gradient: each band is a flat fill at its own opacity); the logo at the top left, the rest at the bottom left. */
 .sg-root.ply-pause-root { z-index: 3; background: transparent; }
-.ply-smoke { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity 160ms ease-out; will-change: opacity; pointer-events: none; }
+.ply-smoke { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); will-change: opacity; pointer-events: none; }
 .ply-smoke.is-on { opacity: 1; }
 /* The player's own, mounted while it plays, under the pause menu. */
 .ply-smoke-root { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
@@ -98,7 +98,7 @@ html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 /* The options menu (PlayerMenu.tsx): the control centre's smoked glass, a column on the right that grows by transform.
    The rows are flat fills; the focused row takes the glass focus colours, as everywhere in Secretary. */
 .sg-root.pm-root { z-index: 4; background: transparent; pointer-events: none; }
-.pm { transform-origin: right center; transform: translateX(40px); opacity: 0; transition: transform 240ms var(--sg-ease), opacity 160ms ease-out; will-change: transform, opacity; }
+.pm { transform-origin: right center; transform: translateX(40px); opacity: 0; transition: transform var(--sg-open) var(--sg-ease), opacity var(--sg-fade) var(--sg-ease); will-change: transform, opacity; }
 .pm.is-open { transform: translateX(0); opacity: 1; }
 .pm::after { background: var(--ply-smoke); }
 /* `.sg-glass > :not(.sg-frost)` (glass.css) makes every child relative, which would beat a lone class: the head, rows and

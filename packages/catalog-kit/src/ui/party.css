@@ -35,7 +35,7 @@
 
 .pty-reactions { display: flex; gap: 14px; margin-top: auto; }
 .pty-emoji { width: 84px; height: 84px; border-radius: 50%; background: var(--sg-fill); display: flex; align-items: center; justify-content: center; font-size: var(--sg-t-xxl); transition: transform var(--sg-fade) var(--sg-ease); }
-.pty-emoji.is-focus { background: var(--sg-focus); transform: scale(1.12); }
+.pty-emoji.is-focus { background: var(--sg-focus); transform: scale(var(--sg-grow-s)); }
 .pty-actions { display: flex; gap: 18px; }
 
 /* Detail's Watch together card (Detail.tsx): start a party or type a code. */
