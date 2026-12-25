@@ -6,6 +6,8 @@ import { LANG_NAME } from "@secretary/catalog-kit/src/lib/language.ts";
 import { ACCENTS, DISPLAY_FONTS, TEXT_SIZES, TYPE_STYLES } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { setLanguage } from "@secretary/tv-kit";
 import { FR } from "@secretary/tv-kit/src/texts/fr.ts";
+import { ROW_SHAPE_LABEL } from "../src/row-look.ts";
+import { READY_GROUPS } from "../src/youtube/channel-lists.ts";
 
 // Every text of a screen that is drawn in French has its French (docs/language.md).
 const PACKAGES = ["launcher", "catalog-kit", "tv-kit", "assistant"];
@@ -20,9 +22,9 @@ const inCode = sources.flatMap(({ name, code }) => {
   return [...one, ...many].map((raw) => ({ name, text: JSON.parse(`"${raw}"`) as string }));
 });
 
-/** What `tr` is handed from tables: Settings draws each line's own words. */
+/** What `tr` is handed from tables: Settings draws each line's own words, YouTube its ready groups. */
 function fromTables(): string[] {
-  const out: string[] = [...SETTING_TABS, ...Object.values(SETTING_TAB_BLURB), ...LANGUAGES.map(languageLabel)];
+  const out: string[] = [...READY_GROUPS, ...Object.values(ROW_SHAPE_LABEL), ...SETTING_TABS, ...Object.values(SETTING_TAB_BLURB), ...LANGUAGES.map(languageLabel)];
   for (const t of [ACCENTS, DISPLAY_FONTS, TEXT_SIZES, TYPE_STYLES]) out.push(...Object.values(t).map((x) => x.label));
   for (const item of SETTING_ITEMS) {
     out.push(item.label, item.description);

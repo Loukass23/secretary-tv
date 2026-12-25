@@ -25,7 +25,7 @@ trn(found.length, "{n} result", "{n} results")
 
 - **The English text is the key.** A text without its French shows in English.
 - **Call `tr` while drawing**, never for a constant of a module: the language can change under it. A table keeps its English
-  words, and the screen that draws them calls `tr(item.label)`.
+  words, and the screen that draws them calls `tr(item.label)`. So do the ready groups of YouTube's channels (`channel-lists.ts`).
 - A component whose texts must change at once calls `useLanguage()`; a `useMemo` that holds texts has it in its list.
 - `"None [size]"` is the word "None" with a French of its own, for a word that needs two.
 - Never compare a text with what is shown: compare the setting or the state behind it.

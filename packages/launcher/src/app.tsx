@@ -264,7 +264,9 @@ const PICKED_ROW = "Picked for you";
 /** Titles an opened media card holds at most. */
 const MEDIA_MAX = 8;
 const NO_TRENDING: Trending = { movie: [], series: [], anime: [] };
-const NO_VIDEOS = { history: [], news: [], later: [] };
+/** Between two goes at the YouTube feeds that are due. */
+const FEEDS_EVERY_MS = 60_000;
+const NO_VIDEOS = { history: [], news: [], videos: [], later: [] };
 /** For a state's setter: what is there stays when `next` says the same. */
 const unlessSame = <T,>(next: T) => (was: T): T => (JSON.stringify(was) === JSON.stringify(next) ? was : next);
 
@@ -400,7 +402,7 @@ export function App() {
   const [youtubeFeed, setYoutubeFeed] = useState<YoutubeFeed>(() => loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
   // Before it, the profile's own (youtube/keep.ts), which need no Google account: what was left halfway, the new videos of
   // the channels it follows, and Watch later.
-  const [youtubeOwn, setYoutubeOwn] = useState<{ history: Seen[]; news: Video[]; later: Video[] }>(NO_VIDEOS);
+  const [youtubeOwn, setYoutubeOwn] = useState<{ history: Seen[]; news: Video[]; videos: Video[]; later: Video[] }>(NO_VIDEOS);
   const youtubeRows = useMemo(() => cardRows({ ...youtubeOwn, feed: youtubeFeed.rows }), [youtubeOwn, youtubeFeed]);
   /** What Secretary's YouTube opened on, and whether a video has the screen. */
   const [youtubeOpen, setYoutubeOpen] = useState<YoutubePlace | undefined>();
@@ -763,6 +765,9 @@ export function App() {
   // While AVPlay plays a film or episode: hide the assistant, stop any AI speech, and route TV media audio to TV speakers.
   const isPlayingMedia = (view === "catalog" && catalogCtx?.screen === "player") || (view === "youtube" && youtubeOn);
   const wasPlayingMedia = useRef(false);
+  /** For what outlives a render. */
+  const playingNow = useRef(isPlayingMedia);
+  playingNow.current = isPlayingMedia;
   useEffect(() => {
     notePlaying(isPlayingMedia);
     if (isPlayingMedia) {
@@ -1151,7 +1156,7 @@ export function App() {
 
   const readYoutube = () => {
     const { lib, uploads } = youtubeNow();
-    setYoutubeOwn(profileMode() === "open" ? { history: lib.history(), news: uploads.kept(lib.channels(), 40), later: lib.later() } : NO_VIDEOS);
+    setYoutubeOwn(profileMode() === "open" ? { history: lib.history(), news: uploads.kept(lib.loud(), 40), videos: uploads.kept(lib.channels(), Infinity), later: lib.later() } : NO_VIDEOS);
   };
   // Back from a video: how far it got is on the card.
   useEffect(() => {
@@ -1162,9 +1167,21 @@ export function App() {
     if (profileMode() !== "open") return setYoutubeOwn(NO_VIDEOS);
     const { owner, lib, uploads } = youtubeNow();
     if (cloudEnabled && cloud.session.signedIn()) await lib.sync(cloud, cloud.session.profile()).catch(() => undefined);
-    await uploads.refresh(lib.channels());
-    if (currentOwner() === owner) readYoutube();
+    if (currentOwner() === owner) await readFeeds();
   };
+  const moreFeeds = useRef<ReturnType<typeof setTimeout>>();
+  const youtubeCardOpen = useRef(false);
+  /** Someone who follows hundreds of channels has their feeds read in several goes, and none while something plays. */
+  const readFeeds = async () => {
+    clearTimeout(moreFeeds.current);
+    const { owner, lib, uploads } = youtubeNow();
+    const { left } = playingNow.current ? { left: 1 } : await uploads.refresh(lib.channels());
+    if (currentOwner() !== owner) return;
+    // Not under the remote: the card reads them once it is closed.
+    if (!youtubeCardOpen.current) readYoutube();
+    if (left) moreFeeds.current = setTimeout(() => void readFeeds(), FEEDS_EVERY_MS);
+  };
+  useEffect(() => () => clearTimeout(moreFeeds.current), []);
   // A channel followed or a video kept for later: with the profile once the viewer stops.
   useEffect(() => {
     let send: ReturnType<typeof setTimeout>;
@@ -3075,7 +3092,12 @@ export function App() {
   };
 
   /** Its card is open: a video from it is likely next, and YouTube's player takes seconds to make. */
-  const youtubeAhead = view === "home" && !kids && YOUTUBE_PLAYER_URL !== "" && columns[openCol]?.key === "youtube";
+  const onYoutubeCard = view === "home" && !kids && columns[openCol]?.key === "youtube";
+  const youtubeAhead = onYoutubeCard && YOUTUBE_PLAYER_URL !== "";
+  youtubeCardOpen.current = onYoutubeCard;
+  useEffect(() => {
+    if (!onYoutubeCard) readYoutube();
+  }, [onYoutubeCard]);
 
   /** The one header over a panel (Lights, Watch together): picture and sound act in place, the rest leave for home. */
   const panelHeader: PanelHeader = {
@@ -3267,6 +3289,7 @@ export function App() {
           lib={youtubeNow().lib}
           header={panelHeader}
           news={youtubeOwn.news}
+          videos={youtubeOwn.videos}
           feed={youtubeFeed.rows}
           open={youtubeOpen}
           playerUrl={YOUTUBE_PLAYER_URL}

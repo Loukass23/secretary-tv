@@ -1,20 +1,31 @@
-// The menu of a video (a long OK), on the YouTube screens and on Secretary's home. Pure, so it is unit tested.
+// The menus of a video and of a channel (a long OK), on the YouTube screens and on Secretary's home. Pure, so they are unit
+// tested.
 import { tr } from "@secretary/tv-kit";
-import type { Video } from "@secretary/youtube";
+import type { Subscription, Video } from "@secretary/youtube";
+import { groupLabel } from "./channel-lists.ts";
 import { isGoing, type Library } from "./library.ts";
 
-export interface VideoLine {
-  id: "leave" | "later" | "channel" | "follow" | "forget" | "app";
+interface Line<Id extends string> {
+  id: Id;
   label: string;
+  value?: string;
   /** What it did, in words, when the screen does not show it by itself. */
   run(): string | void;
 }
+export type VideoLine = Line<"leave" | "later" | "channel" | "follow" | "forget" | "app">;
+export type ChannelLine = Line<"follow" | "quiet" | "group">;
 
 export interface VideoActs {
   channel(c: { id: string; name: string }): void;
   /** YouTube's own app, on a video. */
   app(id: string): void;
 }
+
+const followLine = (c: Subscription, follows: boolean, lib: Library) => ({
+  id: "follow" as const,
+  label: follows ? tr("Unfollow the channel") : tr("Follow the channel"),
+  run: () => (lib.follow({ id: c.id, name: c.name }, !follows), follows ? tr("{name} is no longer followed", { name: c.name }) : tr("{name} is followed", { name: c.name })),
+});
 
 export function videoMenu(v: Video, lib: Library, act: VideoActs): VideoLine[] {
   const seen = lib.history().find((s) => s.video.id === v.id);
@@ -27,10 +38,25 @@ export function videoMenu(v: Video, lib: Library, act: VideoActs): VideoLine[] {
     ...(of
       ? [
           { id: "channel" as const, label: tr("Go to the channel"), run: () => act.channel(of) },
-          { id: "follow" as const, label: follows ? tr("Unfollow the channel") : tr("Follow the channel"), run: () => (lib.follow(of, !follows), follows ? tr("{name} is no longer followed", { name: of.name }) : tr("{name} is followed", { name: of.name })) },
+          followLine(of, follows, lib),
         ]
       : []),
     ...(seen ? [{ id: "forget" as const, label: tr("Remove from the history"), run: () => (lib.forget(v.id), tr("Removed from the history")) }] : []),
     { id: "app", label: tr("Open in the YouTube app"), run: () => act.app(v.id) },
+  ];
+}
+
+/** `group` opens the choice of one. */
+export function channelMenu(c: Subscription, lib: Library, act: { group(c: Subscription): void }): ChannelLine[] {
+  if (!lib.follows(c.id)) return [followLine(c, false, lib)];
+  const { group, quiet } = lib.notes().get(c.id) ?? { group: "", quiet: false };
+  return [
+    {
+      id: "quiet",
+      label: quiet ? tr("Show its new videos again") : tr("Leave out its new videos"),
+      run: () => (lib.setQuiet(c.id, !quiet), quiet ? tr("{name} is no longer quiet", { name: c.name }) : tr("{name} is quiet", { name: c.name })),
+    },
+    { id: "group", label: tr("Group"), value: `${group ? groupLabel(group) : tr("None")} ›`, run: () => act.group(c) },
+    followLine(c, true, lib),
   ];
 }

@@ -1,6 +1,6 @@
 /* YouTube's screens (youtube/app.tsx). The player's page is under them all, seen only while a video is on. */
 /* As .sg-root places its children. */
-.yt-app > *, .yt-screen > *, .yt-row > .sg-clip, .yt-more > .sg-clip { position: absolute; }
+.yt-app > *, .yt-screen > *, .yt-row > .sg-clip, .yt-row > .sg-tabs, .yt-more > .sg-clip { position: absolute; }
 .yt-app, .yt-screen, .yt-host { position: absolute; inset: 0; }
 .yt-host { visibility: hidden; background: #000; }
 .yt-app.is-watching > .yt-host { visibility: visible; }
@@ -12,7 +12,7 @@ html.yt-behind .sg-root > :not(.yt-app):not(.nest-toast):not(.nest-dim) { visibi
 .yt-row > .sg-row-label { max-width: 1500px; overflow: hidden; text-overflow: ellipsis; }
 .yt-bar { position: absolute; right: 80px; top: 162px; }
 .yt-bar > .sg-btn-row { margin: 0; }
-.yt-row .sg-card { display: flex; flex-direction: column; justify-content: center; }
+.yt-group.sg-card { display: flex; flex-direction: column; justify-content: center; }
 
 /* A video: one layer for the whole of it (parts.tsx, VideoTile). */
 .yt-video { position: absolute; transition: transform var(--sg-fade) var(--sg-ease); will-change: transform; }
@@ -40,6 +40,30 @@ html[data-sg-motion="reduced"] .yt-video.is-focus { transform: none; }
 .yt-face img { width: 100%; height: 100%; object-fit: cover; }
 .yt-channel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--sg-raised); }
 .yt-channel b { max-width: 86%; font-size: var(--sg-t-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A channel in a list of them: its face, its name and what is new, on one layer. */
+.yt-chan { position: absolute; display: flex; align-items: center; gap: 22px; padding: 0 24px; box-sizing: border-box; border-radius: var(--sg-r-card); background: var(--sg-fill); box-shadow: inset 0 0 0 1.5px var(--sg-line); transition: transform var(--sg-fade) var(--sg-ease); will-change: transform; }
+.yt-chan.is-focus { transform: scale(var(--sg-grow)); background: var(--sg-focus); color: var(--sg-focus-ink); }
+html[data-sg-motion="reduced"] .yt-chan.is-focus { transform: none; }
+.yt-chan .yt-face { flex: none; width: 92px; height: 92px; font-size: var(--sg-t-l); }
+.yt-chan .yt-face img { opacity: 0; }
+.yt-chan .yt-face img.is-ready { opacity: 1; }
+.yt-chan.is-quiet:not(.is-focus) { opacity: 0.6; }
+.yt-chan-text { min-width: 0; }
+.yt-chan-text b, .yt-chan-text small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yt-chan-text b { font-size: var(--sg-t-m); font-weight: 600; }
+.yt-chan-text small { margin-top: 2px; font-size: var(--sg-t-xs); color: var(--sg-ink-dim); }
+.yt-chan.is-focus small { color: var(--sg-focus-ink-dim); }
+.yt-chan .yt-tick { flex: none; margin-left: auto; width: 40px; height: 40px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; font-style: normal; font-weight: 700; line-height: 40px; text-align: center; }
+.yt-row > .sg-btn-row { margin: 0; }
+
+/* The code of a Google sign-in, for the phone. */
+.yt-code { left: 80px; top: 360px; display: flex; align-items: center; gap: 56px; }
+.yt-code .nest-qr { flex: none; border-radius: var(--sg-r-card); }
+.yt-code small, .yt-code b, .yt-code strong { display: block; }
+.yt-code small { font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
+.yt-code b { margin: 6px 0 34px; font-size: var(--sg-t-l); font-weight: 600; }
+.yt-code strong { margin-top: 6px; font-family: var(--sg-font-num); font-size: var(--sg-t-xxl); letter-spacing: 0.1em; color: var(--sg-accent); }
 
 /* Over the video: flat dark panels, light ink in both themes. */
 .yt-shade { position: absolute; inset: 0; background: #0a0a0e; opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); will-change: opacity; }

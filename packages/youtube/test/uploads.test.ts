@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { channelName, createUploads, feedUrl, type KV, parseFeed, UPLOADS_KEY, UPLOADS_TTL_MS } from "../src/index.ts";
+import { channelName, createUploads, FEEDS_AT_ONCE, feedUrl, type KV, parseFeed, UPLOADS_KEY, UPLOADS_TTL_MS } from "../src/index.ts";
 
 const uc = (c: string) => `UC${c.repeat(22)}`;
 const A = { id: uc("a"), name: "Alpha" };
@@ -46,7 +46,7 @@ test("new videos of every channel, newest first, under the names they are follow
     [feedUrl(B.id)]: () => new Response(feed(entry(vid("b", 1), T0 - 2 * HOUR), entry(vid("b", 2), T0 + HOUR))),
   });
   assert.deepEqual(up.kept([A, B]), []);
-  assert.deepEqual(await up.refresh([A, B]), { failed: 0 });
+  assert.deepEqual(await up.refresh([A, B]), { failed: 0, left: 0 });
   assert.deepEqual(up.kept([A, B]).map((v) => [v.id, v.channel, v.channelId]), [[vid("a", 2), "Alpha", A.id], [vid("b", 1), "Beta", B.id], [vid("a", 1), "Alpha", A.id]], "a premiere is not out yet");
   assert.match(state.asked[0], /playlist_id=UULFa{22}$/, "the playlist without Shorts");
   assert.equal(up.kept([A, B], 1).length, 1);
@@ -59,10 +59,10 @@ test("one busy channel does not take the whole row", async () => {
 });
 
 test("a feed is read once an hour, and again when asked, or when the clock went back", async () => {
-  const { up, state } = setup({});
+  const { up, state } = setup({ [feedUrl(A.id)]: () => new Response(feed(entry(vid("a", 1), T0 - HOUR))) });
   await up.refresh([A]);
   await up.refresh([A]);
-  assert.equal(state.asked.length, 1, "a channel without videos is an answer too");
+  assert.equal(state.asked.length, 1);
   await up.refresh([A], { force: true });
   state.now += UPLOADS_TTL_MS;
   await up.refresh([A]);
@@ -77,10 +77,10 @@ test("a channel that does not answer keeps what it had, and is asked again", asy
   await up.refresh([A, B]);
   down = true;
   state.now += UPLOADS_TTL_MS;
-  assert.deepEqual(await up.refresh([A, B]), { failed: 2 });
+  assert.deepEqual(await up.refresh([A, B]), { failed: 2, left: 0 });
   assert.equal(up.kept([A, B]).length, 2);
   down = false;
-  assert.deepEqual(await up.refresh([A, B]), { failed: 0 });
+  assert.deepEqual(await up.refresh([A, B]), { failed: 0, left: 0 });
   assert.equal(state.asked.length, 6);
 });
 
@@ -91,16 +91,43 @@ test("a channel no longer followed is forgotten, also with no network", async ()
   assert.deepEqual([up.kept([A, B]).map((v) => v.id), m.get(UPLOADS_KEY)!.includes(B.id), state.asked.length], [[vid("a", 1)], false, 2]);
 });
 
+test("a channel that has been silent for long is asked less often", async () => {
+  const last = { a: 3 * 24 * HOUR, b: 40 * 24 * HOUR, c: 400 * 24 * HOUR };
+  const all = Object.keys(last).map((c) => ({ id: uc(c), name: c }));
+  const { up, state } = setup(Object.fromEntries(Object.entries(last).map(([c, ago]) => [feedUrl(uc(c)), () => new Response(feed(entry(vid(c, 1), T0 - ago)))])));
+  const none = { id: uc("d"), name: "no videos" };
+  const askedAfter = async (hours: number) => {
+    state.asked.length = 0;
+    state.now = T0 + hours * HOUR;
+    await up.refresh([...all, none]);
+    return state.asked.map((x) => x.at(-1)).sort().join("");
+  };
+  assert.deepEqual([await askedAfter(0), await askedAfter(0.5), await askedAfter(2), await askedAfter(13), await askedAfter(25), await askedAfter(73)], ["abcd", "", "a", "ab", "abd", "abcd"]);
+});
+
+const lots = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `UC${String(i).padStart(22, "0")}`, name: `C${i}` }));
+
+test("hundreds of channels are read in several goes, those never read first", async () => {
+  const many = lots(150);
+  const { up, state } = setup(Object.fromEntries(many.map((c, i) => [feedUrl(c.id), () => new Response(feed(entry(`one${String(i).padStart(8, "0")}`, T0 - 60 * 24 * HOUR), entry(`two${String(i).padStart(8, "0")}`, T0 - 61 * 24 * HOUR)))])));
+  assert.deepEqual(await up.refresh(many), { failed: 0, left: 150 - FEEDS_AT_ONCE });
+  assert.deepEqual(await up.refresh(many), { failed: 0, left: 150 - 2 * FEEDS_AT_ONCE });
+  assert.deepEqual(await up.refresh(many), { failed: 0, left: 0 });
+  assert.deepEqual([state.asked.length, new Set(state.asked).size], [150, 150], "each once");
+  assert.equal(up.kept(many, Infinity).length, 150, "of old videos, the newest of each channel");
+  assert.equal(up.kept(many.slice(0, 3), Infinity).length, 3);
+});
+
 test("a hundred channels are asked a few at a time, and stopping stops", async () => {
-  const many = Array.from({ length: 100 }, (_, i) => ({ id: `UC${String(i).padStart(22, "0")}`, name: `C${i}` }));
+  const many = lots(100);
   const { up, state } = setup({});
-  await up.refresh(many);
+  await up.refresh(many, { force: true });
   assert.deepEqual([state.asked.length, state.most], [100, 6]);
   const stop = new AbortController();
   const other = setup({});
   const going = other.up.refresh(many, { signal: stop.signal });
   stop.abort();
-  assert.deepEqual(await going, { failed: 0 });
+  assert.deepEqual(await going, { failed: 0, left: 100 - FEEDS_AT_ONCE });
   assert.ok(other.state.asked.length <= 6);
 });
 

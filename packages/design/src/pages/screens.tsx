@@ -55,7 +55,7 @@ import { setPhoneState } from "@secretary/launcher/src/phone.ts";
 import { phonesTab } from "@secretary/launcher/src/phone-settings.tsx";
 import { updatesTab } from "@secretary/launcher/src/updates-settings.tsx";
 import { updatesFixture } from "../updates.ts";
-import { fakePlayer, youtubeFixture, youtubeLibrary, youtubeVideos } from "../youtube.ts";
+import { fakePlayer, youtubeFixture, youtubeLibrary, youtubeNewest, youtubeVideos } from "../youtube.ts";
 import { allAppsFixture, ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, childRow, FOLDER_FIXTURE, folderAnswer, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, longRow, nestColumns, playerPage, RECENT_SEARCHES, sagaFixture, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, shelfFixture, smartThingsFixture } from "../fixtures.ts";
 
 /** Nest home is the row; Nest assistant has the assistant under the cards focused; Nest chat is the full-screen one. */
@@ -92,6 +92,9 @@ export const SCREENS = [
   "YouTube",
   "YouTube · new",
   "YouTube · search",
+  "YouTube · channels",
+  "YouTube · group",
+  "YouTube · import",
   "YouTube · channel",
   "YouTube · player",
   "Settings · YouTube",
@@ -439,7 +442,8 @@ function People({ mode, theme, backdrop, art, name }: PageProps & { art: Art; na
 
 /**
  * YouTube's screens (launcher/src/youtube) on made-up videos and a player that only counts: "YouTube" with channels, a
- * history and Watch later, "new" for a profile with none, then search, a channel and a video. A search for "nothing"
+ * history and Watch later, "new" for a profile with none (the subject "Comedy" does not answer), then search, the channels,
+ * the choice of a group, a channel and a video. A search for "nothing"
  * finds nothing, one for "offline" does not answer; the video "Fixing a squeaky door" ends after a few seconds.
  */
 function YoutubePage({ mode, theme, backdrop, art, name }: PageProps & { art: Art; name: string }) {
@@ -448,7 +452,14 @@ function YoutubePage({ mode, theme, backdrop, art, name }: PageProps & { art: Ar
   const videos = useMemo(() => youtubeVideos(art, 0, 12), [art]);
   const [watching, setWatching] = useState(false);
   const [said, setSaid] = useToast();
+  // A channel quieted leaves the new videos here too.
+  const [, setRev] = useState(0);
+  useEffect(() => lib.onChange((what) => what === "tv" && setRev((n) => n + 1)), [lib]);
+  const loud = new Set(lib.loud().map((c) => c.id));
   const open: Record<string, Place> = {
+    "YouTube · channels": { on: "channels" },
+    "YouTube · import": { on: "import" },
+    "YouTube · group": { on: "group", of: { id: videos[0].channelId!, name: videos[0].channel } },
     "YouTube · search": { on: "search", text: "bread" },
     "YouTube · channel": { on: "channel", id: videos[0].channelId!, name: videos[0].channel },
     "YouTube · player": { on: "watch", video: videos[0] },
@@ -458,7 +469,8 @@ function YoutubePage({ mode, theme, backdrop, art, name }: PageProps & { art: Ar
       <YoutubeApp
         lib={lib}
         header={PANEL_HEADER}
-        news={name === "YouTube · new" ? [] : videos}
+        news={videos.filter((v) => loud.has(v.channelId!))}
+        videos={name === "YouTube · new" ? [] : youtubeNewest(art)}
         feed={name === "YouTube · new" ? [] : [{ label: "Popular on YouTube", videos: youtubeVideos(art, 5, 8) }]}
         open={open[name]}
         playerUrl=""

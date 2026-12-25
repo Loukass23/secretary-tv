@@ -30,6 +30,7 @@ export function ChannelScreen({ active, lib, api, header, play, menu, search, ba
       (p) => {
         if (!alive.current) return;
         setGot({ channel: p.channel, videos: p.items, more: p.more });
+        if (p.channel.avatar) lib.setFace(of.id, p.channel.avatar);
         if (p.items.length) setAt((i) => (i < 0 ? 0 : i));
       },
       () => alive.current && setFailed(true),

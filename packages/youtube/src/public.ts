@@ -8,8 +8,11 @@ import { biggest, findAll, first, INNERTUBE, isObj, type Obj, textOf } from "./i
 const CLIENT = { clientName: "MWEB", clientVersion: "2.20251201.01.00" };
 /** YouTube's own filters: a search for videos only, for channels only, and a channel's Videos tab, newest first. */
 const ONLY_VIDEOS = "EgIQAQ==";
+const VIDEOS_THIS_MONTH = "EgQIBBAB";
 const ONLY_CHANNELS = "EgIQAg==";
 const VIDEOS_TAB = "EgZ2aWRlb3PyBgQKAjoA";
+/** A channel's own search, with nothing asked: who it is in 28 KB, where its videos come with 150. */
+const SEARCH_TAB = "EgZzZWFyY2jyBgQKAloA";
 const TIMEOUT_MS = 10_000;
 
 export interface Ask {
@@ -184,6 +187,11 @@ export async function searchVideos(query: string, o: Ask = {}, more?: string): P
   return page(videosOf(body), body);
 }
 
+/** The videos of the last month for some words. */
+export async function recentVideos(query: string, o: Ask = {}): Promise<Video[]> {
+  return videosOf(await ask("search", { query, params: VIDEOS_THIS_MONTH }, o));
+}
+
 export async function searchChannels(query: string, o: Ask = {}, more?: string): Promise<Page<Channel>> {
   const body = await ask("search", more ? { continuation: more } : { query, params: ONLY_CHANNELS }, o);
   return page(channelsOf(body), body);
@@ -218,6 +226,22 @@ export async function channelPage(id: string, o: Ask = {}): Promise<ChannelPage>
   const channel = channelOf(body, id);
   if (!channel) throw new YoutubeError("channel", 404);
   return { channel, ...withOwner(page(videosOf(body), body), channel) };
+}
+
+/** Who a channel is, without its videos; null when there is none. */
+export async function channelFace(id: string, o: Ask = {}): Promise<Channel | null> {
+  if (!isChannelId(id)) return null;
+  return channelOf(await ask("browse", { browseId: id, params: SEARCH_TAB }, o), id);
+}
+
+const TIMES: Record<string, number> = { k: 1e3, m: 1e6, md: 1e9, b: 1e9 };
+/** How many follow a channel, from YouTube's words ("23,1 M d'abonnés", "1.2M subscribers"); 0 when they do not say. */
+export function followersOf(c: Pick<Channel, "subscribers">): number {
+  const m = /([\d.,\s\u00a0\u202f]*\d)[\s\u00a0\u202f]*(md|[kmb])?(?![a-zà-ÿ])/i.exec(c.subscribers ?? "");
+  if (!m) return 0;
+  const times = m[2] && TIMES[m[2].toLowerCase()];
+  // With a unit the mark is a decimal one; without, it parts the thousands.
+  return times ? Number(m[1].replace(/[\s\u00a0\u202f]/g, "").replace(",", ".")) * times : Number(m[1].replace(/\D/g, ""));
 }
 
 /** The items of a channel's page do not say whose they are. */

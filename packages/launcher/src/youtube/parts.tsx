@@ -1,7 +1,7 @@
 // The pieces the YouTube screens share: a video's tile and its line of facts, a grid, and what each screen can do.
 import { localeTag, tr } from "@secretary/tv-kit";
 import { LANDSCAPE, Scroller, showImg } from "@secretary/tv-kit/src/glass/index.ts";
-import type { Video } from "@secretary/youtube";
+import type { Subscription, Video } from "@secretary/youtube";
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { PanelHeader } from "../panel-header.tsx";
@@ -20,11 +20,18 @@ export interface ScreenProps {
   play(v: Video): void;
   /** A long OK on a video. */
   menu(v: Video): void;
-  channel(c: { id: string; name: string }): void;
+  channel(c: Subscription): void;
+  /** A long OK on a channel. */
+  channelMenu(c: Subscription): void;
   search(): void;
   back(): void;
   /** YouTube's own app, on a video or as it opens. */
   app(id?: string): void;
+}
+/** What a part under the tabs is handed: the header over it is not its own. */
+export interface TabProps extends Omit<ScreenProps, "header"> {
+  /** Up out of its first row. */
+  up(): void;
 }
 
 /** Counts up as what the profile keeps changes, while the screen is on show. */
@@ -97,13 +104,18 @@ export function VideoTile({ v, x, y, w = TILE.w, focused, seen, line = v.channel
 /** How far each video of the history got, by its id. */
 export const useSeen = (lib: Library, rev: number): ReadonlyMap<string, Seen> => useMemo(() => new Map(lib.history().map((s) => [s.video.id, s])), [lib, rev]);
 
-/** Tiles in rows, moved a row at a time; only the rows around the one in view are drawn. */
-export function Grid({ x, y, w, n, cols, stride, at, tile }: { x: number; y: number; w: number; n: number; cols: number; stride: number; at: number; tile(i: number): ComponentChildren }) {
+/** The tiles of a grid that are drawn: those of the rows around the one in view. */
+export function gridWindow(at: number, n: number, cols: number, below = 3): { from: number; to: number } {
   const row = Math.floor(at / cols);
-  const from = Math.max(0, row - 2) * cols;
+  return { from: Math.max(0, row - 2) * cols, to: Math.min(n, (row + below) * cols) };
+}
+
+/** Tiles in rows, moved a row at a time. `below`: how many rows are drawn from the one in view on, for rows lower than a video's. */
+export function Grid({ x, y, w, n, cols, stride, at, below, tile }: { x: number; y: number; w: number; n: number; cols: number; stride: number; at: number; below?: number; tile(i: number): ComponentChildren }) {
+  const { from, to } = gridWindow(at, n, cols, below);
   return (
-    <Scroller x={x} y={y} w={w} h={1080 - y - 20} axis="y" offset={Math.max(0, row - 1) * stride}>
-      {Array.from({ length: Math.max(0, Math.min(n, (row + 3) * cols) - from) }, (_, k) => tile(from + k))}
+    <Scroller x={x} y={y} w={w} h={1080 - y - 20} axis="y" offset={Math.max(0, Math.floor(at / cols) - 1) * stride}>
+      {Array.from({ length: Math.max(0, to - from) }, (_, k) => tile(from + k))}
     </Scroller>
   );
 }

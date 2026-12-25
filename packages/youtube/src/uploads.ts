@@ -4,8 +4,13 @@ import type { KV } from "./auth.ts";
 import { isChannelId, isVideoId, type Video } from "./feed.ts";
 
 const FEED = "https://www.youtube.com/feeds/videos.xml";
-/** How long a channel's feed is good for. */
+/** How long a channel's feed is good for, when it posted lately. */
 export const UPLOADS_TTL_MS = 60 * 60 * 1000;
+const DAY = 24 * UPLOADS_TTL_MS;
+/** Feeds read in one go. Someone who follows hundreds of channels has the rest read later: each is 15 KB, and 50 to read through. */
+export const FEEDS_AT_ONCE = 60;
+/** With more channels than this, only the newest video of each is kept once it is a month old. */
+const MANY = 100;
 export const UPLOADS_KEY = "sectv.youtube.uploads";
 /** Videos kept of one channel, so that one that posts all day does not take the whole row. */
 const PER_CHANNEL = 5;
@@ -52,10 +57,18 @@ export interface Uploads {
   /** What is kept of these channels, newest first: at once, whatever its age. */
   kept(channels: readonly Followed[], count?: number): Video[];
   /**
-   * Reads the channels whose feed is over an hour old, or all with `force`, and says how many did not answer: those keep
-   * what they had. Channels no longer followed are forgotten.
+   * Reads the channels whose feed is due (an hour after the last time, later for one that has not posted for weeks), or all
+   * with `force`: 60 at most, those never read first. Says how many did not answer, which keep what they had, and how many
+   * are left for the next time. Channels no longer followed are forgotten.
    */
-  refresh(channels: readonly Followed[], o?: { signal?: AbortSignal; force?: boolean }): Promise<{ failed: number }>;
+  refresh(channels: readonly Followed[], o?: { signal?: AbortSignal; force?: boolean }): Promise<{ failed: number; left: number }>;
+}
+
+/** How long a channel's feed is good for: the longer it has been silent, the longer. */
+function goodFor(newest: number | undefined, now: number): number {
+  if (newest === undefined) return DAY;
+  const silent = now - newest;
+  return silent < 14 * DAY ? UPLOADS_TTL_MS : silent < 90 * DAY ? DAY / 2 : 3 * DAY;
 }
 
 export function createUploads({ kv, fetch: f = fetch, now = Date.now }: { kv: KV; fetch?: typeof fetch; now?: () => number }): Uploads {
@@ -65,7 +78,7 @@ export function createUploads({ kv, fetch: f = fetch, now = Date.now }: { kv: KV
   };
 
   /** Null when the channel did not answer. */
-  async function read(id: string, signal?: AbortSignal): Promise<Kept[string]["videos"] | null> {
+  async function read(id: string, many: boolean, signal?: AbortSignal): Promise<Kept[string]["videos"] | null> {
     const stop = new AbortController();
     const cancel = () => stop.abort();
     signal?.addEventListener("abort", cancel);
@@ -76,7 +89,7 @@ export function createUploads({ kv, fetch: f = fetch, now = Date.now }: { kv: KV
       if (res.status === 404) return [];
       if (!res.ok) return null;
       const videos = parseFeed(await res.text()).sort((a, b) => b.at! - a.at!);
-      return videos.slice(0, PER_CHANNEL).map((v) => [v.id, v.title, v.at!]);
+      return videos.slice(0, PER_CHANNEL).filter((v, i) => !i || !many || now() - v.at! < 30 * DAY).map((v) => [v.id, v.title, v.at!]);
     } catch {
       return null;
     } finally {
@@ -102,17 +115,19 @@ export function createUploads({ kv, fetch: f = fetch, now = Date.now }: { kv: KV
       const ids = [...new Set(channels.map((c) => c.id))].filter(isChannelId);
       // A clock that was ahead must not keep a channel from being read for years.
       const fresh = (id: string) => {
-        const age = now() - (before.get(id)?.at ?? -Infinity);
-        return age >= 0 && age < UPLOADS_TTL_MS;
+        const k = before.get(id);
+        const age = now() - (k?.at ?? -Infinity);
+        return !!k && age >= 0 && age < goodFor(k.videos[0]?.[2], now());
       };
-      const due = ids.filter((id) => force || !fresh(id));
+      const all = ids.filter((id) => force || !fresh(id)).sort((a, b) => (before.get(a)?.at ?? 0) - (before.get(b)?.at ?? 0));
+      const due = force ? all : all.slice(0, FEEDS_AT_ONCE);
       const got = new Map<string, Kept[string]>();
       let failed = 0;
       let next = 0;
       const worker = async () => {
         while (next < due.length && !signal?.aborted) {
           const id = due[next++];
-          const videos = await read(id, signal);
+          const videos = await read(id, ids.length > MANY, signal);
           if (videos) got.set(id, { at: now(), videos });
           else if (!signal?.aborted) failed++;
         }
@@ -120,11 +135,11 @@ export function createUploads({ kv, fetch: f = fetch, now = Date.now }: { kv: KV
       await Promise.all(Array.from({ length: Math.min(TOGETHER, due.length) }, worker));
       if (got.size || ids.length !== before.size) {
         // Read again: another refresh may have written meanwhile.
-        const all = load();
-        for (const [id, k] of got) all.set(id, k);
-        kv.set(UPLOADS_KEY, Object.fromEntries(ids.flatMap((id) => (all.has(id) ? [[id, all.get(id)!]] : []))));
+        const have = load();
+        for (const [id, k] of got) have.set(id, k);
+        kv.set(UPLOADS_KEY, Object.fromEntries(ids.flatMap((id) => (have.has(id) ? [[id, have.get(id)!]] : []))));
       }
-      return { failed };
+      return { failed, left: all.length - due.length };
     },
   };
 }

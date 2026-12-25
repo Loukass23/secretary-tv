@@ -11,6 +11,8 @@ export const TV_SETTINGS = "secretary-tv";
 export const YOUTUBE_SETTINGS = "secretary-youtube";
 /** What the viewer followed, left and kept for later on their TVs. The TVs write it, the manager only reads it. */
 export const TV_YOUTUBE_SETTINGS = "secretary-tv-youtube";
+/** What the viewer said on their TVs about those channels: their groups, and which are quiet (packages/youtube media.ts). The TVs write it. */
+export const TV_MEDIA_SETTINGS = "secretary-tv-media";
 
 type Obj = Record<string, unknown>;
 
