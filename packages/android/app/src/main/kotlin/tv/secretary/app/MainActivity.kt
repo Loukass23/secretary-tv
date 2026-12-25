@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var player: Player
     private lateinit var youtube: YoutubeView
     private lateinit var buttons: Buttons
+    private lateinit var updates: Updates
     private var typing = false
     private var visible = false
     /** The page's process was killed while another app was in front: the page starts again when Secretary is back. */
@@ -59,6 +60,7 @@ class MainActivity : Activity() {
         }
         player = Player(this, root, surface, buttons) { send(it) }
         youtube = YoutubeView(this, root) { send(it) }
+        updates = Updates(this) { send(it) }
         addWeb()
         setContentView(root)
         window.insetsController?.apply {
@@ -166,6 +168,7 @@ class MainActivity : Activity() {
             "resume" -> reply(m) { JSONArray().also { open(WatchNext.intent(m.getString("key"))) } }
             "allow-watching" -> requestPermissions(arrayOf(WatchNext.PERMISSION), 1)
             "saver" -> Screensaver.save(this, m.getJSONArray("items"))
+            "update" -> updates.install(m)
             "kids" -> HomeState.setKids(this, m.getBoolean("on"))
             "youtube" -> reply(m) {
                 val uri = Uri.Builder().scheme("https").authority("www.youtube.com").path("watch").appendQueryParameter("v", m.getString("video")).build()
@@ -237,6 +240,12 @@ class MainActivity : Activity() {
         youtube.show()
     }
 
+    // Not onStart: a TV's settings are a panel over the app, which never stops behind them.
+    override fun onResume() {
+        super.onResume()
+        updates.show()
+    }
+
     override fun onStop() {
         visible = false
         player.hide()
@@ -249,6 +258,7 @@ class MainActivity : Activity() {
         player.close()
         youtube.close()
         buttons.release()
+        updates.close()
         if (!gone) {
             root.removeView(web)
             web.destroy()

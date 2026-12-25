@@ -3,6 +3,7 @@ import { render } from "preact";
 import { App } from "./app.tsx";
 import { isHome } from "./home-button.ts";
 import { startLanguage } from "./language.ts";
+import { startUpdates } from "./updates.ts";
 import "./style.css";
 
 try {
@@ -29,6 +30,8 @@ if (proof) {
   // app.tsx has said by now who is watching, so the first frame is in their language already.
   void startLanguage().then(() => render(<App />, root));
 }
+
+startUpdates();
 
 // With the splash on, the bird gets its time (any key skips it); off, the boot screen leaves as quickly as before. As the
 // device's home it never waits: it starts again whenever the device needed its memory, and Home has to answer at once.

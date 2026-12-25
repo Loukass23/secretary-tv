@@ -28,6 +28,8 @@
     "vite": "^6.0.0"
   },
   "tizen": {
-    "packageIdEnv": "SECRETARY_TV_LAUNCHER_ID"
+    "packageIdEnv": "SECRETARY_TV_LAUNCHER_ID",
+    "shell": 1,
+    "manifest": "8e6c3ff14c7b"
   }
 }

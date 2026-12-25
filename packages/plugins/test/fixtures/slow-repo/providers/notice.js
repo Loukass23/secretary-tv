@@ -1,4 +1,4 @@
-// Fixture provider (docs/legacy-port-plan.md, phase 6c): answers at once with a provider's message in a source's place,
+// Fixture provider (docs/history/legacy-port-plan.md, phase 6c): answers at once with a provider's message in a source's place,
 // which the app must list but never autoplay.
 function getStreams() {
   return Promise.resolve([

@@ -54,6 +54,8 @@ Put `SECRETARY_TV_LAUNCHER_ID=ScrtLaunch` in `.env.tizen` to make it permanent. 
 `<id>.Launcher`, so a deploy updates the installed app in place and keeps its data. Uninstalling it removes it cleanly;
 nothing else on the TV was touched.
 
+After that first install, new versions come from Settings › Updates on the TV (`releases.md`).
+
 ## Autorun (you do this in the TV's own settings)
 
 Samsung's menu names vary by firmware. Look for a start-up option along the lines of

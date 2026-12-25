@@ -44,6 +44,8 @@ room, on a fake SmartThings that switches after a short wait): each category is 
   (`packages/design/src/fixtures.ts`, typed against the screens' props, so `pnpm typecheck` catches drift), and the
   artwork is drawn on canvases at boot (`art.ts`): no network, no keys, no real titles.
 
+"Settings · updates" finds a made-up release and downloads it at a pace that can be read (`packages/design/src/updates.ts`).
+
 The toolbar switches the theme (Night, Daylight), the wallpaper tint, the accent (the four of Settings › Appearance), the
 font (Grotesk, Condensed, Geometric), the type style (Studio, Classic, Bold) and the text size (Normal, Large), the glass mode (fake, flat, live), the safe-area
 and grid overlays, and fit or 1:1 scale. The accent and the type go on the page as the TV's settings put them there

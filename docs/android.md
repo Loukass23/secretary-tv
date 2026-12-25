@@ -17,11 +17,15 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | The Home button | `HomeService.kt`, `HomeState.kt`, and `launcher/src/home-button.ts` on the page's side |
 | Continue watching from other apps | `WatchNext.kt`, read by `launcher/src/other-apps.ts` |
 | Screensaver | `Screensaver.kt`; `launcher/src/saver.ts` says what it shows |
+| Updates | `Updates.kt`, and `launcher/src/updates.ts` on the page's side (`releases.md`) |
 | The bridge between them | `tv-kit/src/android.ts`, the only file that touches it |
 
 `isAndroid()` is a constant in a build (`SECRETARY_TV_TARGET`), so neither device's package carries the other's player.
 
 ## Install
+
+The APK of the [latest release](https://github.com/Loukass23/secretary-tv/releases/latest) installs like any other, without
+keys. To build it yourself, with yours:
 
 Needs Android Studio (its SDK and JDK are found by themselves) and, on the device, Developer options:
 
@@ -40,7 +44,9 @@ The device asks once whether to trust this computer. A deploy updates the app in
 
 - **Keep a copy of the signing key** (`~/.android/secretary.jks`) and its password (`.env.android`). An update signed with
   another key is refused, and uninstalling first wipes the sign-ins.
-- **Never share the APK.** It carries the API keys of `.env.tizen`, as the `.wgt` does.
+- **Never share an APK you built.** It carries the API keys of `.env.tizen`, as the `.wgt` does. The released ones carry
+  none.
+- **Updates** come from Settings › Updates from then on (`releases.md`): a deploy is needed again only for a changed key.
 - Each device signs in to Nuvio by itself, and so for SmartThings, Simkl and AniList.
 
 `android.mjs debug --on shield` prints a port for `cdp.mjs` (`eval`, `logs`, `walk`, `soak`), as `tizen.mjs debug` does.
@@ -97,8 +103,8 @@ decoder, and a TV that says it takes stereo only leaves nothing to pass Dolby th
 
 - Its version (1.9.0) is behind Media3's (1.11.2), and Media3 asks for the same one. It works, checked as below; after
   updating either, play a Dolby and a DTS file on a device again.
-- It is GPL-3.0, this repository MIT. An APK that holds it could only be passed on under the GPL, and the APK is never
-  shared anyway.
+- It is GPL-3.0, this repository MIT. The released APK is therefore passed on under the GPL as a whole, with its licence and
+  sources named beside it (`packages/android/LICENSE-APK.md`).
 
 ## Things learned
 

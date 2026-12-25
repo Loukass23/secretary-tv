@@ -166,6 +166,8 @@ import { readTvPicture } from "./picture-mode.ts";
 import { ACCOUNTS_TAB, accountsTab, simkl, startTrackers } from "./accounts-settings.tsx";
 import { connectMdblist } from "./mdblist-account.tsx";
 import { settled, SMARTTHINGS_TAB, smartThingsTab } from "./smartthings-settings.tsx";
+import { notePlaying } from "./updates.ts";
+import { updatesTab } from "./updates-settings.tsx";
 import type { PanelHeader } from "./panel-header.tsx";
 import { WatchTogether } from "./party.tsx";
 import { ProfilePage } from "./profile.tsx";
@@ -745,6 +747,7 @@ export function App() {
   const isPlayingMedia = (view === "catalog" && catalogCtx?.screen === "player") || (view === "youtube" && youtubeOn);
   const wasPlayingMedia = useRef(false);
   useEffect(() => {
+    notePlaying(isPlayingMedia);
     if (isPlayingMedia) {
       recording.current?.cancel();
       stopPlayback();
@@ -1689,13 +1692,14 @@ export function App() {
     onAssistant: kids ? undefined : openExternalAssistant,
     onContext: setCatalogCtx,
     // Settings › SmartThings: the effects, routines and lights the Mood panel's moods are built from.
-    // Settings › Accounts: the watch trackers (Simkl).
+    // Settings › Accounts: the watch trackers (Simkl). Settings › Updates: new versions of Secretary.
     settingsTabs: [
       ...(homeConfigured()
         ? [smartThingsTab({ devices, scenes, rooms: stRooms, command: (id, c) => home.command(id, c), onChange: () => pollHomeSoon() })]
         : []),
       ...(kids ? [] : [youtubeTab(youtubeNow().lib)]),
       accountsTab(),
+      updatesTab(),
     ],
     voice: VOICE_KEYS,
     // Settings › Apps lists what the Apps card could show; the TV's own settings have their place in the profile menu.

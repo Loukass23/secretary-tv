@@ -23,6 +23,9 @@ Keys: Antigravity's agent can read any file in the workspace. `.env` and `.env.t
 Antigravity's settings, deny the agent access to them (or keep them outside the workspace while agents work), and
 never paste them into a chat.
 
+> The two sections below date from November 2026. Several of the features they list are built since then (follow-ups,
+> structured routing, title questions, reminders that fire, the eval set): check `docs/launcher.md` first.
+
 ## Models (picker as of 2026-11-27)
 
 | Job | Pick | Why |

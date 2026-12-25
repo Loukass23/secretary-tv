@@ -1,0 +1,11 @@
+# The actions are pinned to a commit, so updates have to be brought in. Nothing else: the TV's own few packages are
+# updated by hand, with a try on a TV.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

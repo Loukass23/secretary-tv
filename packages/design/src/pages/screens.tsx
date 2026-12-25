@@ -48,6 +48,8 @@ import type { PageProps } from "../app.tsx";
 import { SearchScreen } from "@secretary/launcher/src/search.tsx";
 import YoutubeApp, { type Place } from "@secretary/launcher/src/youtube/app.tsx";
 import { youtubeTab } from "@secretary/launcher/src/youtube/settings.tsx";
+import { updatesTab } from "@secretary/launcher/src/updates-settings.tsx";
+import { updatesFixture } from "../updates.ts";
 import { fakePlayer, youtubeFixture, youtubeLibrary, youtubeVideos } from "../youtube.ts";
 import { allAppsFixture, ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, childRow, FOLDER_FIXTURE, folderAnswer, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, longRow, nestColumns, playerPage, RECENT_SEARCHES, sagaFixture, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, shelfFixture, smartThingsFixture } from "../fixtures.ts";
 
@@ -80,6 +82,7 @@ export const SCREENS = [
   "Settings · apps",
   "Settings · appearance",
   "Settings · SmartThings",
+  "Settings · updates",
   "Player · paused",
   "YouTube",
   "YouTube · new",
@@ -98,7 +101,8 @@ export const SCREENS = [
 
 /** Settings' look rows, shared with the toolbar: a change in either shows in both (catalog-kit applyLook). */
 type Look = DashboardSettings["general"];
-const SETTINGS_TABS: Record<string, SettingTab | "SmartThings" | "YouTube"> = {
+const SETTINGS_TABS: Record<string, SettingTab | "SmartThings" | "YouTube" | "Updates"> = {
+  "Settings · updates": "Updates",
   "Settings · YouTube": "YouTube",
   "Settings · SmartThings": "SmartThings",
   "Settings · home screen": "Home screen",
@@ -471,13 +475,14 @@ function SearchPage({ mode, theme, backdrop, art, results, offline }: PageProps 
  * Watching, the others on Home screen's feature switches, the Apps picker and Appearance. Changes live in this page
  * only, except the look (accent, type style, text size, Reduce motion), which goes to the toolbar and the page.
  */
-function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" | "YouTube"; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
+function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" | "YouTube" | "Updates"; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
   // The language is the workbench's own (main.tsx follows it): picking one here turns the page into it.
   const [own, setSettings] = useState<DashboardSettings>(() => ({ ...SETTINGS_FIXTURE, general: { ...SETTINGS_FIXTURE.general, language: loadSettings().general.language } }));
   // Settings › SmartThings, as Secretary adds it, on the fixture home (its switches redraw this page).
   const [, setRev] = useState(0);
   const devices = useMemo(() => LIGHT_DEVICES.map((d) => ({ ...d })), []);
   const st = smartThingsTab(smartThingsFixture(devices, () => setRev((n) => n + 1)));
+  const updates = useMemo(updatesFixture, []);
   const settings = { ...own, general: { ...own.general, ...look } };
   return (
     <HubOverlay
@@ -489,7 +494,7 @@ function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" |
       }}
       header={HEADER}
       apps={SETTINGS_APPS}
-      hostTabs={[st, youtubeTab(youtubeLibrary(false)), accountsTab()]}
+      hostTabs={[st, youtubeTab(youtubeLibrary(false)), accountsTab(), updatesTab(updates)]}
       initialTab={tab}
       onSearch={noop}
       onOpenNest={noop}

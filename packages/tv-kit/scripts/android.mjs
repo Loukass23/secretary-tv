@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Android TV pipeline, the counterpart of tizen.mjs. Run from packages/launcher:
 //   node ../tv-kit/scripts/android.mjs <key|build|package|install|launch|debug|deploy...|home on|home off> [--on <device>]
-// Setup is in docs/android.md. The APK carries the owner's API keys, as the .wgt does: never share it.
+// Setup is in docs/android.md. The APK carries the owner's API keys, as the .wgt does: never share it. With --release it
+// carries none (docs/releases.md); with --debug-key it is signed with a throwaway key, to see that it builds (CI).
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stamp } from "./version.mjs";
 
 const KIT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = process.cwd();
@@ -22,8 +24,16 @@ const WIN = process.platform === "win32";
 const appPkg = JSON.parse(readFileSync(join(APP, "package.json"), "utf8"));
 if (appPkg.name !== "@secretary/launcher") throw new Error("run this from packages/launcher");
 
+const argv = process.argv.slice(2);
+const flag = (name) => argv.includes(name) && argv.splice(argv.indexOf(name), 1).length > 0;
+/** For everyone: no keys, and .env.android read for the signing key alone. */
+const release = flag("--release");
+if (release) process.env.SECRETARY_RELEASE = "1";
+const debugKey = flag("--debug-key");
+const { version, build: number } = stamp(REPO);
+
 // .env.android first (devices and signing), then the files a Tizen build reads, so both apps carry the same settings.
-for (const name of [".env.android", ".env.tizen", ".env"]) {
+for (const name of release ? [".env.android"] : [".env.android", ".env.tizen", ".env"]) {
   const path = join(REPO, name);
   if (!existsSync(path)) continue;
   for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
@@ -58,13 +68,12 @@ function jdk() {
 const adbPath = () => join(sdk(), "platform-tools", WIN ? "adb.exe" : "adb");
 const adb = (...args) => execFileSync(adbPath(), args, { encoding: "utf8" });
 
-const argv = process.argv.slice(2);
 const at = argv.indexOf("--on");
 const wanted = at >= 0 ? argv.splice(at, 2)[1] : undefined;
 /** `home on` and `home off`: the word after it. */
 const how = argv.includes("home") ? argv.splice(argv.indexOf("home") + 1, 1)[0] : undefined;
 /** Functions keep their names, for `cdp.mjs profile`; larger and a little slower, so not for `walk` or for use. */
-const readable = argv.includes("--readable") && argv.splice(argv.indexOf("--readable"), 1).length > 0;
+const readable = flag("--readable");
 
 /** `SECRETARY_ANDROID_DEVICES=shield=192.0.2.10:5555,chromecast=192.0.2.11:5555`; `--on shield` picks one. */
 function serial() {
@@ -110,17 +119,18 @@ function build() {
 
 function pack() {
   if (!existsSync(join(DIST, "index.html"))) throw new Error("dist-android has no build; run build first");
-  if (!process.env.SECRETARY_ANDROID_KEYSTORE) throw new Error("no signing key; run `android.mjs key` once");
+  if (!process.env.SECRETARY_ANDROID_KEYSTORE && !debugKey) throw new Error("no signing key; run `android.mjs key` once");
   rmSync(ASSETS, { recursive: true, force: true });
   cpSync(DIST, ASSETS, { recursive: true });
   const env = {
     ...process.env,
     ANDROID_HOME: sdk(),
     JAVA_HOME: jdk(),
-    SECRETARY_ANDROID_VERSION: appPkg.version,
-    // Android only installs a higher number over a lower one: minutes since 1970.
-    SECRETARY_ANDROID_VERSION_CODE: String(Math.floor(Date.now() / 60_000)),
+    SECRETARY_ANDROID_VERSION: version,
+    // Android only installs a higher number over a lower one (version.mjs).
+    SECRETARY_ANDROID_VERSION_CODE: String(number),
   };
+  if (debugKey) env.SECRETARY_ANDROID_KEYSTORE = "";
   const [cmd, args] = WIN ? ["cmd.exe", ["/c", join(SHELL, "gradlew.bat")]] : ["./gradlew", []];
   run(cmd, [...args, ":app:assembleRelease", "--console=plain", "-q"], { cwd: SHELL, env });
   console.log(`\npackaged ${APK}`);
@@ -203,7 +213,7 @@ const commands = {
 };
 
 if (!argv.length || argv.some((c) => !Object.hasOwn(commands, c))) {
-  console.error(`usage: node android.mjs <${Object.keys(commands).join("|")}>... [--on <device>] [--readable]`);
+  console.error(`usage: node android.mjs <${Object.keys(commands).join("|")}>... [--on <device>] [--readable] [--release] [--debug-key]`);
   process.exit(1);
 }
 try {

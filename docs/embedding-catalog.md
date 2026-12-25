@@ -48,7 +48,8 @@ apps were then retired, and their packages and launch fallbacks were deleted on 
   (`CatalogConfig.open.room`), which joins the room.
 - **Keys and config.**
   - The catalog's keys (metadata services, plugin repositories, the debrid keys from `.env`) are built into
-    Secretary's `.wgt` (`launcher/vite.config.ts`), so never share a package you built.
+    Secretary's package when you build it yourself (`launcher/setup.ts`), so never share one you built. A released one
+    carries none (`releases.md`, "Keys").
   - The launcher template has the catalog's privileges as well (`productinfo` for the panel's capabilities).
 - **Budget.** `packages/launcher/budget.json`: 160 KB gzip of JS and 3 MB, the catalog chunk counted.
 

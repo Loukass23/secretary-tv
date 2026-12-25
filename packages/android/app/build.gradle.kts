@@ -15,7 +15,12 @@ android {
         targetSdk = 36
         versionCode = (System.getenv("SECRETARY_ANDROID_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("SECRETARY_ANDROID_VERSION") ?: "0.0.1"
+        // Where updates come from (Updates.kt). Another address is for trying one out, and never in a release.
+        val tryOut = System.getenv("SECRETARY_UPDATES_URL").takeUnless { it.isNullOrBlank() || System.getenv("SECRETARY_RELEASE") == "1" }
+        buildConfigField("String", "RELEASES", "\"${tryOut ?: "https://github.com/Loukass23/secretary-tv/releases"}\"")
     }
+
+    buildFeatures { buildConfig = true }
 
     signingConfigs {
         if (!keyFile.isNullOrBlank()) {
