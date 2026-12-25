@@ -1,9 +1,13 @@
-// The YouTube card's rows on the home (app.tsx): what the viewer left halfway, the new videos of their channels and
+// The YouTube card on the home (app.tsx) and its rows: what the viewer left halfway, the new videos of their channels and
 // Watch later, then the shelves of a sign-in or what is popular. What was watched to its end is on none of them, and no
 // video is there twice. Pure, so it is unit tested.
 import { tr } from "@secretary/tv-kit";
 import type { FeedRow, Video } from "@secretary/youtube";
-import { isSeen, resumeAt, type Seen } from "./library.ts";
+import { timeLeft } from "../card-rows.ts";
+import { THUMBS_STYLE } from "../card-style.ts";
+import type { MediaItem, OwnLine, RowColumn } from "../cards.tsx";
+import { CARD_VIDEOS } from "../youtube.ts";
+import { isGoing, isSeen, type Seen } from "./library.ts";
 
 const ROW_MAX = 20;
 
@@ -23,7 +27,7 @@ export function cardRows({ history, news, later, feed }: { history: readonly See
   const take = <T,>(list: readonly T[], video: (t: T) => Video): T[] => list.filter((t) => !used.has(video(t).id) && used.add(video(t).id)).slice(0, ROW_MAX);
   const plain = (list: readonly Video[]) => take(list, (v) => v).map((video) => ({ video }));
   return [
-    { label: tr("Continue watching"), videos: take(history.filter((s) => resumeAt(s)), (s) => s.video).map((s) => ({ video: s.video, progress: s.pos / s.dur, left: s.dur - s.pos })) },
+    { label: tr("Continue watching"), videos: take(history.filter(isGoing), (s) => s.video).map((s) => ({ video: s.video, progress: s.pos / s.dur, left: s.dur - s.pos })) },
     { label: tr("New from your channels"), videos: plain(news) },
     { label: tr("Watch later"), videos: plain(later) },
     ...feed.map((r) => ({ label: tr(r.label), videos: plain(r.videos) })),
@@ -36,4 +40,45 @@ export function foldedVideos(rows: readonly CardRow[], count: number): CardVideo
   const going = all.filter((v) => v.progress !== undefined);
   const rest = all.filter((v) => v.progress === undefined);
   return [...going.slice(0, 2), ...rest, ...going.slice(2)].slice(0, count);
+}
+
+const videoItem = ({ video: v, progress, left }: CardVideo): MediaItem => ({
+  poster: v.thumb,
+  still: v.thumb,
+  title: v.title,
+  sub: v.channel,
+  ...(progress === undefined ? {} : { resume: true, progress, episode: v.channel, left: timeLeft(0, left ?? 0) }),
+});
+
+/**
+ * A media card of wide thumbnails, or with no video to show one way into Secretary's YouTube. Opened, its videos are rows
+ * of landscape tiles: OK plays one there, a long OK opens its menu (`lines`), and the end bar goes to the YouTube home.
+ */
+export function youtubeCard(rows: readonly CardRow[], act: { watch(v?: Video): void; lines(v: Video): readonly OwnLine[] }): RowColumn {
+  const home = () => act.watch();
+  const [first, ...rest] = rows;
+  if (!first) return { kind: "list", key: "youtube", label: "YouTube", items: [{ title: "YouTube", sub: "Search and channels" }], run: home };
+  const row = (r: CardRow) => ({
+    items: r.videos.map(videoItem),
+    shape: "landscape" as const,
+    run: (i: number) => void (r.videos[i] && act.watch(r.videos[i].video)),
+    own(i: number) {
+      const v = r.videos[i]?.video;
+      return v ? { name: v.title, lines: () => act.lines(v) } : null;
+    },
+  });
+  return {
+    kind: "media",
+    key: "youtube",
+    name: "YouTube",
+    unit: "videos",
+    label: "YouTube",
+    ...row(first),
+    small: foldedVideos(rows, CARD_VIDEOS).map(videoItem),
+    style: THUMBS_STYLE,
+    heading: first.label,
+    more: rest.map((r) => ({ label: r.label, ...row(r) })),
+    seeAll: home,
+    allLabel: "Open YouTube",
+  };
 }

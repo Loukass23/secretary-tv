@@ -165,6 +165,9 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
   const box = focusBox ?? pickedBox;
   const glowAt = box ? { x: ROW.x + layout.x[colAt] - rowScroll + box.x, y: ROW.y + LABEL_H + box.y, w: box.w, h: box.h } : null;
   const menuKey = styleMenu?.key ?? removeMenu?.key ?? moving ?? null;
+  // A tile's menu is at the right, or at the left when there it would cover the tile it is about and here it does not.
+  const aside = 1920 - PAD - MENU.w;
+  const tileMenuX = glowAt && glowAt.x + glowAt.w > aside && glowAt.x >= PAD + MENU.w ? PAD : aside;
 
   return (
     <>
@@ -205,7 +208,7 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
       {apps && focus?.area === "apps" && <AllApps items={apps} at={focus.i} />}
       {appMenu && <AppMenu m={appMenu} at={focus?.area === "shelf" ? focus.i : -1} />}
 
-      {tileMenu && <Menu x={1920 - PAD - MENU.w} y={ROW.y + LABEL_H} title={tileMenu.name} lines={tileMenu.lines} at={tileMenu.at} />}
+      {tileMenu && <Menu x={tileMenuX} y={ROW.y + LABEL_H} title={tileMenu.name} lines={tileMenu.lines} at={tileMenu.at} />}
       {menuKey && !moving && (() => {
         const c = columns.findIndex((k) => k.key === menuKey);
         if (c < 0) return null;

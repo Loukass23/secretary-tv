@@ -12,6 +12,8 @@ dbg.__sectv.island = island;
 
 const W = 820;
 const H = 60;
+/** Over Secretary's assistant, whose line at the foot of the page starts at 1001. */
+const FOOT_Y = 920;
 
 /**
  * Short messages in a glass pill. The pill has a fixed size and grows from its centre by transform, and its text fades
@@ -39,7 +41,7 @@ export function Island({ onVideo }: { onVideo: boolean }) {
     <GlassRoot mode="flat" class="island-root">
       <Glass
         x={(1920 - W) / 2}
-        y={onVideo ? 40 : 990}
+        y={onVideo ? 40 : FOOT_Y}
         w={W}
         h={H}
         frost={false}

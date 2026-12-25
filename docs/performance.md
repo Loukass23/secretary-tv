@@ -1120,3 +1120,38 @@ as an update. Cold starts: the app killed, then opened with the inspector. In ms
   could not.
 - Sign-ins, lists and the keys of the TV's own build were there after the install, the update, going back and the broken page.
 - **Not measured:** a TV with Tizen 9.
+
+## Music under Secretary, and Shorts (2026-12-25)
+
+A trial before building either: on a Chromecast HD, in a test app beside Secretary, signed out, with the published player page driven over
+the inspector. The TU50CU7025 is still to do. "Long" is over 34 ms.
+
+**A song in the player page while the remote walks over the home** (nine cards there and back, frames a second):
+
+| | frames a second | long |
+| --- | --- | --- |
+| No song | 58 | 4 |
+| A song, YouTube's player at its full size, unseen | 47 and 51 | 26 and 16 |
+| The player 256x144 and hidden, in the first seconds of a song | 49 and 52 | 20 and 17 |
+| The same, once the song has loaded | 52 and 56 | 12 and 7 |
+| The same, paused | 58 and 58 | 3 and 4 |
+
+- So the unseen player has to be small and hidden. Made large again in the middle of a song, it held the page to 5 frames a second for some
+  seconds: the cover is Secretary's to draw.
+- With the player made ahead, a song sounds after 1.0 to 1.7 s. Memory available: 369 MB before, 280 to 320 MB with a song.
+
+**From one Short to the next**, from the press to a moving picture:
+
+| | ms | YouTube's title and pause sign |
+| --- | --- | --- |
+| One player | 1299 to 1910 | about 4 s |
+| Two, the next Short paused at its first picture | 310 to 837, 15 of them | about 4 s |
+| Two, the next one running muted at a quarter of its speed, put back to its start | 259 to 494 | about 4 s |
+| Two, the same without going back | 109 to 430 | none on four of six, under a second on two |
+
+- **YouTube's signs come with a load and with a jump**, not with a change of speed, of sound or of what is seen, and stay 4 s. Asking for the
+  page as a computer does changes nothing. The last line waits them out unseen, and starts each Short about 1 s in.
+- Skipped faster than the next one can load (five in a row): up to 2.6 s.
+- Lost frames of the Short on the screen while the next one loads: 0 to 3 of 70 to 180. Memory available: 293 MB, 225 at the lowest over
+  twenty Shorts.
+- This device leaves the video out of its screenshots: how the pictures look was not seen.

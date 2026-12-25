@@ -25,7 +25,7 @@ import {
 import type { Weather } from "./assistant.ts";
 import type { CatalogKind, SlimTitle } from "./apps.ts";
 import { CAPTION, CAPTION_W, CARD_H, type CardStyle, collapsedShape, CONTINUE, EXPANDED_W, MORE, moreTop } from "./card-style.ts";
-import { captionMeta, expandedRows, focusedItem, onRow, rowItems, rowsOf, rowTitle, targetAt, tileKey, tileKeys } from "./card-rows.ts";
+import { captionMeta, expandedRows, focusedItem, onRow, rowItems, rowsOf, ownAt, rowTitle, targetAt, tileKey, tileKeys } from "./card-rows.ts";
 import { stillArt } from "./card-covers.ts";
 import { recLine, type RecState } from "./recommend.ts";
 import { AppTile } from "./shelf.tsx";
@@ -34,7 +34,7 @@ import { FOLDER_SCALE, type RowShape, type TileBox, tileBox } from "./row-look.t
 import { Component, Fragment } from "preact";
 import { type Column, END_ALL, END_BUTTONS, END_RECOMMEND, END_TOP, rowAt } from "./nest-nav.ts";
 
-export { expandedRows, rowTitle, targetAt };
+export { expandedRows, ownAt, rowTitle, targetAt };
 
 /** A title on a media card. */
 export interface MediaItem {
@@ -86,6 +86,8 @@ export interface MoreRow {
   wide?: boolean;
   /** The title behind item `i`, for its long-OK menu. */
   target?: (i: number) => TileTarget | null;
+  /** The same for an item that is no title of Secretary's. */
+  own?: (i: number) => TileOwn | null;
 }
 
 export interface ListItem {
@@ -106,6 +108,21 @@ export interface TileTarget {
   row: string;
   /** A suggestion of tonight's picks: the menu can remove it from the row. */
   suggestion?: boolean;
+}
+
+/** A line of a menu that knows what it does, and says so in words when that does not show. */
+export interface OwnLine {
+  id: string;
+  label: string;
+  run(): string | void;
+}
+/** A video, or a title of another app, in an opened media card: its menu is its own. */
+export interface TileOwn {
+  name: string;
+  /** Asked for when the menu opens. */
+  lines(): readonly OwnLine[];
+  /** As `TileTarget.row`; not there when the row has one look only. */
+  row?: string;
 }
 
 /** One card of the row; `run(i)` is what OK does on its item `i`. */
@@ -132,8 +149,9 @@ export type RowColumn = { key: string; label: string; run: (i: number) => void }
       note?: { prompt: string; reply: string };
       /** Rows under the first once the card is opened (Down): the picks, My List, the genres, the assistant's picks. */
       more?: MoreRow[];
-      /** The title behind tile `i` of the opened card's first row, for its long-OK menu. */
+      /** The title behind tile `i` of the opened card's first row, for its long-OK menu; `own` when it is no title. */
       target?: (i: number) => TileTarget | null;
+      own?: (i: number) => TileOwn | null;
       /** Recommend me on the bar under the last row: asks the assistant for picks of this kind (recommend.ts). */
       recommend?: () => void;
       /** Where that request is; once it has picks they are a row of `more`, put there by the host. */

@@ -20,13 +20,14 @@ import { Detail } from "@secretary/catalog-kit/src/ui/Detail.tsx";
 import type { StreamClient } from "@secretary/catalog-kit/src/lib/streams.ts";
 import type { Title } from "@secretary/catalog-kit/src/lib/types.ts";
 import "@secretary/catalog-kit/src/style.css";
-import { useKeys, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
+import { stepTitleMenu, titleMenu } from "@secretary/catalog-kit/src/lib/titlemenu.ts";
+import { tr, useKeys, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
 import { Glass, GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, openStyleMenu, type StyleMenu, stepStyleMenu } from "@secretary/launcher/src/card-style.ts";
 import { applyOrder, keepOrder, moveKey } from "@secretary/launcher/src/card-order.ts";
-import { expands, rowLayout } from "@secretary/launcher/src/cards.tsx";
+import { expands, ownAt, type OwnLine, rowLayout, targetAt } from "@secretary/launcher/src/cards.tsx";
 import { APPS_ACROSS, type ShelfItem } from "@secretary/launcher/src/shelf.ts";
-import { HEADER_ITEMS, headerButtons, Home as NestHome } from "@secretary/launcher/src/home.tsx";
+import { HEADER_ITEMS, headerButtons, Home as NestHome, type TileMenu } from "@secretary/launcher/src/home.tsx";
 import { MoodPanel } from "@secretary/launcher/src/mood.tsx";
 import { activeMood, allMoods, setActiveMood } from "@secretary/launcher/src/moods.ts";
 import { setLightFx } from "@secretary/launcher/src/light-fx.ts";
@@ -47,6 +48,8 @@ import type { Art } from "../art.ts";
 import type { PageProps } from "../app.tsx";
 import { SearchScreen } from "@secretary/launcher/src/search.tsx";
 import YoutubeApp, { type Place } from "@secretary/launcher/src/youtube/app.tsx";
+import { cardRows, youtubeCard } from "@secretary/launcher/src/youtube/card-rows.ts";
+import { videoMenu } from "@secretary/launcher/src/youtube/menu.ts";
 import { youtubeTab } from "@secretary/launcher/src/youtube/settings.tsx";
 import { updatesTab } from "@secretary/launcher/src/updates-settings.tsx";
 import { updatesFixture } from "../updates.ts";
@@ -148,13 +151,25 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
     const t = setInterval(() => setTurn((n) => n + 1), 6000);
     return () => clearInterval(t);
   }, []);
+  const [said, setSaid] = useToast();
+  // The YouTube card's videos and the titles in progress: their menus (a long OK on a tile of an opened card) act on them.
+  const lib = useMemo(() => youtubeLibrary(false, art), [art]);
+  const [rev, setRev] = useState(0);
+  useEffect(() => lib.onChange(() => setRev((n) => n + 1)), [lib]);
+  const [gone, setGone] = useState<string[]>([]);
+  const takeOff = (name: string) => setGone((l) => [...l, name]);
+  const [tileMenu, setTileMenu] = useState<{ menu: TileMenu; own?: readonly OwnLine[] } | null>(null);
   const base = useMemo(() => {
-    const cards = row(art, shown, turn);
+    const youtube = youtubeCard(cardRows({ history: lib.history(), news: youtubeVideos(art, 0, 12), later: lib.later(), feed: [{ label: "Popular on YouTube", videos: youtubeVideos(art, 12, 8) }] }), {
+      watch: (v) => setSaid(v ? `Plays: ${v.title}` : "Secretary's YouTube"),
+      lines: (v) => videoMenu(v, lib, { channel: (c) => setSaid(`Channel: ${c.name}`), app: () => setSaid("YouTube app") }),
+    });
+    const cards = row(art, shown, turn, { youtube, gone, leave: takeOff });
     if (child || below) return cards;
     // Before "Add to home", which ends the row.
     const at = cards.at(-1)?.key === "add" ? cards.length - 1 : cards.length;
     return [...cards.slice(0, at), { kind: "apps" as const, key: "apps", label: "Apps", run: noop, items: shelfFixture(art) }, ...cards.slice(at)];
-  }, [art, JSON.stringify(shown), turn]);
+  }, [art, JSON.stringify(shown), turn, rev, gone]);
   const columns = useMemo(() => applyOrder(base, order), [base, order]);
   const [focus, setFocus] = useState<Focus>(start === "row" ? { area: "row", col: 0, i: 0 } : { area: start, i: 0 });
   // The TV's apps, as one card or on the shelf ("apps below"), and All apps; a child's home has none, nor the assistant.
@@ -200,7 +215,35 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
     else if (c) setMoving({ key: c.key, orig: order });
   });
 
+  // On a tile inside an opened card, the title's menu or the video's (app.tsx, `tileHold`).
+  const tileCol = focus.area === "row" && focus.inside ? columns[focus.col ?? 0] : undefined;
+  const target = tileCol?.kind === "media" ? targetAt(tileCol, focus.i) : null;
+  const own = tileCol?.kind === "media" ? ownAt(tileCol, focus.i) : null;
+  const tilePicked = !tileMenu && !!(target ?? own);
+  const tileHold = useOkHold(tilePicked, () => tileCol?.run(focus.i), () => {
+    if (own) return setTileMenu({ menu: { name: own.name, lines: [...own.lines()], at: 0 }, own: own.lines() });
+    if (target) setTileMenu({ menu: { name: target.title.name, lines: titleMenu({ series: tileCol?.key !== "cinema", hasProgress: target.resume, watched: false, saved: false, saga: false, tile: true, going: target.resume }), at: 0 } });
+  });
+
   useKeys(true, (key) => {
+    if (tileMenu) {
+      if (key === "Enter" && tileHold.holding()) return true;
+      const { menu, own } = tileMenu;
+      const r = stepTitleMenu(menu.at, menu.lines.length, key);
+      if (typeof r === "number") setTileMenu({ ...tileMenu, menu: { ...menu, at: r } });
+      else {
+        setTileMenu(null);
+        const line = r === "run" ? menu.lines[menu.at] : undefined;
+        const words = r === "run" ? own?.[menu.at]?.run() : undefined;
+        if (words) setSaid(words);
+        else if (line?.id === "leave") {
+          takeOff(menu.name);
+          setSaid(tr("{name} removed from Continue watching", { name: menu.name }));
+        }
+      }
+      return true;
+    }
+    if (key === "Enter" && (tilePicked || tileHold.holding())) return true;
     if (moving) {
       if (key === "Enter" && hold.holding()) return true;
       if (key === "Left" || key === "Right") {
@@ -285,6 +328,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
         glow={glow}
         columns={columns}
         styleMenu={styleMenu}
+        tileMenu={tileMenu?.menu ?? null}
         moving={moving?.key ?? null}
         open={2}
         status=""
@@ -324,6 +368,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
         canSpeak
         canListen
       />
+      <Said text={said} />
     </GlassRoot>
   );
 }
@@ -395,11 +440,7 @@ function YoutubePage({ mode, theme, backdrop, art, name }: PageProps & { art: Ar
   const lib = useMemo(() => youtubeLibrary(name === "YouTube · new", art), []);
   const videos = useMemo(() => youtubeVideos(art, 0, 12), [art]);
   const [watching, setWatching] = useState(false);
-  const [said, setSaid] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setSaid(""), 3000);
-    return () => clearTimeout(t);
-  }, [said]);
+  const [said, setSaid] = useToast();
   const open: Record<string, Place> = {
     "YouTube · search": { on: "search", text: "bread" },
     "YouTube · channel": { on: "channel", id: videos[0].channelId!, name: videos[0].channel },
@@ -422,14 +463,26 @@ function YoutubePage({ mode, theme, backdrop, art, name }: PageProps & { art: Ar
         api={api}
         link={(host) => fakePlayer(host, art)}
       />
-      {said && (
-        <Glass x={560} y={1000} w={800} h={60} class="nest-toast">
-          <span>{said}</span>
-        </Glass>
-      )}
+      <Said text={said} />
     </GlassRoot>
   );
 }
+
+/** What a page did, in words, for three seconds. */
+function useToast() {
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setSaid(""), 3000);
+    return () => clearTimeout(t);
+  }, [said]);
+  return [said, setSaid] as const;
+}
+const Said = ({ text }: { text: string }) =>
+  text ? (
+    <Glass x={560} y={1000} w={800} h={60} class="nest-toast">
+      <span>{text}</span>
+    </Glass>
+  ) : null;
 
 /** A documentation-only address for the phone keyboard's QR code; its polling is answered here, never sent. */
 const DESK = "http://192.0.2.10:7000";
@@ -587,7 +640,8 @@ function Lights({ mode, theme, backdrop }: PageProps & { art: Art }) {
 }
 
 function Catalog({ type, art }: { type: CatalogType; art: Art }) {
-  const rows = useMemo(() => catalogRows(art), [art]);
+  const [gone, setGone] = useState<string[]>([]);
+  const rows = useMemo(() => catalogRows(art).map((r) => (r.id === "continue" ? { ...r, items: r.items.filter((t) => !gone.includes(t.id)) } : r)).filter((r) => r.items.length), [art, gone]);
   const [focus, setFocus] = useState<GridFocus>({ row: 0, col: 0 });
   const [rowStyles, setRowStyles] = useState({});
   return (
@@ -606,6 +660,8 @@ function Catalog({ type, art }: { type: CatalogType; art: Art }) {
       look={DEFAULT_SETTINGS.collections}
       rowStyles={rowStyles}
       onRowStyle={(id, style) => setRowStyles((s) => ({ ...s, [id]: style }))}
+      menuOf={() => titleMenu({ series: type !== "movie", hasProgress: true, watched: false, saved: false, saga: false, tile: true, going: true })}
+      onMenu={(line, title) => (line === "leave" || line === "watched") && setGone((l) => [...l, title.id])}
       onDwell={noop}
       onOpenHub={noop}
       onBack={noop}

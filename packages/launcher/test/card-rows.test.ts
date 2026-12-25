@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { MediaItem, RowColumn } from "../src/cards.tsx";
-import { captionMeta, episodeLabel, expandedRows, focusedItem, onRow, rowItems, rowTitle, targetAt, tileKey, tileKeys, timeLeft } from "../src/card-rows.ts";
+import { captionMeta, episodeLabel, expandedRows, focusedItem, onRow, ownAt, rowItems, rowTitle, targetAt, tileKey, tileKeys, timeLeft } from "../src/card-rows.ts";
 import { END_ALL, END_RECOMMEND, END_TOP } from "../src/nest-nav.ts";
 
 type Media = Extract<RowColumn, { kind: "media" }>;
@@ -73,6 +73,15 @@ test("targets follow the same rows", () => {
   assert.equal(targetAt(c, 1)?.title.id, "t1");
   assert.equal(targetAt(c, 2), null, "the picks row has no target here");
   assert.equal(targetAt(c, END_TOP), null);
+});
+
+test("a video or another app's title has a menu of its own, row by row", () => {
+  const own = (row: string) => (i: number) => ({ name: `${row}${i}`, lines: () => [] });
+  const c = card({ own: own("first") });
+  c.more![0].own = own("second");
+  const first = c.items.length;
+  assert.deepEqual([ownAt(c, 0)?.name, ownAt(c, first)?.name, ownAt(c, first + 1)?.name], ["first0", "second0", "second1"]);
+  assert.deepEqual([ownAt(c, -1), ownAt(c, END_TOP), ownAt(card(), 0)], [null, null, null]);
 });
 
 test("the caption's line carries the rating and the ranking when known", () => {
