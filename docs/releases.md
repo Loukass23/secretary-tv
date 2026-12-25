@@ -38,8 +38,10 @@ Once, on GitHub › Settings › Environments: make an environment named **`rele
 | Secret | Value |
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64` | the key file as text. In PowerShell this puts it on the clipboard: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.android\secretary.jks")) \| Set-Clipboard` |
-| `ANDROID_KEYSTORE_PASSWORD` | the value of `SECRETARY_ANDROID_KEYSTORE_PASSWORD` in `.env.android` |
+| `ANDROID_KEYSTORE_PASSWORD` | its password, and nothing else. In the repository's folder this puts it on the clipboard: `(Select-String -Path .env.android -Pattern '^SECRETARY_ANDROID_KEYSTORE_PASSWORD=(\S+)').Matches[0].Groups[1].Value \| Set-Clipboard` |
 
+- The workflow tries both before it builds, and says which one is wrong. Put that one in
+  again and run the workflow again.
 - **Keep your own copy of both.** GitHub never shows a secret again, and a lost key means uninstalling Secretary on every
   Android TV, with its sign-ins.
 - `packages/android/signing-certificate.sha256` holds the certificate's fingerprint, which is public. The workflow stops

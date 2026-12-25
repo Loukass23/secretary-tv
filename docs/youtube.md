@@ -30,7 +30,9 @@ the other, so Back comes down on the video one was opened from, and the one play
 | Channel (`channel.tsx`) | Follow, and its videos, the next page as the remote comes near the end |
 | Player (`watch.tsx`) | Play and pause, 10 s jumps, from the start, speed, subtitles, Watch later, follow; related videos under it and at the end |
 
-- **A long OK on a video** opens its menu: Watch later, its channel, follow, take out of the history, the YouTube app.
+- **A long OK on a video**, here or in the home's opened card, opens its menu (`menu.ts`): off Continue watching, Watch later, its
+  channel, follow, out of the history, the YouTube app. Off Continue watching, a video stays in the history with its place, and
+  comes back once it is watched again.
 - **What a profile keeps** is `library.ts`. The channels and Watch later go to Nuvio (`secretary-tv-youtube`,
   `docs/nuvio-cloud.md`); the history (200 videos, with the place each stopped at) and the player's settings stay on the TV.
 - **Settings › YouTube:** skipping sponsors (on), speed, subtitles, clearing the history.

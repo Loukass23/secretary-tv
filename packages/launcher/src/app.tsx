@@ -1,4 +1,4 @@
-import { exitApp, getTvInputBridge, isAndroid, onAndroid, useKeys, useOkHold } from "@secretary/tv-kit";
+import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, useKeys, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
 import { avatarCatalog, avatarImage, listProfiles, type Profile, pullCollections } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
@@ -51,7 +51,7 @@ import { accounts, askWho, cloud, cloudEnabled, partyApi, signInSkipped, skipSig
 import { GEMINI_KEY, GROQ_KEY, HIDE, PHONE_URL, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "./card-order.ts";
-import { type CardStyle, collapsedShape, loadCardStyles, openStyleMenu, saveCardStyles, styleable, type StyleMenu, stepStyleMenu, styleFor, THUMBS_STYLE } from "./card-style.ts";
+import { type CardStyle, collapsedShape, loadCardStyles, openStyleMenu, saveCardStyles, styleable, type StyleMenu, stepStyleMenu, styleFor } from "./card-style.ts";
 import { COVER_EVERY_MS, COVER_TURN_KEY, coverPicks, oneEach } from "./card-covers.ts";
 import { CatalogHost, type CatalogEntry } from "./catalog-host.tsx";
 // Types only: the catalog itself loads as its own chunk (catalog-host.tsx).
@@ -80,13 +80,14 @@ import {
   saveFolderTitles,
   toCards,
 } from "./collections.ts";
-import { CARD_VIDEOS, type Feed as YoutubeFeed, loadFeed, refreshFeed, watchPayload, type Video } from "./youtube.ts";
+import { type Feed as YoutubeFeed, loadFeed, refreshFeed, watchPayload, type Video } from "./youtube.ts";
 import { onYoutubeAccount, youtubeAuth, youtubeSources } from "./youtube-account.tsx";
 import type { Place as YoutubePlace } from "./youtube/app.tsx";
 import { YoutubeHost } from "./youtube/host.tsx";
-import { cardRows, type CardVideo, foldedVideos } from "./youtube/card-rows.ts";
+import { cardRows, youtubeCard } from "./youtube/card-rows.ts";
 import { youtubeNow } from "./youtube/keep.ts";
 import type { Seen } from "./youtube/library.ts";
+import { videoMenu } from "./youtube/menu.ts";
 import { youtubeTab } from "./youtube/settings.tsx";
 import { applyLook, loadSettings, onSettings, saveHome } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
@@ -96,7 +97,7 @@ import { KidsGate } from "./kids-gate.tsx";
 import { isHome, onHomeButton, tellKids } from "./home-button.ts";
 import { keepKidsLock, kidsLocked, kidsMode, profileMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
 import { type Choice, hiddenCards, kidsCard, loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "./home-prefs.ts";
-import { expandedRows, expands, type MediaItem, type MoreRow, type RowColumn, rowLayout, type TileTarget, targetAt } from "./cards.tsx";
+import { expandedRows, expands, type MediaItem, type MoreRow, ownAt, type OwnLine, type RowColumn, rowLayout, type TileTarget, targetAt } from "./cards.tsx";
 import { episodeLabel, timeLeft } from "./card-rows.ts";
 import { appIcon } from "./app-icons.ts";
 import { cachedTitleArt, type TitleArt, titleArt } from "@secretary/catalog-kit/src/lib/fanart.ts";
@@ -172,7 +173,7 @@ import type { PanelHeader } from "./panel-header.tsx";
 import { WatchTogether } from "./party.tsx";
 import { ProfilePage } from "./profile.tsx";
 import { dimLevel } from "./dim.ts";
-import { listOthers, mergeGoing, openOther, otherEpisode, type OtherTitle } from "./other-apps.ts";
+import { listOthers, loadOthersOff, mergeGoing, openOther, otherEpisode, othersShown, othersWithout, type OtherTitle, saveOthersOff } from "./other-apps.ts";
 import { ownerMark } from "@secretary/phone/src/relay/protocol.ts";
 import { mayOpen, type PhoneHost, phoneChanged, startPhone } from "./phone.ts";
 import { phonesTab } from "./phone-settings.tsx";
@@ -367,6 +368,10 @@ interface RowActions {
   applyMood(m: Mood): Promise<void>;
   /** Secretary's own YouTube, on a video or on its home. */
   watchYoutube(video?: Video): void;
+  /** The menu of a video of the YouTube card. */
+  videoLines(v: Video): OwnLine[];
+  /** A title of another app, off Continue watching. */
+  leaveOther(o: OtherTitle): string;
 }
 
 export function App() {
@@ -488,7 +493,7 @@ export function App() {
   /** The card whose picks just arrived, so focus can move onto them once the row is drawn. */
   const [recFocus, setRecFocus] = useState<string | null>(null);
   /** The menu on a title tile of an opened media card (a long OK), with what it acts on. */
-  const [tileMenu, setTileMenu] = useState<{ menu: TileMenu; target: TileTarget } | null>(null);
+  const [tileMenu, setTileMenu] = useState<{ menu: TileMenu; row?: string; target?: TileTarget; own?: readonly OwnLine[] } | null>(null);
   /** When OK went down on something a long press does more with; the hold pill shows from it (null: not holding). */
   const [holdSince, setHoldSince] = useState<number | null>(null);
   /** The remove menu on a card without a style menu: that card's key. */
@@ -503,7 +508,16 @@ export function App() {
   const [inputs, setInputs] = useState<TvInput[]>([]);
   useEffect(() => setReturns(prefs.returnHome), [prefs.returnHome]);
   /** What was left halfway in the device's other apps (other-apps.ts). */
-  const [others, setOthers] = useState<OtherTitle[]>([]);
+  const [allOthers, setOthers] = useState<OtherTitle[]>([]);
+  /** Those the viewer took off Continue watching. */
+  const [othersOff, setOthersOff] = useState(() => loadOthersOff(ownStore));
+  const others = useMemo(() => othersShown(allOthers, othersOff), [allOthers, othersOff]);
+  const leaveOthers = (name: string) => {
+    if (!isAndroid()) return;
+    const next = othersWithout(othersOff, name);
+    setOthersOff(next);
+    saveOthersOff(ownStore, next);
+  };
   const [appMenu, setAppMenu] = useState<{ menu: TileMenu; app: ShelfItem } | null>(null);
   const [movingApp, setMovingApp] = useState<{ id: string; orig: string[] } | null>(null);
   const lastShelf = useRef(0);
@@ -1279,6 +1293,7 @@ export function App() {
         foldersAsked.current.clear();
         readHome();
         setDismissed(loadDismissed(ownStore));
+        setOthersOff(loadOthersOff(ownStore));
         setYoutubeFeed(loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
         setRecs({});
         setFound(null);
@@ -1794,12 +1809,25 @@ export function App() {
       .catch(() => undefined)
       .then(() => openYoutube(payload))
       .catch(failed("YouTube"));
-  const watchYoutube = (video?: Video) => {
+  const showYoutube = (at?: YoutubePlace) => {
     if (kids) return;
-    // Without the hosted player page a video plays in the YouTube app.
-    if (video && !YOUTUBE_PLAYER_URL) return launchYoutube(watchPayload(video.id));
-    setYoutubeOpen(video && { on: "watch", video });
+    setYoutubeOpen(at);
     setView("youtube");
+  };
+  // Without the hosted player page a video plays in the YouTube app.
+  const watchYoutube = (video?: Video) => (video && !kids && !YOUTUBE_PLAYER_URL ? launchYoutube(watchPayload(video.id)) : showYoutube(video && { on: "watch", video }));
+  const videoLines = (v: Video): OwnLine[] =>
+    videoMenu(v, youtubeNow().lib, { channel: (c) => showYoutube({ on: "channel", ...c }), app: (id) => void launchYoutube(watchPayload(id)) }).map((l) => ({
+      ...l,
+      run() {
+        const said = l.run();
+        readYoutube();
+        return said;
+      },
+    }));
+  const leaveOther = (o: OtherTitle): string => {
+    leaveOthers(o.title);
+    return tr("{name} removed from Continue watching", { name: o.title });
   };
   // The row is built again only when what it shows changes, never for a key press: moving the remote built and drew every
   // card anew, 88 ms a press on a Chromecast (docs/performance.md). What a card does goes through `act`, the latest
@@ -1996,50 +2024,24 @@ export function App() {
             const own = mixed[i]?.own;
             return own ? { type: own.type, title: own.title, resume: true, row: `${m.key}/continue` } : null;
           },
+          own: (i) => {
+            const o = lead ? undefined : mixed[i]?.other;
+            if (!o) return null;
+            return {
+              name: o.title,
+              row: `${m.key}/continue`,
+              lines: () => [
+                { id: "open", label: `▶ ${tr("Open in {app}", { app: o.app })}`, run: () => void openOther(o).catch(() => act.current.flash(`Couldn't open ${o.app}`)) },
+                { id: "leave", label: `⊘ ${tr("Remove from Continue watching")}`, run: () => act.current.leaveOther(o) },
+              ],
+            };
+          },
         },
         // The opened card's art runs across all its rows, like focus.i does.
         [...items, ...more.flatMap((r) => r.items)].map((it) => ({ src: it.poster, type: m.kind })),
       );
     }
-    // The YouTube card: a media card of wide thumbnails, the viewer's own videos first (youtube/card-rows.ts), or one way
-    // into the app. Opened, its videos are rows of landscape tiles; OK plays the video in Secretary (youtube/app.tsx), and
-    // "Open YouTube" on the end bar opens its YouTube home.
-    const videoItem = ({ video: v, progress, left }: CardVideo): MediaItem => ({
-      poster: v.thumb,
-      still: v.thumb,
-      title: v.title,
-      sub: v.channel,
-      ...(progress === undefined ? {} : { resume: true, progress, episode: v.channel, left: timeLeft(0, left ?? 0) }),
-    });
-    const [videos, ...videoRows] = youtubeRows;
-    const watchRow = (r: typeof videos) => (i: number) => r.videos[i] && act.current.watchYoutube(r.videos[i].video);
-    if (videos) {
-      push({
-        kind: "media",
-        key: "youtube",
-        name: "YouTube",
-        unit: "videos",
-        label: "YouTube",
-        items: videos.videos.map(videoItem),
-        small: foldedVideos(youtubeRows, CARD_VIDEOS).map(videoItem),
-        style: THUMBS_STYLE,
-        heading: videos.label,
-        shape: "landscape",
-        more: videoRows.map((r) => ({ label: r.label, items: r.videos.map(videoItem), shape: "landscape" as const, run: watchRow(r) })),
-        run: watchRow(videos),
-        target: () => null,
-        seeAll: () => act.current.watchYoutube(),
-        allLabel: "Open YouTube",
-      });
-    } else {
-      push({
-        kind: "list",
-        key: "youtube",
-        label: "YouTube",
-        items: [{ title: "YouTube", sub: "Search and channels" }],
-        run: () => act.current.watchYoutube(),
-      });
-    }
+    push(youtubeCard(youtubeRows, { watch: (v) => act.current.watchYoutube(v), lines: (v) => act.current.videoLines(v) }));
     // Each Nuvio collection is a card like Cinema's (collections.ts): folded, its folders' covers in the style picked for
     // it; opened, the folders as the first row (OK opens that folder's page) and each folder's titles as a row under it.
     // The end bar's "Open collection" opens the folder page at the first folder.
@@ -2809,32 +2811,39 @@ export function App() {
   }, undefined, setHoldSince);
 
   // On a title tile inside an opened media card the same split: a short OK does what it did (plays or opens), a long
-  // one opens the title's menu (details, play, watched, My List). The Open tile and the rows under it stay immediate.
+  // one opens the title's menu (details, play, watched, My List), or that of a video or of another app's title. The Open
+  // tile and the rows under it stay immediate.
   const tileCol = view === "home" && !chatOpen && focus.area === "row" && focus.inside ? columns[focus.col ?? 0] : undefined;
-  const tilePicked = !styleMenu && !removeMenu && !moving && !tileMenu && tileCol?.kind === "media" && !!targetAt(tileCol, focus.i);
+  const tilePicked = !styleMenu && !removeMenu && !moving && !tileMenu && tileCol?.kind === "media" && !!(targetAt(tileCol, focus.i) ?? ownAt(tileCol, focus.i));
   const tileHold = useOkHold(tilePicked, activate, () => {
-    const target = tileCol?.kind === "media" ? targetAt(tileCol, focus.i) : null;
-    if (!target || tileCol?.kind !== "media") return;
+    if (tileCol?.kind !== "media") return;
+    const target = targetAt(tileCol, focus.i);
+    const own = target ? null : ownAt(tileCol, focus.i);
+    if (own) {
+      const lines = own.lines();
+      return setTileMenu({ menu: { name: own.name, lines: [...lines, ...(own.row ? [lookLine(lookOf(own.row))] : [])], at: 0 }, row: own.row, own: lines });
+    }
+    if (!target) return;
     const lines: TileMenu["lines"] = titleMenu({
       series: target.type !== "movie",
       hasProgress: target.resume,
       watched: isTitleWatched(target.title.id),
       saved: inLibrary(target.type, target.title.id),
       saga: false,
-      details: true,
-    }).filter((l) => l.id !== "restart" && l.id !== "sources" && l.id !== "timeline");
-    if (target.suggestion) lines.push({ id: "dismiss", label: "✕ Remove from suggestions" });
-    if (target.resume) lines.push({ id: "unresume", label: "⊘ Remove from Continue" });
+      tile: true,
+      going: target.resume,
+    });
+    if (target.suggestion) lines.push({ id: "dismiss", label: `✕ ${tr("Remove from suggestions")}` });
     lines.push(lookLine(lookOf(target.row)));
-    setTileMenu({ menu: { name: target.title.name, lines, at: 0 }, target });
+    setTileMenu({ menu: { name: target.title.name, lines, at: 0 }, row: target.row, target });
   }, undefined, setHoldSince);
   /** The menu's "Row look" line: Left and Right (or OK) change how the whole row draws, at once. */
-  const lookLine = (shape: RowShape) => ({ id: "look", label: "▦ Row look", value: `‹ ${ROW_SHAPE_LABEL[shape]} ›` });
+  const lookLine = (shape: RowShape) => ({ id: "look", label: `▦ ${tr("Row look")}`, value: `‹ ${tr(ROW_SHAPE_LABEL[shape])} ›` });
   /** A row's look: the one picked for it, else stills for Continue watching, else posters. */
   const lookOf = (row: string): RowShape => rowLooks[row] ?? (row.endsWith("/continue") ? "landscape" : rowShape(rowLooks, row));
-  const stepLook = (m: { menu: TileMenu; target: TileTarget }, dir: 1 | -1) => {
-    const next = stepShape(lookOf(m.target.row), dir);
-    const looks = { ...rowLooks, [m.target.row]: next };
+  const stepLook = (m: NonNullable<typeof tileMenu>, row: string, dir: 1 | -1) => {
+    const next = stepShape(lookOf(row), dir);
+    const looks = { ...rowLooks, [row]: next };
     setRowLooks(looks);
     saveRowLooks(ownStore, looks);
     homeChanged();
@@ -2842,30 +2851,36 @@ export function App() {
   };
   /** One line of the tile menu. */
   const runTileLine = (id: string, t: TileTarget) => {
-    if (id === "unresume") {
-      void forgetProgress(t.title.id).then((ok) => ok || flash("Couldn't remove it everywhere; it may come back"));
+    const { name } = t.title;
+    if (id === "leave") {
+      void forgetProgress(t.title.id).then((ok) => ok || flash(tr("Couldn't remove it everywhere; it may come back")));
       setContinueItems((l) => l.filter((e) => e.title.id !== t.title.id));
-      return flash(`${t.title.name} removed from Continue watching`);
+      // Another app's own copy of it would take its place.
+      leaveOthers(name);
+      return flash(tr("{name} removed from Continue watching", { name }));
     }
     if (id === "dismiss") {
       const next = dismiss(dismissed, t.title.id);
       setDismissed(next);
       saveDismissed(ownStore, next);
-      return flash(`${t.title.name} removed from suggestions`);
+      return flash(tr("{name} removed from suggestions", { name }));
     }
     if (id === "details") return openHit({ type: t.type, title: t.title });
     if (id === "play") return playTitle(t.type, t.title);
     if (id === "watched") {
       const on = toggleTitleWatched(t.title.id, t.type);
       // Watched, it leaves Continue watching and the rows; the profile hears of it by itself.
-      if (on) setContinueItems((l) => l.filter((e) => e.title.id !== t.title.id));
+      if (on) {
+        setContinueItems((l) => l.filter((e) => e.title.id !== t.title.id));
+        leaveOthers(name);
+      }
       setMarks((n) => n + 1);
-      return flash(on ? `${t.title.name} marked watched` : `${t.title.name} marked not watched`);
+      return flash(on ? tr("{name} marked watched", { name }) : tr("{name} marked not watched", { name }));
     }
     if (id === "mylist") {
       const on = toggleLibrary(t.type, t.title);
       setMyList(loadLibrary());
-      return flash(on ? `${t.title.name} added to My List` : `${t.title.name} removed from My List`);
+      return flash(on ? tr("{name} added to My List", { name }) : tr("{name} removed from My List", { name }));
     }
   };
 
@@ -2914,14 +2929,16 @@ export function App() {
     // The tile menu takes every key while it is open: Up and Down pick, OK does it, Back leaves it.
     if (tileMenu) {
       if (key === "Enter" && tileHold.holding()) return;
-      if (tileMenu.menu.lines[tileMenu.menu.at]?.id === "look" && (key === "Left" || key === "Right" || key === "Enter")) return stepLook(tileMenu, key === "Left" ? -1 : 1);
+      if (tileMenu.row && tileMenu.menu.lines[tileMenu.menu.at]?.id === "look" && (key === "Left" || key === "Right" || key === "Enter")) return stepLook(tileMenu, tileMenu.row, key === "Left" ? -1 : 1);
       const r = stepTitleMenu(tileMenu.menu.at, tileMenu.menu.lines.length, key);
       if (r === "close") setTileMenu(null);
       else if (r === "run") {
-        const line = tileMenu.menu.lines[tileMenu.menu.at];
-        const t = tileMenu.target;
+        const { menu, target, own } = tileMenu;
+        const line = menu.lines[menu.at];
         setTileMenu(null);
-        if (line) runTileLine(line.id, t);
+        if (line && target) runTileLine(line.id, target);
+        const said = own?.[menu.at]?.run();
+        if (said) flash(said);
       } else if (r !== tileMenu.menu.at) setTileMenu({ ...tileMenu, menu: { ...tileMenu.menu, at: r } });
       return;
     }
@@ -3053,6 +3070,8 @@ export function App() {
     runScene,
     applyMood,
     watchYoutube,
+    videoLines,
+    leaveOther,
   };
 
   /** Its card is open: a video from it is likely next, and YouTube's player takes seconds to make. */

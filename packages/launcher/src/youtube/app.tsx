@@ -9,6 +9,7 @@ import { networkApi, type YoutubeApi } from "./api.ts";
 import { ChannelScreen } from "./channel.tsx";
 import { YoutubeHome } from "./home.tsx";
 import type { Library } from "./library.ts";
+import { videoMenu } from "./menu.ts";
 import type { ScreenProps } from "./parts.tsx";
 import { createYoutubePlayer, linkFor, type OpenLink, type YoutubeEvents, type YoutubePlayer } from "./player.ts";
 import { YoutubeSearch } from "./search.tsx";
@@ -145,6 +146,10 @@ function Screens({ lib, header, news, feed, open, onApp, onWatching, flash, onCl
   };
 
   const lines = menu ? videoMenu(menu.v, lib, act) : [];
+  const run = (line: (typeof lines)[number] | undefined) => {
+    const said = line?.run();
+    if (said) flash(said);
+  };
   useKeys(menu !== null, (key, e) => {
     if (!menu) return;
     if (key === "Back" || key === "Left") return setMenu(null);
@@ -152,7 +157,7 @@ function Screens({ lib, header, news, feed, open, onApp, onWatching, flash, onCl
     // The OK that opened it is still held.
     if (key !== "Enter" || e.repeat) return;
     setMenu(null);
-    lines[menu.at]?.run();
+    run(lines[menu.at]);
   });
 
   return (
@@ -173,24 +178,7 @@ function Screens({ lib, header, news, feed, open, onApp, onWatching, flash, onCl
           </div>
         );
       })}
-      {menu && <Menu x={(1920 - MENU.w) / 2} y={300} title={menu.v.title} lines={lines.map((l) => ({ id: l.label, label: l.label }))} at={menu.at} />}
+      {menu && <Menu x={(1920 - MENU.w) / 2} y={300} title={menu.v.title} lines={lines} at={menu.at} />}
     </>
   );
-}
-
-function videoMenu(v: Video, lib: Library, act: Omit<ScreenProps, "active">): { label: string; run(): void }[] {
-  const later = lib.isLater(v.id);
-  const of = v.channelId ? { id: v.channelId, name: v.channel } : null;
-  const follows = !!of && lib.follows(of.id);
-  return [
-    { label: later ? tr("Remove from Watch later") : tr("Watch later"), run: () => lib.setLater(v, !later) },
-    ...(of
-      ? [
-          { label: tr("Go to the channel"), run: () => act.channel(of) },
-          { label: follows ? tr("Unfollow the channel") : tr("Follow the channel"), run: () => lib.follow(of, !follows) },
-        ]
-      : []),
-    ...(lib.history().some((s) => s.video.id === v.id) ? [{ label: tr("Remove from the history"), run: () => lib.forget(v.id) }] : []),
-    { label: tr("Open in the YouTube app"), run: () => act.app(v.id) },
-  ];
 }

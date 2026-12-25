@@ -9,13 +9,14 @@ import type { SagaDef } from "@secretary/catalog-kit/src/lib/sagas.ts";
 import type { NuvioFolder } from "@secretary/catalog-kit/src/ui/NuvioFolder.tsx";
 import type { Weather } from "@secretary/launcher/src/assistant.ts";
 import type { AssistantTurn } from "@secretary/launcher/src/assistant.ts";
-import { type CardStyle, collapsedShape, styleFor, THUMBS_STYLE } from "@secretary/launcher/src/card-style.ts";
+import { type CardStyle, collapsedShape, styleFor } from "@secretary/launcher/src/card-style.ts";
 import { coverPicks } from "@secretary/launcher/src/card-covers.ts";
-import type { MediaItem, RowColumn } from "@secretary/launcher/src/cards.tsx";
+import type { MediaItem, OwnLine, RowColumn } from "@secretary/launcher/src/cards.tsx";
 import type { RecState } from "@secretary/launcher/src/recommend.ts";
 import { appIcon } from "@secretary/launcher/src/app-icons.ts";
 import { allApps, type ShelfItem, shelfItems, type TvInput } from "@secretary/launcher/src/shelf.ts";
 import { episodeLabel } from "@secretary/launcher/src/card-rows.ts";
+import { tr } from "@secretary/tv-kit";
 import { YOUTUBE_APP_ID } from "@secretary/launcher/src/config.ts";
 import type { AskView } from "@secretary/launcher/src/home.tsx";
 import { lightCount, lightsOnLabel } from "@secretary/launcher/src/light-count.ts";
@@ -128,17 +129,6 @@ function media(art: Art, from: number, n: number, going: number, sub: (i: number
   });
 }
 
-/** The YouTube card's videos, as app.tsx draws them (launcher youtube.ts): the thumbnail as poster and still, the channel under. */
-const VIDEO_TITLES = ["A long walk through Example Bay", "Ten tips for tidy shelves", "Live: the evening news", "How bread rises", "Fixing a squeaky door", "Night trains of the north", "One-pan dinners", "The quietest place in town"];
-const CHANNELS = ["Example Channel", "Home Hacks", "News Desk", "Kitchen Lab"];
-function videos(art: Art, from: number, n: number): MediaItem[] {
-  return Array.from({ length: n }, (_, k) => {
-    const i = from + k;
-    const thumb = art.stills[i % art.stills.length];
-    return { poster: thumb, still: thumb, title: VIDEO_TITLES[i % VIDEO_TITLES.length], sub: CHANNELS[i % CHANNELS.length] };
-  });
-}
-
 /** The first `n` titles as episodes in progress, as app.tsx names them (card-rows.ts episodeLabel): one with no real name. */
 function withEpisodes(items: MediaItem[], n: number): MediaItem[] {
   const names = ["The Long Night", "Episode 5", "A Door in the Fog"];
@@ -160,41 +150,62 @@ const RECS: Record<string, RecState | undefined> = {
   },
 };
 
+/** What the page of the home does with its cards: the made-up YouTube, and the titles taken off Continue watching. */
+export interface HomeActs {
+  youtube?: RowColumn;
+  gone?: readonly string[];
+  leave?(name: string): void;
+}
+
 /** Today's styles unless the workbench's own menu changed them (`styles`). `turn` is the covers' turn (card-covers.ts):
  *  the folded cards show other titles on each, none twice. */
-export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, turn = 0): RowColumn[] {
+export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, turn = 0, { youtube, gone = [], leave = noop }: HomeActs = {}): RowColumn[] {
   const onCovers = new Set<string>();
   const covers = (all: MediaItem[], style: CardStyle) =>
     coverPicks(all, collapsedShape(style).count, turn, onCovers, (it) => ({ id: it.title, name: it.title }));
   // As app.tsx builds them: Continue watching first (landscape stills), then the picks, My List, the genres, and on
   // Anime the assistant's picks above the end bar.
-  const card = (key: string, name: string, unit: string, all: MediaItem[], going: number): RowColumn => ({
-    kind: "media",
-    key,
-    name,
-    unit,
-    // One word, whatever the card holds (app.tsx MEDIA).
-    label: name,
-    episodes: key !== "cinema",
-    items: going ? all.slice(0, going) : all,
-    small: covers(all, styleFor(styles, key)),
-    heading: going ? "Continue watching" : "Tonight's picks",
-    wide: going > 0,
-    style: styleFor(styles, key),
-    run: noop,
-    recommend: noop,
-    seeAll: noop,
-    recs: RECS[key],
-    more: [
-      ...(going ? [{ label: "Tonight's picks", items: all.slice(going), run: noop }] : []),
-      ...["My List", `Action ${unit}`, `Comedy ${unit}`].map((label, r) => ({
-        label,
-        items: media(art, r * 3, 10, 0, () => "2024"),
-        run: noop,
-      })),
-      ...(RECS[key]?.status === "ready" ? [{ label: "Picked for you", items: media(art, 5, 8, 0, () => "2023"), run: noop }] : []),
-    ],
-  });
+  const card = (key: string, name: string, unit: string, whole: MediaItem[], started: number): RowColumn => {
+    const all = whole.filter((it) => !gone.includes(it.title));
+    const going = all.filter((it) => it.resume).length;
+    const [now, next] = going ? [all.slice(0, going), all.slice(going)] : [all, []];
+    const titles = (list: MediaItem[], resume: boolean) => (i: number) => (list[i] ? { type: "movie" as const, title: { id: list[i].title, name: list[i].title, year: "", rating: "" }, resume, row: key } : null);
+    // The second title in progress is another app's, whose menu is its own.
+    const other = started > 1 ? now.findIndex((it) => it.resume && it.title === whole[1].title) : -1;
+    const lines = (name: string): OwnLine[] => [
+      { id: "open", label: `▶ ${tr("Open in {app}", { app: "Example" })}`, run: noop },
+      { id: "leave", label: `⊘ ${tr("Remove from Continue watching")}`, run: () => (leave(name), tr("{name} removed from Continue watching", { name })) },
+    ];
+    return {
+      kind: "media",
+      key,
+      name,
+      unit,
+      // One word, whatever the card holds (app.tsx MEDIA).
+      label: name,
+      episodes: key !== "cinema",
+      items: now,
+      target: (i) => (i === other ? null : titles(now, going > 0)(i)),
+      own: (i) => (i === other ? { name: now[i].title, lines: () => lines(now[i].title) } : null),
+      small: covers(all, styleFor(styles, key)),
+      heading: going ? "Continue watching" : "Tonight's picks",
+      wide: going > 0,
+      style: styleFor(styles, key),
+      run: noop,
+      recommend: noop,
+      seeAll: noop,
+      recs: RECS[key],
+      more: [
+        ...(going ? [{ label: "Tonight's picks", items: next, run: noop, target: titles(next, false) }] : []),
+        ...["My List", `Action ${unit}`, `Comedy ${unit}`].map((label, r) => ({
+          label,
+          items: media(art, r * 3, 10, 0, () => "2024"),
+          run: noop,
+        })),
+        ...(RECS[key]?.status === "ready" ? [{ label: "Picked for you", items: media(art, 5, 8, 0, () => "2023"), run: noop }] : []),
+      ],
+    };
+  };
   return [
     {
       kind: "assistant",
@@ -209,24 +220,7 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
     card("cinema", "Cinema", "films", media(art, 0, 10, 2, () => "2019", "today's popular films"), 2),
     card("shows", "Shows", "shows", withEpisodes(media(art, 2, 8, 3, (k) => (k < 3 ? "" : "2022"), "today's popular shows"), 3), 3),
     card("anime", "Anime", "titles", media(art, 4, 8, 0, () => "12 episodes", "today's trending anime"), 0),
-    // The YouTube card (launcher youtube.ts): folded, three wide thumbnails stacked; opened, a row of landscape tiles,
-    // with a feed's further rows under it, and "Open YouTube" on the end bar.
-    {
-      kind: "media",
-      key: "youtube",
-      name: "YouTube",
-      unit: "videos",
-      label: "YouTube",
-      items: videos(art, 0, 8),
-      style: THUMBS_STYLE,
-      heading: "Popular",
-      shape: "landscape",
-      more: [{ label: "Subscriptions", items: videos(art, 3, 8), shape: "landscape", run: noop }],
-      run: noop,
-      target: () => null,
-      seeAll: noop,
-      allLabel: "Open YouTube",
-    },
+    ...(youtube ? [youtube] : []),
     // A Nuvio collection (launcher collections.ts): folded, its folders' covers; opened, the folders and then a row of
     // titles per folder, with "Open collection" on the end bar.
     {
@@ -423,8 +417,8 @@ export const shelfFixture = (art: Art): ShelfItem[] => shelfItems(shelfApps(art)
 export const allAppsFixture = (art: Art): ShelfItem[] => allApps(shelfApps(art), [], HIDDEN_APPS, [{ id: "settings", name: "TV settings" }], appIcon);
 
 /** A profile with many collections: 22 cards, as the one the home was measured on (docs/performance.md, "Secretary as the home"). */
-export function longRow(art: Art, styles: Record<string, CardStyle> = {}, turn = 0): RowColumn[] {
-  const row = nestColumns(art, styles, turn);
+export function longRow(art: Art, styles: Record<string, CardStyle> = {}, turn = 0, acts: HomeActs = {}): RowColumn[] {
+  const row = nestColumns(art, styles, turn, acts);
   const one = row.find((c) => c.key === "nuvio:example");
   if (one?.kind !== "media") return row;
   const more = Array.from({ length: 22 - row.length }, (_, k): RowColumn => {
@@ -439,8 +433,8 @@ export function longRow(art: Art, styles: Record<string, CardStyle> = {}, turn =
 }
 
 /** A child's home: the weather, Cinema, Shows and the children's collection, and nothing else (launcher home-prefs.ts kidsCard). */
-export function childRow(art: Art, styles: Record<string, CardStyle> = {}, turn = 0): RowColumn[] {
-  return nestColumns(art, styles, turn)
+export function childRow(art: Art, styles: Record<string, CardStyle> = {}, turn = 0, acts: HomeActs = {}): RowColumn[] {
+  return nestColumns(art, styles, turn, acts)
     .filter((c) => ["weather", "cinema", "shows", "nuvio:example"].includes(c.key))
     .map((c) => (c.kind === "media" ? { ...c, recommend: undefined, recs: undefined, ...(c.key === "nuvio:example" ? { name: "Cartoons", label: "Cartoons" } : {}) } : c));
 }

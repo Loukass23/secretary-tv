@@ -1,7 +1,8 @@
-// The context menu on the detail page (a long OK on an action or an episode): what it offers for what has focus. Pure,
-// so it is unit tested; ui/Detail.tsx runs the chosen line through the same code the buttons use.
+// A title's menu (a long OK): on its page, on an action or an episode, and on its tile in Continue watching and Secretary's
+// cards. What it offers for what has focus. Pure, so it is unit tested; ui/Detail.tsx, app.tsx and the launcher run the line.
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 
-export type TitleAction = "details" | "play" | "restart" | "sources" | "timeline" | "episode" | "season" | "watched" | "mylist";
+export type TitleAction = "details" | "play" | "restart" | "sources" | "timeline" | "episode" | "season" | "watched" | "mylist" | "leave";
 
 export interface MenuLine {
   id: TitleAction;
@@ -15,30 +16,39 @@ export interface TitleMenuState {
   episode?: string;
   /** That episode is watched. */
   episodeWatched?: boolean;
-  /** The season in view ("Season 2"), and whether every aired episode of it is watched. */
-  season?: { label: string; watched: boolean };
+  /** The season in view (0: the specials), and whether every aired episode of it is watched. */
+  season?: { n: number; watched: boolean };
   /** There is saved progress for what Play would start. */
   hasProgress: boolean;
   watched: boolean;
   saved: boolean;
   /** The title is in a saga (a timeline to open). */
   saga: boolean;
-  /** Nest's tile menu: the title's page is a line of its own (on the page itself it would be pointless). */
-  details?: boolean;
+  /** On a tile, not on the title's page: that page is a line of its own, and what needs it is left out. */
+  tile?: boolean;
+  /** On Continue watching, which it can leave. */
+  going?: boolean;
 }
 
 export function titleMenu(s: TitleMenuState): MenuLine[] {
   const what = s.episode ? ` ${s.episode}` : "";
-  const lines: MenuLine[] = s.details ? [{ id: "details", label: "ⓘ Open details" }] : [];
-  lines.push({ id: "play", label: `▶ ${s.hasProgress ? "Resume" : "Play"}${what}` });
-  if (s.hasProgress) lines.push({ id: "restart", label: `↺ Start over${what}` });
-  lines.push({ id: "sources", label: `☰ Choose a source${what}` });
-  if (s.saga) lines.push({ id: "timeline", label: "❖ Open the timeline" });
-  if (s.episode) lines.push({ id: "episode", label: s.episodeWatched ? `☐ Mark ${s.episode} not watched` : `✓ Mark ${s.episode} watched` });
-  if (s.season) lines.push({ id: "season", label: s.season.watched ? `☐ Mark ${s.season.label} not watched` : `✓ Mark ${s.season.label} watched` });
-  const whole = s.series && (s.episode || s.season) ? " the show" : "";
-  lines.push({ id: "watched", label: s.watched ? `☐ Mark${whole} not watched` : `✓ Mark${whole} watched` });
-  lines.push({ id: "mylist", label: s.saved ? "− Remove from My List" : "＋ Add to My List" });
+  const lines: MenuLine[] = s.tile ? [{ id: "details", label: `ⓘ ${tr("Open details")}` }] : [];
+  lines.push({ id: "play", label: `▶ ${s.hasProgress ? tr("Resume") : tr("Play")}${what}` });
+  if (!s.tile) {
+    if (s.hasProgress) lines.push({ id: "restart", label: `↺ ${tr("Start over")}${what}` });
+    lines.push({ id: "sources", label: `☰ ${tr("Choose a source")}${what}` });
+    if (s.saga) lines.push({ id: "timeline", label: `❖ ${tr("Open the timeline")}` });
+  }
+  if (s.going) lines.push({ id: "leave", label: `⊘ ${tr("Remove from Continue watching")}` });
+  const mark = (done: boolean, yes: string, no: string) => (done ? `☐ ${no}` : `✓ ${yes}`);
+  if (s.episode) lines.push({ id: "episode", label: mark(!!s.episodeWatched, tr("Mark {episode} watched", { episode: s.episode }), tr("Mark {episode} not watched", { episode: s.episode })) });
+  if (s.season) {
+    const { n, watched } = s.season;
+    lines.push({ id: "season", label: n ? mark(watched, tr("Mark season {n} watched", { n }), tr("Mark season {n} not watched", { n })) : mark(watched, tr("Mark the specials watched"), tr("Mark the specials not watched")) });
+  }
+  const whole = s.series && (s.episode || s.season);
+  lines.push({ id: "watched", label: whole ? mark(s.watched, tr("Mark the show watched"), tr("Mark the show not watched")) : mark(s.watched, tr("Mark watched"), tr("Mark not watched")) });
+  lines.push({ id: "mylist", label: s.saved ? `− ${tr("Remove from My List")}` : `＋ ${tr("Add to My List")}` });
   return lines;
 }
 
