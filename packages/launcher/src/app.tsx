@@ -1,4 +1,4 @@
-import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, useKeys, useOkHold } from "@secretary/tv-kit";
+import { exitApp, getTvInputBridge, isAndroid, onAndroid, useKeys, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
 import { avatarCatalog, avatarImage, listProfiles, type Profile, pullCollections } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
@@ -84,7 +84,9 @@ import { CARD_VIDEOS, type Feed as YoutubeFeed, loadFeed, refreshFeed, watchPayl
 import { onYoutubeAccount, youtubeAuth, youtubeSources } from "./youtube-account.tsx";
 import type { Place as YoutubePlace } from "./youtube/app.tsx";
 import { YoutubeHost } from "./youtube/host.tsx";
+import { cardRows, type CardVideo, foldedVideos } from "./youtube/card-rows.ts";
 import { youtubeNow } from "./youtube/keep.ts";
+import type { Seen } from "./youtube/library.ts";
 import { youtubeTab } from "./youtube/settings.tsx";
 import { applyLook, loadSettings, onSettings, saveHome } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
@@ -254,6 +256,7 @@ const PICKED_ROW = "Picked for you";
 /** Titles an opened media card holds at most. */
 const MEDIA_MAX = 8;
 const NO_TRENDING: Trending = { movie: [], series: [], anime: [] };
+const NO_VIDEOS = { history: [], news: [], later: [] };
 /** For a state's setter: what is there stays when `next` says the same. */
 const unlessSame = <T,>(next: T) => (was: T): T => (JSON.stringify(was) === JSON.stringify(next) ? was : next);
 
@@ -382,10 +385,10 @@ export function App() {
   // The YouTube card's feed (youtube.ts): the viewer's home feed or subscriptions once signed in (youtube-account.tsx),
   // else what is popular; the last pull shows at once. Its first row is the folded card.
   const [youtubeFeed, setYoutubeFeed] = useState<YoutubeFeed>(() => loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
-  // Before it, the new videos of the channels the profile follows (youtube/keep.ts), which need no Google account.
-  const [youtubeNews, setYoutubeNews] = useState<Video[]>([]);
-  const youtubeRows = useMemo(() => [...(youtubeNews.length ? [{ label: tr("New from your channels"), videos: youtubeNews }] : []), ...youtubeFeed.rows], [youtubeNews, youtubeFeed]);
-  const youtube: Video[] = youtubeRows[0]?.videos ?? [];
+  // Before it, the profile's own (youtube/keep.ts), which need no Google account: what was left halfway, the new videos of
+  // the channels it follows, and Watch later.
+  const [youtubeOwn, setYoutubeOwn] = useState<{ history: Seen[]; news: Video[]; later: Video[] }>(NO_VIDEOS);
+  const youtubeRows = useMemo(() => cardRows({ ...youtubeOwn, feed: youtubeFeed.rows }), [youtubeOwn, youtubeFeed]);
   /** What Secretary's YouTube opened on, and whether a video has the screen. */
   const [youtubeOpen, setYoutubeOpen] = useState<YoutubePlace | undefined>();
   const [youtubeOn, setYoutubeOn] = useState(false);
@@ -1123,11 +1126,15 @@ export function App() {
 
   const readYoutube = () => {
     const { lib, uploads } = youtubeNow();
-    setYoutubeNews(profileMode() === "open" ? uploads.kept(lib.channels(), 40) : []);
+    setYoutubeOwn(profileMode() === "open" ? { history: lib.history(), news: uploads.kept(lib.channels(), 40), later: lib.later() } : NO_VIDEOS);
   };
+  // Back from a video: how far it got is on the card.
+  useEffect(() => {
+    if (view !== "youtube") readYoutube();
+  }, [view]);
   /** The channels the profile follows, from and to Nuvio, then their new videos. Nothing for a child. */
   const refreshYoutube = async () => {
-    if (profileMode() !== "open") return setYoutubeNews([]);
+    if (profileMode() !== "open") return setYoutubeOwn(NO_VIDEOS);
     const { owner, lib, uploads } = youtubeNow();
     if (cloudEnabled && cloud.session.signedIn()) await lib.sync(cloud, cloud.session.profile()).catch(() => undefined);
     await uploads.refresh(lib.channels());
@@ -1931,34 +1938,32 @@ export function App() {
         [...items, ...more.flatMap((r) => r.items)].map((it) => ({ src: it.poster, type: m.kind })),
       );
     }
-    // The YouTube card: a media card of wide thumbnails (what is popular, with a key), or one way into the app. Opened,
-    // its videos are a row of landscape tiles, with rows under it once the feed has more; OK plays the video in Secretary
-    // (youtube/app.tsx), and "Open YouTube" on the end bar opens its YouTube home.
-    const videoItem = (v: Video): MediaItem => ({ poster: v.thumb, still: v.thumb, title: v.title, sub: v.channel });
-    const videoRow = (label: string, videos: Video[]): MoreRow => ({
-      label,
-      items: videos.map(videoItem),
-      shape: "landscape",
-      run: (i) => videos[i] && act.current.watchYoutube(videos[i]),
+    // The YouTube card: a media card of wide thumbnails, the viewer's own videos first (youtube/card-rows.ts), or one way
+    // into the app. Opened, its videos are rows of landscape tiles; OK plays the video in Secretary (youtube/app.tsx), and
+    // "Open YouTube" on the end bar opens its YouTube home.
+    const videoItem = ({ video: v, progress, left }: CardVideo): MediaItem => ({
+      poster: v.thumb,
+      still: v.thumb,
+      title: v.title,
+      sub: v.channel,
+      ...(progress === undefined ? {} : { resume: true, progress, episode: v.channel, left: timeLeft(0, left ?? 0) }),
     });
-    // Rows under the first: the rest of the feed (YouTube's other shelves, Watch again, Liked).
-    const videoRows = youtubeRows.slice(1);
-    const shownVideos = youtube.slice(0, CARD_VIDEOS);
-    if (shownVideos.length) {
+    const [videos, ...videoRows] = youtubeRows;
+    const watchRow = (r: typeof videos) => (i: number) => r.videos[i] && act.current.watchYoutube(r.videos[i].video);
+    if (videos) {
       push({
         kind: "media",
         key: "youtube",
         name: "YouTube",
         unit: "videos",
         label: "YouTube",
-        // Folded, the first three; opened, the whole first row (the same videos first, so `run` reads either).
-        items: youtube.map(videoItem),
-        small: shownVideos.map(videoItem),
+        items: videos.videos.map(videoItem),
+        small: foldedVideos(youtubeRows, CARD_VIDEOS).map(videoItem),
         style: THUMBS_STYLE,
-        heading: youtubeRows[0]?.label ?? "Popular",
+        heading: videos.label,
         shape: "landscape",
-        more: videoRows.map((r) => videoRow(r.label, r.videos)),
-        run: (i) => youtube[i] && act.current.watchYoutube(youtube[i]),
+        more: videoRows.map((r) => ({ label: r.label, items: r.videos.map(videoItem), shape: "landscape" as const, run: watchRow(r) })),
+        run: watchRow(videos),
         target: () => null,
         seeAll: () => act.current.watchYoutube(),
         allLabel: "Open YouTube",
@@ -3140,7 +3145,7 @@ export function App() {
           ahead={view !== "youtube"}
           lib={youtubeNow().lib}
           header={panelHeader}
-          news={youtubeNews}
+          news={youtubeOwn.news}
           feed={youtubeFeed.rows}
           open={youtubeOpen}
           playerUrl={YOUTUBE_PLAYER_URL}
