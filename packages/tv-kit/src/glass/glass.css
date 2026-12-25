@@ -3,8 +3,9 @@
    - no live blur: the frost is a once-blurred backdrop (backdrop.ts); "live" exists for comparison only
    - no soft outer shadows: repainting them on focus changes cost long frames; hairlines instead
    - focus fades a sheet in with opacity; movement is transform only
-   - one layer to a thing that takes focus (will-change), none to its parts: a fade gets a layer of its own while it
-     runs, and one kept for good costs every frame (docs/performance.md, "YouTube screens")
+   - one layer to a thing that takes focus (will-change) and, over pictures, one to its ring: fading in the big layer, a
+     ring has all of it painted again twice a press. None to the picture, its fade or its placeholder: those are blended
+     in every frame for nothing (docs/performance.md, "One layer to a tile")
    Tokens: tokens.ts holds the same values as data (test/tokens.test.ts keeps them in step). */
 /* The display face (tokens.ts FONTS): Space Grotesk, SIL OFL 1.1 (fonts/OFL.txt), the Latin subset, one variable file
    for weights 300 to 700. Characters outside the range fall back to the body face. */
@@ -379,6 +380,7 @@
   box-shadow: inset 0 0 0 4px var(--sg-focus);
   opacity: 0;
   transition: opacity var(--sg-fade) var(--sg-ease);
+  will-change: opacity;
 }
 .sg-tile.is-focus { transform: scale(var(--sg-grow)); }
 .sg-tile.is-focus::before { opacity: 1; }

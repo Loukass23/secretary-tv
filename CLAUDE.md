@@ -96,7 +96,7 @@ canvas UI framework. The measured reasons are in `docs/performance.md` (Glass la
 - **No large soft shadows** (`box-shadow: 0 18px 40px` and the like): they cost 16-20 long frames per walk. Inset
   hairlines are fine.
 - **Focus by opacity and transform** only; no animated layout, sizes or filters. Flat fills, no gradients. One layer
-  (`will-change`) to a thing that takes focus, none to its parts. Speeds and sizes are tokens (`docs/design.md`, "Motion").
+  (`will-change`) to a thing that takes focus and one to its ring over pictures, none to its picture or placeholder. Speeds and sizes are tokens (`docs/design.md`, "Motion").
 - **One of each**: `Menu`, `Progress`, `Button`, `Kicker`, `RowLabel` (`glass/pieces.tsx`), and one scrolling rule for rows
   (`rowView`, `tv-kit/src/grid.ts`: the focused tile in the middle).
 - Full-page art goes on its own layer, decoded before it is shown; frost swaps wait until focus rests. Long lists

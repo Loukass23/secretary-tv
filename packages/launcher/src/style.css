@@ -35,7 +35,7 @@ html, body {
    back by opacity (docs/launcher.md, "Opening a card"). A card is one layer, its body: the opacity is set there and on
    its label, not on the two together, which the TV would first have to draw into a picture of their own. */
 .nest-col { position: absolute; left: 0; top: 0; transition: transform var(--sg-move) var(--sg-ease); }
-.nest-col > * { transition: opacity var(--sg-fade) var(--sg-ease); }
+.nest-col-note { transition: opacity var(--sg-fade) var(--sg-ease); }
 .nest-col.is-dim > * { opacity: 0.35; }
 /* Another card is open across the screen: the rest fade out whole, so no sliver of them shows at either edge. */
 .nest-col.is-away > * { opacity: 0; }
@@ -43,7 +43,8 @@ html, body {
    opacity and the glow moves behind it (home.tsx). Transform and opacity only. */
 .nest-col > .nest-col-body { transform-origin: 50% 50%; transition: transform var(--sg-fade) var(--sg-ease), opacity var(--sg-fade) var(--sg-ease); will-change: transform, opacity; }
 .nest-col.is-picked .nest-col-body { transform: scale(var(--sg-grow)); }
-.nest-col.is-behind > * { opacity: 0.72; }
+/* Not its label: a fade in it is one more thing painted at every press. */
+.nest-col.is-behind > .nest-col-body { opacity: 0.72; }
 .nest-glow { position: absolute; left: 0; top: 0; transition: opacity var(--sg-move) var(--sg-ease); will-change: opacity; }
 .nest-glow > .sg-glow { position: absolute; }
 .nest-glow.is-card { opacity: 0.45; }
@@ -62,8 +63,9 @@ html, body {
 /* High enough that the picked card, a little larger, and its ring stay clear of it. */
 .nest-col-label { position: absolute; left: 2px; top: -8px; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
 .nest-col-label.is-answer { top: -6px; font-size: var(--sg-t-l); color: var(--sg-ink); }
-/* Where the remote is in a row longer than the screen (home.tsx RowMarks). */
-.nest-marks { position: absolute; left: 0; top: 192px; width: 1920px; display: flex; justify-content: center; gap: 8px; transition: opacity var(--sg-fade) var(--sg-ease); }
+/* Where the remote is in a row longer than the screen (home.tsx RowMarks). On a layer of its own: it changes at every press,
+   and in the page's it had the wallpaper under it painted again. */
+.nest-marks { will-change: transform; position: absolute; left: 0; top: 192px; width: 1920px; display: flex; justify-content: center; gap: 8px; transition: opacity var(--sg-fade) var(--sg-ease); }
 .nest-marks.is-gone { opacity: 0; }
 .nest-marks i { width: 18px; height: 5px; border-radius: 3px; background: var(--sg-ink); opacity: 0.22; }
 .nest-marks i.is-on { background: var(--sg-accent); opacity: 1; }
@@ -292,6 +294,8 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--sg-fade) var(--sg-ease);
+  /* Kept: fading in and out of the card's own layer, it had the whole card and its pictures painted again, twice a press. */
+  will-change: opacity;
 }
 .nest-col-ring.is-on { opacity: 1; }
 
@@ -672,7 +676,7 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 /* Reduce motion (Settings, catalog-kit applyLook: data-sg-motion="reduced"): no push-in, no open transition. */
 html[data-sg-motion="reduced"] .nest-col.is-picked .nest-col-body,
 html[data-sg-motion="reduced"] .nest-col.is-lifted .nest-col-body { transform: none; }
-html[data-sg-motion="reduced"] .nest-col.is-behind > * { opacity: 1; }
+html[data-sg-motion="reduced"] .nest-col.is-behind > .nest-col-body { opacity: 1; }
 html[data-sg-motion="reduced"] .nest-open-in,
 html[data-sg-motion="reduced"] .nest-end,
 html[data-sg-motion="reduced"] .nest-end-orb { animation: none; }

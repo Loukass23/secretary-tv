@@ -85,7 +85,7 @@ hovering a line in the panel outlines its element.
 
 The node count is shown too (the long soak tracked about 80 on the catalog home), and beside it how many **layers** the
 screen asks for (`countLayers`: `will-change`, inline 3D transforms, moving animations; hidden elements left out). The TV
-blends them all again on each frame, so it is a number to keep down: one to a thing that takes focus, none to its parts. It is a count to compare two
+blends them all again on each frame, so it is a number to keep down: one to a thing that takes focus and one to its ring over pictures, none to the rest of it. It is a count to compare two
 versions by, not the compositor's own.
 
 ## Tokens
