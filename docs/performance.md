@@ -1004,7 +1004,7 @@ the next page of videos), then up and down over the same rows (2.8 s), a key eve
 - The same page on a Chromecast HD, with the tile of one layer: 0 to 3 frames over 50 ms on new rows, none on the same rows again. During
   a video 297 frames in 5 s, one over 34 ms.
 
-## One layer to a tile, everywhere (2026-12-25, not yet measured on a TV)
+## One layer to a tile, everywhere (2026-12-25, Chromecast HD)
 
 What the YouTube screens showed above, applied to the home, the catalog, search and the player: a tile that takes focus is
 one layer (its picture no longer fades on one of its own, its ring and its placeholder have none), and a folded card's tiles, which
@@ -1026,7 +1026,31 @@ Layers asked for, counted in the workbench (`docs/design.md`), before and after:
 | Settings | 37 | 8 |
 | The conversation | 121 | 66 |
 
-It says what the screens ask for, not what a TV does with it. **To measure**, `main` and this change one after the other on the
-Chromecast HD and the Samsung: the home row, the opened Cinema card, the catalog home and a YouTube channel.
+It says what the screens ask for, not what a TV does with it.
 
-**Size:** the build without keys is 249.2 KB of the 256 KB.
+**On the Chromecast HD** (Android 14, WebView, a profile with 20 cards), `main` (`8c295a2`) and this change installed one after the
+other, 250 ms a key, each walk once to warm up and then three times. Page frames over 50 ms (`cdp.mjs walk`'s way of counting) and the
+screen's janky frames and missed refreshes (`dumpsys gfxinfo`), per walk:
+
+| Walk | | `main` | this change |
+| --- | --- | --- | --- |
+| The first four cards (`Right` x3, `Left` x3, twice) | page, over 50 ms | 2, 0, 0 | 3, 0, 0 and 2, 0, 0 |
+| | screen, janky | 20, 13, 16 | 17, 16, 19 and 18, 13, 18 |
+| Along the row (`Right` x10, `Left` x10) | page, over 50 ms | 8, 5, 2 | 3, 3, 3 |
+| | screen, janky | 47, 46, 77 | 24, 21, 25 |
+| The opened Cinema card (the walk of the sections above) | page, over 50 ms | 10, 7, 11 | 1, 2, 1 and 0, 2, 3 |
+| | screen, janky | 43, 50, 45 | 25, 31, 31 and 21, 26, 33 |
+| The catalog home (17 keys over three rows) | page, over 50 ms | 7, 10, 8 | 2, 1, 1, then 7, 12, 2, then 3, 6, 0 |
+| | screen, janky | 52, 80, 70 | 13, 16, 16, then 23, 35, 28, then 15, 17, 12 |
+| | screen, missed refreshes | 9, 14, 11 | 0, 0, 0, then 1, 4, 0, then 0, 0, 0 |
+
+- **The opened card and the catalog gain most**: about a fifth of the long frames on the card, and less than half the janky ones in the catalog.
+  The first four cards were smooth already and are the same, although the row now moves at almost every press.
+- The second set of catalog walks was taken two minutes after an install, over a slow connection (a walk of 4 s took up to 12), and
+  shows it; it is kept here for that. `main` was walked once, on a version installed a few minutes before.
+- **At rest:** 0 % of a core for the page and for the app, a minute after the last key. The first build of this change took 33 to 44 %: the
+  assistant's orb, now under `visibility: hidden`, went on breathing there. **An animation does not stop because its element is hidden: pause it.**
+  The workbench has a rule for it.
+- **Not measured:** the Samsung TVs, and YouTube's screens (the profile on this Chromecast follows no channel).
+
+**Size:** 249.3 KB of the 256 KB, with the owner's keys.
