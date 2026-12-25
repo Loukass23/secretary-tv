@@ -44,7 +44,7 @@ export function spoilerModeOf(v: unknown): SpoilerMode {
 }
 
 /**
- * Settings' categories, as its tabs show them (ui/HubOverlay.tsx). "Apps" lists the TV's apps for the app shelf, and
+ * Settings' categories, as its tabs show them (ui/HubOverlay.tsx). "Apps" lists the TV's apps for the home screen, and
  * "Sources" ends with the plugin repositories, debrid keys and addons (ui/sources.ts).
  */
 export const SETTING_TABS = ["Watching", "Sources", "Home screen", "Apps", "Appearance", "Advanced"] as const;
@@ -55,10 +55,15 @@ export const SETTING_TAB_BLURB: Record<SettingTab, string> = {
   Watching: "How titles start, play and end, the languages you watch in, spoilers and the lights.",
   Sources: "How a source is picked, then the repositories, debrid keys and addons streams come from.",
   "Home screen": "Turn Secretary's features on or off.",
-  Apps: "The apps on the shelf under the home cards. A new app shows until you hide it.",
+  Apps: "The apps on the home screen. A new app shows until you hide it.",
   Appearance: "Colours, fonts, the clock, the boot animation and how collections look.",
   Advanced: "Patterns that steer autoplay, and restoring the defaults.",
 };
+
+/** Where the TV's apps are on the home screen. */
+export type AppsPlace = "card" | "shelf";
+const APPS_PLACES: readonly AppsPlace[] = ["card", "shelf"];
+const APPS_PLACE_LABEL: Record<AppsPlace, string> = { card: "One card", shelf: "Below the cards" };
 
 /** How much Secretary's own screens are darkened (launcher/src/dim.ts). */
 export type DimMode = "off" | "low" | "medium" | "high" | "auto";
@@ -129,11 +134,13 @@ export interface DashboardSettings {
     spoilerProtection: SpoilerMode;
   };
   /**
-   * Secretary's own home screen (launcher/src/features.ts): what the app shelf leaves out, and the features a viewer can
+   * Secretary's own home screen (launcher/src/features.ts): where the TV's apps are and which are left out, and the features a viewer can
    * switch off. Each is on by default, as before these switches.
    */
   home: {
-    /** Apps taken off the shelf, by id. Only hidden ids are kept, so an app installed later shows. */
+    /** The TV's apps on the home: one card among the others, or a shelf under them (launcher/src/shelf.ts). */
+    appsAs: AppsPlace;
+    /** Apps taken off that card or shelf, by id. Only hidden ids are kept, so an app installed later shows. */
     hiddenApps: string[];
     /** The Reminders card, the bell's count, and reminders in the assistant's greeting. */
     reminders: boolean;
@@ -236,6 +243,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
     spoilerProtection: "off",
   },
   home: {
+    appsAs: "card",
     hiddenApps: [],
     reminders: true,
     homeAlerts: true,
@@ -382,6 +390,7 @@ export function mergeSettings(partial?: Partial<DashboardSettings> | null, legac
       spoilerProtection: spoilerModeOf(p.spoilerProtection),
     },
     home: {
+      appsAs: APPS_PLACES.includes(h.appsAs as AppsPlace) ? (h.appsAs as AppsPlace) : DEFAULT_SETTINGS.home.appsAs,
       hiddenApps: idList(h.hiddenApps),
       reminders: bool(h.reminders, DEFAULT_SETTINGS.home.reminders),
       homeAlerts: bool(h.homeAlerts, DEFAULT_SETTINGS.home.homeAlerts),
@@ -441,7 +450,7 @@ export const saveHome = (patch: Partial<DashboardSettings["home"]>) => {
   return saveSettings({ ...s, home: { ...s.home, ...patch } });
 };
 
-/** Shows or hides one app on the shelf. */
+/** Shows or hides one app on the home screen. */
 export function toggleApp(s: DashboardSettings, id: string): DashboardSettings {
   const hidden = s.home.hiddenApps.includes(id) ? s.home.hiddenApps.filter((x) => x !== id) : [...s.home.hiddenApps, id];
   return { ...s, home: { ...s.home, hiddenApps: hidden } };
@@ -609,6 +618,15 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
       ...s,
       playback: { ...s.playback, sheetOrder: s.playback.sheetOrder === "provider" ? "grouped" : "provider" },
     }),
+  },
+  {
+    id: "home.appsAs",
+    section: "Home screen",
+    label: "Your TV's apps",
+    description: "One card among the others, or a shelf below them",
+    getValue: (s) => APPS_PLACE_LABEL[s.home.appsAs],
+    choices: (s) => ({ items: APPS_PLACES.map((p) => APPS_PLACE_LABEL[p]), at: APPS_PLACES.indexOf(s.home.appsAs) }),
+    cycle: (s, dir) => ({ ...s, home: { ...s.home, appsAs: cycleOption(APPS_PLACES, s.home.appsAs, dir) } }),
   },
   {
     id: "home.reminders",

@@ -1,5 +1,5 @@
-import { useKeys, windowOf } from "@secretary/tv-kit";
-import { Glass, GlassRoot, MediaTile, Segmented } from "@secretary/tv-kit/src/glass/index.ts";
+import { rowView, useKeys } from "@secretary/tv-kit";
+import { ButtonRow, Glass, GlassRoot, Kicker, MediaTile, Progress, Segmented } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { backgroundUrl, posterUrl, ratingLabel } from "../lib/cinemeta.ts";
 import {
@@ -24,8 +24,8 @@ const STEP_STRIDE = STEP_W + 50;
 const BUBBLE_H = 64;
 const STEPS_Y = 250;
 const SEG = { x: 1040, y: 52, w: 560, h: 68 };
-const WHY = { x: PAD, y: 720, w: 1120, h: 300 };
-const ABOUT = { x: 1230, y: 720, w: 610, h: 300 };
+const WHY = { x: PAD, y: 702, w: 1120, h: 330 };
+const ABOUT = { x: 1230, y: 702, w: 610, h: 330 };
 
 function formatClock(fmt: ClockFormat): string {
   return new Date().toLocaleTimeString([], {
@@ -214,8 +214,7 @@ export function SagaTimeline({
     return false;
   });
 
-  const [from, to] = windowOf(stepIdx, view.steps.length, 2, 6);
-  const shift = Math.max(0, stepIdx - 2) * STEP_STRIDE;
+  const { shift, from, to } = rowView(stepIdx, view.steps.length, STEP_STRIDE, STEP_W, 1920 - 2 * PAD, PAD);
 
   // The line through the step numbers: filled up to the next unwatched step, or all the way when done.
   const totalTrackWidth = Math.max(1, (view.steps.length - 1) * STEP_STRIDE);
@@ -236,9 +235,9 @@ export function SagaTimeline({
         <HeroLayers hero={hero} shade={base.shade} />
 
         <div class="tl-head" style={{ left: `${PAD}px`, top: "44px" }}>
-          <span class="cat-kicker">
+          <Kicker>
             {collection.kicker} · {orderMode === "chronological" ? "story order" : "release order"}
-          </span>
+          </Kicker>
           <h1>{collection.title}</h1>
           <p>{collection.subtitle}</p>
         </div>
@@ -286,10 +285,10 @@ export function SagaTimeline({
         {focusedStep && (
           <>
             <Glass {...WHY} class="tl-why">
-              <span class="cat-kicker">
+              <Kicker>
                 Step {focusedStep.stepNumber} of {view.totalCount} · {focusedStep.eraLabel}
                 {focusedStep.isNext ? " · up next" : focusedStep.watched ? " · watched" : ""}
-              </span>
+              </Kicker>
               <h2>{focusedStep.name}</h2>
               <div class="cat-meta">
                 {[ratingLabel(focusedStep.rating), focusedStep.year, `${focusedStep.runtimeMin} min`, focusedStep.catalogType]
@@ -297,23 +296,15 @@ export function SagaTimeline({
                   .join("  ·  ")}
               </div>
               <p>{focusedStep.curatorNote}</p>
-              <div class="tl-actions">
-                {actions.map((label, i) => (
-                  <span key={i} class={`cat-btn${i === 0 ? " is-primary" : ""}${zone === "actions" && actionCol === i ? " is-focus" : ""}`}>
-                    {label}
-                  </span>
-                ))}
-              </div>
+              <ButtonRow items={actions.map((label, i) => ({ id: label, label, primary: i === 0 }))} focusIndex={zone === "actions" ? actionCol : -1} />
             </Glass>
 
             <Glass {...ABOUT} class="tl-about">
-              <span class="cat-kicker">Saga progress</span>
+              <Kicker>Saga progress</Kicker>
               <h3>
                 {view.watchedCount} of {view.totalCount} watched
               </h3>
-              <span class="cat-bar">
-                <i style={{ transform: `scaleX(${Math.max(0.04, view.progressPct / 100)})` }} />
-              </span>
+              <Progress at={Math.max(0.04, view.progressPct / 100)} />
               <div class="tl-grid">
                 <div>
                   <small>Next step</small>

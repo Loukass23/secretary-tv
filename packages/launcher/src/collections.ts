@@ -178,5 +178,5 @@ export function saveFolderTitles(store: { setItem(k: string, v: string): void },
 }
 
 /** A collection card's folded look until the viewer picks one: stills for landscape covers, else a grid of covers. */
-export const collectionStyle = (folders: readonly Pick<FolderCard, "shape">[]): { layout: "stills" | "grid"; size: "l" } =>
-  foldersShape(folders) === "landscape" ? { layout: "stills", size: "l" } : { layout: "grid", size: "l" };
+export const collectionStyle = (folders: readonly Pick<FolderCard, "shape">[]): { layout: "stills" | "grid" } =>
+  foldersShape(folders) === "landscape" ? { layout: "stills" } : { layout: "grid" };

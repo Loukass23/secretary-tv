@@ -2,9 +2,10 @@
 // can take the same look: the type, spacing, glass and focus of the home row and its opened cards. Like every glass
 // control they are placed absolutely and take their focus from the host screen.
 //
-// Where an existing control already fits, use it: `Glass` for a surface, `Segmented` for a few fixed options of equal
+// One of each, on every screen: a menu is `Menu`, a button `Button`, a bar `Progress`, a small label `Kicker`, a row's name
+// `RowLabel`. Where an existing control already fits, use it: `Glass` for a surface, `Segmented` for a few fixed options of equal
 // width, `MediaTile` for any other art, `ListCard` for a list line.
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { Glass } from "./Glass.tsx";
 import { Icon, ListCard, MediaTile } from "./controls.tsx";
@@ -42,12 +43,90 @@ export function RankNumber({ x, y = 0, w, h, n, focused, size }: RankNumberProps
 }
 
 /** The small uppercase label in the accent colour over a panel or a menu ("Watch together", a show's kicker). */
-export function Kicker({ children, class: cls }: { children: ComponentChildren; class?: string }) {
-  return <span class={cx("sg-kicker", cls)}>{children}</span>;
+export function Kicker({ children, class: cls, style }: { children: ComponentChildren; class?: string; style?: JSX.CSSProperties }) {
+  return (
+    <span class={cx("sg-kicker", cls)} style={style}>
+      {children}
+    </span>
+  );
 }
 
-/** A row's name over its tiles, with its count beside it, as over the home row's cards. */
-export function RowLabel({ x, y, label, count }: { x: number; y: number; label: string; count?: number }) {
+/**
+ * How far along something is: the accent on a quiet track, moved by transform, so playback never repaints it. As wide
+ * as what holds it. `children` are marks on the track (skipped parts); `barClass` lets the host run the bar by itself
+ * (a countdown).
+ */
+export function Progress({ at, size = "m", class: cls, barClass, barStyle, children }: { at: number; size?: "s" | "m" | "l"; class?: string; barClass?: string; barStyle?: JSX.CSSProperties; children?: ComponentChildren }) {
+  return (
+    <span class={cx(`sg-bar is-${size}`, cls)}>
+      <i class={barClass} style={{ transform: `scaleX(${Math.max(0, Math.min(1, at))})`, ...barStyle }} />
+      {children}
+    </span>
+  );
+}
+
+/** A menu's measures: its width, a line and the step to the next, its margin, and the room of its title. */
+export const MENU = { w: 560, line: 60, step: 64, pad: 14, title: 74, info: 36 } as const;
+
+export interface MenuLine {
+  id: string;
+  label: ComponentChildren;
+  /** Right of it, quieter: what a setting is on ("‹ Stills ›"), or "›" for a line that leads on. */
+  value?: string;
+  /** The one chosen among the lines: a tick at its right. */
+  picked?: boolean;
+}
+
+/** The lines of a menu, on whatever surface holds them, from `top`; `at` is the one under the remote, or -1. */
+export function MenuLines({ lines, at, top = MENU.pad }: { lines: readonly MenuLine[]; at: number; top?: number }) {
+  return (
+    <>
+      {lines.map((l, i) => (
+        <span key={l.id} class={`sg-menu-line${i === at ? " is-focus" : ""}`} style={{ top: `${top + i * MENU.step}px` }}>
+          <span>{l.label}</span>
+          {l.value && <em>{l.value}</em>}
+          {l.picked && <b>✓</b>}
+        </span>
+      ))}
+    </>
+  );
+}
+
+export interface MenuProps {
+  x: number;
+  y: number;
+  w?: number;
+  /** What it is about: a title, a card. */
+  title?: string;
+  /** Quiet lines over the others, not reached by the remote (what the TV is connected to). */
+  info?: readonly string[];
+  lines: readonly MenuLine[];
+  at: number;
+  class?: string;
+}
+
+const menuTop = (title: boolean, info: number) => (title ? MENU.title : MENU.pad) + (info ? info * MENU.info + 20 : 0);
+/** How tall a menu is, for a host that places it over something. */
+export const menuHeight = (lines: number, title = true, info = 0): number => menuTop(title, info) + lines * MENU.step - (MENU.step - MENU.line) + MENU.pad;
+
+/** The one menu: a long OK on a card, a title, an app or a video, the profile's, a row's look. The host owns the keys. */
+export function Menu({ x, y, w = MENU.w, title, info = [], lines, at, class: cls }: MenuProps) {
+  const top = menuTop(!!title, info.length);
+  return (
+    <Glass x={x} y={y} w={w} h={menuHeight(lines.length, !!title, info.length)} class={cx("sg-menu", cls)}>
+      {title && <Kicker class="sg-menu-title">{title}</Kicker>}
+      {info.map((line, i) => (
+        <small key={line} class="sg-menu-info" style={{ top: `${(title ? MENU.title : MENU.pad) + 8 + i * MENU.info}px` }}>
+          {line}
+        </small>
+      ))}
+      <MenuLines lines={lines} at={at} top={top} />
+    </Glass>
+  );
+}
+
+/** A row's name over its tiles, with its count (or where it comes from) beside it, as over the home row's cards. */
+export function RowLabel({ x, y, label, count }: { x: number; y: number; label: string; count?: number | string }) {
   return (
     <span class="sg-row-label" style={{ left: `${x}px`, top: `${y}px` }}>
       {label}
@@ -115,14 +194,19 @@ export interface ButtonProps {
   /** The main action (Play, Resume): a raised fill while it is not focused. */
   primary?: boolean;
   focused?: boolean;
+  /** Before the label, in place of an icon (the assistant's orb). */
+  lead?: ComponentChildren;
+  /** A suggestion among several (the assistant's): a step smaller, a long one ends in an ellipsis. */
+  small?: boolean;
 }
 
 /** A pill button as on the home screen's cards: hairline, the white sheet fading in on focus and a small lift. */
-export function Button({ label, icon, primary, focused }: ButtonProps) {
+export function Button({ label, icon, primary, focused, lead, small }: ButtonProps) {
   return (
-    <span class={`sg-btn${primary ? " is-primary" : ""}${focused ? " is-focus" : ""}`}>
+    <span class={`sg-btn${small ? " is-small" : ""}${primary ? " is-primary" : ""}${focused ? " is-focus" : ""}`}>
+      {lead}
       {icon && <Icon name={icon} />}
-      {label}
+      {small ? <span>{label}</span> : label}
     </span>
   );
 }
@@ -144,7 +228,7 @@ export function ButtonRow({
   return (
     <div class={`sg-btn-row${placed ? " is-placed" : ""}`} style={placed ? { left: `${x}px`, top: `${y}px` } : undefined}>
       {items.map((b, i) => (
-        <Button key={b.id} label={b.label} icon={b.icon} primary={b.primary} focused={i === focusIndex} />
+        <Button key={b.id} {...b} focused={i === focusIndex} />
       ))}
     </div>
   );

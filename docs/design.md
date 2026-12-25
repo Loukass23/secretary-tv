@@ -23,7 +23,7 @@ same screen.
   it to the clock, as a title page does, and expands it again, as Up does) with the info panel, buttons and tabs, and
   "Catalog tiles" the poster and landscape tiles under the collapsed header (`glass/Header.tsx`, `glass/pieces.tsx`).
   "Preview and rank" shows `PreviewList`, the compact list beside a preview of its focused line that Settings and Lights
-  build on (OK steps the line), and `RankNumber`, the one Top 10 numeral.
+  build on (OK steps the line), and `RankNumber`, the one Top 10 numeral. "Menus and bars" shows `Menu`, `Progress` and the small button.
 - **Screens**: Secretary, as on the TV. Its home (`launcher/src/home.tsx`) with its own navigation (`nest-nav.ts`), the
   home showing an answer and the full chat, the home with the mood strip open under the lights button (`launcher/src/mood-strip.tsx`; OK on the lights button opens
   it on the other home screens too), the Mood panel (`launcher/src/mood.tsx`: Cinema, Music, Dining, Off and the routines
@@ -38,7 +38,9 @@ same screen.
 category Secretary adds, `launcher/src/smartthings-settings.tsx`: the light effects, the routines and every light by
 room, on a fake SmartThings that switches after a short wait): each category is a
   compact list beside a preview of what the focused setting does (`ui/setting-preview.tsx`). Its look rows (accent, font, type
-  style, text size, Reduce motion) and the toolbar's switches are the same values, so a change in either shows in both. Up from a title page's buttons expands the header. The data is fixtures
+  style, text size, Reduce motion) and the toolbar's switches are the same values, so a change in either shows in both. Up from a title page's buttons expands the header. The home also shows with All apps open, with the TV's apps on their shelf in place of their card, with a row of 22 cards and as a
+  child's. After Settings come the player's options, the control centre, a saga's timeline, a collection's folder, the profile page, the
+  picker and Watch together. The data is fixtures
   (`packages/design/src/fixtures.ts`, typed against the screens' props, so `pnpm typecheck` catches drift), and the
   artwork is drawn on canvases at boot (`art.ts`): no network, no keys, no real titles.
 
@@ -79,10 +81,14 @@ hovering a line in the panel outlines its element.
 | CSS gradient | breaking | The slowest fill on the TV; paint it once on a canvas |
 | `filter: blur()` | breaking | Blur once on a canvas (`backdrop.ts`) |
 | Transition or `@keyframes` on layout, size, filter or shadow | breaking | Only transform and opacity move |
+| An endless animation on a hidden element, not paused | breaking | It keeps the screen drawing: over a third of a Chromecast's core at rest |
 | `transition: all` | to check | It can animate layout |
-| Transform or opacity animated without `will-change` or an inline `translate3d` | to check | Moving and fading elements go on their own layer |
+| Transform animated without `will-change` or an inline `translate3d` | to check | What moves with the focus goes on its own layer; a fade gets one while it runs |
 
-The node count is shown too (the long soak tracked about 80 on the catalog home).
+The node count is shown too (the long soak tracked about 80 on the catalog home), and beside it how many **layers** the
+screen asks for (`countLayers`: `will-change`, inline 3D transforms, moving animations; hidden elements left out). The TV
+blends them all again on each frame, so it is a number to keep down: one to a thing that takes focus and one to its ring over pictures, none to the rest of it. It is a count to compare two
+versions by, not the compositor's own.
 
 ## Tokens
 
@@ -90,6 +96,27 @@ The node count is shown too (the long soak tracked about 80 on the catalog home)
 variables in `glass.css` (`.sg-root` for Night, `.sg-root.sg-day` for Daylight), so they cost nothing at runtime.
 `packages/tv-kit/test/tokens.test.ts` fails when the two disagree or when a new `--sg-*` variable has no token: change
 both together.
+
+## Motion
+
+`MOTION` in `tokens.ts`. One movement at a time:
+
+| Token | Value | For |
+| --- | --- | --- |
+| `--sg-fade` | 180 ms | Focus coming and going, and every fade |
+| `--sg-move` | 280 ms | A row sliding under the remote |
+| `--sg-open` | 240 ms | Something opening: a card's rows, a sheet, a menu |
+| `--sg-grow` | 1.04 | A card or a tile in focus |
+| `--sg-grow-s` | 1.06 | A small control in focus: a button, a chip, a key, an app, a face |
+
+A line as wide as its list does not grow: it takes the focus fill. `tv-kit/test/motion.test.ts` reads every screen's CSS and
+fails on a focus size or speed, or a text size, that is not a token.
+
+## One of each
+
+`glass/pieces.tsx` has the one menu (`Menu`; `MenuLines` on a panel with a heading of its own, as the player's options), the one
+bar (`Progress`, three heights), the one button (`Button`, `small` for the assistant's suggestions), the one small label
+(`Kicker`) and a row's name (`RowLabel`). A screen that needs another kind extends these rather than drawing its own.
 
 ## Accent and type
 

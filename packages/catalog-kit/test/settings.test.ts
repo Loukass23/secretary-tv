@@ -44,6 +44,10 @@ test("settings migration: wrong types fall back per field, and hidden apps keep 
   assert.equal(s.home.reminders, true);
   assert.equal(s.home.homeAlerts, false);
   assert.equal(s.home.listenOnFocus, true);
+  // The TV's apps are one card unless the viewer put them under the cards.
+  assert.equal(s.home.appsAs, "card");
+  assert.equal(mergeSettings({ home: { appsAs: "shelf" } } as never).home.appsAs, "shelf");
+  assert.equal(mergeSettings({ home: { appsAs: "elsewhere" } } as never).home.appsAs, "card");
   assert.deepEqual(s.home.hiddenApps, ["a", "b"]);
   assert.deepEqual(mergeSettings({ home: "broken" } as never).home, DEFAULT_SETTINGS.home);
 });

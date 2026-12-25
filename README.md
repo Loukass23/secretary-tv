@@ -70,7 +70,8 @@ own in `.env.tizen`, whose comments say where to get each:
 ## Features
 
 - **Home**: cards for Continue watching, tonight's picks, films, shows, anime and YouTube, the weather, the calendar and
-  reminders, with a shelf of the TV's apps and inputs under them ([docs/launcher.md](docs/launcher.md)).
+  reminders, and the TV's apps and inputs as one card or as a shelf under the others
+  ([docs/launcher.md](docs/launcher.md)).
 - **As the TV's home**: on Android TV the Home button opens it, with a screensaver of your titles
   ([docs/android.md](docs/android.md)); a Samsung TV comes back to it from the apps it opened.
 - **Ask Secretary**: "play dune", "something for tonight", "turn off the couch light", by remote or voice.
@@ -101,7 +102,7 @@ There is also a home server with a phone companion, Secretary Desk (`packages/se
 | `core` | Debrid cache checks and links, file choice, release ranking |
 | `plugins` | Runs plugin repositories on the TV, one Worker per provider |
 | `assistant` | The assistant's answers, title search and the weather |
-| `nuvio`, `simkl`, `anilist`, `smartthings`, `youtube`, `meta` | Clients for Nuvio Cloud, Simkl, AniList, SmartThings, YouTube, and TMDB with TheTVDB |
+| `nuvio`, `mdblist`, `simkl`, `anilist`, `smartthings`, `youtube`, `meta` | Clients for Nuvio Cloud, MDBList, Simkl, AniList, SmartThings, YouTube, and TMDB with TheTVDB |
 | `manager`, `manager-web` | Secretary Manager: a family's Nuvio accounts on your own server, in French and English |
 | `edge` | Lists, collection pictures and history sync on a Cloudflare Worker |
 | `presets` | The manager's ready-made collections |
@@ -135,6 +136,7 @@ Both checks run on every pull request, with a build of each TV app. [CONTRIBUTIN
 
 - [nuvio-cloud.md](docs/nuvio-cloud.md): accounts, profiles and sync
 - [plugins.md](docs/plugins.md) and [addons.md](docs/addons.md): plugin repositories and Stremio-protocol addons
+- [mdblist.md](docs/mdblist.md): MDBList on the TV: what is sent, what comes back, ratings
 - [simkl.md](docs/simkl.md) and [anilist.md](docs/anilist.md): watch trackers
 - [smartthings.md](docs/smartthings.md): lights, scenes and picture mode
 - [youtube.md](docs/youtube.md): YouTube's data, player and sign-in

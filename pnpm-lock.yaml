@@ -185,6 +185,9 @@ importers:
       '@secretary/core':
         specifier: workspace:*
         version: link:../core
+      '@secretary/mdblist':
+        specifier: workspace:*
+        version: link:../mdblist
       '@secretary/nuvio':
         specifier: workspace:*
         version: link:../nuvio
@@ -239,6 +242,9 @@ importers:
 
   packages/edge:
     dependencies:
+      '@secretary/mdblist':
+        specifier: workspace:*
+        version: link:../mdblist
       '@secretary/meta':
         specifier: workspace:*
         version: link:../meta
@@ -264,6 +270,9 @@ importers:
       '@secretary/catalog-kit':
         specifier: workspace:*
         version: link:../catalog-kit
+      '@secretary/mdblist':
+        specifier: workspace:*
+        version: link:../mdblist
       '@secretary/nuvio':
         specifier: workspace:*
         version: link:../nuvio
@@ -301,6 +310,9 @@ importers:
       '@secretary/edge':
         specifier: workspace:*
         version: link:../edge
+      '@secretary/mdblist':
+        specifier: workspace:*
+        version: link:../mdblist
       '@secretary/meta':
         specifier: workspace:*
         version: link:../meta
@@ -341,6 +353,8 @@ importers:
       vite:
         specifier: ^6.0.0
         version: 6.4.5(@types/node@22.20.5)
+
+  packages/mdblist: {}
 
   packages/meta: {}
 

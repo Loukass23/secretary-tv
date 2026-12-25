@@ -17,10 +17,18 @@ export async function profileCounts(c: NuvioClient): Promise<(profile: number) =
   return (profile) => ({ library: n(o?.library_items, profile), inProgress: n(o?.watch_progress, profile), watched: n(o?.watched_items, profile) });
 }
 
+const credentials = async (c: NuvioClient, profile: number) =>
+  (await c.rpc<{ provider?: string; credential_json?: Record<string, unknown> }[] | null>("sync_pull_provider_credentials", { p_profile_id: profile })) ?? [];
+const keyIn = (o: Record<string, unknown> | undefined): string => Object.values(o ?? {}).find((v): v is string => typeof v === "string" && v.trim() !== "")?.trim() ?? "";
+
 /** The services a profile has a key for (`mdblist`, `tmdb`, …), without the keys: they are dropped here. */
 export async function credentialNames(c: NuvioClient, profile: number): Promise<string[]> {
-  const rows = (await c.rpc<{ provider?: string; credential_json?: Record<string, unknown> }[] | null>("sync_pull_provider_credentials", { p_profile_id: profile })) ?? [];
-  return rows.flatMap((r) => (r.provider && Object.values(r.credential_json ?? {}).some((v) => typeof v === "string" && v.trim()) ? [r.provider] : []));
+  return (await credentials(c, profile)).flatMap((r) => (r.provider && keyIn(r.credential_json) ? [r.provider] : []));
+}
+
+/** The profile's own key for one service, "" for none. For the app that uses it: it is never shown or logged. */
+export async function serviceKey(c: NuvioClient, profile: number, provider: string): Promise<string> {
+  return keyIn((await credentials(c, profile)).find((r) => r.provider === provider)?.credential_json);
 }
 
 export interface AccountBackup {

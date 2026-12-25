@@ -1,6 +1,6 @@
-import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, useKeys, useOkHold } from "@secretary/tv-kit";
+import { exitApp, getTvInputBridge, isAndroid, onAndroid, useKeys, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
-import { avatarCatalog, avatarImage, type LibraryItem, listProfiles, type Profile, pullCollections, pullLibrary, deleteProgress, progressKey, pullProgress, toItems, withMeta } from "@secretary/nuvio";
+import { avatarCatalog, avatarImage, listProfiles, type Profile, pullCollections } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Profiles, SignIn } from "./account.tsx";
@@ -61,7 +61,7 @@ import { statusForInteraction, tailorAssistant, type AssistantPageContext } from
 import { clampConversation, type ConversationFocus, type ConversationShape, dockItemCount, stepConversation, stepDock } from "./conversation-nav.ts";
 import { AssistantDock, ConversationOverlay, MAX_INLINE_RESULTS } from "./conversation.tsx";
 import { DISCOVER, type DiscoverData, loadDiscover, refreshDiscover } from "./discover.ts";
-import { loadMylist, mylistItems, saveMylist } from "./mylist.ts";
+import { alternate, titleRows } from "./media-picks.ts";
 import {
   type CollectionCard,
   collectionLine,
@@ -84,7 +84,9 @@ import { CARD_VIDEOS, type Feed as YoutubeFeed, loadFeed, refreshFeed, watchPayl
 import { onYoutubeAccount, youtubeAuth, youtubeSources } from "./youtube-account.tsx";
 import type { Place as YoutubePlace } from "./youtube/app.tsx";
 import { YoutubeHost } from "./youtube/host.tsx";
+import { cardRows, type CardVideo, foldedVideos } from "./youtube/card-rows.ts";
 import { youtubeNow } from "./youtube/keep.ts";
+import type { Seen } from "./youtube/library.ts";
 import { youtubeTab } from "./youtube/settings.tsx";
 import { applyLook, loadSettings, onSettings, saveHome } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
@@ -146,10 +148,12 @@ import {
   togglePictureMode,
 } from "./home-control.ts";
 import { saveHomeGrant } from "@secretary/catalog-kit/src/lib/home.ts";
-import { inLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
+import { nuvioLibrary, nuvioRemote, shareCloud } from "@secretary/catalog-kit/src/lib/profile-sync.ts";
+import { continueWatching, findNext, settled as settledGoing } from "@secretary/catalog-kit/src/lib/going.ts";
+import { inLibrary, type LibraryEntry, loadLibrary, setLibraryRemote, syncLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
 import { currentOwner, onOwner, sameOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { animeImdbIds, foldAnime, knownAnime, noteAnime, onlyKind } from "@secretary/catalog-kit/src/lib/animeguard.ts";
-import { isTitleWatched, loadWatchedIds, removeResume, tickedIds, toggleTitleWatched, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
+import { forgetProgress, isTitleWatched, setResumeRemote, syncAllResume, tickedIds, toggleTitleWatched, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { fetchMeta } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { defaultEpisode, episodesOf, nextEpisode, seasonsOf } from "@secretary/catalog-kit/src/lib/episodes.ts";
 import { episodeTag, isSpoiler } from "@secretary/catalog-kit/src/lib/titlepage.ts";
@@ -160,6 +164,7 @@ import { MoodPanel } from "./mood.tsx";
 import { activeMood, allMoods, mainMoods, type Mood, setActiveMood } from "./moods.ts";
 import { readTvPicture } from "./picture-mode.ts";
 import { ACCOUNTS_TAB, accountsTab, simkl, startTrackers } from "./accounts-settings.tsx";
+import { connectMdblist } from "./mdblist-account.tsx";
 import { settled, SMARTTHINGS_TAB, smartThingsTab } from "./smartthings-settings.tsx";
 import { notePlaying } from "./updates.ts";
 import { updatesTab } from "./updates-settings.tsx";
@@ -170,7 +175,7 @@ import { dimLevel } from "./dim.ts";
 import { listOthers, mergeGoing, openOther, otherEpisode, type OtherTitle } from "./other-apps.ts";
 import { saverItems, sendSaver } from "./saver.ts";
 import { listInputs, openInput } from "./tv-inputs.ts";
-import { allApps, APP_ORDER_KEY, APPS_ACROSS, loadAppOrder, moveApp, orderApps, type ShelfItem, shelfItems, type TvInput } from "./shelf.ts";
+import { allApps, APP_ORDER_KEY, APPS_ACROSS, CARD_ACROSS, loadAppOrder, moveApp, orderApps, type ShelfItem, shelfItems, type TvInput } from "./shelf.ts";
 import { startFriends } from "./friends.ts";
 import { contentApp, partyErrorText } from "@secretary/party/src/client.ts";
 import { SearchScreen } from "./search.tsx";
@@ -208,6 +213,7 @@ function loadThemePref(): ThemePref {
   }
 }
 
+const NO_APPS: ShelfItem[] = [];
 /** The TV's settings have their own place (the profile menu, the end of All apps), not the shelf. */
 const OWN_PLACES: readonly string[] = [PINS[PINS.length - 1]];
 const SETTINGS_ID = PINS[PINS.length - 1];
@@ -254,6 +260,9 @@ const PICKED_ROW = "Picked for you";
 /** Titles an opened media card holds at most. */
 const MEDIA_MAX = 8;
 const NO_TRENDING: Trending = { movie: [], series: [], anime: [] };
+const NO_VIDEOS = { history: [], news: [], later: [] };
+/** For a state's setter: what is there stays when `next` says the same. */
+const unlessSame = <T,>(next: T) => (was: T): T => (JSON.stringify(was) === JSON.stringify(next) ? was : next);
 
 /** A card in the Recent column: an answer from the assistant, or something the home reported. */
 type RecentCard =
@@ -344,6 +353,7 @@ interface RowActions {
   browse(entry: CatalogEntry): void;
   openHit(r: SearchResult): void;
   resume(e: UnifiedResumeEntry): void;
+  runShelf(it: ShelfItem | undefined): void;
   openRecent(card: RecentCard): unknown;
   focusReminders(at?: number): void;
   toggleReminderAt(r: Reminder): void;
@@ -362,20 +372,28 @@ export function App() {
   const [fx, setFx] = useState<LightFx>(lightFx);
   const [mood, setMood] = useState<Palette | null>(null);
   const [apps, setApps] = useState<AppEntry[]>([]);
-  const [continueItems, setContinueItems] = useState<UnifiedResumeEntry[]>([]);
+  // What is marked, saved and finished goes to the profile from the first press, whether the catalog ever opened or not.
+  useMemo(() => {
+    if (!cloudEnabled) return;
+    shareCloud(cloud);
+    setResumeRemote(nuvioRemote("movie"));
+    setLibraryRemote(nuvioLibrary());
+  }, []);
+  /** Continue watching, as this TV last knew it, then as the profile has it (catalog-kit going.ts). */
+  const [continueItems, setContinueItems] = useState<UnifiedResumeEntry[]>(() => (cloudEnabled ? continueWatching() : []));
   // The home cards' artwork (catalog-kit titleArt: Fanart.tv thumbs and logos), by `kind:id`; the cache's art until then.
   const [arts, setArts] = useState<Record<string, TitleArt>>({});
-  // The profile's My List (mylist.ts), for its card; the last pull shows at once.
-  const [myList, setMyList] = useState<LibraryItem[]>(() => loadMylist(ownStore, collectionOwner()));
+  // The profile's My List, with MDBList's watchlist (catalog-kit library.ts); the last pull shows at once.
+  const [myList, setMyList] = useState<LibraryEntry[]>(loadLibrary);
   // Genre rows after My List (discover.ts); the last pull shows at once.
   const [discover, setDiscover] = useState<DiscoverData>(() => loadDiscover(storage).data);
   // The YouTube card's feed (youtube.ts): the viewer's home feed or subscriptions once signed in (youtube-account.tsx),
   // else what is popular; the last pull shows at once. Its first row is the folded card.
   const [youtubeFeed, setYoutubeFeed] = useState<YoutubeFeed>(() => loadFeed(ownStore, youtubeAuth().signedIn() ?? "").feed);
-  // Before it, the new videos of the channels the profile follows (youtube/keep.ts), which need no Google account.
-  const [youtubeNews, setYoutubeNews] = useState<Video[]>([]);
-  const youtubeRows = useMemo(() => [...(youtubeNews.length ? [{ label: tr("New from your channels"), videos: youtubeNews }] : []), ...youtubeFeed.rows], [youtubeNews, youtubeFeed]);
-  const youtube: Video[] = youtubeRows[0]?.videos ?? [];
+  // Before it, the profile's own (youtube/keep.ts), which need no Google account: what was left halfway, the new videos of
+  // the channels it follows, and Watch later.
+  const [youtubeOwn, setYoutubeOwn] = useState<{ history: Seen[]; news: Video[]; later: Video[] }>(NO_VIDEOS);
+  const youtubeRows = useMemo(() => cardRows({ ...youtubeOwn, feed: youtubeFeed.rows }), [youtubeOwn, youtubeFeed]);
   /** What Secretary's YouTube opened on, and whether a video has the screen. */
   const [youtubeOpen, setYoutubeOpen] = useState<YoutubePlace | undefined>();
   const [youtubeOn, setYoutubeOn] = useState(false);
@@ -670,7 +688,10 @@ export function App() {
           const pick = currentTitleTarget();
           if (!pick) return null;
           const currently = inLibrary(pick.type, pick.title.id);
-          if (currently !== wantSaved) toggleLibrary(pick.type, pick.title);
+          if (currently !== wantSaved) {
+            toggleLibrary(pick.type, pick.title);
+            setMyList(loadLibrary());
+          }
           return { name: pick.title.name, saved: wantSaved, item: { type: pick.type, title: pick.title } };
         },
         weather: async () => live.current.weather,
@@ -1111,11 +1132,15 @@ export function App() {
 
   const readYoutube = () => {
     const { lib, uploads } = youtubeNow();
-    setYoutubeNews(profileMode() === "open" ? uploads.kept(lib.channels(), 40) : []);
+    setYoutubeOwn(profileMode() === "open" ? { history: lib.history(), news: uploads.kept(lib.channels(), 40), later: lib.later() } : NO_VIDEOS);
   };
+  // Back from a video: how far it got is on the card.
+  useEffect(() => {
+    if (view !== "youtube") readYoutube();
+  }, [view]);
   /** The channels the profile follows, from and to Nuvio, then their new videos. Nothing for a child. */
   const refreshYoutube = async () => {
-    if (profileMode() !== "open") return setYoutubeNews([]);
+    if (profileMode() !== "open") return setYoutubeOwn(NO_VIDEOS);
     const { owner, lib, uploads } = youtubeNow();
     if (cloudEnabled && cloud.session.signedIn()) await lib.sync(cloud, cloud.session.profile()).catch(() => undefined);
     await uploads.refresh(lib.channels());
@@ -1148,7 +1173,7 @@ export function App() {
     if (!cloudEnabled || !cloud.session.signedIn()) {
       setCollectionCards([]);
       setMyList([]);
-      return setContinueItems([]);
+      return cloudEnabled ? setContinueItems([]) : undefined;
     }
     // The collections and My List come on their own: a failed pull keeps what is shown.
     const owner = collectionOwner();
@@ -1156,13 +1181,6 @@ export function App() {
     // After it: only then is it known whether the profile is a child's.
     void homeSync.current.then(refreshYoutube);
     if (owner) {
-      void pullLibrary(cloud, cloud.session.profile()).then(
-        (list) => {
-          saveMylist(ownedBy(owner), owner, list);
-          if (collectionOwner() === owner) setMyList(list);
-        },
-        () => {},
-      );
       void pullCollections(cloud, cloud.session.profile()).then(
         (got) => {
           if (!got) return;
@@ -1173,34 +1191,32 @@ export function App() {
         () => {},
       );
     }
-    try {
-      const items = toItems(await pullProgress(cloud, cloud.session.profile())).slice(0, 20);
-      const shown = (await withMeta(items, { get: readJson, set: writeJson })) as UnifiedResumeEntry[];
-      if (collectionOwner() === owner) setContinueItems(shown);
-    } catch {
-      // Offline: keep what is shown.
+    await refreshLists();
+    // Only now is it known whether the profile is a child's, which has no MDBList. What it brings shows as it comes.
+    await homeSync.current;
+    if (await connectMdblist().catch(() => false)) {
+      startTrackers();
+      await refreshLists();
     }
   };
 
-  /** Takes a title off Continue watching everywhere it is kept: this TV, the Nuvio profile, the home server. */
-  const forgetProgress = async (kind: CatalogKind, id: string) => {
-    removeResume(id);
-    try {
-      if (cloudEnabled && cloud.session.signedIn()) {
-        const [client, profile] = [cloud, cloud.session.profile()];
-        const rows = (await pullProgress(client, profile)).filter((r) => r.content_id === id);
-        await deleteProgress(client, profile, rows.map((r) => progressKey(r.content_id, r.season, r.episode)));
-      } else if (SERVER_URL) {
-        const got = (await (await fetch(`${SERVER_URL}/resume/${kind}`)).json()) as { items?: { title: { id: string } }[] };
-        await fetch(`${SERVER_URL}/resume/${kind}`, {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify((got.items ?? []).filter((e) => e.title.id !== id)),
-        });
-      }
-    } catch {
-      flash("Couldn't remove it everywhere; it may come back");
-    }
+  const seenNow = useRef("");
+  /** Continue watching, the watched marks and My List, from here and from the profile. Offline, what is here stays. */
+  const refreshLists = async () => {
+    const still = sameOwner();
+    // The row is drawn again only for what is new: a return home where nothing changed costs no frame.
+    const show = () => {
+      if (!still()) return;
+      setContinueItems(unlessSame(continueWatching()));
+      setMyList(unlessSame(loadLibrary()));
+      const seen = [...tickedIds()].join();
+      if (seen !== seenNow.current) setMarks((n) => n + 1);
+      seenNow.current = seen;
+    };
+    // What was just watched or marked here is known already.
+    show();
+    await Promise.all([syncAllResume(), syncLibrary()]).then(show, () => {});
+    if (still() && (await findNext().catch(() => false))) show();
   };
 
   const refreshServer = async () => {
@@ -1210,7 +1226,7 @@ export function App() {
       const res = await fetch(`${SERVER_URL}/resume`);
       if (!res.ok) throw new Error(String(res.status));
       const { items = [] } = (await res.json()) as { items?: UnifiedResumeEntry[] };
-      if (!cloudEnabled) setContinueItems(items);
+      if (!cloudEnabled) setContinueItems(settledGoing(items));
       setServerOnline(true);
     } catch {
       setServerOnline(false);
@@ -1249,9 +1265,10 @@ export function App() {
         // A child's session ended: nobody watches, which is no reason to open the home to everyone.
         if (!owner && kidsLocked() && accounts.all().length) setView("profiles");
         lastSearch = "";
-        setContinueItems([]);
+        if (cloudEnabled) shareCloud(cloud);
+        setContinueItems(cloudEnabled && owner ? continueWatching() : []);
         setMe(null);
-        setMyList(loadMylist(ownStore, owner));
+        setMyList(owner ? loadLibrary() : []);
         setCollectionCards(loadCards(ownStore, owner));
         setFolderTitles(loadFolderTitles(storage, owner));
         foldersAsked.current.clear();
@@ -1558,7 +1575,7 @@ export function App() {
           description: l.title.description,
         })),
     };
-    const excluded = new Set([...shown, ...dismissed, ...loadWatchedIds()]);
+    const excluded = new Set([...shown, ...dismissed, ...tickedIds()]);
     setRecs((r) => ({ ...r, [key]: { state: { status: "loading" }, n } }));
     void recommend(kind, n, excluded, (intent) => discoverCatalog(intent.kind, intent.genre), taste).then((state) => {
       setRecs((r) => ({ ...r, [key]: { state, n: n + 1 } }));
@@ -1798,26 +1815,31 @@ export function App() {
         run: (i) => act.current.openRecent(shown[i]),
       });
     }
-    // Cinema, Shows and Anime: what is in progress first, then tonight's picks. The card shows as many as its style
-    // holds; OK opens it into its rows, Continue watching first, then the picks (card-rows.ts, cards.tsx).
-    // Titles watched whole and shows caught up carry the tick on their tiles (not on Continue watching).
+    // Cinema, Shows and Anime: what is in progress first, then My List and tonight's picks (media-picks.ts), without what
+    // was watched. The card shows as many as its style holds; OK opens it into its rows (card-rows.ts, cards.tsx).
     const ticked = tickedIds();
+    const saved: SearchResult[] = [...myList].sort((a, b) => b.addedAt - a.addedAt).map((l) => ({ type: l.type, title: l.title }));
     for (const m of MEDIA) {
       // What the assistant just recommended takes the card's place until it is left.
       const mine = !kids && found?.kind === m.kind ? found : null;
       const going = mine ? [] : byKind(m.kind).slice(0, MEDIA_MAX);
       // With them, what was left halfway in the device's other apps; not on a child's profile, whoever watched it.
       const mixed = mergeGoing(going, mine || kids || !prefs.otherApps ? [] : others.filter((o) => o.kind === m.kind), MEDIA_MAX);
-      // Titles without a poster would be blank slots, so a recommendation keeps only those that have one.
-      // A child has My List in their place: the day's titles are for everyone.
-      const picks: SearchResult[] = kids
-        ? shelf(m.kind, myList, animeIds).filter((l) => l.title.poster && !going.some((e) => e.title.id === l.title.id)).map((l) => ({ type: l.type, title: l.title })).slice(0, MEDIA_MAX)
-        : mine
-        ? (mine.items.some((r) => r.title.poster) ? mine.items.filter((r) => r.title.poster) : mine.items).slice(0, MEDIA_MAX)
-        : onlyKind(m.kind, trending[m.kind], animeIds).filter((r) => !going.some((e) => e.title.id === r.title.id) && !dismissed.includes(r.title.id)).slice(0, MEDIA_MAX);
-      if (!mixed.length && !picks.length) continue;
-      // Under the first row (Down in the opened card): tonight's picks when Continue watching leads, the profile's My List
-      // for this kind, its genre rows, then what "Recommend me" brought.
+      const rec = recs[m.key];
+      const day = onlyKind(m.kind, trending[m.kind], animeIds);
+      const rows = titleRows({
+        going: mixed.map((g) => (g.own ? g.own.title : { id: g.other.key, name: g.other.title })),
+        saved: shelf(m.kind, saved, animeIds),
+        day,
+        asked: mine?.items,
+        genres: DISCOVER.filter((d) => d.kind === m.kind).map((d) => ({ label: d.label, hits: onlyKind(m.kind, discover[d.key] ?? [], animeIds) })),
+        more: rec?.state.status === "ready" ? { label: PICKED_ROW, hits: onlyKind(m.kind, rec.state.items, animeIds) } : undefined,
+        seen: ticked,
+        dismissed,
+        kids,
+        max: MEDIA_MAX,
+      });
+      if (!mixed.length && !rows.length) continue;
       const tile = (r: SearchResult): MediaItem => ({
         poster: posterUrl(r.title),
         still: backdropUrl(r),
@@ -1863,47 +1885,35 @@ export function App() {
           e.title,
         ),
       );
-      // The day's list ranks the picks; the assistant's own picks have no ranking.
-      const ranked = mine || kids ? [] : onlyKind(m.kind, trending[m.kind], animeIds);
-      const pickItems: MediaItem[] = picks.map((r, k) => {
-        const place = ranked.findIndex((t) => t.title.id === r.title.id);
+      const drawn: MoreRow[] = rows.map((row, r) => {
+        const first = r === 0 && !mixed.length;
         return {
-          ...(k < ART_PER_CARD ? styled(tile(r), r.type, r.title) : tile(r)),
-          badge: k === 0 && !mixed.length && !mine && !kids ? m.pickBadge : undefined,
-          rank: place >= 0 ? `No. ${place + 1} in ${m.list}` : undefined,
+          label: row.label,
+          items: row.hits.map((h, k) => {
+            const it = first && k < ART_PER_CARD ? styled(tile(h), h.type, h.title) : tile(h);
+            if (row.from !== "day") return it;
+            // The day's list ranks its titles.
+            const place = day.findIndex((t) => t.title.id === h.title.id);
+            return { ...it, badge: first && k === 0 ? m.pickBadge : undefined, rank: place >= 0 ? `No. ${place + 1} in ${m.list}` : undefined };
+          }),
+          shape: rowLooks[`${m.key}/${row.look}`],
+          run: (i) => row.hits[i] && act.current.openHit(row.hits[i]),
+          target: (i) => (row.hits[i] ? { type: row.hits[i].type, title: row.hits[i].title, resume: false, suggestion: row.from === "day", row: `${m.key}/${row.look}` } : null),
         };
       });
-      const pickTarget = (i: number): TileTarget | null =>
-        picks[i] ? { type: picks[i].type, title: picks[i].title, resume: false, suggestion: !mine && !kids, row: `${m.key}/picks` } : null;
-      const listedHere = mylistItems(shelf(m.kind, myList, animeIds), MEDIA_MAX * 2).map((l) => ({ type: l.item.type, title: l.item.title }));
-      const rec = recs[m.key];
-      const recHits = rec?.state.status === "ready" ? onlyKind(m.kind, rec.state.items, animeIds) : [];
-      const rowsHere: { label: string; hits: SearchResult[] }[] = (kids ? [] : [
-        { label: "My List", hits: listedHere },
-        ...DISCOVER.filter((d) => d.kind === m.kind).map((d) => ({ label: d.label, hits: onlyKind(m.kind, discover[d.key] ?? [], animeIds).filter((r) => r.title.poster).slice(0, MEDIA_MAX) })),
-        { label: PICKED_ROW, hits: recHits },
-      ]).filter((r) => r.hits.length);
-      const more: MoreRow[] = [
-        // With Continue watching first, the picks get a row of their own under it.
-        ...(mixed.length && picks.length
-          ? [{ label: kids ? "My List" : "Tonight's picks", items: pickItems, shape: rowLooks[`${m.key}/picks`], run: (i: number) => picks[i] && act.current.openHit(picks[i]), target: pickTarget }]
-          : []),
-        ...rowsHere.map((r) => ({
-          label: r.label,
-          items: r.hits.map(tile),
-          shape: rowLooks[`${m.key}/${r.label}`],
-          run: (i: number) => r.hits[i] && act.current.openHit(r.hits[i]),
-          target: (i: number): TileTarget | null => (r.hits[i] ? { type: r.hits[i].type, title: r.hits[i].title, resume: false, row: `${m.key}/${r.label}` } : null),
-        })),
-      ];
-      const items = mixed.length ? goingItems : pickItems;
+      const [lead, more]: [MoreRow | null, MoreRow[]] = mixed.length ? [null, drawn] : [drawn[0], drawn.slice(1)];
+      const items = lead ? lead.items : goingItems;
       const style = shownStyle(styleMenu, m.key, styleFor(cardStyles, m.key));
-      // Folded, the card shows a few of what is in progress and the picks, moving on each turn (card-covers.ts).
-      const coverPool = [...mixed.map((g, k) => ({ it: goingItems[k], t: g.own ? g.own.title : { id: g.other.key, name: g.other.title } })).filter((c) => c.it.poster), ...picks.slice(0, ART_PER_CARD).map((r, k) => ({ it: pickItems[k], t: r.title }))];
-      const covers = coverPicks(coverPool, collapsedShape(style).count, coverTurn, onCovers, (c) => c.t).map((c) => c.it);
-      for (const t of [...going, ...picks].slice(0, ART_PER_CARD + going.length)) artWanted.push({ kind: t.type, title: t.title });
+      // Folded, the card shows a few of what is in progress and of My List, moving on each turn, and tonight's picks
+      // where those leave room (card-covers.ts). Drawn, and their artwork looked up, only once they are chosen.
+      type Cover = { t: { id: string; name: string }; it: () => MediaItem; hit?: SearchResult };
+      const coverOf = (h: SearchResult): Cover => ({ t: h.title, it: () => styled(tile(h), h.type, h.title), hit: h });
+      const hitsOf = (from: string) => rows.find((r) => r.from === from)?.hits.map(coverOf) ?? [];
+      const goingCovers = mixed.map((g, k): Cover => ({ t: g.own ? g.own.title : { id: g.other.key, name: g.other.title }, it: () => goingItems[k] })).filter((_, k) => goingItems[k].poster);
+      const chosen = coverPicks(mine ? hitsOf("asked") : alternate(goingCovers, hitsOf("list")), collapsedShape(style).count, coverTurn, onCovers, (c) => c.t, hitsOf("day").slice(0, ART_PER_CARD));
+      for (const t of [...going, ...chosen.flatMap((c) => c.hit ?? []), ...(lead ? rows[0].hits.slice(0, ART_PER_CARD) : [])]) artWanted.push({ kind: t.type, title: t.title });
       // Everything the card already shows, so the assistant's picks bring something new.
-      const shownIds = new Set([...going.map((e) => e.title.id), ...picks.map((r) => r.title.id), ...rowsHere.flatMap((r) => r.hits.map((h) => h.title.id))]);
+      const shownIds = new Set([...going.map((e) => e.title.id), ...rows.flatMap((r) => r.hits.map((h) => h.title.id))]);
       push(
         {
           kind: "media",
@@ -1912,64 +1922,61 @@ export function App() {
           unit: m.unit,
           label: m.name,
           items,
-          small: covers,
+          small: chosen.map((c) => c.it()),
           style,
-          heading: mine ? "For you" : mixed.length ? "Continue watching" : kids ? "My List" : "Tonight's picks",
+          heading: lead ? lead.label : "Continue watching",
           // Continue watching draws landscape stills unless the viewer picked another look for it.
-          shape: rowLooks[mixed.length ? `${m.key}/continue` : `${m.key}/picks`],
-          wide: mixed.length > 0,
+          shape: lead ? lead.shape : rowLooks[`${m.key}/continue`],
+          wide: !lead,
           // Shows and Anime list episodes in Continue watching: the bigger tiles.
           episodes: m.kind !== "movie",
           more,
           note: mine ? { prompt: mine.prompt, reply: mine.reply } : undefined,
           run: (i) => {
+            if (lead) return lead.run(i);
             const g = mixed[i];
-            if (!mixed.length) return void (picks[i] && act.current.openHit(picks[i]));
             if (g?.own) act.current.resume(g.own);
             else if (g?.other) void openOther(g.other).catch(() => act.current.flash(`Couldn't open ${g.other.app}`));
           },
           recommend: kids ? undefined : () => act.current.askRecommend(m.key, m.kind, shownIds),
           recs: rec?.state,
           seeAll: () => act.current.browse({ type: m.kind }),
-          target: (i) =>
-            mixed.length
-              ? mixed[i]?.own
-                ? { type: mixed[i].own!.type, title: mixed[i].own!.title, resume: true, row: `${m.key}/continue` }
-                : null
-              : pickTarget(i),
+          target: (i) => {
+            if (lead) return lead.target?.(i) ?? null;
+            const own = mixed[i]?.own;
+            return own ? { type: own.type, title: own.title, resume: true, row: `${m.key}/continue` } : null;
+          },
         },
-        // The opened card's art runs across all its rows (the picks, then My List and the genres), like focus.i does.
+        // The opened card's art runs across all its rows, like focus.i does.
         [...items, ...more.flatMap((r) => r.items)].map((it) => ({ src: it.poster, type: m.kind })),
       );
     }
-    // The YouTube card: a media card of wide thumbnails (what is popular, with a key), or one way into the app. Opened,
-    // its videos are a row of landscape tiles, with rows under it once the feed has more; OK plays the video in Secretary
-    // (youtube/app.tsx), and "Open YouTube" on the end bar opens its YouTube home.
-    const videoItem = (v: Video): MediaItem => ({ poster: v.thumb, still: v.thumb, title: v.title, sub: v.channel });
-    const videoRow = (label: string, videos: Video[]): MoreRow => ({
-      label,
-      items: videos.map(videoItem),
-      shape: "landscape",
-      run: (i) => videos[i] && act.current.watchYoutube(videos[i]),
+    // The YouTube card: a media card of wide thumbnails, the viewer's own videos first (youtube/card-rows.ts), or one way
+    // into the app. Opened, its videos are rows of landscape tiles; OK plays the video in Secretary (youtube/app.tsx), and
+    // "Open YouTube" on the end bar opens its YouTube home.
+    const videoItem = ({ video: v, progress, left }: CardVideo): MediaItem => ({
+      poster: v.thumb,
+      still: v.thumb,
+      title: v.title,
+      sub: v.channel,
+      ...(progress === undefined ? {} : { resume: true, progress, episode: v.channel, left: timeLeft(0, left ?? 0) }),
     });
-    // Rows under the first: the rest of the feed (YouTube's other shelves, Watch again, Liked).
-    const videoRows = youtubeRows.slice(1);
-    const shownVideos = youtube.slice(0, CARD_VIDEOS);
-    if (shownVideos.length) {
+    const [videos, ...videoRows] = youtubeRows;
+    const watchRow = (r: typeof videos) => (i: number) => r.videos[i] && act.current.watchYoutube(r.videos[i].video);
+    if (videos) {
       push({
         kind: "media",
         key: "youtube",
         name: "YouTube",
         unit: "videos",
         label: "YouTube",
-        // Folded, the first three; opened, the whole first row (the same videos first, so `run` reads either).
-        items: youtube.map(videoItem),
-        small: shownVideos.map(videoItem),
+        items: videos.videos.map(videoItem),
+        small: foldedVideos(youtubeRows, CARD_VIDEOS).map(videoItem),
         style: THUMBS_STYLE,
-        heading: youtubeRows[0]?.label ?? "Popular",
+        heading: videos.label,
         shape: "landscape",
-        more: videoRows.map((r) => videoRow(r.label, r.videos)),
-        run: (i) => youtube[i] && act.current.watchYoutube(youtube[i]),
+        more: videoRows.map((r) => ({ label: r.label, items: r.videos.map(videoItem), shape: "landscape" as const, run: watchRow(r) })),
+        run: watchRow(videos),
         target: () => null,
         seeAll: () => act.current.watchYoutube(),
         allLabel: "Open YouTube",
@@ -2027,12 +2034,13 @@ export function App() {
         [...c.folders.map((f) => (f.cover ? { src: f.cover, type: f.kind } : undefined)), ...rowsHere.flatMap((r) => r.titles.map((t) => ({ src: posterUrl(t), type: t.kind })))],
       );
     }
-    push({
+    // Nothing to switch without SmartThings or the server: no card.
+    if (homeConfigured() || SERVER_URL) push({
       kind: "home",
       key: "home",
       label: "Home",
       title: lights.total ? lightsOnLabel(lights) : "Lights",
-      sub: lux !== null ? `${Math.round(lux)} lux in the room` : homeConfigured() ? `${lights.total} lights` : SERVER_URL ? "Through Secretary Server" : "SmartThings not set up",
+      sub: lux !== null ? `${Math.round(lux)} lux in the room` : homeConfigured() ? `${lights.total} lights` : "Through Secretary Server",
       // With SmartThings on the TV, the card's buttons are the Mood panel's four moods (moods.ts); through the server,
       // its scenes as before.
       actions: homeConfigured() ? mainMoods(scenes).map((m) => ({ icon: m.icon, label: m.label })) : SCENES.map(([id]) => CARD_ACTION[id]),
@@ -2057,15 +2065,15 @@ export function App() {
       add: "+ Add reminder",
       run: (i) => (i < shownReminders.length ? act.current.toggleReminderAt(shownReminders[i]) : act.current.newReminder()),
     });
-    // The last card puts back what was taken off the home row.
+    if (appsCard) push({ kind: "apps", key: "apps", label: "Apps", items: appItems, run: (i) => act.current.runShelf(appItems[i]) });
+    // The last card puts back what was taken off the home row; with nothing taken off there is none.
     const gone = removed(hidden, [...collectionCards.map((c) => ({ key: c.key, label: c.title }))]);
-    push({
+    if (gone.length) push({
       kind: "list",
       key: "add",
       label: "Add to home",
-      items: gone.map((e) => ({ title: e.label, sub: "Put it back on the home screen" })),
-      add: gone.length ? undefined : "Everything is on the home screen",
-      run: (i) => (i < gone.length ? act.current.restoreCard(gone[i].key) : act.current.flash("Everything is on the home screen")),
+      items: gone.map((e) => ({ title: e.label, sub: "Put it back" })),
+      run: (i) => gone[i] && act.current.restoreCard(gone[i].key),
     });
     // The viewer's order (card-order.ts): the Assistant stays first and "Add to home" last; the art follows its column.
     {
@@ -2077,10 +2085,13 @@ export function App() {
     }
     return { columns, art, artWanted };
   };
-  // The app shelf under the cards; none on a child's home, or with it taken off (the "apps" card key, as the manager's).
+  // The TV's apps, a card of the row or a shelf under it (Settings › Home screen); none on a child's home, or with them
+  // taken off (the "apps" card key, as the manager's).
   const shelfOn = !kids && !hidden.includes("apps");
   const ownApps = useMemo(() => appsOnCard(apps, [], OWN_PLACES), [apps]);
-  const shelf = useMemo(() => (shelfOn ? shelfItems(ownApps, appOrder, prefs.hiddenApps, inputs, appIcon) : []), [shelfOn, ownApps, appOrder, prefs.hiddenApps, inputs]);
+  const appItems = useMemo(() => (shelfOn ? shelfItems(ownApps, appOrder, prefs.hiddenApps, inputs, appIcon) : NO_APPS), [shelfOn, ownApps, appOrder, prefs.hiddenApps, inputs]);
+  const appsCard = prefs.appsAs === "card" && appItems.length > 0;
+  const shelf = appsCard ? NO_APPS : appItems;
   const everyApp = useMemo(
     () => (focus.area === "apps" ? allApps(ownApps, appOrder, prefs.hiddenApps, [{ id: SETTINGS_ID, name: "TV settings", ...apps.find((a) => a.id === SETTINGS_ID) }], appIcon) : null),
     [focus.area === "apps", ownApps, appOrder, prefs.hiddenApps, apps],
@@ -2088,7 +2099,7 @@ export function App() {
   const { columns, art, artWanted } = useMemo(buildRow, [
     // What the viewer changes in the catalog and in Settings (watched ticks, moods, artwork) is read again on return.
     view, marks, today, kids, hidden, me?.name, reminders, weather, recent, found, continueItems, others, animeIds, myList, trending, dismissed, arts,
-    rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, collectionCards, folderTitles, devices, scenes, prefs, order,
+    appItems, appsCard, rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, collectionCards, folderTitles, devices, scenes, prefs, order,
   ]);
   // Back from the catalog is a new visit to the home: the covers move on.
   const inCatalog = catalog !== null;
@@ -2611,8 +2622,14 @@ export function App() {
     return true;
   });
 
-  /** The app, input or All apps the remote is on, on the shelf or in All apps. */
-  const appAt = focus.area === "shelf" ? shelf[focus.i] : focus.area === "apps" ? everyApp?.[focus.i] : undefined;
+  /** Where app `i` of the home is for the remote: in the Apps card, or on the shelf. */
+  const appFocus = (i: number): Focus => {
+    const col = columns.findIndex((c) => c.kind === "apps");
+    return col >= 0 ? { area: "row", col, i, inside: true } : { area: "shelf", i };
+  };
+  const inApps = focus.area === "shelf" || (focus.area === "row" && !!focus.inside && columns[focus.col ?? 0]?.kind === "apps");
+  /** The app, input or All apps the remote is on, on the home or in All apps. */
+  const appAt = inApps ? appItems[focus.i] : focus.area === "apps" ? everyApp?.[focus.i] : undefined;
   const runShelf = (it: ShelfItem | undefined) => {
     if (!it) return;
     if (it.kind === "all") return setFocus({ area: "apps", i: 0 });
@@ -2632,23 +2649,29 @@ export function App() {
       setFocus({ area: "row", col: homeColIdx, i: 0 });
       return removeCard("apps");
     }
+    if (id === "card" || id === "below") {
+      saveHome({ appsAs: id === "card" ? "card" : "shelf" });
+      setFocus({ area: "row", col: id === "card" ? homeColIdx : Math.max(0, homeColIdx - 1), i: 0 });
+      return flash(id === "card" ? "The apps are one card of the row · Settings › Home screen" : "The apps are below the cards · Settings › Home screen");
+    }
     const others = prefs.hiddenApps.filter((x) => x !== app.id);
     if (id === "hide") {
       saveHome({ hiddenApps: [...others, app.id] });
-      return flash(`${app.label} is off the shelf · All apps still has it`);
+      return flash(`${app.label} is hidden here · All apps still has it`);
     }
-    // First on the shelf.
+    // First on the home.
     saveHome({ hiddenApps: others });
     keepAppOrder([app.id, ...appIds().filter((x) => x !== app.id), ...appOrder.filter((x) => !ownApps.some((a) => a.id === x))]);
-    flash(`${app.label} is first on the shelf`);
+    flash(`${app.label} is first of the apps`);
   };
   const appPicked = view === "home" && !chatOpen && !appMenu && !movingApp && appAt?.kind === "app";
   const appHold = useOkHold(appPicked, () => runShelf(appAt), () => {
     if (!appAt) return;
     const lines = [
-      ...(focus.area === "shelf" ? [{ id: "move", label: "Move" }] : [{ id: "first", label: "First on the shelf" }]),
-      ...(appAt.hidden ? [] : [{ id: "hide", label: "Hide from the shelf" }]),
+      ...(inApps ? [{ id: "move", label: "Move" }] : [{ id: "first", label: "First of the apps" }]),
+      ...(appAt.hidden ? [] : [{ id: "hide", label: "Hide from the home" }]),
       ...(isAndroid() ? [{ id: "details", label: "App details" }] : []),
+      ...(inApps ? [appsCard ? { id: "below", label: "Show the apps below the cards" } : { id: "card", label: "Show the apps as one card" }] : []),
       ...(focus.area === "shelf" ? [{ id: "shelf-off", label: "Remove the shelf" }] : []),
     ];
     setAppMenu({ menu: { name: appAt.label, lines, at: 0 }, app: appAt });
@@ -2684,6 +2707,21 @@ export function App() {
       }
       col?.run(i);
     }
+  };
+
+  /**
+   * Play on a card: what is in progress on it goes on at once, without opening the card; with nothing in progress it
+   * opens, as with OK. On a title of an opened card, that title plays.
+   */
+  const playHere = () => {
+    const col = columns[focus.col ?? 0];
+    if (col?.kind !== "media") return;
+    const at = focus.inside ? focus.i : 0;
+    if (!focus.inside && !col.items[0]?.resume) return setFocus(enter(focus, layout));
+    const t = targetAt(col, at);
+    if (!t) return focus.inside ? activate() : col.run(0);
+    if (!focus.inside) flash(`Resuming ${t.title.name}`);
+    playTitle(t.type, t.title);
   };
 
   // On a media card as a whole, OK is split: a short press opens it, a long one opens its style menu (the remote sends
@@ -2727,7 +2765,7 @@ export function App() {
   const tileHold = useOkHold(tilePicked, activate, () => {
     const target = tileCol?.kind === "media" ? targetAt(tileCol, focus.i) : null;
     if (!target || tileCol?.kind !== "media") return;
-    const lines: { id: string; label: string }[] = titleMenu({
+    const lines: TileMenu["lines"] = titleMenu({
       series: target.type !== "movie",
       hasProgress: target.resume,
       watched: isTitleWatched(target.title.id),
@@ -2741,7 +2779,7 @@ export function App() {
     setTileMenu({ menu: { name: target.title.name, lines, at: 0 }, target });
   }, undefined, setHoldSince);
   /** The menu's "Row look" line: Left and Right (or OK) change how the whole row draws, at once. */
-  const lookLine = (shape: RowShape) => ({ id: "look", label: `▦ Row look  ‹ ${ROW_SHAPE_LABEL[shape]} ›` });
+  const lookLine = (shape: RowShape) => ({ id: "look", label: "▦ Row look", value: `‹ ${ROW_SHAPE_LABEL[shape]} ›` });
   /** A row's look: the one picked for it, else stills for Continue watching, else posters. */
   const lookOf = (row: string): RowShape => rowLooks[row] ?? (row.endsWith("/continue") ? "landscape" : rowShape(rowLooks, row));
   const stepLook = (m: { menu: TileMenu; target: TileTarget }, dir: 1 | -1) => {
@@ -2755,8 +2793,8 @@ export function App() {
   /** One line of the tile menu. */
   const runTileLine = (id: string, t: TileTarget) => {
     if (id === "unresume") {
+      void forgetProgress(t.title.id).then((ok) => ok || flash("Couldn't remove it everywhere; it may come back"));
       setContinueItems((l) => l.filter((e) => e.title.id !== t.title.id));
-      void forgetProgress(t.type, t.title.id);
       return flash(`${t.title.name} removed from Continue watching`);
     }
     if (id === "dismiss") {
@@ -2768,10 +2806,17 @@ export function App() {
     if (id === "details") return openHit({ type: t.type, title: t.title });
     if (id === "play") return playTitle(t.type, t.title);
     if (id === "watched") {
+      const on = toggleTitleWatched(t.title.id, t.type);
+      // Watched, it leaves Continue watching and the rows; the profile hears of it by itself.
+      if (on) setContinueItems((l) => l.filter((e) => e.title.id !== t.title.id));
       setMarks((n) => n + 1);
-      return flash(toggleTitleWatched(t.title.id, t.type) ? `${t.title.name} marked watched` : `${t.title.name} marked not watched`);
+      return flash(on ? `${t.title.name} marked watched` : `${t.title.name} marked not watched`);
     }
-    if (id === "mylist") return flash(toggleLibrary(t.type, t.title) ? `${t.title.name} added to My List` : `${t.title.name} removed from My List`);
+    if (id === "mylist") {
+      const on = toggleLibrary(t.type, t.title);
+      setMyList(loadLibrary());
+      return flash(on ? `${t.title.name} added to My List` : `${t.title.name} removed from My List`);
+    }
   };
 
   const waiting = view === "home" && cloudEnabled && mode === "unknown";
@@ -2788,22 +2833,30 @@ export function App() {
       } else if (r !== appMenu.menu.at) setAppMenu({ ...appMenu, menu: { ...appMenu.menu, at: r } });
       return;
     }
-    // Moving an app along the shelf: OK keeps the order, Back puts the old one back.
+    // Moving an app on the shelf or in its card: OK keeps the order, Back puts the old one back.
     if (movingApp) {
       if (key === "Enter" && appHold.holding()) return;
-      const shown = shelf.filter((s) => s.kind === "app").map((s) => s.id);
-      if (key === "Left" || key === "Right") {
-        const dir = key === "Left" ? -1 : 1;
+      const shown = appItems.filter((s) => s.kind === "app").map((s) => s.id);
+      if (key === "Left" || key === "Right" || (appsCard && (key === "Up" || key === "Down"))) {
+        const dir = key === "Left" || key === "Up" ? -1 : 1;
+        // A line of the card is a few places along the order.
+        const by = key === "Up" || key === "Down" ? CARD_ACROSS : 1;
         const at = shown.indexOf(movingApp.id);
-        if (shown[at + dir] === undefined) return;
-        setAppOrder(moveApp(appIds(), shown, movingApp.id, dir, appOrder));
-        setFocus({ area: "shelf", i: at + dir });
+        if (shown[at + dir * by] === undefined) return;
+        let next = appOrder;
+        for (let k = 0; k < by; k++) {
+          next = moveApp(orderApps(ownApps, next).map((a) => a.id), shown, movingApp.id, dir, next);
+          const here = shown.indexOf(movingApp.id);
+          [shown[here], shown[here + dir]] = [shown[here + dir], shown[here]];
+        }
+        setAppOrder(next);
+        setFocus(appFocus(at + dir * by));
       } else if (key === "Enter") {
         keepAppOrder(appOrder);
         setMovingApp(null);
       } else if (key === "Back") {
         setAppOrder(movingApp.orig);
-        setFocus({ area: "shelf", i: Math.max(0, orderApps(ownApps.filter((a) => !prefs.hiddenApps.includes(a.id)), movingApp.orig).findIndex((a) => a.id === movingApp.id)) });
+        setFocus(appFocus(Math.max(0, orderApps(ownApps.filter((a) => !prefs.hiddenApps.includes(a.id)), movingApp.orig).findIndex((a) => a.id === movingApp.id))));
         setMovingApp(null);
       }
       return;
@@ -2892,8 +2945,9 @@ export function App() {
     if (menuOpen && key === "Back") return closeMenu();
     if (stripOpen && (key === "Back" || key === "Up" || key === "Down")) return closeStrip();
     if (menuOpen && (key === "Left" || key === "Right")) return;
+    if ((key === "PlayPause" || key === "Play") && focus.area === "row") return playHere();
     if (key === "Back" && focus.area === "row" && focus.inside) return setFocus(leave(focus));
-    if (key === "Back" && focus.area === "apps") return setFocus({ area: "shelf", i: shelf.length - 1 });
+    if (key === "Back" && focus.area === "apps") return setFocus(appFocus(appItems.length - 1));
     if (key === "Back" && (focus.area === "ask" || focus.area === "shelf")) {
       recording.current?.cancel();
       return setFocus({ area: "row", col: homeColIdx, i: 0 });
@@ -2910,10 +2964,8 @@ export function App() {
     if (key === "Left" || key === "Right" || key === "Up" || key === "Down") {
       if (focus.area === "ask" && key === "Up") {
         recording.current?.cancel();
-        if (!shelf.length) return setFocus({ area: "row", col: homeColIdx, i: 0 });
       }
-      if (focus.area === "shelf" && key === "Up") return setFocus({ area: "row", col: homeColIdx, i: 0 });
-      const to = step(focus, key, layout);
+      const to = step(focus, key, { ...layout, col: homeColIdx });
       // Back onto the shelf where the remote last was on it.
       const next = to.area === "shelf" && focus.area !== "shelf" ? { ...to, i: Math.min(lastShelf.current, shelf.length - 1) } : to;
       if (focus.area === "ask" && next.area === "ask" && next.i > 0 && recording.current && !recording.current.heard) {
@@ -2938,6 +2990,7 @@ export function App() {
 
   act.current = {
     flash,
+    runShelf,
     browse,
     openHit,
     resume,
@@ -3132,6 +3185,7 @@ export function App() {
           mood={moodKey}
           shelf={shelf}
           apps={everyApp}
+          marks={!kids}
           appMenu={appMenu?.menu}
           movingApp={movingApp?.id}
           moodStrip={stripOpen ? { moods: stripMoods, active: moodKey } : null}
@@ -3144,7 +3198,7 @@ export function App() {
           ahead={view !== "youtube"}
           lib={youtubeNow().lib}
           header={panelHeader}
-          news={youtubeNews}
+          news={youtubeOwn.news}
           feed={youtubeFeed.rows}
           open={youtubeOpen}
           playerUrl={YOUTUBE_PLAYER_URL}

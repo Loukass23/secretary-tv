@@ -1,5 +1,5 @@
 import { mark, measure, useKeys } from "@secretary/tv-kit";
-import { ButtonRow, Glass, GlassRoot } from "@secretary/tv-kit/src/glass/index.ts";
+import { ButtonRow, Glass, GlassRoot, Progress } from "@secretary/tv-kit/src/glass/index.ts";
 import { LoadingScreen } from "./Loading.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SkipSource, tryInOrder } from "../lib/autopick.ts";
@@ -234,23 +234,25 @@ export function PlayerView({
     controlsTimer.current = setTimeout(() => setControls(false), CONTROLS_MS);
   };
 
-  // Where playback last was, for the watch trackers (Simkl) when the player closes.
+  // Where playback last was, for the watch trackers (MDBList) when the player closes.
   const lastPlayed = useRef<{ pos: number; dur: number } | null>(null);
-  const persist = () => {
+  /** `leaving`: the player closes. In the last tenth, or once the credits run, that is having watched it. */
+  const persist = (leaving = false) => {
     const p = player.current;
     if (!p || !started) return;
     const pos = p.position();
     const dur = p.duration();
-    saveProgress(type, title, episode, pos, dur, next);
+    const over = saveProgress(type, title, episode, pos, dur, next, { leaving, creditsSec: creditsStart(segments) });
     lastPlayed.current = { pos, dur };
-    reportPlayback(type, title, episode, pos, dur, p.isPlaying() ? "playing" : "paused");
+    // Over, the trackers have heard it: playing on through the credits does not start it again.
+    if (!over) reportPlayback(type, title, episode, pos, dur, p.isPlaying() ? "playing" : "paused");
   };
   // Closed from outside (the Home button) the place is kept too, not only on Back; 0 is a source that never played.
   const place = useRef(persist);
   place.current = persist;
   useEffect(
     () => () => {
-      if (player.current && player.current.position() > 0) place.current();
+      if (player.current && player.current.position() > 0) place.current(true);
       const l = lastPlayed.current;
       if (l) reportPlayback(type, title, episode, l.pos, l.dur, "stopped");
     },
@@ -433,7 +435,8 @@ export function PlayerView({
 
   useEffect(() => {
     if (!started) return;
-    const t = setInterval(persist, SAVE_EVERY_MS);
+    // The latest render's: the credits are only known some time after the start.
+    const t = setInterval(() => place.current(), SAVE_EVERY_MS);
     return () => clearInterval(t);
   }, [started]);
 
@@ -668,7 +671,7 @@ export function PlayerView({
     if (!party || !together) return false;
     const tl = partyView?.tl;
     if (key === "Back" || key === "Stop") {
-      persist();
+      persist(true);
       party.leave();
       onExit();
       return;
@@ -705,7 +708,7 @@ export function PlayerView({
     if (pauseShown && p) {
       lastKeyAt.current = Date.now();
       if (key === "Back" || key === "Stop") {
-        persist();
+        persist(true);
         onExit();
         return;
       }
@@ -738,7 +741,7 @@ export function PlayerView({
       return void (card.run === "play" ? goNextRef.current() : cancelNext());
     }
     if (key === "Back" || key === "Stop") {
-      persist();
+      persist(true);
       onExit();
       return;
     }
@@ -953,9 +956,7 @@ export function PlayerView({
               <span class="ply-title">{`${episodeLabel(next)} · ${next.name}`}</span>
               <span class="ply-dim">{cardCount != null ? `Starts in ${cardCount} s · Back cancels` : "Back cancels"}</span>
               {cardCount != null && (
-                <span class="ply-bar">
-                  <i class="ply-count" style={{ animationDuration: `${cardCount}s` }} />
-                </span>
+                <Progress at={1} barClass="ply-count" barStyle={{ animationDuration: `${cardCount}s` }} />
               )}
               <ButtonRow
                 items={[
@@ -999,9 +1000,7 @@ export function PlayerView({
               <span class="ply-title">{heading}</span>
               <span class="ply-state">{party && partyView ? partyLine(partyView) : buffering ? "Buffering…" : playing ? "Playing" : "Paused"}</span>
             </div>
-            <span class="ply-bar">
-              <i style={{ transform: `scaleX(${pct})` }} />
-            </span>
+            <Progress at={pct} />
             <div class="ply-row">
               <div class="ply-badges">
                 {badges.map((b) => (
@@ -1045,7 +1044,7 @@ export function PlayerView({
           open={panelOpen}
           onClose={() => setPanelOpen(false)}
           onLeave={() => {
-            persist();
+            persist(true);
             party.leave();
             onExit();
           }}

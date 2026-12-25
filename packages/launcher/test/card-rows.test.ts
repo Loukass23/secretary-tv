@@ -14,7 +14,7 @@ const card = (over: Partial<Media> = {}): Media => ({
   name: "Cinema",
   unit: "films",
   heading: "Continue watching",
-  style: { layout: "poster", size: "l" },
+  style: { layout: "poster" },
   run: () => {},
   items: [item("Harbour Lights", { resume: true }), item("The Long Field", { resume: true })],
   more: [

@@ -1,11 +1,10 @@
 import { keyName } from "@secretary/tv-kit";
-import { Glass, GlassRoot } from "@secretary/tv-kit/src/glass/index.ts";
+import { Glass, GlassRoot, MENU, MenuLines } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type MenuKey, menuAt, type MenuPage, type MenuRow, openingRow, startMenu, stepMenu, TOP_PAGE, windowRows } from "../lib/playermenu.ts";
 
 const W = 620;
-const ROW_H = 68;
-const HEAD_H = 104;
+const HEAD_H = 120;
 const SHOWN = 8;
 const MENU_KEYS = new Set(["Up", "Down", "Left", "Right", "Enter", "Back"]);
 
@@ -61,7 +60,7 @@ export function PlayerMenu({
   const page = pageOf(nav.stack[nav.stack.length - 1]);
   const rows = page?.rows ?? [];
   const win = windowRows(rows, nav.row, SHOWN);
-  const h = HEAD_H + Math.max(1, win.rows.length) * ROW_H + 24;
+  const h = HEAD_H + Math.max(1, win.rows.length) * MENU.step + MENU.pad;
   return (
     <GlassRoot mode="flat" class="pm-root">
       <Glass x={1920 - 80 - W} y={60} w={W} h={h} frost={false} class={`pm${open ? " is-open" : ""}`}>
@@ -69,19 +68,11 @@ export function PlayerMenu({
           <span class="pm-title">{page?.title ?? ""}</span>
           <span class="pm-sub">{heading}</span>
         </div>
-        {win.rows.map((row, i) => (
-          <div
-            key={row.id}
-            class={`pm-row${open && win.from + i === nav.row ? " is-focus" : ""}`}
-            style={{ top: `${HEAD_H + i * ROW_H}px` }}
-          >
-            <span class="pm-label">
-              {row.checked && <i class="pm-dot" />}
-              {row.label}
-            </span>
-            <span class="pm-val">{row.go ? `${row.value ?? ""} ›` : (row.value ?? "")}</span>
-          </div>
-        ))}
+        <MenuLines
+          top={HEAD_H}
+          lines={win.rows.map((row) => ({ id: row.id, label: row.label, picked: row.checked, value: row.go ? `${row.value ?? ""} ›` : row.value }))}
+          at={open ? nav.row - win.from : -1}
+        />
         {!rows.length && <div class="pm-empty">{page?.empty ?? "Nothing here"}</div>}
       </Glass>
     </GlassRoot>

@@ -77,16 +77,32 @@ export function toRow(item: ResumeItem): ProgressRow {
   };
 }
 
+/** How far a play went: hardly begun, under way, or as good as over. */
+export type Stage = "barely" | "going" | "done";
+
 /**
- * Rows to one entry per title (the newest episode wins), newest first. `known` supplies title fields the device
- * already has; the rest get a bare title that `withMeta` fills in.
+ * What the place in a film or an episode says, in seconds. Hardly begun: under three minutes, or 3% of a long film,
+ * but never more than a tenth of a short episode. Over: the last tenth, where the credits are, or the last half minute.
+ */
+export function stageOf(pos: number, dur: number): Stage {
+  if (!(dur > 0)) return pos >= 180 ? "going" : "barely";
+  if (pos >= dur * 0.9 || pos >= dur - 30) return "done";
+  return pos < Math.min(Math.max(180, dur * 0.03), dur * 0.1) ? "barely" : "going";
+}
+
+/** Opened and left again: it says nothing of where the viewer is. A row at 0 does: it is the next episode, put there. */
+const glanced = (r: ProgressRow) => r.position > 0 && stageOf(r.position / 1000, r.duration / 1000) === "barely";
+
+/**
+ * Rows to one entry per title (the newest episode wins, one only glanced at gives way), newest first. `known` supplies
+ * title fields the device already has; the rest get a bare title that `withMeta` fills in.
  */
 export function toItems(rows: readonly ProgressRow[], known: (id: string) => SlimTitle | undefined = () => undefined): ResumeItem[] {
   const byTitle = new Map<string, ProgressRow>();
   for (const r of rows) {
     if (!r?.content_id) continue;
     const prev = byTitle.get(r.content_id);
-    if (!prev || r.last_watched > prev.last_watched) byTitle.set(r.content_id, r);
+    if (!prev || (glanced(r) === glanced(prev) ? r.last_watched > prev.last_watched : glanced(prev))) byTitle.set(r.content_id, r);
   }
   return [...byTitle.values()]
     .sort((a, b) => b.last_watched - a.last_watched)
@@ -149,6 +165,18 @@ export async function deleteWatched(
 export const watchedTitleIds = (rows: readonly WatchedRow[]): string[] => [
   ...new Set(rows.filter((r) => r.content_id && (r.content_type === "movie" || r.season == null)).map((r) => r.content_id)),
 ];
+
+/** When each film or episode was watched, by title id or `id|season:episode`. A series ticked whole has no date here:
+ *  the manual history sync dates those ticks anew, so they do not say when it was watched. */
+export function watchedDates(rows: readonly WatchedRow[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of rows) {
+    if (!r.content_id) continue;
+    const key = r.season != null && r.episode != null ? `${r.content_id}|${r.season}:${r.episode}` : r.content_type === "movie" ? r.content_id : "";
+    if (key) out[key] = Math.max(out[key] ?? 0, r.watched_at || 0);
+  }
+  return out;
+}
 
 /** Episodes the profile has watched, by title: `season:episode` keys (the apps' own ids differ between catalogs). */
 export function watchedEpisodeKeys(rows: readonly WatchedRow[]): Record<string, string[]> {

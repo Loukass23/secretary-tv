@@ -13,6 +13,7 @@
     "@secretary/anilist": "workspace:*",
     "@secretary/assistant": "workspace:*",
     "@secretary/catalog-kit": "workspace:*",
+    "@secretary/mdblist": "workspace:*",
     "@secretary/nuvio": "workspace:*",
     "@secretary/party": "workspace:*",
     "@secretary/simkl": "workspace:*",

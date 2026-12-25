@@ -40,6 +40,9 @@ export interface Seen {
 /** Where to start again; 0 from the beginning, for a video hardly begun or as good as over. */
 export const resumeAt = (s: Seen | undefined): number => (s && s.pos >= 15 && s.pos < s.dur * 0.95 && s.dur - s.pos > 10 ? s.pos : 0);
 
+/** Watched to its end, or as good as. A live stream has none. */
+export const isSeen = (s: Seen | undefined): boolean => !!s && s.dur > 0 && (s.pos >= s.dur * 0.95 || s.dur - s.pos <= 10);
+
 /** `tv`: something Nuvio has to hear of. */
 export type Changed = "tv" | "here";
 

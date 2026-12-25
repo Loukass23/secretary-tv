@@ -4,16 +4,18 @@ import { Component } from "preact";
 import { Glass, Icon, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import { APPS_ACROSS, type ShelfItem } from "./shelf.ts";
 
-export const SHELF = { x: 80, y: 862, w: 200, h: 112, gap: 22 } as const;
+/** Low enough that the row's marks stand between the cards and it (style.css .nest-marks). */
+export const SHELF = { x: 80, y: 876, w: 200, h: 112, gap: 22 } as const;
 const GRID = { x: 200, y: 150, w: 1520, h: 800, pad: 60, top: 124, foot: 46, tile: { w: 216, h: 122 }, gap: { x: 21, y: 26 } } as const;
 const LINE = GRID.tile.h + GRID.gap.y;
 /** Lines of All apps on the screen at once. */
 const LINES = Math.floor((GRID.h - GRID.top) / LINE);
 const GLYPH = { all: "apps", input: "input", settings: "settings" } as const;
 
-function Tile({ it, x, y, w, h, on, lifted }: { it: ShelfItem; x: number; y: number; w: number; h: number; on: boolean; lifted?: boolean }) {
+/** One app, input or All apps, on the shelf, in the Apps card and in All apps. */
+export function AppTile({ it, x, y, w, h, on, lifted }: { it: ShelfItem; x: number; y: number; w: number; h: number; on: boolean; lifted?: boolean }) {
   return (
-    <div class="nest-app-at" style={{ transform: `translate3d(${x}px,${y}px,0)`, width: `${w}px`, height: `${h}px` }}>
+    <div class="nest-app-at" style={{ transform: `translate(${x}px,${y}px)`, width: `${w}px`, height: `${h}px` }}>
       <div class={`nest-app${on ? " is-focus" : ""}${lifted ? " is-lifted" : ""}${it.hidden ? " is-off" : ""}`}>
         {it.banner ? (
           <img class="nest-app-wide" src={it.banner} alt={it.label} decoding="async" />
@@ -47,9 +49,9 @@ export class Shelf extends Component<ShelfProps> {
   }
   render({ items, at, gone, moving }: ShelfProps) {
     return (
-      <div class={`nest-shelf${gone ? " is-gone" : ""}`} style={{ left: `${SHELF.x}px`, top: `${SHELF.y}px` }}>
+      <div class={`nest-shelf${gone ? " is-gone" : ""}${moving ? " is-moving" : ""}`} style={{ left: `${SHELF.x}px`, top: `${SHELF.y}px` }}>
         {items.map((it, i) => (
-          <Tile key={it.key} it={it} x={i * (SHELF.w + SHELF.gap)} y={0} w={SHELF.w} h={SHELF.h} on={at === i} lifted={moving === it.key} />
+          <AppTile key={it.key} it={it} x={i * (SHELF.w + SHELF.gap)} y={0} w={SHELF.w} h={SHELF.h} on={at === i} lifted={moving === it.key} />
         ))}
       </div>
     );
@@ -64,7 +66,7 @@ export function AllApps({ items, at }: { items: readonly ShelfItem[]; at: number
   const it = items[at];
   const h = GRID.top + Math.min(lines, LINES) * LINE + GRID.foot;
   return (
-    <Glass x={GRID.x} y={GRID.y} w={GRID.w} h={h} class="nest-menu nest-allapps">
+    <Glass x={GRID.x} y={GRID.y} w={GRID.w} h={h} class="nest-allapps">
       <span class="nest-allapps-head">
         All apps <em>{it?.hidden ? `${it.label} · not on the shelf` : it?.label}</em>
       </span>
@@ -73,7 +75,7 @@ export function AllApps({ items, at }: { items: readonly ShelfItem[]; at: number
           const r = Math.floor(i / APPS_ACROSS);
           // Only the lines on the screen and one beyond.
           if (r < first - 1 || r > first + LINES) return null;
-          return <Tile key={a.key} it={a} x={14 + (i % APPS_ACROSS) * (GRID.tile.w + GRID.gap.x)} y={14 + r * LINE} w={GRID.tile.w} h={GRID.tile.h} on={at === i} />;
+          return <AppTile key={a.key} it={a} x={14 + (i % APPS_ACROSS) * (GRID.tile.w + GRID.gap.x)} y={14 + r * LINE} w={GRID.tile.w} h={GRID.tile.h} on={at === i} />;
         })}
       </Scroller>
     </Glass>

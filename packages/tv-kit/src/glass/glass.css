@@ -2,7 +2,10 @@
    Rules measured on the reference TV (docs/performance.md, glass lab):
    - no live blur: the frost is a once-blurred backdrop (backdrop.ts); "live" exists for comparison only
    - no soft outer shadows: repainting them on focus changes cost long frames; hairlines instead
-   - focus fades a white sheet in with opacity on its own layer; movement is transform only
+   - focus fades a sheet in with opacity; movement is transform only
+   - one layer to a thing that takes focus (will-change) and, over pictures, one to its ring: fading in the big layer, a
+     ring has all of it painted again twice a press. None to the picture, its fade or its placeholder: those are blended
+     in every frame for nothing (docs/performance.md, "One layer to a tile")
    Tokens: tokens.ts holds the same values as data (test/tokens.test.ts keeps them in step). */
 /* The display face (tokens.ts FONTS): Space Grotesk, SIL OFL 1.1 (fonts/OFL.txt), the Latin subset, one variable file
    for weights 300 to 700. Characters outside the range fall back to the body face. */
@@ -87,6 +90,9 @@
   --sg-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sg-move: 280ms;
   --sg-fade: 180ms;
+  --sg-open: 240ms;
+  --sg-grow: 1.04;
+  --sg-grow-s: 1.06;
   --sg-r-pill: 34px;
   --sg-r-panel: 22px;
   --sg-r-card: 20px;
@@ -191,7 +197,6 @@
   background: var(--sg-focus);
   opacity: 0;
   transition: opacity var(--sg-fade) var(--sg-ease);
-  will-change: opacity;
 }
 .sg-glass.is-focus::before,
 .sg-seg-item.is-focus::before { opacity: 1; }
@@ -267,14 +272,14 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--sg-r-chip);
-  transition: transform 220ms var(--sg-ease);
+  transition: transform var(--sg-fade) var(--sg-ease);
   will-change: transform;
 }
 .sg-chip b { font-size: var(--sg-t-xl); font-weight: 600; line-height: 1.1; }
 .sg-chip small { font-size: var(--sg-t-s); }
 .sg-glass > .sg-dot { position: absolute; top: 10px; right: 10px; }
 .sg-dot { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--sg-accent); flex-shrink: 0; }
-.sg-chip.is-focus { transform: scale(1.06); }
+.sg-chip.is-focus { transform: scale(var(--sg-grow-s)); }
 
 /* --- app chip --- */
 .sg-app {
@@ -285,22 +290,19 @@
   gap: 8px;
   padding: 0 10px;
   border-radius: var(--sg-r-chip);
-  transition: transform 220ms var(--sg-ease);
+  transition: transform var(--sg-fade) var(--sg-ease);
   will-change: transform;
 }
 .sg-app img { width: 64px; height: 64px; object-fit: contain; }
 .sg-app-letter { width: 64px; height: 64px; border-radius: 16px; background: var(--sg-raised); font-size: var(--sg-t-xl); font-weight: 700; line-height: 64px; text-align: center; }
 .sg-app small { max-width: 100%; font-size: var(--sg-t-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sg-app.is-focus { transform: scale(1.06); }
+.sg-app.is-focus { transform: scale(var(--sg-grow-s)); }
 
 /* --- list card --- */
 .sg-card {
   padding: 22px 28px;
   border-radius: var(--sg-r-card);
-  transition: transform 220ms var(--sg-ease), opacity var(--sg-move) var(--sg-ease);
-  will-change: transform;
 }
-.sg-card.is-focus { transform: scale(1.025); }
 .sg-card-row { display: flex; align-items: center; gap: 14px; font-size: var(--sg-t-xl); }
 .sg-card-row > .sg-card-icon { font-size: 1.15em; }
 .sg-card-row b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -312,57 +314,47 @@
   position: absolute;
   overflow: hidden;
   border-radius: var(--sg-r-card);
-  transition: transform 220ms var(--sg-ease);
+  transition: transform var(--sg-fade) var(--sg-ease);
   will-change: transform;
 }
-/* A flat fill until the art has loaded; the art then fades in (opacity only, inside the tile's own layer). */
+/* A tile that never takes the focus itself (a folded card's): drawn in its card's layer, with none of its own. */
+.sg-tile.is-flat { transition: none; will-change: auto; }
+.sg-tile.is-flat::before { display: none; }
+/* A flat fill until the art has loaded. */
 .sg-tile { background: rgba(255, 255, 255, 0.06); }
 /* A folder without a cover; the space under it is its name's. */
 .sg-tile-emoji { position: absolute; inset: 0; box-sizing: border-box; padding-bottom: 56px; display: flex; align-items: center; justify-content: center; font-size: var(--sg-t-hero); line-height: 1; background: var(--sg-fill); }
 .sg-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* MediaTile's art (and any img marked sg-fade) waits for its load, then fades in. */
-.sg-tile img.sg-fade { opacity: 0; transition: opacity 240ms var(--sg-ease); will-change: opacity; }
-.sg-tile img.sg-fade.is-ready { opacity: 1; }
-/* The art above its skeleton (and the tile's own marks above the art): the skeleton sits under the art as it fades in,
-   and goes once it is in (or failed). */
-.sg-tile.has-skel > img.sg-fade { position: relative; z-index: 1; }
+/* MediaTile's art (and any img marked sg-art) shows once it has loaded, whole: a fade would be a layer more to a tile. */
+.sg-tile img.sg-art { opacity: 0; }
+.sg-tile img.sg-art.is-ready { opacity: 1; }
+/* The art above its skeleton (and the tile's own marks above the art), which goes once it is in (or failed). */
+.sg-tile.has-skel > img.sg-art { position: relative; z-index: 1; }
 .sg-tile.has-skel > .sg-tile-cap,
 .sg-tile.has-skel > .sg-tile-badge,
 .sg-tile.has-skel > .sg-tile-count,
 .sg-tile.has-skel > .sg-tile-progress { z-index: 1; }
 /*
  * MediaTile's skeleton while its art loads: a flat block a step lighter than the tile's fill, and a title bar where the
- * caption goes. It comes in after a beat (a warmed picture is there before it would show), then pulses by opacity on
- * its own layer. Flat fills, no gradient, no shimmer sweep; still under Reduce motion.
+ * caption goes. It stands still: a row of them pulsing is a layer each, redrawn on every frame while the pictures load.
  */
 .sg-skel {
   position: absolute;
   inset: 0;
   background: rgba(255, 255, 255, 0.05);
-  opacity: 0;
-  animation: sgSkelIn 200ms 160ms var(--sg-ease) forwards, sgSkelPulse 1400ms 360ms ease-in-out infinite alternate;
-  will-change: opacity;
 }
 .sg-skel i { position: absolute; left: 20px; bottom: 22px; width: 46%; height: 18px; border-radius: 9px; background: rgba(255, 255, 255, 0.1); }
 /* A tile with its own caption keeps the bar out of the way of the name. */
 .sg-skel.has-cap i { bottom: auto; top: 22px; width: 28%; height: 14px; }
-.sg-tile img.sg-fade.is-ready ~ .sg-skel,
-.sg-tile img.sg-fade.is-failed ~ .sg-skel { visibility: hidden; animation: none; }
-/* A logo slot waiting for its logo: a bar about a logo's size, in the caption's flow, pulsing with the tile's. */
-.sg-logo-skel { display: block; width: 46%; height: 48px; margin-bottom: 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.12); animation: sgSkelPulse 1400ms ease-in-out infinite alternate; will-change: opacity; }
+.sg-tile img.sg-art.is-ready ~ .sg-skel,
+.sg-tile img.sg-art.is-failed ~ .sg-skel { visibility: hidden; }
+/* A logo slot waiting for its logo: a bar about a logo's size, in the caption's flow. */
+.sg-logo-skel { display: block; width: 46%; height: 48px; margin-bottom: 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.12); }
 .sg-tile-logo.is-ready + .sg-logo-skel,
 .sg-tile-logo.is-failed + .sg-logo-skel { display: none; }
-@keyframes sgSkelIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes sgSkelPulse { from { opacity: 1; } to { opacity: 0.5; } }
-html[data-sg-motion="reduced"] .sg-skel { animation: none; opacity: 1; }
-html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  .sg-skel { animation: none; opacity: 1; }
-  .sg-logo-skel { animation: none; }
-}
 /* Watched: dimmed while not focused, with a tick in the top-right corner. */
-.sg-tile.is-watched img.sg-fade.is-ready { opacity: 0.62; }
-.sg-tile.is-watched.is-focus img.sg-fade.is-ready { opacity: 1; }
+.sg-tile.is-watched img.sg-art.is-ready { opacity: 0.62; }
+.sg-tile.is-watched.is-focus img.sg-art.is-ready { opacity: 1; }
 .sg-tile-tick {
   position: absolute;
   right: 14px;
@@ -390,7 +382,7 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
   transition: opacity var(--sg-fade) var(--sg-ease);
   will-change: opacity;
 }
-.sg-tile.is-focus { transform: scale(1.06); }
+.sg-tile.is-focus { transform: scale(var(--sg-grow)); }
 .sg-tile.is-focus::before { opacity: 1; }
 /* Captions sit on artwork, so they keep a light ink in both themes (sg-ink is dark by day). */
 .sg-tile-cap { position: absolute; left: 20px; bottom: 16px; right: 64px; font-size: var(--sg-t-s); color: #f4f4f6; }
@@ -427,17 +419,13 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
   font-size: var(--sg-t-xs);
   font-weight: 600;
 }
-.sg-tile-progress {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 8px;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.25);
-  overflow: hidden;
-}
-.sg-tile-progress i { display: block; height: 100%; background: var(--sg-accent); transform-origin: left; }
+/* --- progress (pieces.tsx Progress): the accent on a quiet track, moved by transform --- */
+.sg-bar { position: relative; display: block; width: 100%; height: 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.sg-bar.is-s { height: 5px; }
+.sg-bar.is-l { height: 10px; }
+.sg-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--sg-accent); transform-origin: left; }
+.sg-day .sg-bar { background: rgba(42, 24, 16, 0.16); }
+.sg-bar.sg-tile-progress { position: absolute; left: 20px; right: 20px; bottom: 8px; width: auto; background: rgba(255, 255, 255, 0.25); }
 
 /* --- user row, action button --- */
 .sg-user { position: absolute; display: flex; align-items: center; gap: 22px; font-size: var(--sg-t-l); }
@@ -451,7 +439,7 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
   border-radius: 50%;
   background: #1d2240;
   box-shadow: inset 0 0 0 2px rgba(120, 140, 255, 0.5), inset 0 0 0 26px #1d2240, inset 0 0 0 40px #9aa6d8;
-  transition: transform var(--sg-move) var(--sg-ease);
+  transition: transform var(--sg-fade) var(--sg-ease);
   will-change: transform;
 }
 .sg-avatar.is-own {
@@ -463,7 +451,7 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
   font-weight: 700;
   color: #fff;
 }
-.sg-user.is-focus .sg-avatar { transform: scale(1.12); box-shadow: 0 0 0 5px var(--sg-focus); }
+.sg-user.is-focus .sg-avatar { transform: scale(var(--sg-grow-s)); box-shadow: 0 0 0 5px var(--sg-focus); }
 .sg-fab {
   position: absolute;
   width: 88px;
@@ -475,13 +463,14 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
   font-weight: 300;
   line-height: 86px;
   text-align: center;
-  transition: transform 220ms var(--sg-ease);
+  transition: transform var(--sg-fade) var(--sg-ease);
   will-change: transform;
 }
-.sg-fab.is-focus { transform: scale(1.1); }
+.sg-fab.is-focus { transform: scale(var(--sg-grow-s)); }
 
 /* --- scrolling clip --- */
-.sg-clip { overflow: hidden; }
+/* Placed wherever it is put: in a container that places no children it was in flow, its row 20px off (the opened card). */
+.sg-clip { position: absolute; overflow: hidden; }
 .sg-scroll {
   position: absolute;
   left: 0;
@@ -601,7 +590,7 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
 
 /* The hold pill (HoldPill.tsx): fades in once OK has been held a moment; the bar fills by transform. */
 .sg-holdpill-wrap { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
-.sg-holdpill { opacity: 0; transition: opacity 160ms ease-out; will-change: opacity; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 28px; }
+.sg-holdpill { opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); will-change: opacity; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 28px; }
 .sg-holdpill::after { background: rgba(10, 11, 14, 0.86); }
 .sg-holdpill-wrap.is-open .sg-holdpill { opacity: 1; }
 .sg-holdpill-text { position: relative; z-index: 2; font-size: var(--sg-t-s); font-weight: 600; white-space: nowrap; }
@@ -653,11 +642,15 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
 /* --- shared pieces (pieces.tsx): the home screen's type, spacing and focus for the catalog screens --- */
 .sg-kicker {
   display: block;
+  flex: none;
   font-size: var(--sg-t-xs);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--sg-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sg-row-label { position: absolute; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
 .sg-row-label em { margin-left: 14px; font-size: var(--sg-t-s); font-style: normal; font-weight: 500; }
@@ -694,7 +687,7 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
   font-weight: 600;
   white-space: nowrap;
   isolation: isolate;
-  transition: transform 180ms var(--sg-ease);
+  transition: transform var(--sg-fade) var(--sg-ease);
   will-change: transform;
 }
 .sg-btn.is-primary { background: var(--sg-raised); }
@@ -708,13 +701,44 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
   background: var(--sg-focus);
   opacity: 0;
   transition: opacity var(--sg-fade) var(--sg-ease);
-  will-change: opacity;
 }
 .sg-btn.is-focus,
 .sg-tab.is-focus { color: var(--sg-focus-ink); }
-.sg-btn.is-focus { transform: scale(1.05); }
+.sg-btn.is-focus { transform: scale(var(--sg-grow-s)); }
 .sg-btn.is-focus::before,
 .sg-tab.is-focus::before { opacity: 1; }
+
+/* A suggestion among several: a step smaller, cut with an ellipsis rather than pushing the others off. */
+.sg-btn.is-small { flex: 0 1 auto; min-width: 0; max-width: 410px; height: 54px; padding: 0 22px; gap: 10px; font-size: var(--sg-t-s); }
+.sg-btn.is-small > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.sg-glass > .sg-btn-row.is-placed { position: absolute; margin-top: 0; }
+
+/* --- menu (pieces.tsx Menu): its title, then lines; the one under the remote takes the focus fill --- */
+.sg-glass > .sg-menu-title { position: absolute; left: 34px; right: 34px; top: 28px; }
+.sg-glass > .sg-menu-info { position: absolute; left: 34px; right: 34px; font-size: var(--sg-t-s); line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-glass > .sg-menu-line { position: absolute; left: 14px; right: 14px; height: 60px; }
+.sg-menu-line {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 20px;
+  border-radius: var(--sg-r-chip);
+  font-family: var(--sg-font-label);
+  font-size: var(--sg-t-m);
+  font-weight: 600;
+  white-space: nowrap;
+  isolation: isolate;
+}
+.sg-menu-line::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--sg-focus); opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); }
+.sg-menu-line.is-focus { color: var(--sg-focus-ink); }
+.sg-menu-line.is-focus::before { opacity: 1; }
+.sg-menu-line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sg-menu-line > em { flex: none; max-width: 58%; overflow: hidden; text-overflow: ellipsis; font-style: normal; font-weight: 500; opacity: 0.74; }
+.sg-menu-line > b { flex: none; color: var(--sg-accent); }
+.sg-menu-line.is-focus > b { color: inherit; }
+
+/* A list's section (the sources sheet, on the title page and in the player): small capitals, no surface. */
+.sg-sec { position: absolute; left: 6px; width: 700px; height: 46px; display: flex; align-items: flex-end; padding-bottom: 8px; font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; color: var(--sg-ink-dim); }
 
 /* Tabs: each as wide as its label (at least TAB.w, pieces.tsx), the run scrolled by transform; picked is raised, focus
    the white sheet. A label longer than any category name is cut with an ellipsis rather than spilling. */
@@ -759,7 +783,6 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
   opacity: 0.4;
   pointer-events: none;
   transition: opacity var(--sg-fade) var(--sg-ease);
-  will-change: opacity;
 }
 .sg-rank.is-focus { opacity: 1; }
 
@@ -791,9 +814,9 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
 
 /* --- Reduce motion (Settings › Appearance; catalog-kit applyMotion sets data-sg-motion="reduced" on <html>): focus
    shows by its sheet and ring fading in; nothing grows, slides or drifts. Opacity fades stay, they do not move. --- */
-html[data-sg-motion="reduced"] :is(.sg-btn, .sg-card, .sg-chip, .sg-app, .sg-tile, .sg-fab).is-focus,
+html[data-sg-motion="reduced"] :is(.sg-btn, .sg-chip, .sg-app, .sg-tile, .sg-fab).is-focus,
 html[data-sg-motion="reduced"] .sg-user.is-focus .sg-avatar { transform: none; }
-html[data-sg-motion="reduced"] :is(.sg-btn, .sg-card, .sg-chip, .sg-app, .sg-tile, .sg-fab, .sg-avatar, .sg-tabs-run, .sg-scroll) { transition-property: opacity; }
+html[data-sg-motion="reduced"] :is(.sg-btn, .sg-chip, .sg-app, .sg-tile, .sg-fab, .sg-avatar, .sg-tabs-run, .sg-scroll) { transition-property: opacity; }
 html[data-sg-motion="reduced"] .sg-wave-orb,
 html[data-sg-motion="reduced"] .sg-wave-set { transition-property: opacity; animation: none !important; }
 html[data-sg-motion="reduced"] .sg-sheen > i { animation-play-state: paused; }

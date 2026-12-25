@@ -93,8 +93,8 @@ test("the folders row takes most folders' shape, posters on a tie, and the folde
   assert.equal(foldersShape([{ shape: "SQUARE" }, { shape: "POSTER" }]), "poster");
   assert.equal(foldersShape([{}, {}]), "poster", "an old cache without shapes");
   assert.equal(foldersShape([]), "poster");
-  assert.deepEqual(collectionStyle([{ shape: "LANDSCAPE" }]), { layout: "stills", size: "l" });
-  assert.deepEqual(collectionStyle([{ shape: "POSTER" }]), { layout: "grid", size: "l" });
+  assert.deepEqual(collectionStyle([{ shape: "LANDSCAPE" }]), { layout: "stills" });
+  assert.deepEqual(collectionStyle([{ shape: "POSTER" }]), { layout: "grid" });
 });
 
 test("an opened collection has a row per folder with titles, in folder order, capped", () => {

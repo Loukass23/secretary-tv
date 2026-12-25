@@ -21,6 +21,7 @@
     "player": "pnpm dlx wrangler@4 deploy --config player/wrangler.toml"
   },
   "dependencies": {
+    "@secretary/mdblist": "workspace:*",
     "@secretary/meta": "workspace:*",
     "@secretary/nuvio": "workspace:*",
     "@secretary/presets": "workspace:*"

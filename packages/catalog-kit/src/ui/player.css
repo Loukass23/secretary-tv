@@ -13,18 +13,10 @@ html.avplay .island-root, html.avplay .island-root *,
 html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 .ply-start { z-index: 1; }
 
-.ply-panel { padding: 30px 36px; display: flex; flex-direction: column; gap: 10px; }
-.ply-panel h1 { margin: 0; font-size: var(--sg-t-xxl); font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ply-panel p { margin: 0; font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
 .ply-badges { display: flex; align-items: center; gap: 10px; }
 .ply-badge { padding: 3px 10px; border-radius: 8px; background: var(--sg-raised); font-size: var(--sg-t-xs); font-weight: 700; }
 .ply-dim { font-size: var(--sg-t-xs); color: var(--sg-ink-dim); }
 
-/* The bar moves by transform, so playback never repaints it. */
-.ply-bar { display: block; height: 6px; margin-top: auto; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
-.ply-bar i { display: block; height: 100%; background: var(--sg-accent); transform-origin: left; will-change: transform; }
-.ply-bar i.is-loading { width: 30%; animation: plySlide 1.4s linear infinite; }
-.ply-bar i.is-failed { width: 100%; background: rgba(255, 255, 255, 0.35); }
 @keyframes plySlide {
   from { transform: translateX(-100%); }
   to { transform: translateX(340%); }
@@ -37,7 +29,6 @@ html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 .ply-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .ply-title { font-size: var(--sg-t-m); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ply-state { font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sg-accent); }
-.ply-controls .ply-bar { margin-top: 0; }
 .ply-time { font-size: var(--sg-t-s); font-weight: 600; color: var(--sg-ink-dim); }
 
 /* The Up next card (PlayerView.tsx): over the video like the controls, with a countdown bar moved by transform. */
@@ -63,7 +54,7 @@ html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 /* The pause menu (PauseMenu.tsx): the whole screen, no box. The smoke is flat stepped bands on one layer of its own
    (no gradient: each band is a flat fill at its own opacity); the logo at the top left, the rest at the bottom left. */
 .sg-root.ply-pause-root { z-index: 3; background: transparent; }
-.ply-smoke { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity 160ms ease-out; will-change: opacity; pointer-events: none; }
+.ply-smoke { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); will-change: opacity; pointer-events: none; }
 .ply-smoke.is-on { opacity: 1; }
 /* The player's own, mounted while it plays, under the pause menu. */
 .ply-smoke-root { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
@@ -75,7 +66,7 @@ html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 .ply-pf-ep { font-size: var(--sg-t-xl); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 1200px; }
 .ply-pf-facts { font-size: var(--sg-t-s); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
 .ply-pf-plot { margin: 0; max-width: 1100px; font-size: var(--sg-t-s); line-height: 1.4; color: var(--sg-ink-dim); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ply-pf-info .ply-bar { margin-top: 10px; height: 8px; border-radius: 4px; }
+.ply-pf-info .sg-bar { margin-top: 10px; }
 .ply-pm-time { display: flex; align-items: center; gap: 18px; font-family: var(--sg-font-num); font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
 .ply-pm-time b { color: var(--sg-ink); font-weight: 600; }
 .ply-pf-info .sg-btn-row { margin-top: 14px; }
@@ -92,27 +83,21 @@ html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 .ply-src-chips .sg-seg-item { flex: none; padding: 0 16px; font-size: var(--sg-t-xs); white-space: nowrap; transform: translate3d(var(--chip-shift, 0px), 0, 0); }
 .ply-src .sg-card-row { font-size: var(--sg-t-m); }
 .ply-src .sg-card small { font-size: var(--sg-t-xs); margin-left: 26px; }
-.ply-src-sec { position: absolute; left: 6px; width: 700px; height: 46px; white-space: nowrap; display: flex; align-items: flex-end; padding-bottom: 8px; font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sg-ink-dim); }
-.ply-src > .ply-src-sec { position: absolute; }
 
 /* The options menu (PlayerMenu.tsx): the control centre's smoked glass, a column on the right that grows by transform.
    The rows are flat fills; the focused row takes the glass focus colours, as everywhere in Secretary. */
 .sg-root.pm-root { z-index: 4; background: transparent; pointer-events: none; }
-.pm { transform-origin: right center; transform: translateX(40px); opacity: 0; transition: transform 240ms var(--sg-ease), opacity 160ms ease-out; will-change: transform, opacity; }
+.pm { transform-origin: right center; transform: translateX(40px); opacity: 0; transition: transform var(--sg-open) var(--sg-ease), opacity var(--sg-fade) var(--sg-ease); will-change: transform, opacity; }
 .pm.is-open { transform: translateX(0); opacity: 1; }
 .pm::after { background: var(--ply-smoke); }
 /* `.sg-glass > :not(.sg-frost)` (glass.css) makes every child relative, which would beat a lone class: the head, rows and
    empty line need the parent in the selector to stay absolute, or the rows stack in flow and run off the panel. */
 .pm > .pm-head { position: absolute; left: 30px; right: 30px; top: 22px; display: flex; flex-direction: column; gap: 8px; }
-.pm-title { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
-.pm-sub { font-size: 18px; color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pm > .pm-row { position: absolute; left: 16px; right: 16px; height: 60px; padding: 0 18px; border-radius: var(--sg-r-chip); display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 22px; }
-.pm-row.is-focus { background: var(--sg-focus); color: var(--sg-focus-ink); }
-.pm-label { display: flex; align-items: center; gap: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pm-dot { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--accent, #ff5a26); }
-.pm-val { opacity: 0.7; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; text-align: right; }
-.pm > .pm-empty { position: absolute; left: 30px; right: 30px; top: 118px; font-size: 20px; color: var(--sg-ink-dim); }
-.ply-hint { margin-right: 22px; font-size: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
+.pm-title { font-family: var(--sg-font-title); font-size: var(--sg-t-xl); font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.pm-sub { font-size: var(--sg-t-s); color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.pm > .pm-empty { position: absolute; left: 30px; right: 30px; top: 118px; font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
+.ply-hint { margin-right: 22px; font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
 
 /* Captions from addons (PlayerView.tsx): a flat plate over the video, above the controls. */
 .ply-cap { position: absolute; left: 50%; bottom: 240px; max-width: 1500px; padding: 8px 24px; transform: translateX(-50%); border-radius: var(--sg-r-chip); background: rgba(10, 11, 14, 0.62); color: #fff; font-weight: 600; line-height: 1.25; text-align: center; white-space: pre-line; z-index: 2; }

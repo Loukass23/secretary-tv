@@ -13,7 +13,7 @@ import {
   waitForQrLogin,
 } from "@secretary/nuvio";
 import { getTvInputBridge, useKeys } from "@secretary/tv-kit";
-import { Glass } from "@secretary/tv-kit/src/glass/index.ts";
+import { ButtonRow, Glass, Kicker } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { accounts, leaveAccount } from "./cloud.ts";
 import { firstRow, type PickerAt, pickerStep, ROWS_SHOWN, tileWidth } from "./picker-nav.ts";
@@ -109,7 +109,7 @@ export function SignIn({ onDone, onClose }: { onDone: (account: string) => void;
           {qr.phase === "waiting" ? <QrCode text={qr.login.url} size={440} /> : <div class="nest-qr-wait" />}
         </div>
         <div class="nest-signin-text">
-          <span class="nest-kicker">Nuvio account</span>
+          <Kicker>Nuvio account</Kicker>
           <h1>Sign in to Nuvio</h1>
           <ol>
             <li>Scan the code with your phone</li>
@@ -122,13 +122,7 @@ export function SignIn({ onDone, onClose }: { onDone: (account: string) => void;
           <div class="nest-signin-status">{status}</div>
         </div>
       </div>
-      <div class="nest-account-buttons">
-        {buttons.map((label, i) => (
-          <Glass key={label} x={60 + i * 440} y={PANEL.h - 120} w={400} h={72} page={[PANEL.x + 60 + i * 440, PANEL.y + PANEL.h - 120]} focused={focus === i} class="nest-button">
-            <span>{label}</span>
-          </Glass>
-        ))}
-      </div>
+      <ButtonRow x={60} y={PANEL.h - 112} items={buttons.map((label, i) => ({ id: label, label, primary: i === 0 }))} focusIndex={focus} />
     </Glass>
   );
 }
@@ -271,7 +265,7 @@ export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut,
   return (
     <Glass {...panel} class="nest-account">
       <div class="nest-profiles-head">
-        <span class="nest-kicker">Nuvio account{several ? "s" : ""}</span>
+        <Kicker>Nuvio account{several ? "s" : ""}</Kicker>
         <h1>Who's watching?</h1>
       </div>
       {rows.map((r, y) => {
@@ -283,9 +277,9 @@ export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut,
         const on = (x: number) => (at.row === y && at.col === x ? " is-focus" : "");
         return [
           several && (
-            <span key={`${r.id}:name`} class="nest-kicker nest-profiles-of" style={{ top: `${AREA.y + (y - top) * ROW_H}px` }}>
+            <Kicker key={`${r.id}:name`} class="nest-profiles-of" style={{ top: `${AREA.y + (y - top) * ROW_H}px` }}>
               {r.profiles[0] ? whose(r.profiles[0].name) : `Account ${y + 1}`}
-            </span>
+            </Kicker>
           ),
           ...(r.ended
             ? [
@@ -317,9 +311,11 @@ export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut,
       <div class="nest-signin-status nest-profiles-note">
         {note ?? (rows.some((r) => !r.ended && !r.profiles.length) ? "Loading profiles…" : "")}
       </div>
-      {!locked && <Glass x={(panel.w - 400) / 2} y={panel.h - 96} w={400} h={64} page={[panel.x + (panel.w - 400) / 2, panel.y + panel.h - 96]} focused={at.row === rows.length} class="nest-button">
-        <span>{rows.length ? "Add account" : "Sign in to Nuvio"}</span>
-      </Glass>}
+      {!locked && (
+        <div class="nest-account-foot">
+          <ButtonRow items={[{ id: "add", label: rows.length ? "Add account" : "Sign in to Nuvio" }]} focusIndex={at.row === rows.length ? 0 : -1} />
+        </div>
+      )}
     </Glass>
   );
 }

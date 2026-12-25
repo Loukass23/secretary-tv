@@ -1,11 +1,15 @@
 # YouTube on the home screen
 
 Secretary has YouTube screens of its own: a home, search, channels and a player, with no Google account needed. The YouTube
-card on the home screen shows the new videos of the channels the profile follows, then a Google sign-in's own feed or what is
-popular. OK plays a video inside Secretary.
+card on the home screen shows what was left halfway, the new videos of the channels the profile follows and Watch later, then a
+Google sign-in's own feed or what is popular. OK plays a video inside Secretary.
 
 The client is `packages/youtube` (sign-in, Data API, InnerTube). The card's data, cache and fallbacks are in
 `packages/launcher/src/youtube.ts`. The Settings lines are in `packages/launcher/src/youtube-account.tsx`.
+
+The card's rows (`packages/launcher/src/youtube/card-rows.ts`): Continue watching with how far each got, New from your channels,
+Watch later, then the feed. A video watched to its end is on none of them, and none is there twice. Folded, the card shows two
+videos left halfway at most, then the new ones.
 
 ## Why not TizenTube
 

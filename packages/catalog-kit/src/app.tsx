@@ -14,6 +14,7 @@ import { cloud, cloudEnabled, nuvioCollections, nuvioLibrary, nuvioRemote, party
 import { playbackLights, playerRoom, runMovieScene } from "./lib/home.ts";
 import { createPartySession, LEAVE_TEXT, type PartySession, releaseOf, type SocketLike, streamFor } from "./lib/party.ts";
 import { loadLibrary, setLibraryRemote, syncLibrary } from "./lib/library.ts";
+import { continueWatching, findNext } from "./lib/going.ts";
 import { episodeHint } from "@secretary/core";
 import { episodeLabel, fileHintFor, nextEpisode } from "./lib/episodes.ts";
 import { type CardShape, loadRowStyles, saveRowStyle } from "./lib/collectionlayout.ts";
@@ -33,7 +34,6 @@ import {
 import { loadHome, saveHome } from "./lib/home-cache.ts";
 import {
   continueFor,
-  loadAllResume,
   tickedIds,
   setResumeServer,
   syncAllResume,
@@ -232,10 +232,10 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
     [nuvioCols, activeType, addonRev],
   );
   const [catalog, setCatalog] = useState<HomeRow[]>(() => loadHome(type));
-  const [resume, setResume] = useState<UnifiedResumeEntry[]>(() => loadAllResume());
+  const [resume, setResume] = useState<UnifiedResumeEntry[]>(() => continueWatching());
   const [watchedRev, setWatchedRev] = useState(0);
   // Continue watching lists anime under Anime (lib/animeguard.ts): read it again once the anime ids are known.
-  useEffect(() => void animeImdbIds().then(() => setResume(loadAllResume()), () => {}), []);
+  useEffect(() => void animeImdbIds().then(() => setResume(continueWatching()), () => {}), []);
   const [focus, setFocus] = useState<Focus>({ row: 0, col: 0 });
   const [status, setStatus] = useState<string | null>(catalog.length ? null : "Loading…");
   // The control centre (ui/ControlCentre.tsx): a held CH+ opens it, a short one opens Nest (or closes it).
@@ -273,7 +273,10 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   useEffect(() => {
     const wake = () => {
       if (document.visibilityState === "hidden") return;
-      void syncAllResume().then(setResume);
+      void syncAllResume().then(() => {
+        setResume(continueWatching());
+        return findNext();
+      }).then((more) => more && setResume(continueWatching()));
       if (cloudEnabled) {
         void syncLibrary().then(() => setWatchedRev((n) => n + 1));
         void lists.current?.sync();
@@ -586,7 +589,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   const goHome = () => {
     if (fromHost.current) return embedded.onExit();
     setFolderOpen(null);
-    setResume(loadAllResume());
+    setResume(continueWatching());
     setWatchedRev((v) => v + 1);
     setView({ name: "home" });
   };
@@ -883,7 +886,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
               setParty(null);
               partyContent.current = null;
             }
-            setResume(loadAllResume());
+            setResume(continueWatching());
             setWatchedRev((v) => v + 1);
             setView({ name: "detail", itemType: view.itemType, title: view.title });
           }}

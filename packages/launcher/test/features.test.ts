@@ -7,7 +7,7 @@ import { alertsShown, mayListen, remindersShown, speaksReply } from "../src/feat
 const on = DEFAULT_SETTINGS.home;
 
 test("features: every one is on by default, as before the switches", () => {
-  assert.deepEqual(on, { hiddenApps: [], reminders: true, homeAlerts: true, spokenReplies: true, listenOnFocus: true, returnHome: true, otherApps: true });
+  assert.deepEqual(on, { appsAs: "card", hiddenApps: [], reminders: true, homeAlerts: true, spokenReplies: true, listenOnFocus: true, returnHome: true, otherApps: true });
 });
 
 test("features: reminders off, the card, the bell and the greeting get none", () => {

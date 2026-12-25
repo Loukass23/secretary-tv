@@ -1,4 +1,5 @@
-// The app shelf under the home cards: the viewer's TV apps in their order, then the TV's inputs, then All apps. Pure, so
+// The TV's apps on the home, as one card of the row or a shelf under it (Settings › Home screen): the viewer's apps in
+// their order, then the TV's inputs, then All apps. Pure, so
 // it is unit tested; shelf.tsx draws it, app.tsx runs it.
 import type { AppEntry } from "./apps.ts";
 
@@ -6,6 +7,22 @@ export const APP_ORDER_KEY = "nest.appOrder";
 
 /** How many tiles fit across the screen: the shelf never scrolls, what does not fit is in All apps. */
 export const SHELF_SLOTS = 8;
+/** Apps to a line in the Apps card, whose tiles fill it: as many as the shelf holds, two to a line. */
+export const CARD_ACROSS = 2;
+/** The Apps card's width; its tiles are about 16:9 with all the slots taken, as All apps' are. */
+export const APPS_W = 454;
+const CARD_GAP = 16;
+
+/** Where app `i` of `n` sits in the Apps card, `h` tall: the lines share the height, and an odd one out takes its whole line. */
+export function cardTile(i: number, n: number, h: number): { x: number; y: number; w: number; h: number } {
+  const lines = Math.max(1, Math.ceil(n / CARD_ACROSS));
+  const line = Math.floor(i / CARD_ACROSS);
+  const at = (k: number) => Math.round((k * (h + CARD_GAP)) / lines);
+  const half = (APPS_W - CARD_GAP) / 2;
+  const alone = i === n - 1 && i % CARD_ACROSS === 0;
+  return { x: (i % CARD_ACROSS) * (half + CARD_GAP), y: at(line), w: alone ? APPS_W : half, h: at(line + 1) - at(line) - CARD_GAP };
+}
+
 /** Apps to a line in All apps. */
 export const APPS_ACROSS = 6;
 
