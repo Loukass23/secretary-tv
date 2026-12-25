@@ -1098,3 +1098,25 @@ each version installed in place. Page frames over 50 ms, three runs each after o
 - The version now also has the TV's apps in a card and the assistant as a ball, which `main` has not.
 
 **Size:** 253.4 KB of the 256 KB for Tizen, with the owner's keys.
+
+## Starting an update's page on Samsung (2026-12-25)
+
+An update on a Samsung TV is a page kept in `localStorage` and started from there (`docs/releases.md`, "Samsung"). Does that cost
+time at the start? On a TU50CU7025 (2023, Tizen 8, Chromium 108, 2 GB), signed in, the same code in the package and
+as an update. Cold starts: the app killed, then opened with the inspector. In ms since the page began:
+
+| Started | first request of the app | first screen (`[boot] ready`) |
+| --- | --- | --- |
+| The version before updates (`9f1b064`) | not read | 3148, 4234, 3519, 3481 |
+| The package | 2049, 1722, 1701, 2427, 2284 | 3272, 2319, 2493, 3256, 4723; earlier 3907, 3740, 3800, 2248, 2214, 4016 |
+| The same page as an update | 2006, 1944, 2279, 2046, 1857, 1931 | 3276, 2529, 4429, 4088, 4040, 2829 |
+
+- **No difference that shows.** The first screen waits for the network and swings by two seconds either way; the first request, which only
+  needs the code to run, is the one to compare.
+- **Room:** the page is 925,589 characters, beside 970,156 the app had there already.
+- **A page that does not start** (an error in its first line) gave way after 5 s, and the packaged one had its first screen 6.8 s after the
+  restart. The next cold start went straight to the package.
+- **GitHub answers this app**: `fetch` follows the redirect of a release's file, though GitHub sends no CORS headers. A page served over http
+  could not.
+- Sign-ins, lists and the keys of the TV's own build were there after the install, the update, going back and the broken page.
+- **Not measured:** a TV with Tizen 9.

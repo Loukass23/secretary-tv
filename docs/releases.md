@@ -97,6 +97,9 @@ Secretary is a web page, so an update there is a new page:
 3. A page that has an error and no first screen within 5 seconds, none at all within 30, or two starts cut short, gives way
    to the packaged one. Settings › Updates then says so.
 
+Tried on a TU50CU7025 (Tizen 8): it starts as fast as the packaged page, and a broken one is gone in 7 seconds
+(`docs/performance.md`, "Starting an update's page on Samsung").
+
 What the package itself decides cannot change this way: the permissions in `tizen/config.xml.tpl`, the splash and the
 scripts in `index.html`. When one of those changes in a way a new page relies on, raise `tizen.shell` in
 `packages/launcher/package.json`. TVs with an older package then say that the version has to be installed from the
