@@ -1,4 +1,4 @@
-import { useKeys, windowOf } from "@secretary/tv-kit";
+import { rowView, useKeys } from "@secretary/tv-kit";
 import { Glass, GlassRoot, MediaTile, Segmented } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { backgroundUrl, posterUrl, ratingLabel } from "../lib/cinemeta.ts";
@@ -214,8 +214,7 @@ export function SagaTimeline({
     return false;
   });
 
-  const [from, to] = windowOf(stepIdx, view.steps.length, 2, 6);
-  const shift = Math.max(0, stepIdx - 2) * STEP_STRIDE;
+  const { shift, from, to } = rowView(stepIdx, view.steps.length, STEP_STRIDE, STEP_W, 1920 - 2 * PAD, PAD);
 
   // The line through the step numbers: filled up to the next unwatched step, or all the way when done.
   const totalTrackWidth = Math.max(1, (view.steps.length - 1) * STEP_STRIDE);

@@ -2023,12 +2023,13 @@ export function App() {
         [...c.folders.map((f) => (f.cover ? { src: f.cover, type: f.kind } : undefined)), ...rowsHere.flatMap((r) => r.titles.map((t) => ({ src: posterUrl(t), type: t.kind })))],
       );
     }
-    push({
+    // Nothing to switch without SmartThings or the server: no card.
+    if (homeConfigured() || SERVER_URL) push({
       kind: "home",
       key: "home",
       label: "Home",
       title: lights.total ? lightsOnLabel(lights) : "Lights",
-      sub: lux !== null ? `${Math.round(lux)} lux in the room` : homeConfigured() ? `${lights.total} lights` : SERVER_URL ? "Through Secretary Server" : "SmartThings not set up",
+      sub: lux !== null ? `${Math.round(lux)} lux in the room` : homeConfigured() ? `${lights.total} lights` : "Through Secretary Server",
       // With SmartThings on the TV, the card's buttons are the Mood panel's four moods (moods.ts); through the server,
       // its scenes as before.
       actions: homeConfigured() ? mainMoods(scenes).map((m) => ({ icon: m.icon, label: m.label })) : SCENES.map(([id]) => CARD_ACTION[id]),
@@ -2053,15 +2054,14 @@ export function App() {
       add: "+ Add reminder",
       run: (i) => (i < shownReminders.length ? act.current.toggleReminderAt(shownReminders[i]) : act.current.newReminder()),
     });
-    // The last card puts back what was taken off the home row.
+    // The last card puts back what was taken off the home row; with nothing taken off there is none.
     const gone = removed(hidden, [...collectionCards.map((c) => ({ key: c.key, label: c.title }))]);
-    push({
+    if (gone.length) push({
       kind: "list",
       key: "add",
       label: "Add to home",
-      items: gone.map((e) => ({ title: e.label, sub: "Put it back on the home screen" })),
-      add: gone.length ? undefined : "Everything is on the home screen",
-      run: (i) => (i < gone.length ? act.current.restoreCard(gone[i].key) : act.current.flash("Everything is on the home screen")),
+      items: gone.map((e) => ({ title: e.label, sub: "Put it back" })),
+      run: (i) => gone[i] && act.current.restoreCard(gone[i].key),
     });
     // The viewer's order (card-order.ts): the Assistant stays first and "Add to home" last; the art follows its column.
     {
@@ -2682,6 +2682,21 @@ export function App() {
     }
   };
 
+  /**
+   * Play on a card: what is in progress on it goes on at once, without opening the card; with nothing in progress it
+   * opens, as with OK. On a title of an opened card, that title plays.
+   */
+  const playHere = () => {
+    const col = columns[focus.col ?? 0];
+    if (col?.kind !== "media") return;
+    const at = focus.inside ? focus.i : 0;
+    if (!focus.inside && !col.items[0]?.resume) return setFocus(enter(focus, layout));
+    const t = targetAt(col, at);
+    if (!t) return focus.inside ? activate() : col.run(0);
+    if (!focus.inside) flash(`Resuming ${t.title.name}`);
+    playTitle(t.type, t.title);
+  };
+
   // On a media card as a whole, OK is split: a short press opens it, a long one opens its style menu (the remote sends
   // no repeats for a held OK). Everywhere else OK acts on the keydown as before.
   const pickedCard = view === "home" && !chatOpen && !styleMenu && !removeMenu && !moving && focus.area === "row" && !focus.inside;
@@ -2888,6 +2903,7 @@ export function App() {
     if (menuOpen && key === "Back") return closeMenu();
     if (stripOpen && (key === "Back" || key === "Up" || key === "Down")) return closeStrip();
     if (menuOpen && (key === "Left" || key === "Right")) return;
+    if ((key === "PlayPause" || key === "Play") && focus.area === "row") return playHere();
     if (key === "Back" && focus.area === "row" && focus.inside) return setFocus(leave(focus));
     if (key === "Back" && focus.area === "apps") return setFocus({ area: "shelf", i: shelf.length - 1 });
     if (key === "Back" && (focus.area === "ask" || focus.area === "shelf")) {
@@ -2906,10 +2922,8 @@ export function App() {
     if (key === "Left" || key === "Right" || key === "Up" || key === "Down") {
       if (focus.area === "ask" && key === "Up") {
         recording.current?.cancel();
-        if (!shelf.length) return setFocus({ area: "row", col: homeColIdx, i: 0 });
       }
-      if (focus.area === "shelf" && key === "Up") return setFocus({ area: "row", col: homeColIdx, i: 0 });
-      const to = step(focus, key, layout);
+      const to = step(focus, key, { ...layout, col: homeColIdx });
       // Back onto the shelf where the remote last was on it.
       const next = to.area === "shelf" && focus.area !== "shelf" ? { ...to, i: Math.min(lastShelf.current, shelf.length - 1) } : to;
       if (focus.area === "ask" && next.area === "ask" && next.i > 0 && recording.current && !recording.current.heard) {
@@ -3138,6 +3152,7 @@ export function App() {
           mood={moodKey}
           shelf={shelf}
           apps={everyApp}
+          marks={!kids}
           appMenu={appMenu?.menu}
           movingApp={movingApp?.id}
           moodStrip={stripOpen ? { moods: stripMoods, active: moodKey } : null}

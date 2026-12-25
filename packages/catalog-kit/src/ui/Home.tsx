@@ -4,7 +4,7 @@
 // shows (films, shows or anime) comes from the Secretary card the viewer opened it from (CatalogConfig.type); there are
 // no section tabs. Same rules as Secretary's home (tv-kit/src/glass, docs/performance.md): transform and opacity only,
 // faked blur, no soft shadows, and only the rows around focus are rendered.
-import { type Dir, type Focus, move, rowColumn, useKeys, windowOf } from "@secretary/tv-kit";
+import { type Dir, type Focus, move, rowColumn, rowView, useKeys } from "@secretary/tv-kit";
 import {
   Button,
   Glass,
@@ -409,8 +409,7 @@ export function Home({
             const still = row.id === "continue";
             // Rows keep the column they were left at (lastCol), so moving between rows never sweeps one sideways.
             const col = r === focus.row ? focus.col : (lastCol.current.get(row.id) ?? 0);
-            const [from, to] = windowOf(col, items.length);
-            const shift = Math.max(0, col - 1) * box.stride;
+            const { shift, from, to } = rowView(col, items.length, box.stride, box.w, 1920 - 2 * PAD, PAD);
             return (
               <section key={row.id} class="cat-row" style={{ top: `${tops[r]}px`, height: `${LABEL_H + box.h}px` }}>
                 <RowLabel x={PAD} y={0} label={row.title} count={items.length} />

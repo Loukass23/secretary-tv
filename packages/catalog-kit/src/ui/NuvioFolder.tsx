@@ -3,7 +3,7 @@
 // tabs ("All" first, every catalog together); rows show every catalog at once, and decades one row per decade. The
 // View button (top right) sets this folder's own view; the tabs take one of four styles. Pages are read as focus
 // nears the end. Glass rules as the home (docs/performance.md): transform-only motion, windowed lists, no blur.
-import { type Dir, type Focus, move, rowColumn, useKeys, windowOf } from "@secretary/tv-kit";
+import { type Dir, type Focus, move, rowColumn, rowView, useKeys, windowOf } from "@secretary/tv-kit";
 import { Glass, GlassRoot, MediaTile, RankNumber, Segmented } from "@secretary/tv-kit/src/glass/index.ts";
 import type { CollectionFolder, NuvioCollection } from "@secretary/nuvio";
 import type { ComponentChildren } from "preact";
@@ -330,8 +330,7 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
                 // The row just left stays drawn above, sliding out under the clip rather than vanishing.
                 const row = Math.max(0, focus.row - 1) + k;
                 const at = row === focus.row ? focus.col : (lastCol.current.get(row) ?? 0);
-                const [from, to] = windowOf(at, r.items.length);
-                const shift = Math.max(0, at - 1) * STRIDE;
+                const { shift, from, to } = rowView(at, r.items.length, STRIDE, CARD_W, 1920 - 2 * PAD, PAD);
                 return (
                   <section key={r.key} class="cat-row" style={{ top: `${row * ROW_H}px` }}>
                     <div class="cat-row-head" style={{ left: `${PAD}px` }}>
@@ -473,8 +472,7 @@ function GridBody({ items, index, focused, mural, empty, type }: BodyProps & { m
 
 /** Oldest first along a line, the year marked where it changes. */
 function TimelineBody({ items, index, focused, empty, type }: BodyProps) {
-  const [from, to] = windowOf(index, items.length, 4, 7);
-  const shift = Math.max(0, index - 2) * TL_STEP;
+  const { shift, from, to } = rowView(index, items.length, TL_STEP, 200, 1920 - 2 * PAD, PAD);
   return (
     <Clip empty={empty} has={items.length > 0}>
       <div class="sg-scroll" style={{ transform: `translate3d(${PAD - shift}px,20px,0)` }}>
@@ -530,8 +528,7 @@ function FlowBody({ items, index, focused, empty, type }: BodyProps) {
 
 /** A big numeral beside each poster, in the catalog's own order. */
 function RankBody({ items, index, focused, empty, type }: BodyProps) {
-  const [from, to] = windowOf(index, items.length, 3, 7);
-  const shift = Math.max(0, index - 1) * RANK_STEP;
+  const { shift, from, to } = rowView(index, items.length, RANK_STEP, 310, 1920 - 2 * PAD, PAD);
   return (
     <Clip empty={empty} has={items.length > 0}>
       <div class="sg-scroll" style={{ transform: `translate3d(${PAD - shift}px,40px,0)` }}>

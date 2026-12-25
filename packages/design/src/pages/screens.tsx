@@ -236,11 +236,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child }: PageProps & { a
       setConvFocus((cur) => stepConversation(cur, key, { resultRows: [6], chips: 4, controls: 3 }));
       return true;
     }
-    if (focus.area === "shelf" && key === "Up") {
-      setFocus({ area: "row", col: lastCol.current, i: 0 });
-      return true;
-    }
-    const to = step(focus, key, layout);
+    const to = step(focus, key, { ...layout, col: lastCol.current });
     const next = to.area === "shelf" && focus.area !== "shelf" ? { ...to, i: Math.min(lastShelf.current, shelf.length - 1) } : to;
     if (next !== focus) setFocus(next);
     return true;
@@ -266,6 +262,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child }: PageProps & { a
         moodStrip={stripOpen ? { moods, active: mood } : null}
         shelf={shelf}
         apps={focus.area === "apps" ? apps : null}
+        marks={!child}
       />
       {!child && <AssistantDock
         wave={(answered ? ASK_ANSWER : ASK_IDLE).wave}

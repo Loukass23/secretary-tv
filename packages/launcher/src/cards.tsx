@@ -6,6 +6,7 @@
 // (card-style.ts). OK opens it in place into its rows (card-rows.ts) across the screen; the other cards fade out while it
 // is open. A collection's first row is its folders and each folder's titles are a row under it (collections.ts). The
 // weather card opens the same way, into its forecast.
+import { centreScroll, rowView } from "@secretary/tv-kit";
 import {
   Button,
   Glass,
@@ -21,7 +22,7 @@ import {
 } from "@secretary/tv-kit/src/glass/index.ts";
 import type { Weather } from "./assistant.ts";
 import type { CatalogKind, SlimTitle } from "./apps.ts";
-import { CAPTION, CAPTION_W, type CardStyle, collapsedShape, CONTINUE, EXPANDED_W, MORE, moreTop, rowScroll } from "./card-style.ts";
+import { CAPTION, CAPTION_W, CARD_H, type CardStyle, collapsedShape, CONTINUE, EXPANDED_W, MORE, moreTop } from "./card-style.ts";
 import { captionMeta, expandedRows, focusedItem, onRow, rowItems, rowsOf, rowTitle, targetAt, tileKey, tileKeys } from "./card-rows.ts";
 import { stillArt } from "./card-covers.ts";
 import { recLine, type RecState } from "./recommend.ts";
@@ -150,14 +151,13 @@ export type RowColumn = { key: string; label: string; run: (i: number) => void }
   | { kind: "list"; items: ListItem[]; add?: string }
 );
 
-/** Card height: the tallest layout fills it, the others sit at its top. */
-export const CARD_H = 540;
+export { CARD_H };
 /** Room for the column's label above its card. */
 export const LABEL_H = 54;
 const GAP = 48;
 const PAGE_WIDTH = 1920;
-const LIST = { w: 420, h: 136 };
-const ADD_H = 76;
+/** A list card: its lines on one panel, three and its button filling the card; more lines scroll. */
+const LIST = { w: 420, h: 136, gap: 8, pad: 14, add: 76 };
 const HOME_W = 380;
 /** The Home card's buttons (Cinema, Warm, Off, Music): four under its title and the bulb. */
 const ACTION_H = 60;
@@ -243,18 +243,6 @@ export const isNear = (x: number, w: number, scroll: number): boolean => x + w >
 /** Whether a column opens across the screen on OK: the media cards and the weather. */
 export const expands = (c: RowColumn | undefined): boolean => c?.kind === "media" || c?.kind === "weather";
 
-/** How tall a column's card is, for the ring around it while it is picked. */
-export function columnHeight(c: RowColumn): number {
-  switch (c.kind) {
-    case "media":
-      return collapsedShape(c.style).h;
-    case "list":
-      return c.items.length * (LIST.h + 18) + (c.add ? ADD_H : -18);
-    default:
-      return CARD_H;
-  }
-}
-
 /** Where item `i` of a column sits inside it, scroll included, for the glow behind a focused picture. */
 export function itemBox(c: RowColumn, i: number, expanded = false): { x: number; y: number; w: number; h: number } | null {
   if (c.kind !== "media" || i < 0) return null;
@@ -264,7 +252,7 @@ export function itemBox(c: RowColumn, i: number, expanded = false): { x: number;
     const n = rowItems(c, r).length;
     // Each row's tiles sit at the top of its block, under its label (the first row's name is in the header). The glow
     // sits behind a Continue watching tile's art only.
-    return { x: x * b.stride + b.lead - rowScroll(x, n, b.stride, b.w), y: r === 0 ? 0 : MORE.labelH, w: b.w - b.lead, h: isContinue(b) ? artH(b.w) : b.h };
+    return { x: x * b.stride + b.lead - rowView(x, n, b.stride, b.w).shift, y: r === 0 ? 0 : MORE.labelH, w: b.w - b.lead, h: isContinue(b) ? artH(b.w) : b.h };
   }
   const s = collapsedShape(c.style);
   if (i >= Math.min(smallItems(c).length, s.count)) return null;
@@ -414,6 +402,33 @@ function CalendarCard({ date, page, focused }: { date: Date; page: [number, numb
   );
 }
 
+/**
+ * A list card (Recent, Reminders, what can be put back): its lines on one panel as tall as every other card, its button
+ * at the foot. One frosted surface, not one to a line; lines beyond the panel scroll as the remote goes down them.
+ */
+function ListPanel({ items, add, page, at }: { items: ListItem[]; add?: string; page: [number, number]; at: number }) {
+  const w = LIST.w - 2 * LIST.pad;
+  const room = CARD_H - 2 * LIST.pad - (add ? LIST.add + LIST.gap : 0);
+  const stride = LIST.h + LIST.gap;
+  const offset = centreScroll(Math.max(0, Math.min(at, items.length - 1)) * stride, LIST.h, room, items.length * stride - LIST.gap);
+  return (
+    <Glass x={0} y={0} w={LIST.w} h={CARD_H} page={page} class="nest-list-card">
+      {items.length > 0 && (
+        <Scroller x={LIST.pad} y={LIST.pad} w={w} h={room} axis="y" offset={offset} pad={0}>
+          {items.map((it, i) => (
+            <ListCard key={i} x={0} y={i * stride} w={w} h={LIST.h} frost={false} class={`${it.color ? "has-dot" : ""}${it.done ? " is-done" : ""}`} title={it.title} sub={it.sub} meta={it.meta} color={it.color} focused={at === i} />
+          ))}
+        </Scroller>
+      )}
+      {add && (
+        <Glass x={LIST.pad} y={CARD_H - LIST.pad - LIST.add} w={w} h={LIST.add} frost={false} focused={at === items.length} class="nest-add">
+          <span>{add}</span>
+        </Glass>
+      )}
+    </Glass>
+  );
+}
+
 /** The badge a media item shows: resuming says so (short on small tiles), others their own label. */
 const badgeOf = (it: MediaItem, small: boolean) => (it.resume ? (small ? "▶" : "▶ Resume") : it.badge);
 
@@ -453,13 +468,16 @@ function MediaSmall({ col, out }: { col: MediaColumn; out: boolean }) {
   );
 }
 
+type RowView = ReturnType<typeof rowView>;
+/** The opened rows run on to the screen's edges, over the card's insets, as the catalog's do. */
+const BLEED = 80;
+const openView = (i: number, n: number, b: TileBox): RowView => rowView(i, n, b.stride, b.w, EXPANDED_W, BLEED);
+
 /**
  * One row's tiles in the shape it is drawn in: the window in view, each rising in a beat after the one before it. Each
  * tile is keyed by its title (card-rows.ts tileKey), so a slot never shows one title's picture under another's caption.
  */
-function Tiles({ items, box: b, scroll, at }: { items: MediaItem[]; box: TileBox; scroll: number; at: number }) {
-  const from = Math.max(0, Math.floor(scroll / b.stride) - 1);
-  const to = Math.min(items.length, from + Math.ceil(EXPANDED_W / b.stride) + 2);
+function Tiles({ items, box: b, view: { from, to }, at }: { items: MediaItem[]; box: TileBox; view: RowView; at: number }) {
   const keys = tileKeys(items);
   return (
     <>
@@ -545,7 +563,6 @@ interface MoreBlockProps {
   peek: boolean;
   /** The focused item of this row, or -1. */
   at: number;
-  scroll: number;
 }
 
 /**
@@ -559,7 +576,6 @@ class MoreBlock extends Component<MoreBlockProps> {
     const p = this.props;
     return (
       p.at !== next.at ||
-      p.scroll !== next.scroll ||
       p.top !== next.top ||
       p.gone !== next.gone ||
       p.peek !== next.peek ||
@@ -569,13 +585,14 @@ class MoreBlock extends Component<MoreBlockProps> {
       p.items.some((it, i) => it !== next.items[i] && (tileKey(it) !== tileKey(next.items[i]) || it.about !== next.items[i].about || it.sub !== next.items[i].sub))
     );
   }
-  render({ label, items, box, top, gone, peek, at, scroll }: MoreBlockProps) {
+  render({ label, items, box, top, gone, peek, at }: MoreBlockProps) {
+    const view = openView(at, items.length, box);
     const hit = at >= 0 ? items[at] : undefined;
     return (
       <div class={`nest-more${gone ? " is-gone" : ""}${peek ? " is-peek" : ""}`} style={{ top: `${top}px` }}>
         <span class="nest-more-label">{label}</span>
-        <Scroller x={0} y={MORE.labelH} w={EXPANDED_W} h={box.h} axis="x" offset={scroll}>
-          <Tiles items={items} box={box} scroll={scroll} at={at} />
+        <Scroller x={0} y={MORE.labelH} w={EXPANDED_W} h={box.h} axis="x" offset={view.shift} pad={BLEED}>
+          <Tiles items={items} box={box} view={view} at={at} />
         </Scroller>
         {hit && <Caption hit={hit} top={MORE.labelH + box.h + CAPTION.top} />}
       </div>
@@ -593,7 +610,7 @@ function MediaRow({ col, focus: flat }: { col: MediaColumn; focus: number }) {
   const offY = on === 0 ? 0 : moreTop(on - 1, fh);
   const b = lookBox(rowLook(col, 0));
   const at = on === 0 ? onX : -1;
-  const scroll = rowScroll(Math.max(0, at), col.items.length, b.stride, b.w);
+  const view = openView(at, col.items.length, b);
   // The caption and the focused tile are the same title (card-rows.ts focusedItem).
   const hit = on === 0 ? focusedItem(col, flat) : undefined;
   const more = rowsOf(col);
@@ -603,8 +620,8 @@ function MediaRow({ col, focus: flat }: { col: MediaColumn; focus: number }) {
     <div class="nest-stack" style={{ transform: `translate3d(0,${-offY}px,0)` }}>
       {/* The first row fades out as the stack slides up past it (opacity only). */}
       <div class={`nest-row0${on > 0 ? " is-gone" : ""}`}>
-        <Scroller x={0} y={0} w={EXPANDED_W} h={b.h} axis="x" offset={scroll}>
-          <Tiles items={col.items} box={b} scroll={scroll} at={at} />
+        <Scroller x={0} y={0} w={EXPANDED_W} h={b.h} axis="x" offset={view.shift} pad={BLEED}>
+          <Tiles items={col.items} box={b} view={view} at={at} />
         </Scroller>
         {/* A folder's tile already says its name: no caption repeating it. */}
         {hit && !hit.named && <Caption hit={hit} top={b.h + CAPTION.top} />}
@@ -625,7 +642,6 @@ function MediaRow({ col, focus: flat }: { col: MediaColumn; focus: number }) {
             gone={r < on}
             peek={r > on}
             at={r === on ? onX : -1}
-            scroll={rowScroll(r === on ? Math.max(0, onX) : 0, m.items.length, bm.stride, bm.w)}
           />
         );
       })}
@@ -702,11 +718,10 @@ export class RowCard extends Component<ColumnProps> {
 }
 
 function drawCard({ col, x, page, picked, focus: inside, dim, away, lifted, behind }: ColumnProps) {
-  const at = (dx: number, dy: number): [number, number] => [page[0] + dx, page[1] + dy];
   const focus = inside ?? -2;
   const open = expands(col) && inside !== null;
   const w = columnShape(col).w;
-  const h = columnHeight(col);
+  const h = CARD_H;
   return (
     <div
       class={`nest-col nest-kind-${col.kind}${dim ? " is-dim" : ""}${away ? " is-away" : ""}${lifted ? " is-lifted" : ""}${picked ? " is-picked" : ""}${behind ? " is-behind" : ""}`}
@@ -761,39 +776,7 @@ function drawCard({ col, x, page, picked, focus: inside, dim, away, lifted, behi
           </div>
         )}
         {col.kind === "calendar" && <CalendarCard date={col.date} page={page} focused={focus === 0} />}
-        {col.kind === "list" && (
-          <>
-            {col.items.map((it, i) => (
-              <ListCard
-                key={i}
-                x={0}
-                y={i * (LIST.h + 18)}
-                w={LIST.w}
-                h={LIST.h}
-                page={at(0, i * (LIST.h + 18))}
-                class={it.done ? "is-done" : undefined}
-                title={it.title}
-                sub={it.sub}
-                meta={it.meta}
-                color={it.color}
-                focused={focus === i}
-              />
-            ))}
-            {col.add && (
-              <Glass
-                x={0}
-                y={col.items.length * (LIST.h + 18)}
-                w={LIST.w}
-                h={ADD_H}
-                page={at(0, col.items.length * (LIST.h + 18))}
-                focused={focus === col.items.length}
-                class="nest-add"
-              >
-                <span>{col.add}</span>
-              </Glass>
-            )}
-          </>
-        )}
+        {col.kind === "list" && <ListPanel items={col.items} add={col.add} page={page} at={focus} />}
       </div>
     </div>
   );

@@ -39,6 +39,8 @@
   letter-spacing: var(--sg-title-track, -0.01em);
   font-size: var(--sg-t-hero);
   line-height: 1.02;
+  /* Room for a descender on the last line, under the clip. */
+  padding-bottom: 0.14em;
   color: var(--sg-ink);
 }
 

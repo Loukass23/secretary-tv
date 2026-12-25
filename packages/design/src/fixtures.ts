@@ -233,7 +233,7 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
       unit: "titles",
       label: "Weekend marathons",
       items: ["Space operas", "Slow burns", "Heists", "Road trips", "Rainy Sundays"].map((title, k) => ({ poster: art.posters[k % art.posters.length], title, named: true })),
-      style: styles["nuvio:example"] ?? { layout: "grid", size: "l" },
+      style: styles["nuvio:example"] ?? { layout: "grid" },
       heading: "Folders",
       run: noop,
       seeAll: noop,
@@ -249,13 +249,11 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
       kind: "list",
       items: [
         { title: "Call the plumber", sub: "Today, 17:00", color: "#ff5a26" },
-        { title: "Bins out", sub: "Tonight", color: "#5a8cff" },
+        { title: "Bring the bins in before the wind gets up", sub: "Tonight", color: "#5a8cff" },
         { title: "Water the plants", sub: "Done", done: true },
       ],
       add: "Add a reminder",
     },
-    // Last, as on the TV: it puts back the cards taken off the home row (none here).
-    { key: "add", label: "Add to home", run: noop, kind: "list", items: [], add: "Everything is on the home screen" },
   ];
 }
 
@@ -429,10 +427,12 @@ export function longRow(art: Art, styles: Record<string, CardStyle> = {}, turn =
   const more = Array.from({ length: 22 - row.length }, (_, k): RowColumn => {
     const name = ["Studio picks", "Short films", "Classics", "Award winners", "Documentaries", "Family night", "Festival", "Shorts", "Travel", "Music on film", "Late night", "Sunday matinee"][k % 12];
     const key = `nuvio:more${k}`;
-    return { ...one, key, name, label: name, style: styles[key] ?? { layout: k % 2 ? "grid" : "stills", size: "l" }, items: one.items.map((it, i) => ({ ...it, poster: art.posters[(i + k) % art.posters.length], still: art.stills[(i + k) % art.stills.length] })) };
+    return { ...one, key, name, label: name, style: styles[key] ?? { layout: k % 2 ? "grid" : "stills" }, items: one.items.map((it, i) => ({ ...it, poster: art.posters[(i + k) % art.posters.length], still: art.stills[(i + k) % art.stills.length] })) };
   });
   const at = row.indexOf(one) + 1;
-  return [...row.slice(0, at), ...more, ...row.slice(at)];
+  // Last, as on the TV: what was taken off the home row, more than the card shows at once.
+  const gone = ["Weather", "Recent", "Anime", "Home", "Travel"].map((title) => ({ title, sub: "Put it back" }));
+  return [...row.slice(0, at), ...more.slice(1), ...row.slice(at), { key: "add", label: "Add to home", run: noop, kind: "list", items: gone }];
 }
 
 /** A child's home: the weather, Cinema, Shows and the children's collection, and nothing else (launcher home-prefs.ts kidsCard). */

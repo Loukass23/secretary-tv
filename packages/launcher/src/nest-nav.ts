@@ -58,6 +58,8 @@ export function rowAt(rows: readonly number[], i: number): { r: number; x: numbe
 export interface Layout {
   ask: number;
   cols: readonly Column[];
+  /** The card the remote was last on: coming back to the row from the header, the shelf or the assistant lands there. */
+  col?: number;
   menu: number;
   /** The app shelf's tiles; 0 or absent without one (a child's home, or taken off). */
   shelf?: number;
@@ -103,10 +105,12 @@ function columnFrom(cols: readonly Column[], from: number, dir: 1 | -1): number 
   return -1;
 }
 
-/** The first card of the row, or null when it is empty. */
+/** The card of the row last left (the first one before any), else the nearest with something in it; null when the row is empty. */
 function rowStart(len: Layout): Focus | null {
-  const c = columnFrom(len.cols, 0, 1);
-  return c < 0 ? null : card(c);
+  const at = Math.max(0, Math.min(len.col ?? 0, len.cols.length - 1));
+  const c = columnFrom(len.cols, at, 1);
+  const to = c >= 0 ? c : columnFrom(len.cols, at, -1);
+  return to < 0 ? null : card(to);
 }
 
 /** What is under the cards: the shelf, else the assistant, else nothing. */

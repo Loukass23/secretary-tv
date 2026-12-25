@@ -174,10 +174,22 @@ html, body {
 .nest-open { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 22px; text-align: center; font-size: var(--sg-t-l); }
 .nest-open b { font-weight: 600; }
 .nest-open small { font-size: var(--sg-t-s); }
-.nest-col-label { position: absolute; left: 2px; top: 6px; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
-.nest-col-label.is-answer { font-size: var(--sg-t-l); color: var(--sg-ink); }
+/* High enough that the picked card, a little larger, and its ring stay clear of it. */
+.nest-col-label { position: absolute; left: 2px; top: -8px; font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
+.nest-col-label.is-answer { top: 0; font-size: var(--sg-t-l); color: var(--sg-ink); }
+/* Where the remote is in a row longer than the screen (home.tsx RowMarks). */
+.nest-marks { position: absolute; left: 0; top: 192px; width: 1920px; display: flex; justify-content: center; gap: 8px; transition: opacity var(--sg-fade) var(--sg-ease); }
+.nest-marks.is-gone { opacity: 0; }
+.nest-marks i { width: 18px; height: 5px; border-radius: 3px; background: var(--sg-ink); opacity: 0.22; }
+.nest-marks i.is-on { background: var(--sg-accent); opacity: 1; }
 .nest-col-body { position: absolute; left: 0; top: 54px; }
 .sg-glass > .nest-add { position: absolute; }
+/* A list card's lines, on its one panel: no fill of their own, so the panel reads as one card. */
+.nest-list-card .sg-glass { border-radius: 14px; }
+.nest-list-card .sg-card::after { background: none; }
+.nest-list-card .nest-add { border-radius: 38px; }
+/* The title on two lines at most and the line under it on one: that is what a line's height holds, at the Large text too. */
+.nest-list-card .sg-card { display: flex; flex-direction: column; justify-content: center; padding: 0 24px; }
 .nest-add { display: flex; align-items: center; justify-content: center; font-size: var(--sg-t-m); font-weight: 600; }
 /* Home: like the reference's speaker card, the state on top and the scenes as buttons below. */
 /* The bulb, the count and the line under it end at least 24px above the first scene button (4 buttons from the card's
@@ -728,10 +740,11 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 .nest .sg-card-row { font-size: var(--sg-t-xl); }
 .nest .sg-card-meta { font-size: var(--sg-t-l); }
 .nest .sg-card small { font-size: var(--sg-t-l); margin: 10px 0 0 30px; }
-/* Reminders, Recent and Add to home (the review's 23 and 25): a long title or line wraps to two lines, never cut. */
-.nest-kind-list .sg-card-row b,
-.nest-kind-list .sg-card small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; }
-.nest-kind-list .sg-card small { margin-top: 6px; }
+/* Reminders, Recent and Add to home (the review's 23 and 25): a long title wraps to two lines. */
+.nest .nest-list-card .sg-card-row { font-size: var(--sg-t-l); }
+.nest-list-card .sg-card-row b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; }
+.nest .nest-list-card .sg-card small { margin: 2px 0 0; font-size: var(--sg-t-m); line-height: 1.3; }
+.nest .nest-list-card .sg-card.has-dot small { margin-left: 24px; }
 /* App names (24): two lines under the icon. */
 /* The weather card's next hours, along its foot (20). */
 .sg-glass > .nest-wc-hours { position: absolute; left: 36px; right: 36px; bottom: 34px; display: flex; justify-content: space-between; padding-top: 22px; box-shadow: inset 0 1.5px 0 var(--sg-line); }
@@ -799,7 +812,7 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 
 /* An opened media card with rows under the picks: the stack slides up by transform when Down reaches one. */
 .nest-stack { position: absolute; left: 0; top: 0; width: 1760px; height: 0; transition: transform var(--sg-move) var(--sg-ease); will-change: transform; }
-.nest-more { position: absolute; left: 0; width: 1760px; height: 640px; contain: layout paint style; }
+.nest-more { position: absolute; left: 0; width: 1760px; height: 692px; contain: layout style; }
 .nest-more > .sg-clip { position: absolute; }
 .nest-row0, .nest-more { transition: opacity var(--sg-fade) var(--sg-ease); will-change: opacity; }
 .nest-row0.is-gone, .nest-more.is-gone { opacity: 0; }

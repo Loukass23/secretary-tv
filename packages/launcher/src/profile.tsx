@@ -7,7 +7,7 @@ import { simklStats } from "@secretary/catalog-kit/src/lib/simkl.ts";
 import { type FriendView, type Invite, showFriendCode } from "@secretary/party/src/client.ts";
 import type { SimklStats } from "@secretary/simkl";
 import { friendLine, profileStats } from "./profile-lines.ts";
-import { getTvInputBridge, useKeys } from "@secretary/tv-kit";
+import { getTvInputBridge, rowView, useKeys } from "@secretary/tv-kit";
 import { Glass, MediaTile } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { simkl } from "./accounts-settings.tsx";
@@ -154,8 +154,8 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
   const focus = (z: Zone, i: number) => head.head == null && !sheet && zone === z && at === i;
   const numbers = profileStats(stats, watchedCounts(), recent.length);
   const code = data ? showFriendCode(data.code) : fs.phase === "failed" ? "—" : "…";
-  // Rows slide so the focused tile stays in view.
-  const shift = (z: Zone, step: number, across: number) => (zone === z ? Math.max(0, at - across + 1) * step : 0);
+  // Rows slide so the focused tile is in the middle.
+  const shift = (z: Zone, w: number, gap: number) => (zone === z ? rowView(at, counts[z], w + gap, w, R.w).shift : 0);
   let y = 180;
   const statsY = y;
   y += 150 + 90;
@@ -191,7 +191,7 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
         Friends{fs.phase === "failed" ? ` · ${fs.why}` : ""}
       </span>
       <div class="nest-me-row" style={{ left: `${R.x}px`, top: `${friendsY}px`, width: `${R.w}px`, height: `${TILE.h}px` }}>
-        <div style={{ transform: `translate3d(${-shift("friends", TILE.w + TILE.gap, 4)}px,0,0)` }}>
+        <div style={{ transform: `translate3d(${-shift("friends", TILE.w, TILE.gap)}px,0,0)` }}>
           {pals.map((p, i) => (
             <Glass key={p.kind === "friend" ? p.friend.code : p.kind === "invite" ? `i${p.invite.at}` : "add"} x={i * (TILE.w + TILE.gap)} y={0} w={TILE.w} h={TILE.h} page={[R.x + i * (TILE.w + TILE.gap), friendsY]} focused={focus("friends", i)} class={`nest-me-pal${p.kind === "invite" ? " is-invite" : ""}`}>
               {p.kind === "add" ? (
@@ -223,7 +223,7 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
             Continue watching
           </span>
           <div class="nest-me-row" style={{ left: `${R.x}px`, top: `${recentY}px`, width: `${R.w}px`, height: `${POSTER.h}px` }}>
-            <div style={{ transform: `translate3d(${-shift("recent", POSTER.w + POSTER.gap, 7)}px,0,0)` }}>
+            <div style={{ transform: `translate3d(${-shift("recent", POSTER.w, POSTER.gap)}px,0,0)` }}>
               {recent.map((r, i) => (
                 <MediaTile key={r.title + i} x={i * (POSTER.w + POSTER.gap)} y={0} w={POSTER.w} h={POSTER.h} src={r.poster} focused={focus("recent", i)} />
               ))}

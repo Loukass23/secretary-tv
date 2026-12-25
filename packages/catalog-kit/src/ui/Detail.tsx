@@ -1,4 +1,4 @@
-import { type Dir, type Focus, getTvInputBridge, move, useKeys, windowOf } from "@secretary/tv-kit";
+import { type Dir, type Focus, getTvInputBridge, move, rowView, useKeys, windowOf } from "@secretary/tv-kit";
 import {
   ButtonRow,
   Glass,
@@ -1086,8 +1086,8 @@ export function Detail({
                 : "Server nest unreachable"
               : null;
 
-  const [from, to] = windowOf(focus.row === 2 ? focus.col : 0, episodes.length, 2, 6);
-  const shift = focus.row === 2 ? Math.max(0, focus.col - 1) * EP_STRIDE : 0;
+  const { shift, from, to } = rowView(focus.row === 2 ? focus.col : 0, episodes.length, EP_STRIDE, LANDSCAPE.w, 1920 - 2 * PAD, PAD);
+  const sims = rowView(focus.row === 1 ? focus.col : 0, similar.length, SIM.stride, Math.round(POSTER.w * SIM_SCALE), 1920 - 2 * PAD, PAD);
 
   // The chips sit under the provider tabs, when there are tabs; the list starts under the chips.
   const chipsY = tabs.length ? 196 : 132;
@@ -1220,20 +1220,17 @@ export function Detail({
           <>
             <RowLabel x={PAD} y={SIM.labelY} label="More like this" count={similar.length} />
             <div class="sg-clip" style={{ left: "0px", top: `${SIM.y - 20}px`, width: "1920px", height: `${Math.round(POSTER.h * SIM_SCALE) + 40}px` }}>
-              <div class="sg-scroll" style={{ transform: `translate3d(${PAD - (focus.row === 1 ? Math.max(0, focus.col - 1) * SIM.stride : 0)}px,20px,0)` }}>
-                {(() => {
-                  const [sf, st] = windowOf(focus.row === 1 ? focus.col : 0, similar.length, 2, 10);
-                  return similar.slice(sf, st).map((t, k) => (
-                    <PosterTile
-                      key={t.id}
-                      x={(sf + k) * SIM.stride}
-                      y={0}
-                      scale={SIM_SCALE}
-                      src={posterUrl(t)}
-                      focused={focus.row === 1 && sf + k === focus.col && head == null && !sourcesOpen}
-                    />
-                  ));
-                })()}
+              <div class="sg-scroll" style={{ transform: `translate3d(${PAD - sims.shift}px,20px,0)` }}>
+                {similar.slice(sims.from, sims.to).map((t, k) => (
+                  <PosterTile
+                    key={t.id}
+                    x={(sims.from + k) * SIM.stride}
+                    y={0}
+                    scale={SIM_SCALE}
+                    src={posterUrl(t)}
+                    focused={focus.row === 1 && sims.from + k === focus.col && head == null && !sourcesOpen}
+                  />
+                ))}
               </div>
             </div>
           </>

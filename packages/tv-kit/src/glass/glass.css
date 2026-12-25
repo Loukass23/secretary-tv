@@ -481,7 +481,8 @@ html[data-sg-motion="reduced"] .sg-logo-skel { animation: none; }
 .sg-fab.is-focus { transform: scale(1.1); }
 
 /* --- scrolling clip --- */
-.sg-clip { overflow: hidden; }
+/* Placed wherever it is put: in a container that places no children it was in flow, its row 20px off (the opened card). */
+.sg-clip { position: absolute; overflow: hidden; }
 .sg-scroll {
   position: absolute;
   left: 0;

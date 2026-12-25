@@ -217,6 +217,16 @@ test("the mood strip: Left and Right along its stops, and closed it gives the li
   assert.deepEqual(clamp({ area: "moods", i: 2 }, full), { area: "header", i: HEADER_LIGHTS });
 });
 
+test("coming back to the row lands on the card it was left on, from the header, the shelf and the assistant", () => {
+  const len: Layout = { ...full, shelf: 4, col: 2 };
+  assert.deepEqual(step({ area: "header", i: 2 }, "Down", len), card(2));
+  assert.deepEqual(step({ area: "shelf", i: 1 }, "Up", len), card(2));
+  assert.deepEqual(step({ area: "ask", i: 0 }, "Up", { ...full, col: 2 }), card(2));
+  // The card went meanwhile, or the row got shorter: the nearest one.
+  assert.deepEqual(step({ area: "header", i: 2 }, "Down", { ...len, col: 99 }), card(full.cols.length - 1));
+  assert.deepEqual(step({ area: "header", i: 2 }, "Down", { ...len, cols: [{ count: 1, across: 1 }, { count: 0, across: 1 }], col: 1 }), card(0));
+});
+
 test("the shelf is between the cards and the assistant, and keeps to its ends", () => {
   const len: Layout = { ...full, shelf: 4 };
   assert.deepEqual(step(card(1), "Down", len), { area: "shelf", i: 0 });
