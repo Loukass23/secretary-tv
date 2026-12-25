@@ -1,5 +1,5 @@
-// What the folded Cinema, Shows and Anime cards show: a few titles from what is in progress and tonight's picks,
-// changing from visit to visit (and every few minutes while the home rests) instead of always the last two played.
+// What the folded Cinema, Shows and Anime cards show: a few titles from what is in progress and My List, then tonight's
+// picks where those leave room, changing from visit to visit (and every few minutes while the home rests) instead of always the last two played.
 // No title shows twice at once, on one card or across the cards.
 import type { MediaItem } from "./cards.tsx";
 
@@ -22,9 +22,9 @@ export function oneEach<T>(list: readonly T[], title: (t: T) => { id: string; na
 }
 
 /**
- * The `count` titles a folded card shows on turn `turn`: the pool (in progress first, then the picks) without the
- * titles `used` by the cards before it, taken `count` at a time from a start that moves on each turn. The chosen
- * titles are added to `used`. A pool no larger than `count` shows whole, in its order.
+ * The `count` titles a folded card shows on turn `turn`: the pool (in progress and My List) without the titles `used` by
+ * the cards before it, taken `count` at a time from a start that moves on each turn. The chosen titles are added to
+ * `used`. A pool no larger than `count` shows whole, in its order, and `rest` (the picks) fills the places left.
  */
 export function coverPicks<T>(
   pool: readonly T[],
@@ -32,6 +32,7 @@ export function coverPicks<T>(
   turn: number,
   used: Set<string>,
   title: (t: T) => { id: string; name: string },
+  rest: readonly T[] = [],
 ): T[] {
   const free = oneEach(pool, title).filter((t) => !titleKeys(title(t)).some((k) => used.has(k)));
   let out: T[];
@@ -41,7 +42,7 @@ export function coverPicks<T>(
     out = Array.from({ length: count }, (_, k) => free[(start + k) % free.length]);
   }
   for (const t of out) for (const k of titleKeys(title(t))) used.add(k);
-  return out;
+  return out.length < count && rest.length ? [...out, ...coverPicks(rest, count - out.length, turn, used, title)] : out;
 }
 
 /** The turn is kept between launches, so opening Secretary shows other titles than last time. */
