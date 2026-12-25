@@ -16,8 +16,9 @@
   let token = 0;
   /** The language of the subtitles, "" for none. */
   let captions = "";
-  /** The video they were last set for. */
+  /** The video they were last set for, and how often YouTube has been asked again for them since. */
   let captioned = 0;
+  let again = 0;
 
   const call = (name, or, ...args) => {
     try {
@@ -51,9 +52,21 @@
     if (window.parent !== window) window.parent.postMessage(s, "*");
   };
 
+  /** Both ways of taking them off: on a Samsung TV putting the part away did not do. */
+  const noCaptions = () => {
+    call("setOption", undefined, "captions", "track", {});
+    call("unloadModule", undefined, "captions");
+  };
+  const showing = () => call("getOption", null, "captions", "track")?.languageCode ?? "";
+  /** Subtitles that show though nobody asked for them: YouTube's player brings them by itself on a TV, at a moment of its own. */
+  const watchCaptions = () => {
+    if (!captions && call("getPlayerState", -1) === 1 && showing()) noCaptions();
+  };
+
   /** The subtitles are a part the player reads when it needs it; it says so (onApiChange), and then takes the language. */
   const caption = () => {
-    if (!captions) return void call("unloadModule", undefined, "captions");
+    again = 0;
+    if (!captions) return noCaptions();
     call("loadModule", undefined, "captions");
     call("setOption", undefined, "captions", "track", { languageCode: captions });
   };
@@ -65,22 +78,23 @@
     player.setPlaybackRate(v.rate);
   };
 
-  const make = (v) => {
+  /** The player, with its first video, or with none yet: it takes seconds to be ready on a TV, and a video then plays at once. */
+  const make = (v, lang) => {
     player = new window.YT.Player("player", {
       width: "100%",
       height: "100%",
-      videoId: v.id,
+      ...(v && { videoId: v.id }),
       playerVars: {
-        autoplay: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, iv_load_policy: 3,
-        start: Math.floor(v.at), hl: v.lang, cc_lang_pref: v.lang, origin: window.location.origin,
+        autoplay: v ? 1 : 0, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, iv_load_policy: 3,
+        ...(v && { start: Math.floor(v.at) }), hl: lang, cc_lang_pref: lang, origin: window.location.origin,
       },
       events: {
         onReady: () => {
           ready = true;
           const next = waiting;
           waiting = null;
-          if (next && next.id !== v.id) start(next);
-          else {
+          if (next && next.id !== v?.id) start(next);
+          else if (v) {
             if ((next ?? v).rate !== 1) player.setPlaybackRate((next ?? v).rate);
             player.playVideo();
           }
@@ -94,13 +108,15 @@
           }
           tell();
         },
-        // They have come, or gone. On a TV YouTube brings them by itself, sometimes after the video has started.
+        // The part for them has come, or something of it changed: the language can be told now. Each telling can bring one
+        // more of these, for a video without that language for ever.
         onApiChange: () => {
-          if (!call("getOptions", []).includes("captions")) return;
-          if (captions) call("setOption", undefined, "captions", "track", { languageCode: captions });
-          else call("unloadModule", undefined, "captions");
+          if (!captions) watchCaptions();
+          else if (showing() !== captions && again++ < 5) call("setOption", undefined, "captions", "track", { languageCode: captions });
         },
         onError: (e) => {
+          // Without a video there is nothing to play, which is no failure.
+          if (!token) return;
           error = num(e.data, -1);
           tell();
         },
@@ -118,9 +134,11 @@
       document.head.appendChild(s);
     }));
 
+  const langOf = (m) => (typeof m.lang === "string" && LANG.test(m.lang) ? m.lang : "en");
+
   const open = (m) => {
     if (typeof m.id !== "string" || !VIDEO_ID.test(m.id)) return;
-    const v = { id: m.id, at: Math.max(0, num(m.at, 0)), rate: num(m.rate, 1), lang: typeof m.lang === "string" && LANG.test(m.lang) ? m.lang : "en" };
+    const v = { id: m.id, at: Math.max(0, num(m.at, 0)), rate: num(m.rate, 1), lang: langOf(m) };
     token = num(m.token, 0);
     error = 0;
     if (ready) return start(v);
@@ -128,7 +146,7 @@
     waiting = v;
     if (first) {
       loadApi().then(
-        () => make(waiting),
+        () => make(waiting, waiting.lang),
         () => {
           // The next open tries again.
           api = null;
@@ -147,7 +165,13 @@
     else if (m.op === "pause") call("pauseVideo");
     else if (m.op === "seek") call("seekTo", undefined, Math.max(0, num(m.to, 0)), true);
     else if (m.op === "rate") call("setPlaybackRate", undefined, num(m.rate, 1));
-    else if (m.op === "warm") loadApi().catch(() => (api = null));
+    else if (m.op === "warm") {
+      const lang = langOf(m);
+      loadApi().then(
+        () => player || waiting || make(null, lang),
+        () => (api = null),
+      );
+    }
     else if (m.op === "captions") {
       captions = typeof m.lang === "string" && LANG.test(m.lang) ? m.lang : "";
       caption();
@@ -164,5 +188,6 @@
     if (window.parent !== window && e.source === window.parent) command(e.data);
   });
   setInterval(tell, TICK_MS);
+  setInterval(watchCaptions, 4 * TICK_MS);
   tell();
 })();

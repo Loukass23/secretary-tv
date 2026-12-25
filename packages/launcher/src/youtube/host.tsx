@@ -13,5 +13,6 @@ export function YoutubeHost(props: YoutubeAppProps) {
       live = false;
     };
   }, []);
-  return App ? <App {...props} /> : <div class="nest-catalog-loading"><BirdLoader /></div>;
+  if (App) return <App {...props} />;
+  return props.ahead ? null : <div class="nest-catalog-loading"><BirdLoader /></div>;
 }
