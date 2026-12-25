@@ -84,4 +84,6 @@ TV's search with the code. The workbench has the TV's screens and the app: "Sett
 Checked this way on 2026-12-25: pairing by letters, typing, opening and playing a title and one chosen episode, pause, seeking,
 subtitles, next, stop, the Nuvio sign-in, My List and marks reaching the TV, a child's profile refusing a title, and a phone removed
 on the TV. Published the same day: a made-up TV and phone paired and talked through the live relay (75 ms there and back), and a wrong
-key, a used code and a removed phone were refused. **Not checked yet:** a real phone, a real TV, YouTube's and Simkl's codes, and the MDBList key.
+key, a used code and a removed phone were refused. On a Chromecast HD, with a stand-in phone on a computer: pairing by letters, typing,
+results, opening a title page, and removing the phone in Settings (speed: `docs/performance.md`, "The phone's line").
+**Not checked yet:** a real phone, a Samsung TV, playing from the phone on a TV, YouTube's and Simkl's codes, and the MDBList key.

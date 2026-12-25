@@ -61,7 +61,8 @@ export function usePhone(): PhoneState {
 export function tvName(): string {
   const own = readJson<string>(NAME);
   if (typeof own === "string" && own.trim()) return own;
-  return (isAndroid() ? androidInfo()?.model : "") || "Samsung TV";
+  const device = isAndroid() ? androidInfo() : null;
+  return device?.name || device?.model || "Samsung TV";
 }
 
 type LineModule = typeof import("./phone-line.ts");

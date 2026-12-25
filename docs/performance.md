@@ -1127,4 +1127,17 @@ as an update. Cold starts: the app killed, then opened with the inspector. In ms
 loads once a phone was paired, and 0.5 are French texts. `main` was 0.1 KB under its limit, so `budget.json` went from 264 to 276 KB
 (`282624`).
 
-**Not measured yet:** a walk on a TV with a phone connected, against one without.
+**On a Chromecast HD** (Android 14, signed in, the 22-key walk of `cdp.mjs walk 250`), median, p95 and frames over 50 ms:
+
+| Home | Walks |
+| --- | --- |
+| The version before the phone | 17, 50, 19 · 17, 83, 20 · 17, 33, 15 |
+| With the phone's code, none paired | 17, 50, 22 · 17, 17, 7 · 17, 33, 12 |
+| A phone connected, 3 minutes later | 17, 17, 0 · 17, 17, 0 · 17, 17, 1 |
+| The same, the phone gone | 17, 17, 1 |
+
+- **A connected phone costs nothing that shows:** compare the last two rows, measured one after the other. The first two rows vary as
+  much from walk to walk as from each other, and were walked at other moments, so they only show that the new code is not slower.
+- **Typing:** a letter was in the TV's field and answered in 92 to 246 ms, over the internet and back, from a stand-in phone on a
+  computer.
+- **Not measured:** a Samsung TV.
