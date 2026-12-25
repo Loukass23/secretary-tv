@@ -9,10 +9,10 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { badgeFor, posterUrl, type SearchResult } from "./apps.ts";
 import { HEADER_ORDER } from "./home.tsx";
-import { liveSearch, type LiveSearchState } from "./live-search.ts";
+import { liveSearch, type LiveSearchState } from "@secretary/assistant/src/live-search.ts";
 import { HEADER_PROFILE, HEADER_SEARCH } from "./nest-nav.ts";
 import { PANEL, SearchKeyboard, useTyping } from "./keyboard.tsx";
-import { recentSearches } from "./recent-searches.ts";
+import { recentSearches } from "@secretary/catalog-kit/src/lib/recent-searches.ts";
 import { backFrom, clamp, keyAt, RESULT_COLS, type SearchFocus, type SearchLens, START, step, typeKey } from "./search-nav.ts";
 
 const PAD = 80;

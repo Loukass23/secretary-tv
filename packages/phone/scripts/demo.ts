@@ -1,0 +1,109 @@
+// A make-believe Nuvio and a make-believe addon, to try the phone app without an account: nothing leaves this computer and
+// nothing is kept. `pnpm --filter @secretary/phone demo`, then `pnpm --filter @secretary/phone dev`.
+// Invented titles, drawn pictures (CLAUDE.md: no sources).
+import { createServer } from "node:http";
+import { fakeNuvio } from "../../manager/test/fake-nuvio.ts";
+
+const port = Number(process.env.PORT || 5183);
+const here = `http://localhost:${port}`;
+
+const NAMES = ["The Quiet Harbour", "Paper Lanterns", "North of Nowhere", "A Door in the Fog", "Salt and Cedar", "The Last Ferry", "Small Hours", "Copper Sky", "The Weather Keeper", "Night Garden", "Eleven Bridges", "The Long Way Down", "Foxglove", "Tin Orchestra", "Under Glass", "The Cartographer", "Marigold Street", "Low Tide", "The Hollow Year", "Winterlight"];
+const HUES = [18, 210, 340, 160, 45, 265, 190, 2, 120, 300, 30, 230];
+// Longer than any real one, so that no catalog knows it.
+const id = (kind: number, i: number) => `tt99900${kind}${String(i).padStart(4, "0")}`;
+const about = "A lighthouse keeper finds a boat nobody has reported missing, and a passenger list with one name on it: hers. What follows takes a whole winter, and most of a village, to untangle.";
+
+/** `tmdb.` in the address: only pictures of some hosts are kept (catalog-kit cinemeta.ts toTitle). */
+const art = (i: number, shape: "poster" | "wide") => `${here}/tmdb.art/${shape}/${i}.svg`;
+const preview = (type: "movie" | "series", i: number) => ({ id: id(type === "movie" ? 1 : 2, i), type, name: NAMES[i % NAMES.length], poster: art(i, "poster"), background: art(i, "wide"), releaseInfo: String(1999 + ((i * 7) % 27)), imdbRating: (6 + ((i * 3) % 30) / 10).toFixed(1), description: about, genres: ["Drama", "Mystery"] });
+const EPISODES = ["Pilot", "The Long Night", "Two Letters", "A Door in the Fog", "Undertow", "Homecoming"];
+const meta = (type: "movie" | "series", i: number) => ({
+  ...preview(type, i), runtime: type === "movie" ? "112 min" : "48 min", cast: ["Ada Example", "Noor Sample", "Leo Placeholder"], director: ["Sam Fixture"],
+  ...(type === "series" && {
+    videos: [1, 2, 3].flatMap((season) => EPISODES.map((title, k) => ({ id: `${id(2, i)}:${season}:${k + 1}`, season, episode: k + 1, title, overview: about, thumbnail: art(i + k + season, "wide"), released: new Date(Date.UTC(2024 + season, 1, 3 + k * 7)).toISOString() }))),
+  }),
+});
+const catalogs = [["movie", "evening", "Films du soir"], ["movie", "sea", "Au bord de la mer"], ["series", "short", "Séries courtes"], ["series", "north", "Du nord"]].map(([type, cat, name]) => ({ type, id: cat, name, extra: [{ name: "skip" }], showInHome: cat !== "sea" && cat !== "north" }));
+const manifest = (kids: boolean) => ({ id: "org.secretary.edge", version: "1.0.0", name: "Example lists", resources: ["catalog", { name: "meta", types: ["movie", "series"], idPrefixes: ["tt"] }], types: ["movie", "series"], catalogs: kids ? [{ ...catalogs[0], id: "kids", name: "Petits films", showInHome: false }, { type: "movie", id: "find", name: "Films", extra: [{ name: "search", isRequired: true }] }] : catalogs });
+
+const source = (type: string, catalogId: string, title: string) => ({ provider: "addon", addonId: "org.secretary.edge", type, catalogId, title });
+const folder = (n: number, title: string, tileShape: string, sources: unknown[]) => ({ id: `f${n}`, title, tileShape, coverImageUrl: art(n, tileShape === "POSTER" ? "poster" : "wide"), heroBackdropUrl: art(n, "wide"), catalogSources: sources });
+const collections = [
+  { id: "sectv:demo", title: "Univers", pinToTop: true, folders: ["Le phare", "Les îles", "Hiver", "La gare"].map((t, n) => folder(n + 3, t, "LANDSCAPE", [source("movie", "sea", "Films"), source("series", "north", "Séries")])) },
+  { id: "sectv:years", title: "Décennies", folders: ["1990", "2000", "2010", "2020"].map((t, n) => folder(n + 8, t, "SQUARE", [source("movie", "evening", "Films")])) },
+];
+const at = (i: number) => Date.now() - i * 3_600_000;
+const progress = [
+  { content_id: id(2, 3), content_type: "series", video_id: `${id(2, 3)}:2:3`, season: 2, episode: 3, position: 1_500_000, duration: 2_880_000, last_watched: at(1) },
+  { content_id: id(1, 7), content_type: "movie", video_id: id(1, 7), position: 3_100_000, duration: 6_720_000, last_watched: at(5) },
+  { content_id: id(2, 12), content_type: "series", video_id: `${id(2, 12)}:1:2`, season: 1, episode: 2, position: 2_200_000, duration: 2_880_000, last_watched: at(30) },
+];
+const watched = [1, 2, 3, 4, 5, 6].map((e) => ({ content_id: id(2, 3), content_type: "series", season: 1, episode: e, watched_at: at(400 - e) })).concat([1, 2].map((e) => ({ content_id: id(2, 3), content_type: "series", season: 2, episode: e, watched_at: at(60 - e) })));
+
+const lists = (key: string) => [{ url: `${here}/${key}/manifest.json`, name: "Example lists" }];
+const nuvio = fakeNuvio(here, [
+  {
+    id: "home",
+    profiles: [
+      { index: 1, name: "Camille", color: "#3f6f8f", addons: lists("addon"), collections, progress, watched, settings: { secretary: { v: 1, lang: "fr", cards: {} } } },
+      { index: 2, name: "Noor", color: "#a8562f", addons: lists("addon"), collections, settings: { secretary: { v: 1, lang: "en", cards: { anime: false } } }, pin: true },
+      { index: 3, name: "Petit", color: "#6a7f3a", addons: lists("kids"), collections: [{ id: "sectv:kids", title: "Pour les petits", folders: [folder(5, "Animaux", "SQUARE", [source("movie", "kids", "Films")]), folder(6, "Chansons", "SQUARE", [source("movie", "kids", "Films")])] }], settings: { secretary: { v: 1, kids: true, lang: "fr", cards: {} } } },
+    ],
+  },
+]);
+type Item = { content_id: string; content_type: string };
+const library = new Map<string, Item[]>([["1", [2, 9, 14, 5].map((i) => ({ content_id: id(1, i), content_type: "movie", name: NAMES[i], poster: art(i, "poster"), background: art(i, "wide"), release_info: "2021", added_at: at(i) }))]]);
+
+/** What the fake server of the manager's tests does not have: My List, and taking marks and progress away. */
+function more(path: string, body: Record<string, unknown>): unknown {
+  const rpc = path.replace("/rest/v1/rpc/", "");
+  const p = String(body.p_profile_id);
+  const same = (a: Item) => (b: Item) => a.content_id === b.content_id && a.content_type === b.content_type;
+  if (rpc === "sync_pull_library") return (library.get(p) ?? []).slice(Number(body.p_offset) || 0);
+  if (rpc === "sync_push_library_items") return void library.set(p, [...(body.p_items as Item[]), ...(library.get(p) ?? []).filter((x) => !(body.p_items as Item[]).some(same(x)))]);
+  if (rpc === "sync_delete_library_items") return void library.set(p, (library.get(p) ?? []).filter((x) => !(body.p_keys as Item[]).some(same(x))));
+  if (rpc === "verify_profile_pin") return [{ unlocked: body.p_pin === "1234" }];
+  return undefined;
+}
+
+function picture(shape: string, i: number): string {
+  const [w, h] = shape === "poster" ? [400, 600] : [1280, 720];
+  const hue = HUES[i % HUES.length];
+  const name = NAMES[i % NAMES.length].toUpperCase().split(" ");
+  const hills = Array.from({ length: 5 }, (_, k) => `<path d="M0 ${h * (0.5 + k * 0.1)} Q ${w * (0.2 + ((i + k) % 4) * 0.16)} ${h * (0.36 + k * 0.11)} ${w} ${h * (0.56 + k * 0.09)} V ${h} H 0z" fill="hsl(${hue + k * 7} ${42 - k * 4}% ${26 - k * 4}%)"/>`).join("");
+  const text = shape === "poster" ? name.map((t, k) => `<text x="28" y="${h - 36 - (name.length - 1 - k) * 44}" font-family="sans-serif" font-weight="800" font-size="42" fill="#fff">${t}</text>`).join("") : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="hsl(${hue} 46% 34%)"/><circle cx="${w * (0.3 + (i % 5) * 0.12)}" cy="${h * 0.3}" r="${h * 0.11}" fill="hsl(${hue + 24} 78% 74%)"/>${hills}${text}</svg>`;
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", here);
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "apikey,authorization,content-type,prefer" };
+  const send = (body: unknown, status = 200) => res.writeHead(status, { ...cors, "content-type": "application/json" }).end(JSON.stringify(body));
+  if (req.method === "OPTIONS") return void res.writeHead(204, { ...cors, "access-control-allow-methods": "GET,POST" }).end();
+  const pic = /^\/tmdb\.art\/(poster|wide)\/(\d+)\.svg$/.exec(url.pathname);
+  if (pic) return void res.writeHead(200, { ...cors, "content-type": "image/svg+xml", "cache-control": "max-age=3600" }).end(picture(pic[1], Number(pic[2])));
+  if (url.pathname === "/tv-login") {
+    nuvio.approve(url.href, "home");
+    return void res.writeHead(200, { "content-type": "text/plain" }).end("Approved. Go back to Secretary.");
+  }
+  const addon = /^\/(addon|kids)\/(.+)$/.exec(decodeURIComponent(url.pathname));
+  if (addon) {
+    if (addon[2] === "manifest.json") return void send(manifest(addon[1] === "kids"));
+    const m = /^meta\/(movie|series)\/tt99900[12](\d{4})\.json$/.exec(addon[2]);
+    // A child's address describes only what its list has.
+    if (m) return void (addon[1] === "kids" && Number(m[2]) > 11 ? send({ err: "not found" }, 404) : send({ meta: meta(m[1] as "movie", Number(m[2])) }));
+    const c = /^catalog\/(movie|series)\/([^/]+?)(?:\/(.+))?\.json$/.exec(addon[2]);
+    const skip = Number(new URLSearchParams(c?.[3]).get("skip") ?? 0);
+    const from = (c?.[2] ?? "").length * 3;
+    const n = addon[1] === "kids" ? 12 : 60;
+    return void send({ metas: c && skip < n ? Array.from({ length: Math.min(20, n - skip) }, (_, k) => preview(c[1] as "movie", addon[1] === "kids" ? k : skip + k + from)) : [] });
+  }
+  const chunks: Buffer[] = [];
+  for await (const x of req) chunks.push(x as Buffer);
+  const text = Buffer.concat(chunks).toString();
+  const extra = req.method === "POST" && text ? more(url.pathname, JSON.parse(text)) : undefined;
+  if (extra !== undefined) return void send(extra);
+  if (/library_items$/.test(url.pathname)) return void res.writeHead(204, cors).end();
+  const out = await nuvio.fetch(url, { method: req.method, headers: { authorization: req.headers.authorization ?? "" }, body: text || undefined });
+  res.writeHead(out.status, { ...cors, "content-type": "application/json" }).end(out.status === 204 ? undefined : Buffer.from(await out.arrayBuffer()));
+}).listen(port, "127.0.0.1", () => console.log(`Make-believe Nuvio: ${here}`));

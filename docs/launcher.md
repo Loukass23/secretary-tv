@@ -129,7 +129,7 @@ text is kept: the next search opened without a query of its own opens on it (Cle
   on the right (six keys a row, letters then digits, then Space, Delete and Clear); on the left, the results as a grid
   of posters, four a row, with the focused title's name and line above them. Before anything is typed, the left side
   lists the recent searches (`sectv:recent-searches:v1`, seven at most) and "Clear recent searches".
-- **As you type** (`src/live-search.ts`): from two characters on, at most one request every 300 ms while typing, and
+- **As you type** (`packages/assistant/src/live-search.ts`): from two characters on, at most one request every 300 ms while typing, and
   always one for the last text. Starting a request aborts the one before it, and an answer that comes back after a
   newer request started is dropped. An answer for an earlier text stays on screen ("updating") until the latest
   arrives. The last 24 answers are kept, so Delete back shows earlier results at once. Requests go straight from the

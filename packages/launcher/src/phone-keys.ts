@@ -1,6 +1,6 @@
 // The TV's half of the phone keyboard (server/src/phone-keys.ts): the search screen shows a QR code for Secretary
 // Desk's /type/<code> page, and reads what is typed there back while the search is open.
-import type { Timers } from "./live-search.ts";
+import type { Timers } from "@secretary/assistant/src/live-search.ts";
 
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { liveSearch, type LiveSearchState, type Timers } from "../src/live-search.ts";
+import { liveSearch, type LiveSearchState, type Timers } from "@secretary/assistant/src/live-search.ts";
 import { typeCode, watchPhone } from "../src/phone-keys.ts";
 import { backFrom, clamp, KEY_ROWS, type SearchLens, START, step, typeKey } from "../src/search-nav.ts";
 

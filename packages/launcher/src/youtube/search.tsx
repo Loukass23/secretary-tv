@@ -4,9 +4,9 @@ import { InfoPanel, ListCard } from "@secretary/tv-kit/src/glass/index.ts";
 import type { Channel, Video } from "@secretary/youtube";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PANEL, SearchKeyboard, useTyping } from "../keyboard.tsx";
-import { liveSearch, type LiveSearchState } from "../live-search.ts";
+import { liveSearch, type LiveSearchState } from "@secretary/assistant/src/live-search.ts";
 import { usePanelHeader } from "../panel-header.tsx";
-import { recentSearches } from "../recent-searches.ts";
+import { recentSearches } from "@secretary/catalog-kit/src/lib/recent-searches.ts";
 import { clamp, keyAt, type SearchFocus, type SearchLens, START, step, typeKey } from "../search-nav.ts";
 import { CAPTION_H, factsOf, Grid, PAD, type ScreenProps, useLibrary, useSeen, VideoTile } from "./parts.tsx";
 
