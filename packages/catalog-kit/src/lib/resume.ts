@@ -1,3 +1,4 @@
+import { stageOf } from "@secretary/nuvio/src/progress.ts";
 import { readMine as readJson, sameOwner, writeMine as writeJson } from "./owner.ts";
 import { kindFor } from "./animeguard.ts";
 import { hasAired } from "./episodes.ts";
@@ -7,6 +8,8 @@ import type { CatalogType, Title, Video } from "./types.ts";
 
 const EDGE_SEC = 5;
 const MAX = 20;
+/** Kept for each kind: more than is shown, as what is over or hardly begun is left out later (lib/going.ts). */
+const KEEP = 40;
 /** Within this many seconds of the end counts as finished. */
 const FINISHED_SEC = EDGE_SEC * 6;
 const ALL_TYPES: readonly CatalogType[] = ["movie", "series", "anime"];
@@ -15,6 +18,11 @@ const WATCHED_KEY = "sectv.watched.v1";
 const EPISODES_KEY = "sectv.watched.episodes.v1";
 /** Shows with every aired episode watched: their posters carry the tick, like a title watched whole. */
 const CAUGHT_UP_KEY = "sectv.watched.caughtUp.v1";
+/** When the next episode of a show that is caught up airs, where the catalog knows: from then on it is behind again. */
+const BACK_KEY = "sectv.watched.backAt.v1";
+/** When what is in progress was watched, by film id or `id|season:episode`; -1 for a mark nobody dates. */
+const DATES_KEY = "sectv.watched.dates.v1";
+const DATES_MAX = 300;
 
 const keyFor = (type: CatalogType) => `sectv.${type}.resume.v2`;
 
@@ -45,6 +53,35 @@ function setWatchedLocal(id: string, watched: boolean): void {
   if (watched) current.add(id);
   else current.delete(id);
   writeJson(WATCHED_KEY, [...current]);
+  if (watched) noteDates({ [id]: Date.now() });
+}
+
+const loadDates = (): Record<string, number> => readJson<Record<string, number>>(DATES_KEY) ?? {};
+
+function noteDates(more: Readonly<Record<string, number>>): void {
+  const all = { ...loadDates(), ...more };
+  const keys = Object.keys(all);
+  if (keys.length > DATES_MAX) for (const k of keys.sort((a, b) => all[a] - all[b]).slice(0, keys.length - DATES_MAX)) delete all[k];
+  writeJson(DATES_KEY, all);
+}
+
+const dateKey = (e: Pick<ResumeEntry, "title" | "episode">): string => (e.episode ? `${e.title.id}|${episodeKey(e.episode)}` : e.title.id);
+
+/** What is known to be watched, for lib/going.ts: when, null for a mark without a date, undefined for not watched. */
+export interface Marks {
+  film(id: string): number | null | undefined;
+  episode(id: string, ep: Pick<Video, "season" | "episode">): number | null | undefined;
+  episodes(id: string): ReadonlySet<string>;
+}
+
+export function loadMarks(): Marks {
+  const [films, all, dates] = [new Set(loadWatchedIds()), loadEpisodeMap(), loadDates()];
+  const when = (key: string) => (dates[key] > 0 ? dates[key] : null);
+  return {
+    film: (id) => (films.has(id) ? when(id) : undefined),
+    episode: (id, ep) => (all[id]?.includes(episodeKey(ep)) ? when(`${id}|${episodeKey(ep)}`) : undefined),
+    episodes: (id) => new Set(all[id] ?? []),
+  };
 }
 
 /** Changes only this TV's mark (an episode cleared on a show watched whole: the show is no longer watched here). */
@@ -55,7 +92,9 @@ export function setTitleWatchedHere(id: string, watched: boolean): void {
 export function markTitleWatched(id: string, watched = true, type?: CatalogType): boolean {
   if (!id) return false;
   setWatchedLocal(id, watched);
-  void remote?.watched(id, watched);
+  void remote?.watched(id, watched, type);
+  // Watched is not in progress any more, here and wherever the profile watches.
+  if (watched) void forgetProgress(id);
   for (const t of trackers) void t.watched(id, watched, type).catch(() => {});
   return watched;
 }
@@ -87,8 +126,23 @@ function loadCaughtUp(): string[] {
   return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string" && id.length > 0) : [];
 }
 
-/** Records whether a show is caught up; true when that changed what its poster shows. */
-export function setCaughtUp(id: string, yes: boolean): boolean {
+/** The first episode still to air, epoch ms; undefined when the catalog names none. */
+export function nextAirs(videos: readonly Pick<Video, "season" | "released">[], now = Date.now()): number | undefined {
+  const dates = videos.flatMap((v) => (v.season > 0 && v.released ? [Date.parse(v.released)] : [])).filter((t) => t > now);
+  return dates.length ? Math.min(...dates) : undefined;
+}
+
+/**
+ * Records whether a show is caught up, and when its next episode airs (`backAt`) where that is known; true when that
+ * changed what its poster shows.
+ */
+export function setCaughtUp(id: string, yes: boolean, backAt?: number): boolean {
+  const back = readJson<Record<string, number>>(BACK_KEY) ?? {};
+  if ((yes ? backAt : undefined) !== back[id]) {
+    if (yes && backAt) back[id] = backAt;
+    else delete back[id];
+    writeJson(BACK_KEY, back);
+  }
   const all = new Set(loadCaughtUp());
   if (all.has(id) === yes) return false;
   if (yes) all.add(id);
@@ -104,8 +158,9 @@ export function watchedCounts(): { titles: number; episodes: number; caughtUp: n
 }
 
 /** The titles whose posters carry the tick: watched whole, or a show caught up with every aired episode. */
-export function tickedIds(): Set<string> {
-  return new Set([...loadWatchedIds(), ...loadCaughtUp()]);
+export function tickedIds(now = Date.now()): Set<string> {
+  const back = readJson<Record<string, number>>(BACK_KEY) ?? {};
+  return new Set([...loadWatchedIds(), ...loadCaughtUp().filter((id) => !(back[id] <= now))]);
 }
 
 /** Every aired episode (specials aside) is in `watched`, and there is at least one. Pure, so it is unit tested. */
@@ -130,6 +185,9 @@ export function markEpisodesWatched(titleId: string, episodes: readonly Pick<Vid
   if (keys.size) all[titleId] = [...keys];
   else delete all[titleId];
   writeJson(EPISODES_KEY, all);
+  // Only the one in progress needs its date; a whole season would push the others out.
+  const going = ALL_TYPES.flatMap(loadResume).find((e) => e.title.id === titleId)?.episode;
+  if (watched && going && episodes.some((v) => episodeKey(v) === episodeKey(going))) noteDates({ [`${titleId}|${episodeKey(going)}`]: Date.now() });
 }
 
 /** Two episode maps joined: an episode watched on either side stays watched. Pure, so it is unit tested. */
@@ -176,7 +234,7 @@ export function loadResume(type: CatalogType): ResumeEntry[] {
  * Reads and merges local watch progress across Movies, Series, and Anime, newest first. An anime saved or synced as a
  * series is listed as Anime (the anime rule, animeguard.ts).
  */
-export function loadAllResume(ids?: ReadonlySet<string>): UnifiedResumeEntry[] {
+export function loadAllResume(ids?: ReadonlySet<string>, max = MAX): UnifiedResumeEntry[] {
   const all: UnifiedResumeEntry[] = [];
   for (const stored of ALL_TYPES) {
     for (const entry of loadResume(stored)) if (entry?.title?.id) all.push({ ...entry, type: kindFor(stored, entry.title, ids) });
@@ -192,7 +250,7 @@ export function loadAllResume(ids?: ReadonlySet<string>): UnifiedResumeEntry[] {
       for (const k of keys) seen.add(k);
       return true;
     })
-    .slice(0, MAX);
+    .slice(0, max);
 }
 
 /**
@@ -207,7 +265,7 @@ export function resumeStart(posSec: number, durSec: number): number {
   return posSec;
 }
 
-/** Last 30 s, or the last 4% of anything over ten minutes, so a long credits roll counts as finished. */
+/** While it plays: the last 30 s, or the last 4% of anything over ten minutes, so a long credits roll counts as finished. */
 export const isFinished = (posSec: number, durSec: number) =>
   durSec > 0 && (posSec >= durSec - FINISHED_SEC || (durSec >= 600 && posSec / durSec >= 0.96));
 
@@ -223,7 +281,7 @@ export function resumeLabel(posSec: number, durSec: number): string {
 /** Newest first, one entry per title, finished titles dropped. Pure so it can be tested. */
 export function upsert(list: readonly ResumeEntry[], entry: ResumeEntry, drop: boolean): ResumeEntry[] {
   const rest = list.filter((e) => e.title.id !== entry.title.id);
-  return (drop ? rest : [entry, ...rest]).slice(0, MAX);
+  return (drop ? rest : [entry, ...rest]).slice(0, KEEP);
 }
 
 /** Cuts text at a word boundary with an ellipsis, so a stored synopsis never ends mid-word. */
@@ -263,7 +321,9 @@ export interface ResumeRemote {
   push(entries: UnifiedResumeEntry[]): Promise<boolean>;
   /** A movie or episode was watched to the end: record it and clear its progress. */
   finished(type: CatalogType, title: Title, episode?: Pick<Video, "season" | "episode">): Promise<void>;
-  watched(id: string, watched: boolean): Promise<void>;
+  watched(id: string, watched: boolean, type?: CatalogType): Promise<void>;
+  /** Clears a title's progress, every episode of it; false when that did not get there. */
+  forget?(id: string): Promise<boolean>;
   /** Titles watched whole and episodes watched (by title, `season:episode`), or null when they cannot be read. */
   pullWatched(): Promise<WatchedPull | null>;
 }
@@ -274,6 +334,8 @@ export interface WatchedPull {
   /** Shows with every aired episode watched, and ones with aired episodes still to watch. */
   caughtUp?: string[];
   behind?: string[];
+  /** When, by film id or `id|season:episode`. */
+  dates?: Record<string, number>;
 }
 
 /**
@@ -287,6 +349,8 @@ export interface ResumeTracker {
   watched(id: string, watched: boolean, type?: CatalogType): Promise<void>;
   /** Episodes marked or cleared by hand (one, or a season). */
   episodes?(type: CatalogType, titleId: string, episodes: readonly Pick<Video, "season" | "episode">[], watched: boolean): Promise<void>;
+  /** Taken off Continue watching by hand. */
+  forget?(entry: UnifiedResumeEntry): Promise<void>;
   pullWatched(): Promise<WatchedPull | null>;
 }
 
@@ -325,11 +389,15 @@ async function pullTrackers(): Promise<void> {
     writeJson(EPISODES_KEY, mergeEpisodeMaps(loadEpisodeMap(), w.episodes));
     for (const id of w.caughtUp ?? []) setCaughtUp(id, true);
     for (const id of w.behind ?? []) setCaughtUp(id, false);
+    takeDates(w.dates);
   }
 }
 
 let remote: ResumeRemote | null = null;
 const LAST_SYNC = "sectv.resume.lastSync";
+/** The whole watched history, thousands of rows for some, is read at most this often; the sync runs on every return home. */
+const WATCHED_EVERY_MS = 15 * 60_000;
+const LAST_WATCHED = "sectv.resume.lastWatched";
 
 export function setResumeRemote(r: ResumeRemote | null): void {
   remote = r;
@@ -341,7 +409,10 @@ export function clearLocalResume(): void {
   writeJson(WATCHED_KEY, []);
   writeJson(EPISODES_KEY, {});
   writeJson(CAUGHT_UP_KEY, []);
+  writeJson(BACK_KEY, {});
+  writeJson(DATES_KEY, {});
   writeJson(LAST_SYNC, 0);
+  writeJson(LAST_WATCHED, 0);
   // Simkl only sends changes: without this, the history just cleared would never come back.
   simklStartOver();
 }
@@ -371,7 +442,7 @@ export function mergeResume(local: readonly ResumeEntry[], remote: readonly Resu
     const prev = byKey.get(key);
     if (!prev || (e.updated ?? 0) >= (prev.updated ?? 0)) byKey.set(key, e);
   }
-  return [...byKey.values()].sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0)).slice(0, MAX);
+  return [...byKey.values()].sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0)).slice(0, KEEP);
 }
 
 export async function pushResume(
@@ -448,6 +519,21 @@ export async function syncAllResume(
   }
 }
 
+/** Keeps the dates that matter: of what is in progress, where they are newer. */
+function takeDates(given: Readonly<Record<string, number>> = {}): void {
+  const known = loadDates();
+  const more = ALL_TYPES.flatMap(loadResume).map(dateKey).filter((k) => given[k] > (known[k] ?? 0));
+  if (more.length) noteDates(Object.fromEntries(more.map((k) => [k, given[k]])));
+}
+
+/** The marks on what is in progress that have no date yet. */
+function undated(): string[] {
+  const [marks, dates] = [loadMarks(), loadDates()];
+  return ALL_TYPES.flatMap(loadResume)
+    .filter((e) => (e.episode ? marks.episode(e.title.id, e.episode) : marks.film(e.title.id)) === null && !(dateKey(e) in dates))
+    .map(dateKey);
+}
+
 async function syncWithRemote(r: ResumeRemote): Promise<UnifiedResumeEntry[]> {
   // What comes back after a switch belongs to the profile that asked: it is dropped, and read again on its return.
   const still = sameOwner();
@@ -464,11 +550,15 @@ async function syncWithRemote(r: ResumeRemote): Promise<UnifiedResumeEntry[]> {
     const fromCloud = items.filter((e) => e.type === type).map(({ type: _t, ...rest }) => rest);
     writeJson(keyFor(type), mergeWithCloud(local, fromCloud, lastSync));
   }
-  const watched = await r.pullWatched();
+  const due = !(startedAt - (readJson<number>(LAST_WATCHED) ?? 0) < WATCHED_EVERY_MS);
+  const watched = due || undated().length ? await r.pullWatched() : null;
   if (!still()) return loadAllResume();
   if (watched) {
+    writeJson(LAST_WATCHED, startedAt);
     writeJson(WATCHED_KEY, [...new Set([...loadWatchedIds(), ...watched.titles])]);
     writeJson(EPISODES_KEY, mergeEpisodeMaps(loadEpisodeMap(), watched.episodes));
+    takeDates(watched.dates);
+    noteDates(Object.fromEntries(undated().map((k) => [k, -1])));
   }
   if ((await r.push(pending)) && still()) writeJson(LAST_SYNC, startedAt);
   return loadAllResume();
@@ -498,9 +588,14 @@ export async function consumeHandoff(
   }
 }
 
+/** What was last played to its end, until it plays again: the player saves on through the credits. */
+let over = "";
+
 /**
  * Saves where the viewer is. A finished movie is dropped and marked watched; a finished episode
- * moves the entry to `next` at 0:00 (or drops & marks watched when it was the last one).
+ * moves the entry to `next` at 0:00 (or drops it, the show being caught up, when it was the last one).
+ * Hardly begun (lib/going.ts), nothing is saved: what was there before stays. `leaving`: the player closes, which
+ * counts as finished a little earlier, from the last tenth or the credits (`creditsSec`). True when it was finished.
  */
 export function saveProgress(
   type: CatalogType,
@@ -509,12 +604,17 @@ export function saveProgress(
   posSec: number,
   durSec: number,
   next?: Video | null,
-): void {
+  { leaving = false, creditsSec }: { leaving?: boolean; creditsSec?: number | null } = {},
+): boolean {
   const list = loadResume(type);
   // The player reports 0 while the duration is unknown: keep what was saved rather than losing the progress bar.
   const prev = list.find((e) => e.title.id === title.id);
   if (!(durSec > 0) && prev && prev.episode?.id === episode?.id && posSec > 0) durSec = prev.durSec;
-  const finished = isFinished(posSec, durSec);
+  const finished = isFinished(posSec, durSec) || (leaving && (stageOf(posSec, durSec) === "done" || (creditsSec != null && creditsSec > 0 && posSec >= creditsSec)));
+  const playing = `${type}|${title.id}|${episode?.id ?? ""}`;
+  if (finished && over === playing) return true;
+  over = finished ? playing : "";
+  if (!finished && stageOf(posSec, durSec) === "barely") return false;
   let entry: ResumeEntry = {
     title: slim(title),
     episode: episode && slimEpisode(episode),
@@ -529,19 +629,29 @@ export function saveProgress(
       entry = { ...entry, episode: slimEpisode(next), posSec: 0, durSec: 0 };
     } else {
       drop = true;
-      setWatchedLocal(title.id, true);
+      // The last one there is, not the last one there will be: a new episode brings the show back.
+      if (episode) setCaughtUp(title.id, true);
+      else setWatchedLocal(title.id, true);
     }
+  } else {
+    // Watched before, some time or other, and playing again: in progress from here on.
+    const marks = loadMarks();
+    if ((episode ? marks.episode(title.id, episode) : marks.film(title.id)) === null) noteDates({ [dateKey(entry)]: entry.updated - 1 });
   }
   const nextList = upsert(list, entry, drop);
   writeJson(keyFor(type), nextList);
   if (finished) for (const t of trackers) void t.finished(type, slim(title), episode).catch(() => {});
-  if (!remote) return void pushResume(type, nextList);
+  if (!remote) {
+    void pushResume(type, nextList);
+    return finished;
+  }
   // The next episode first, so the title never drops out of Continue Watching on other devices.
   const r = remote;
   void (async () => {
     if (!drop) await r.push([{ ...entry, type }]);
     if (finished) await r.finished(type, slim(title), episode);
   })();
+  return finished;
 }
 
 /** The list without a title's entries (every episode of it is one entry per title). Pure, so it is unit tested. */
@@ -556,4 +666,12 @@ export function removeResume(id: string): void {
     writeJson(keyFor(type), next);
     void pushResume(type, next);
   }
+}
+
+/** Takes a title off Continue watching everywhere it is kept; false when the profile's own copy may still be there. */
+export async function forgetProgress(id: string): Promise<boolean> {
+  const entry = loadAllResume(undefined, Infinity).find((e) => e.title.id === id);
+  removeResume(id);
+  if (entry) for (const t of trackers) void t.forget?.(entry).catch(() => {});
+  return (await remote?.forget?.(id).catch(() => false)) ?? true;
 }

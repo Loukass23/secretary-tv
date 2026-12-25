@@ -218,8 +218,20 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
     finished episode's progress key. **A finished movie** pushes a watched item and deletes its key.
   - **Watched ids:** marking a title watched or unwatched pushes or deletes a watched item. Pulled movies and whole
     series join the local list.
-- Nest's Continue Watching is the profile's progress (`pullProgress` → `toItems`). Name and art come from Cinemeta or
-  the Kitsu addon (`withMeta`, cached in `sectv.nuvio.meta`). An item opens in the app for its kind.
+- The home and the catalog show one Continue watching, the profile's progress. Name and art come from Cinemeta or the Kitsu
+  addon (`withMeta`, cached in `sectv.nuvio.meta`). Secretary connects the sync as it starts, so what is marked or saved on
+  the home reaches Nuvio whether the catalog was opened or not.
+- **What Continue watching shows** (`catalog-kit/src/lib/going.ts`, `stageOf` in `packages/nuvio/src/progress.ts`):
+  - Hardly begun, a title is not saved and not shown: under three minutes, or 3% of a long film, and never more than a tenth
+    of a short episode. What was there for that show before stays.
+  - Over, it is not shown: from 90%, or the last half minute. The player counts it as watched from 96% while it plays, and
+    from 90% (or the credits, when their place is known) when it is closed.
+  - Watched since, it is not shown; started again after that, it is. A series ticked whole says nothing here: the manual
+    history sync dates those ticks anew.
+  - A show whose episode is over goes on with the next one that has aired and is not watched, looked up once. With none left
+    it is caught up, until the date the catalog gives for its next episode.
+  - Marking a title watched clears its progress on Nuvio. Other rows are only left out, never deleted.
+  - The whole watched history is read at most every 15 minutes.
 - **Limit:** Nuvio only knows movie and series, so only `kitsu:` ids come back as anime. An anime saved with an IMDb
   id shows in Nest as a series and opens in Shows.
 - **Checked on the TV (profile 3):**
@@ -236,7 +248,7 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
   queue (`sectv.library.pending`) until the cloud has it.
 - On sync, the cloud's library is pulled, the queue is applied on top, and the queue is sent in order. An offline
   change is therefore neither lost nor undone by the next pull.
-- `nuvioLibrary` (`lib/cloud.ts`) uses `sync_pull_library` (paged by 500), `sync_push_library_items` and
+- `nuvioLibrary` (`lib/profile-sync.ts`) uses `sync_pull_library` (paged by 500), `sync_push_library_items` and
   `sync_delete_library_items`. Writes carry a per-install `p_origin_client_id`.
 - Anime comes back as anime only for `kitsu:` ids, as with progress. Each profile has a list of its own on the TV.
 - A title saved without a poster URL (shown with IMDb-id artwork) gets the metahub poster address, so the official

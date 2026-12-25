@@ -39,6 +39,7 @@ import {
   type ResumeEntry,
   resumeLabel,
   resumeStart,
+  nextAirs,
   setCaughtUp,
   setTitleWatchedHere,
   toggleTitleWatched,
@@ -452,7 +453,7 @@ export function Detail({
       markEpisodesWatched(meta.id, videos.filter((v) => v.season > 0 && hasAired(v)), true);
       return void setEpWatched(watchedEpisodes(meta.id));
     }
-    if (setCaughtUp(meta.id, isCaughtUp(videos, epWatched))) onWatchedChange();
+    if (setCaughtUp(meta.id, isCaughtUp(videos, epWatched), nextAirs(videos))) onWatchedChange();
   }, [videos, epWatched, watched]);
   const targetId = series ? target?.id : title.id;
   const resumeHere = !!resume && (series ? resume.episode?.id === target?.id : true);

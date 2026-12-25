@@ -1,6 +1,6 @@
 import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, useKeys, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
-import { avatarCatalog, avatarImage, type LibraryItem, listProfiles, type Profile, pullCollections, pullLibrary, deleteProgress, progressKey, pullProgress, toItems, withMeta } from "@secretary/nuvio";
+import { avatarCatalog, avatarImage, listProfiles, type Profile, pullCollections } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Profiles, SignIn } from "./account.tsx";
@@ -61,7 +61,7 @@ import { statusForInteraction, tailorAssistant, type AssistantPageContext } from
 import { clampConversation, type ConversationFocus, type ConversationShape, dockItemCount, stepConversation, stepDock } from "./conversation-nav.ts";
 import { AssistantDock, ConversationOverlay, MAX_INLINE_RESULTS } from "./conversation.tsx";
 import { DISCOVER, type DiscoverData, loadDiscover, refreshDiscover } from "./discover.ts";
-import { loadMylist, mylistItems, saveMylist } from "./mylist.ts";
+import { mylistItems } from "./mylist.ts";
 import {
   type CollectionCard,
   collectionLine,
@@ -146,10 +146,12 @@ import {
   togglePictureMode,
 } from "./home-control.ts";
 import { saveHomeGrant } from "@secretary/catalog-kit/src/lib/home.ts";
-import { inLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
+import { nuvioLibrary, nuvioRemote, shareCloud } from "@secretary/catalog-kit/src/lib/profile-sync.ts";
+import { continueWatching, findNext, settled as settledGoing } from "@secretary/catalog-kit/src/lib/going.ts";
+import { inLibrary, type LibraryEntry, loadLibrary, setLibraryRemote, syncLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
 import { currentOwner, onOwner, sameOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { animeImdbIds, foldAnime, knownAnime, noteAnime, onlyKind } from "@secretary/catalog-kit/src/lib/animeguard.ts";
-import { isTitleWatched, loadWatchedIds, removeResume, tickedIds, toggleTitleWatched, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
+import { forgetProgress, isTitleWatched, setResumeRemote, syncAllResume, tickedIds, toggleTitleWatched, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { fetchMeta } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { defaultEpisode, episodesOf, nextEpisode, seasonsOf } from "@secretary/catalog-kit/src/lib/episodes.ts";
 import { episodeTag, isSpoiler } from "@secretary/catalog-kit/src/lib/titlepage.ts";
@@ -252,6 +254,8 @@ const PICKED_ROW = "Picked for you";
 /** Titles an opened media card holds at most. */
 const MEDIA_MAX = 8;
 const NO_TRENDING: Trending = { movie: [], series: [], anime: [] };
+/** For a state's setter: what is there stays when `next` says the same. */
+const unlessSame = <T,>(next: T) => (was: T): T => (JSON.stringify(was) === JSON.stringify(next) ? was : next);
 
 /** A card in the Recent column: an answer from the assistant, or something the home reported. */
 type RecentCard =
@@ -360,11 +364,19 @@ export function App() {
   const [fx, setFx] = useState<LightFx>(lightFx);
   const [mood, setMood] = useState<Palette | null>(null);
   const [apps, setApps] = useState<AppEntry[]>([]);
-  const [continueItems, setContinueItems] = useState<UnifiedResumeEntry[]>([]);
+  // What is marked, saved and finished goes to the profile from the first press, whether the catalog ever opened or not.
+  useMemo(() => {
+    if (!cloudEnabled) return;
+    shareCloud(cloud);
+    setResumeRemote(nuvioRemote("movie"));
+    setLibraryRemote(nuvioLibrary());
+  }, []);
+  /** Continue watching, as this TV last knew it, then as the profile has it (catalog-kit going.ts). */
+  const [continueItems, setContinueItems] = useState<UnifiedResumeEntry[]>(() => (cloudEnabled ? continueWatching() : []));
   // The home cards' artwork (catalog-kit titleArt: Fanart.tv thumbs and logos), by `kind:id`; the cache's art until then.
   const [arts, setArts] = useState<Record<string, TitleArt>>({});
-  // The profile's My List (mylist.ts), for its card; the last pull shows at once.
-  const [myList, setMyList] = useState<LibraryItem[]>(() => loadMylist(ownStore, collectionOwner()));
+  // The profile's My List (catalog-kit library.ts); the last pull shows at once.
+  const [myList, setMyList] = useState<LibraryEntry[]>(loadLibrary);
   // Genre rows after My List (discover.ts); the last pull shows at once.
   const [discover, setDiscover] = useState<DiscoverData>(() => loadDiscover(storage).data);
   // The YouTube card's feed (youtube.ts): the viewer's home feed or subscriptions once signed in (youtube-account.tsx),
@@ -668,7 +680,10 @@ export function App() {
           const pick = currentTitleTarget();
           if (!pick) return null;
           const currently = inLibrary(pick.type, pick.title.id);
-          if (currently !== wantSaved) toggleLibrary(pick.type, pick.title);
+          if (currently !== wantSaved) {
+            toggleLibrary(pick.type, pick.title);
+            setMyList(loadLibrary());
+          }
           return { name: pick.title.name, saved: wantSaved, item: { type: pick.type, title: pick.title } };
         },
         weather: async () => live.current.weather,
@@ -1145,7 +1160,7 @@ export function App() {
     if (!cloudEnabled || !cloud.session.signedIn()) {
       setCollectionCards([]);
       setMyList([]);
-      return setContinueItems([]);
+      return cloudEnabled ? setContinueItems([]) : undefined;
     }
     // The collections and My List come on their own: a failed pull keeps what is shown.
     const owner = collectionOwner();
@@ -1153,13 +1168,6 @@ export function App() {
     // After it: only then is it known whether the profile is a child's.
     void homeSync.current.then(refreshYoutube);
     if (owner) {
-      void pullLibrary(cloud, cloud.session.profile()).then(
-        (list) => {
-          saveMylist(ownedBy(owner), owner, list);
-          if (collectionOwner() === owner) setMyList(list);
-        },
-        () => {},
-      );
       void pullCollections(cloud, cloud.session.profile()).then(
         (got) => {
           if (!got) return;
@@ -1170,34 +1178,26 @@ export function App() {
         () => {},
       );
     }
-    try {
-      const items = toItems(await pullProgress(cloud, cloud.session.profile())).slice(0, 20);
-      const shown = (await withMeta(items, { get: readJson, set: writeJson })) as UnifiedResumeEntry[];
-      if (collectionOwner() === owner) setContinueItems(shown);
-    } catch {
-      // Offline: keep what is shown.
-    }
+    await refreshLists();
   };
 
-  /** Takes a title off Continue watching everywhere it is kept: this TV, the Nuvio profile, the home server. */
-  const forgetProgress = async (kind: CatalogKind, id: string) => {
-    removeResume(id);
-    try {
-      if (cloudEnabled && cloud.session.signedIn()) {
-        const [client, profile] = [cloud, cloud.session.profile()];
-        const rows = (await pullProgress(client, profile)).filter((r) => r.content_id === id);
-        await deleteProgress(client, profile, rows.map((r) => progressKey(r.content_id, r.season, r.episode)));
-      } else if (SERVER_URL) {
-        const got = (await (await fetch(`${SERVER_URL}/resume/${kind}`)).json()) as { items?: { title: { id: string } }[] };
-        await fetch(`${SERVER_URL}/resume/${kind}`, {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify((got.items ?? []).filter((e) => e.title.id !== id)),
-        });
-      }
-    } catch {
-      flash("Couldn't remove it everywhere; it may come back");
-    }
+  const seenNow = useRef("");
+  /** Continue watching, the watched marks and My List, from here and from the profile. Offline, what is here stays. */
+  const refreshLists = async () => {
+    const still = sameOwner();
+    // The row is drawn again only for what is new: a return home where nothing changed costs no frame.
+    const show = () => {
+      if (!still()) return;
+      setContinueItems(unlessSame(continueWatching()));
+      setMyList(unlessSame(loadLibrary()));
+      const seen = [...tickedIds()].join();
+      if (seen !== seenNow.current) setMarks((n) => n + 1);
+      seenNow.current = seen;
+    };
+    // What was just watched or marked here is known already.
+    show();
+    await Promise.all([syncAllResume(), syncLibrary()]).then(show, () => {});
+    if (still() && (await findNext().catch(() => false))) show();
   };
 
   const refreshServer = async () => {
@@ -1207,7 +1207,7 @@ export function App() {
       const res = await fetch(`${SERVER_URL}/resume`);
       if (!res.ok) throw new Error(String(res.status));
       const { items = [] } = (await res.json()) as { items?: UnifiedResumeEntry[] };
-      if (!cloudEnabled) setContinueItems(items);
+      if (!cloudEnabled) setContinueItems(settledGoing(items));
       setServerOnline(true);
     } catch {
       setServerOnline(false);
@@ -1246,9 +1246,10 @@ export function App() {
         // A child's session ended: nobody watches, which is no reason to open the home to everyone.
         if (!owner && kidsLocked() && accounts.all().length) setView("profiles");
         lastSearch = "";
-        setContinueItems([]);
+        if (cloudEnabled) shareCloud(cloud);
+        setContinueItems(cloudEnabled && owner ? continueWatching() : []);
         setMe(null);
-        setMyList(loadMylist(ownStore, owner));
+        setMyList(owner ? loadLibrary() : []);
         setCollectionCards(loadCards(ownStore, owner));
         setFolderTitles(loadFolderTitles(storage, owner));
         foldersAsked.current.clear();
@@ -1555,7 +1556,7 @@ export function App() {
           description: l.title.description,
         })),
     };
-    const excluded = new Set([...shown, ...dismissed, ...loadWatchedIds()]);
+    const excluded = new Set([...shown, ...dismissed, ...tickedIds()]);
     setRecs((r) => ({ ...r, [key]: { state: { status: "loading" }, n } }));
     void recommend(kind, n, excluded, (intent) => discoverCatalog(intent.kind, intent.genre), taste).then((state) => {
       setRecs((r) => ({ ...r, [key]: { state, n: n + 1 } }));
@@ -2751,8 +2752,8 @@ export function App() {
   /** One line of the tile menu. */
   const runTileLine = (id: string, t: TileTarget) => {
     if (id === "unresume") {
+      void forgetProgress(t.title.id).then((ok) => ok || flash("Couldn't remove it everywhere; it may come back"));
       setContinueItems((l) => l.filter((e) => e.title.id !== t.title.id));
-      void forgetProgress(t.type, t.title.id);
       return flash(`${t.title.name} removed from Continue watching`);
     }
     if (id === "dismiss") {
@@ -2764,10 +2765,17 @@ export function App() {
     if (id === "details") return openHit({ type: t.type, title: t.title });
     if (id === "play") return playTitle(t.type, t.title);
     if (id === "watched") {
+      const on = toggleTitleWatched(t.title.id, t.type);
+      // Watched, it leaves Continue watching and the rows; the profile hears of it by itself.
+      if (on) setContinueItems((l) => l.filter((e) => e.title.id !== t.title.id));
       setMarks((n) => n + 1);
-      return flash(toggleTitleWatched(t.title.id, t.type) ? `${t.title.name} marked watched` : `${t.title.name} marked not watched`);
+      return flash(on ? `${t.title.name} marked watched` : `${t.title.name} marked not watched`);
     }
-    if (id === "mylist") return flash(toggleLibrary(t.type, t.title) ? `${t.title.name} added to My List` : `${t.title.name} removed from My List`);
+    if (id === "mylist") {
+      const on = toggleLibrary(t.type, t.title);
+      setMyList(loadLibrary());
+      return flash(on ? `${t.title.name} added to My List` : `${t.title.name} removed from My List`);
+    }
   };
 
   const waiting = view === "home" && cloudEnabled && mode === "unknown";
