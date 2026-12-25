@@ -1016,7 +1016,7 @@ Layers asked for, counted in the workbench (`docs/design.md`), before and after:
 
 | Screen | Before | After |
 | --- | --- | --- |
-| Home, on the first card | 109 | 28 |
+| Home, on the first card | 109 | 28 (before the rings had their layers back) |
 | Home, on Reminders | 146 | 30 |
 | Home, a row of 22 cards | 169 | 28 |
 | Home, a card opened, on its second row | 144 | 54 |
@@ -1051,6 +1051,27 @@ screen's janky frames and missed refreshes (`dumpsys gfxinfo`), per walk:
 - **At rest:** 0 % of a core for the page and for the app, a minute after the last key. The first build of this change took 33 to 44 %: the
   assistant's orb, now under `visibility: hidden`, went on breathing there. **An animation does not stop because its element is hidden: pause it.**
   The workbench has a rule for it.
-- **Not measured:** the Samsung TVs, and YouTube's screens (the profile on this Chromecast follows no channel).
+- **Not measured there:** YouTube's screens (the profile on this Chromecast follows no channel), and what the Samsung TV led to, below.
 
-**Size:** 249.3 KB of the 256 KB, with the owner's keys.
+**On a Samsung TV** (TU50CU7025, 2023, Tizen 8, Chromium 108, 2 GB), signed in to a profile of 18 cards full of pictures, the same walks,
+each version installed in place. Page frames over 50 ms, three runs each after one to warm up:
+
+| Walk | `main` (`8c295a2`) | first try (`ae9cde7`) | now (`33624a5`) |
+| --- | --- | --- | --- |
+| The first four cards | 6, 4, 6 | 22, 24, 16 | 1, 3, 7 |
+| Along the row | 44, 39, 44 | 46, 43, 48 | 20, 13, 13 |
+| The opened Cinema card | 37, 35, 33 | 24, 22, 12 | 28, 24, 27 |
+| The catalog home | 14, 8, 10 | 8, 18, 9 | 7, 7, 11 |
+
+- **The first try made the home worse here**, though not on the Chromecast. Each change was then tried live, as a style put in over the
+  inspector, on the first four cards: as it was 17 and 18; the picked card's ring on a layer of its own 10 and 11; no fade in the labels 19 and 17;
+  the row's marks on a layer 16 and 13; all three 4 and 3.
+- **A ring needs its own layer over pictures.** It has one while it fades and none after, so fading in the card's layer has the card,
+  pictures and all, painted again twice a press. The same holds for the ring of a tile in an opened card (7 and 7 without its layer, 1 and 1 with it);
+  in the catalog it made no difference that shows. So: one layer to what takes focus, one to its ring, none to the picture or its placeholder.
+- **Compare signed in with signed in.** A first set of walks was thrown away: `main` had started with nothing in its `localStorage`, signed out,
+  after `tizen.mjs debug` closed the app and opened it again, and showed fewer cards. The next start had everything. Look at who is signed in before
+  measuring; why it happens is not known.
+- The version now also has the TV's apps in a card and the assistant as a ball, which `main` has not.
+
+**Size:** 253.4 KB of the 256 KB for Tizen, with the owner's keys.
