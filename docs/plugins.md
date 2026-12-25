@@ -306,8 +306,8 @@ browsing never adds anything to a debrid account. The file is chosen with the sa
 (`core/src/files.ts`).
 
 The keys are entered in Settings › Sources and stored on the TV. A build can also take `TORBOX_API_KEY` and
-`PM_API_KEY` from the gitignored `.env` as defaults. Those keys are then inside your `.wgt`, so never share that
-package.
+`PM_API_KEY` from the gitignored `.env` as defaults. Those keys are then inside your package, so never share one you
+built; a released one carries none (`docs/releases.md`, "Keys").
 
 ## Measured on the reference TV (GU43DU7199UXZG, Tizen 9)
 

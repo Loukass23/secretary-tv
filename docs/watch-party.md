@@ -5,7 +5,7 @@ reactions. Nuvio Cloud has accounts but no social API, so the room service is ou
 (`@secretary/party`), a Cloudflare Worker with one Durable Object per room. It trusts Nuvio sessions and stores nothing
 about the account beyond the room's lifetime.
 
-Nuvio Legacy has a feature like this. As with `docs/legacy-port-plan.md`, only the idea is taken: the protocol, names,
+Nuvio Legacy has a feature like this. As with `docs/history/legacy-port-plan.md`, only the idea is taken: the protocol, names,
 numbers and code here are ours. Every number below is a product decision for AVPlay on the reference TV.
 
 Status: the service and the TV client are built and tested with `node:test`; **the service is not deployed**, so a

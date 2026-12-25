@@ -9,7 +9,8 @@ rules and skills in `.agents/`, and the kickoff prompt are in `docs/antigravity.
 - **No sources.** Code, tests, docs, commit messages, issues and PRs never name or link stream sources, indexers,
   addons, plugin repositories or release groups. Tests use `packages/plugins/test/fixtures` and documentation-only
   addresses (192.0.2.0/24, `example.com`). Debrid services appear only as debrid support in `packages/core`.
-- **No credentials, no built `.wgt`.** Keys live in `.env` / `.env.tizen` (gitignored) and on the TV. Never read
+- **No credentials, no built `.wgt` or `.apk`.** Only the Release workflow publishes packages, built without keys
+  (`docs/releases.md`). Keys live in `.env` / `.env.tizen` (gitignored) and on the TV. Never read
   them into a prompt, a log, a test or a commit. Use `.env.example` / `.env.tizen.example` for names.
 - **One app: Secretary**, built from `packages/launcher`. Catalog screens are `packages/catalog-kit`, mounted inside
   it. There is no Cinema, Shows or Anime app any more.

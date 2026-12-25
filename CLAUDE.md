@@ -24,7 +24,8 @@ Code, tests, docs, commit messages, issues and PRs never name or link stream sou
 repositories or release groups. Tests use the fixtures in `packages/plugins/test/fixtures` and documentation-only
 addresses (192.0.2.0/24, `example.com`). TorBox, Premiumize and other debrid services may appear only as debrid
 support (`packages/core`, one file per service behind `debrid.ts`). No credentials or built `.wgt` or `.apk` files either: keys
-live in `.env` / `.env.tizen` (gitignored) and on the TV.
+live in `.env` / `.env.tizen` (gitignored) and on the TV. **Only the Release workflow publishes a package**, built without
+keys (`docs/releases.md`); one built on a computer carries that computer's keys and is never shared.
 
 ## Layout
 
@@ -44,6 +45,7 @@ shell, for Android TV.
 | `simkl` | Simkl client: device sign-in, scrobbling, watch history and stats (`docs/simkl.md`) |
 | `anilist` | AniList client for anime: pasted-token sign-in, list progress, lists and stats (`docs/anilist.md`) |
 | `smartthings` | SmartThings client used from the TV: devices, scenes, OAuth refresh, home alerts and by-name commands |
+| `youtube` | YouTube client: sign-in, feeds, search, channels, sponsor marks (`docs/youtube.md`) |
 | `party` | Watch-party Cloudflare Worker and Durable Object |
 | `manager` | Secretary Manager: the family's Nuvio accounts, logins and backups on a small server (`docs/manager.md`) |
 | `manager-web` | The manager's web app, French and English |
@@ -51,7 +53,7 @@ shell, for Android TV.
 | `edge` | Lists, collection pictures and the Nuvio and MDBList history sync for the TV set-up, on a Cloudflare Worker (`docs/edge.md`) |
 | `presets` | The manager's collections in French and English, and their compiler |
 | `android` | The Android TV shell: a WebView over ExoPlayer, in Kotlin, no `package.json` (`docs/android.md`) |
-| `tv-kit` | Focus grid, keys, glass components and tokens, row looks, perf marks, Vite plugin, deploy and inspector scripts |
+| `tv-kit` | Focus grid, keys, glass components and tokens, row looks, perf marks, Vite plugin, deploy, release and inspector scripts |
 | `design` | Desktop design workbench (`pnpm design`): tokens, components and Secretary's screens with a TV-rules linter |
 
 ## Commands
@@ -62,7 +64,8 @@ pnpm test        # node --test with --experimental-strip-types over packages/*/t
 pnpm typecheck   # tsc --noEmit over every package's src and test
 ```
 
-Both run in CI (`.github/workflows/ci.yml`) and must pass before a PR. Tizen builds do not run in CI.
+Both run in CI (`.github/workflows/ci.yml`) and must pass before a PR. CI also builds the page for both TVs and the APK, with
+a throwaway key; only the signing of a `.wgt` needs this computer.
 
 Deploy Secretary to a TV (needs Tizen Studio CLI `tz`/`sdb`, a certificate profile with the TV's DUID, and
 `.env.tizen` from `.env.tizen.example`):
@@ -79,6 +82,10 @@ On Android TV (`docs/android.md`; ask the platform with `isAndroid()` from tv-ki
 ```bash
 node ../tv-kit/scripts/android.mjs deploy --on <device>   # and debug, as above
 ```
+
+Releases and updates from the app (`docs/releases.md`): a key or address a build carries is one line in
+`launcher/setup.ts`. A change to `launcher/tizen/config.xml.tpl`, or to the scripts in `tv-kit/tizen` that a page relies on,
+raises `tizen.shell` in `launcher/package.json`: Samsung TVs swap the page, not the package.
 
 `scripts/check-budget.mjs` enforces Secretary's `budget.json` after every build. Server: `pnpm --filter
 @secretary/server start`, or the root `Dockerfile` for hosting it with a `SERVER_KEY` (`docs/hosting.md`).
@@ -105,9 +112,3 @@ the keyboard as the remote, Night/Daylight, and a linter for the rules above. To
 `glass.css` together (a test keeps them in step). The workbench does not measure frames: when a change touches the
 player, focus or rendering, measure it on a TV inside Secretary with `cdp.mjs walk` (against `main` deployed the same
 way) and add the numbers to `docs/performance.md`.
-
-### Restyle status (checked 2026-10-31)
-
-The catalog screens are already restyled to glass. Every catalog-kit screen (`Home`, `Detail`, `HubOverlay`,
-`SagaTimeline`, `NuvioFolder`, `PlayerView`, `ControlCentre`, `PartyOverlay`, `Island`) uses `GlassRoot`/`Glass`, and
-`catalog-kit/src/style.css` holds only base styles.

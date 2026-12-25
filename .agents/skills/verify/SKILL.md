@@ -13,10 +13,11 @@ Run from the repository root (Windows PowerShell or a POSIX shell both work).
 4. Look at the diff (`git diff main...HEAD` plus `git status` for new files) and check:
    - no stream source, indexer, addon, plugin repository or release-group names or links (tests use
      `packages/plugins/test/fixtures`, `example.com`, 192.0.2.0/24);
-   - no keys, tokens or values from `.env` / `.env.tizen`, and no `.wgt` file;
+   - no keys, tokens or values from `.env` / `.env.tizen`, and no `.wgt` or `.apk` file;
    - no new runtime dependency in any `package.json` unless the user asked for it;
    - new behaviour has a test, and docs in `docs/` that describe the changed area are updated.
 5. Report what you ran and the result. If a test fails, show the failing output; do not call the work done.
 
-Tizen builds do not run here or in CI. If the change touches the player, focus or rendering, say that it still needs
+CI builds the page for both TVs and the APK; to see the same here, run `node ../tv-kit/scripts/tizen.mjs build` in
+`packages/launcher`. A `.wgt` is only signed on a computer with a certificate. If the change touches the player, focus or rendering, say that it still needs
 a TV measurement (`tv-deploy` skill).

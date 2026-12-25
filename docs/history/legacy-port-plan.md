@@ -1,5 +1,7 @@
 # Porting Nuvio Legacy 2.x ideas into the catalog apps
 
+> Finished. Paths in backticks are as they were when it was written.
+
 > **History.** This page was written when Cinema, Shows and Anime were separate apps. They are now screens inside
 > Secretary (`docs/embedding-catalog.md`); read "the catalog apps" below as "the catalog inside Secretary".
 

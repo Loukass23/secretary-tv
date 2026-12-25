@@ -221,11 +221,11 @@ A refresh Google refuses forgets them, and the card goes back to what is popular
 When a video cannot play in Secretary, or the viewer asks for it, `openYoutube(watchPayload(id))` (`launcher/src/apps.ts`) sends the YouTube app (`111299001912`, or
 `NEST_YOUTUBE_APP_ID`) a view app-control with no URI and the PAYLOAD datum `v=<id>`, a plain query string, not JSON.
 This was measured on a TV: a watch address only brings the app forward, and a JSON payload does not bring it up at all
-(`docs/youtube-spike.md`). If the app refuses the control, Secretary just opens the app.
+(`docs/history/youtube-spike.md`). If the app refuses the control, Secretary just opens the app.
 
 ## Measured on the TV
 
-`docs/youtube-spike.md` (Tizen 9.0, 2026-12-06) has the calls and answers:
+`docs/history/youtube-spike.md` (Tizen 9.0, 2026-12-06) has the calls and answers:
 - **No proxy needed.** With `<access origin="*">`, the widget is not held to CORS. `youtubei/v1/browse`, the Data API
   and both device-code endpoints answer readably, and an `Authorization` header goes through. Signed out, the TV home
   feed is empty, so the home feed needs the sign-in.
