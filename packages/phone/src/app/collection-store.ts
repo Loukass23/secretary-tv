@@ -18,6 +18,8 @@ interface Change {
   /** The collection it is about; "" for the whole list. */
   id: string;
   edit: Edit;
+  /** Belongs to a change made before it: no version is kept for it alone. */
+  minor?: boolean;
 }
 
 export const WAIT_MS = 1200;
@@ -83,7 +85,8 @@ export function createCollectionStore({ pull, push, versions, onShown, onSaved, 
           show();
           return saving.set("failed");
         }
-        remember([...new Set(todo.map((c) => c.what))].join(" · "), got);
+        const said = todo.filter((c) => !c.minor);
+        if (said.length) remember([...new Set(said.map((c) => c.what))].join(" · "), got);
         base = next;
         onSaved();
       }
@@ -110,9 +113,9 @@ export function createCollectionStore({ pull, push, versions, onShown, onSaved, 
       show();
     },
     /** False while the list was never read: there is nothing to change yet. */
-    change(what: string, id: string, edit: Edit): boolean {
+    change(what: string, id: string, edit: Edit, minor = false): boolean {
       if (!base) return false;
-      pending.push({ what, id, edit });
+      pending.push({ what, id, edit, minor });
       show();
       if (saving.get() !== "saving") saving.set("waiting");
       clearTimeout(timer);

@@ -6,7 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { aboutFolder } from "../actions.tsx";
 import type { CollectionStore, Version } from "../collection-store.ts";
-import { add, addFolders, cleanTitle, copyFolder, type Edit, find, folderFrom, foldersOf, isManaged, newCollection, newId, orderFolders, pictureOf, pin, type Raw, rawId, rawSources, remove, removeFolder, rename, renameFolder } from "../collections.ts";
+import { add, addFolders, cleanTitle, copyFolder, copyIn, type Edit, find, folderFrom, foldersOf, isManaged, listIn, newCollection, newId, orderFolders, pictureOf, pin, type Raw, rawId, rawSources, remove, removeFolder, rename, renameFolder } from "../collections.ts";
 import { cardOf, edits, everyList, homeCards, type List, makeOwn, mayEdit, pageSources, pictureFor, sourcesOf, tvHome, version, versions } from "../data.ts";
 import { setCard } from "../home-store.ts";
 import { Icon } from "../icons.tsx";
@@ -302,8 +302,6 @@ export function FillPage({ id }: { id: string }) {
   const v = useStore(version);
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number][0]>("all");
-  const [picked, setPicked] = useState<ReadonlyMap<string, { raw: Raw } | { list: List }>>(new Map());
-  const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
   const c = list && find(list, id);
   const lists = useMemo(everyList, [v]);
@@ -311,32 +309,41 @@ export function FillPage({ id }: { id: string }) {
   const hit = (s: string) => words.every((w) => plain(s).includes(w));
   if (!mayEdit() || !list) return <><Bar title={tr("Add folders")} />{mayEdit() ? <NotYet /> : <NotHere />}</>;
   if (!c || isManaged(c)) return <><Bar title={tr("Add folders")} /><Empty title={tr("This collection is gone")} /></>;
-  const flip = (key: string, what: { raw: Raw } | { list: List }) => setPicked((p) => {
-    const next = new Map(p);
-    if (!next.delete(key)) next.set(key, what);
-    return next;
-  });
+  /** A tap puts it in, another takes it out, and either is saved by itself: there is nothing to confirm, or to lose on the way back. */
+  const flip = (name: string, what: { raw: Raw } | { list: List }, have: Raw | undefined) => {
+    if (have) return changeAnd(tr("Removed “{name}”", { name: text(have.title) }), id, removeFolder(id, rawId(have)));
+    const said = tr("Added “{name}”", { name });
+    if ("raw" in what) return void edits.change(said, id, addFolders(id, [copyFolder(what.raw)]));
+    const f = folderFrom(what.list, name);
+    edits.change(said, id, addFolders(id, [f]));
+    // Its picture is asked for meanwhile, and given to it unless it was taken out or got another.
+    void pictureFor(what.list).then((src) => {
+      const now = foldersOf(find(edits.shown.get() ?? [], id) ?? {}).find((x) => rawId(x) === rawId(f));
+      if (src && now && !coverOf(now)) edits.change(said, id, pictureOf(id, rawId(f), src), true);
+    });
+  };
   // Not what is hidden: it is most often the original of a copy that stands beside it.
   const off = new Set(tvHome().filter((x) => !x.on).map((x) => x.key));
   const others = kind !== "all" ? [] : list.filter((x): x is Raw => rawId(x) !== "" && rawId(x) !== id && !off.has(cardOf(rawId(x)))).map((x) => ({ x, folders: foldersOf(x).filter((f) => hit(`${text(x.title)} ${text(f.title)}`)) })).filter((o) => o.folders.length);
   const found = lists.filter((l) => (kind === "all" || l.kind === kind) && hit(`${l.name} ${l.addonName}`));
-  const keep = async () => {
-    setBusy(true);
-    const folders = await Promise.all([...picked.values()].map(async (p) => ("raw" in p ? copyFolder(p.raw) : folderFrom(p.list, p.list.name, await pictureFor(p.list)))));
-    edits.change(trn(folders.length, "Added {n} folder", "Added {n} folders"), id, addFolders(id, folders));
-    back();
+  const row = (key: string, title: string, sub: string, src: string | undefined, emoji: string, what: { raw: Raw } | { list: List }) => {
+    const have = "raw" in what ? copyIn(c, what.raw) : listIn(c, what.list);
+    return (
+      <button key={key} type="button" class="line" role="checkbox" aria-checked={have !== undefined} onClick={() => flip(title, what, have)}>
+        {"raw" in what ? <span class="thumb"><Picture src={src} name={emoji} /></span> : <Icon name={what.list.kind === "movie" ? "film" : "tv"} size={22} />}
+        <span class="line-text"><b>{title}</b><small>{sub}</small></span>
+        <i class="tickbox">{have && <Icon name="check" size={16} />}</i>
+      </button>
+    );
   };
-  const row = (key: string, title: string, sub: string, src: string | undefined, emoji: string, what: { raw: Raw } | { list: List }) => (
-    <button key={key} type="button" class="line" role="checkbox" aria-checked={picked.has(key)} onClick={() => flip(key, what)}>
-      {"raw" in what ? <span class="thumb"><Picture src={src} name={emoji} /></span> : <Icon name={what.list.kind === "movie" ? "film" : "tv"} size={22} />}
-      <span class="line-text"><b>{title}</b><small>{sub}</small></span>
-      <i class="tickbox">{picked.has(key) && <Icon name="check" size={16} />}</i>
-    </button>
-  );
   const kindName = (l: List) => (l.kind === "movie" ? tr("Films") : l.kind === "series" ? tr("Shows") : tr("Anime"));
   return (
     <>
-      <Bar title={tr("Add folders")} />
+      <header class="page-bar is-top">
+        <Button icon="back" quiet label={tr("Back")} onClick={back} />
+        <span class="line-text"><h1>{text(c.title)}</h1><small>{folderCount(c)}<SaveMark store={edits} /></small></span>
+        <Button primary onClick={back}>{tr("Done")}</Button>
+      </header>
       <form class="search is-in" role="search" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
         <Icon name="search" size={22} />
         <input type="search" value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder={tr("A genre, a studio, a saga…")} aria-label={tr("Search")} autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck={false} enterkeyhint="search" maxLength={60} />
@@ -344,6 +351,8 @@ export function FillPage({ id }: { id: string }) {
       </form>
       <Segmented label={tr("What to show")} value={kind} onPick={setKind} items={KINDS.filter(([k]) => k === "all" || lists.some((l) => l.kind === k)).map(([k, label]) => ({ id: k, label: label() }))} />
       <div class="page-pad">
+        <SaveNote store={edits} />
+        <p class="quiet">{tr("Tap to add, tap again to take out. It saves by itself.")}</p>
         {others.map(({ x, folders }) => (
           <section key={rawId(x)}>
             <h2>{text(x.title)}</h2>
@@ -359,7 +368,6 @@ export function FillPage({ id }: { id: string }) {
         )}
         {!others.length && !found.length && <Empty title={q ? tr("Nothing found for “{q}”", { q: q.trim() }) : tr("Nothing here yet.")} />}
       </div>
-      {picked.size > 0 && <div class="float"><Button primary busy={busy} icon="plus" onClick={() => void keep()}>{busy ? tr("Adding…") : trn(picked.size, "Add {n} folder", "Add {n} folders")}</Button></div>}
     </>
   );
 }

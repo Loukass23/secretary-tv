@@ -44,6 +44,8 @@ Me › Collections, and a long press on a folder: names, order, pictures, folder
   TV's home, and hides the original there. Nuvio's own apps go on showing both.
 - **A folder** is copied from another collection, or made of one list of one of the profile's addons. Its picture is the artwork
   of a title in it, 16:9, with the name written on it. It names the addon by its id: an address may hold a key.
+- **Adding folders:** a tap puts one in and another takes it out, saved like everything else here. What is in the collection already is
+  ticked. Nothing on a page has to be confirmed at its bottom: what plays on the TV covers that.
 - **Saving** (`src/app/collection-store.ts`): Nuvio replaces the whole list at each write. So changes are made to the list as it was
   stored, with what this app does not understand carried along (`collections.ts`), and go out together 1.2 s after the last one,
   or when the page is left. Before that the list is read again: a collection changed elsewhere meanwhile stays as it is there, and

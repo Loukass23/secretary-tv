@@ -286,7 +286,6 @@ export const FR: Texts = {
   "Copied with its picture": "Copié avec son image",
   "Lists of your addons": "Listes de vos extensions",
   "Show all {n}": "Tout afficher ({n})",
-  "Adding…": "Ajout…",
   "Added “{name}” to “{to}”": "« {name} » ajouté à « {to} »",
   "Add “{name}” to…": "Ajouter « {name} » à…",
   "Add to a collection…": "Ajouter à une collection…",
@@ -320,8 +319,6 @@ export const FR: Texts = {
   "{n} folders": "{n} dossiers",
   "{n} list": "{n} liste",
   "{n} lists": "{n} listes",
-  "Added {n} folder": "{n} dossier ajouté",
-  "Added {n} folders": "{n} dossiers ajoutés",
-  "Add {n} folder": "Ajouter {n} dossier",
-  "Add {n} folders": "Ajouter {n} dossiers",
+  "Tap to add, tap again to take out. It saves by itself.": "Touchez pour ajouter, touchez encore pour retirer. Tout s'enregistre tout seul.",
+  "Added “{name}”": "« {name} » ajouté",
 };

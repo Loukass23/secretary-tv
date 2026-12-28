@@ -204,8 +204,11 @@ button.line:active { background: var(--sg-fill); }
 .folders .folder { width: 100%; }
 .arts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 14px 10px; }
 .arts .folder-art { aspect-ratio: 16 / 9; }
-.float { position: fixed; z-index: 4; inset: auto 0 calc(var(--dock) + 12px); display: grid; justify-items: center; pointer-events: none; }
-.float .btn { min-width: 220px; pointer-events: auto; box-shadow: 0 6px 20px rgb(0 0 0 / 0.45); }
+/* What finishes a page is at its top: what plays on the TV covers the bottom. */
+.page-bar.is-top { position: sticky; top: 0; z-index: 4; padding-right: 12px; background: rgb(11 8 7 / 0.97); }
+.page-bar.is-top .saving:not(:empty)::before { content: " · "; }
+.page-bar.is-top h1 { font-size: 21px; white-space: nowrap; }
+.page-bar.is-top > .btn.is-primary { flex: none; min-height: 44px; margin-left: 10px; padding: 0 16px; }
 
 /* --- Installing --- */
 .install { margin: 14px var(--side) 0; display: grid; grid-template-columns: 52px 1fr 44px; gap: 14px; align-items: center; padding: 14px 8px 14px 14px; border-radius: var(--sg-r-panel); background: var(--sg-fill); box-shadow: inset 0 0 0 1px var(--sg-line); }
