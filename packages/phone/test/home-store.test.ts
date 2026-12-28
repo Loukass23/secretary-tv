@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { choiceOf, createHomeStore, type Entry, homeRows, orderOf, setCard, setOrder, WAIT_MS } from "../src/app/home-store.ts";
+import { createEntryStore, type Entry, WAIT_MS } from "../src/app/entry-store.ts";
+import { choiceOf, homeRows, orderOf, setCard, setOrder } from "../src/app/home-store.ts";
 
 const cols = [{ key: "nuvio:a", label: "A" }, { key: "nuvio:b", label: "B" }];
 const keys = (r: { key: string }[]) => r.map((x) => x.key);
@@ -16,7 +17,7 @@ function setup(t: { mock: { timers: { enable(o: { apis: ["setTimeout"] }): void;
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const server: { entry: Entry | undefined; pushes: number; down: boolean; during: () => void } = { entry: { value, updatedAt: "1" }, pushes: 0, down: false, during: () => {} };
   let told = 0;
-  const store = createHomeStore({
+  const store = createEntryStore({
     pull: async () => {
       if (server.down) throw new TypeError("offline");
       return server.entry && structuredClone(server.entry);
@@ -40,7 +41,7 @@ function setup(t: { mock: { timers: { enable(o: { apis: ["setTimeout"] }): void;
 
 test("only the cards and their order change; what else the TV keeps there stays", async (t) => {
   const { server, store, wait, told } = setup(t, { v: 1, styles: { cinema: { size: "big" } }, apps: ["x"], order: ["shows", "elsewhere"], cards: { weather: false } });
-  store.take(server.entry!.value);
+  await store.read();
   store.change(setCard("nuvio:a", false));
   store.change(setOrder(["youtube", "shows"]));
   assert.equal(choiceOf(store.shown.get())["nuvio:a"], false);
@@ -51,7 +52,7 @@ test("only the cards and their order change; what else the TV keeps there stays"
 
 test("a TV that writes in between keeps its change, and this one is made on top", async (t) => {
   const { server, store, wait } = setup(t, null);
-  store.take(null);
+  await store.read();
   server.during = () => {
     server.during = () => {};
     server.entry = { value: { v: 1, cards: { calendar: false } }, updatedAt: "7" };
@@ -75,4 +76,21 @@ test("offline it waits; a server without the store says so", async (t) => {
   await wait();
   assert.equal(store.saving.get(), "failed");
   assert.deepEqual(orderOf({ order: ["a", 1, null] }), ["a"]);
+});
+
+test("a reading that began before a change was sent does not bring the old state back", async (t) => {
+  const { server, store, wait } = setup(t, { v: 1, cards: { weather: false } });
+  await store.read();
+  let go = () => {};
+  const held = new Promise<void>((r) => (go = r));
+  const old = structuredClone(server.entry!);
+  let slow = true;
+  const again = createEntryStore({ pull: async () => { const mine = slow; slow = false; if (mine) await held; return mine ? old : structuredClone(server.entry); }, push: async (v) => ((server.entry = { value: v, updatedAt: "9" }), true), kept: { get: () => null, set: () => {} }, onSaved: () => {} });
+  const late = again.read();
+  again.change(setCard("anime", false));
+  await again.flush();
+  go();
+  await late;
+  assert.deepEqual(choiceOf(again.shown.get()), { weather: false, anime: false });
+  await wait();
 });

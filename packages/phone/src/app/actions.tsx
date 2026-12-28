@@ -1,7 +1,8 @@
 // What can be done with a title, from its page and from a long press on its poster alike.
 import { episodeLabel } from "@secretary/catalog-kit/src/lib/episodes.ts";
 import { tr } from "@secretary/tv-kit/src/i18n.ts";
-import { type CatalogType, details, forget, inLibrary, isTitleWatched, kindOf, markTitle, type Title, toggleSaved, type UnifiedResumeEntry } from "./data.ts";
+import { type CatalogType, details, forget, inLibrary, isTitleWatched, kindOf, markTitle, mayEdit, type Title, toggleSaved, type UnifiedResumeEntry } from "./data.ts";
+import { drop, inLists } from "./lists-store.ts";
 import { go, openTitle } from "./nav.ts";
 import { ask, current, refOf } from "./remote.ts";
 import { createStore, useStore } from "./store.ts";
@@ -12,8 +13,12 @@ export interface About {
   title: Title;
   /** From Continue watching: it can be taken off it. */
   going?: UnifiedResumeEntry;
+  /** From one's own list: it can be taken out. */
+  list?: { id: string; title: string };
 }
 export const about = createStore<About | null>(null);
+/** The title whose lists are asked for (screens/ownlists.tsx). */
+export const askLists = createStore<About | null>(null);
 /** A folder of a collection, held: its sheet is in screens/collections.tsx. */
 export const aboutFolder = createStore<{ collection: string; folder: string } | null>(null);
 
@@ -40,7 +45,7 @@ export async function onTv(type: CatalogType, t: Title, play: boolean, episode?:
 export function TitleActions() {
   const a = useStore(about);
   if (!a) return null;
-  const { type, title, going } = a;
+  const { type, title, going, list } = a;
   const tv = current();
   const close = () => about.set(null);
   /** The sheet goes first: what it did shows on the page under it. */
@@ -57,7 +62,9 @@ export function TitleActions() {
       {tv && <Line icon="tv" title={tr("Open on {tv}", { tv: tv.name })} disabled={!tv.here} onClick={then(() => void onTv(type, title, false))} />}
       <Line icon="more" title={tr("Details")} onClick={then(() => openTitle(type, title))} />
       <Line icon={saved ? "check" : "plus"} title={saved ? tr("Remove from My List") : tr("Add to My List")} onClick={then(() => say(toggleSaved(type, title) ? tr("Added to My List") : tr("Removed from My List")))} />
+      {mayEdit() && <Line icon="list" title={tr("Lists…")} sub={inLists(title.id).map((l) => l.title).join(", ") || undefined} onClick={then(() => askLists.set({ type, title }))} />}
       <Line icon="eye" title={watched ? tr("Mark as not watched") : tr("Mark as watched")} onClick={then(() => { markTitle(type, title, !watched); say(watched ? tr("Marked as not watched") : tr("Marked as watched")); })} />
+      {list && <Line icon="close" title={tr("Take out of “{name}”", { name: list.title })} onClick={then(() => drop(list.id, title.id))} />}
       {going && <Line icon="close" title={tr("Take off Continue watching")} onClick={then(() => void forget(title.id).then((ok) => say(ok ? tr("Taken off Continue watching") : tr("Nuvio could not be reached"))))} />}
     </Sheet>
   );

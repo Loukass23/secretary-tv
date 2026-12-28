@@ -31,6 +31,7 @@ interface Objects {
 export interface Env {
   LINKS: Objects;
   CODES: Objects;
+  SHELVES: Objects;
   ASSETS: { fetch(req: Request): Promise<Response> };
 }
 

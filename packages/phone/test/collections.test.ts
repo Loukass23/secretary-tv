@@ -120,7 +120,7 @@ function setup(t: { mock: { timers: { enable(o: { apis: ["setTimeout"] }): void;
 test("changes are shown at once and written together", async (t) => {
   const { server, store, wait, told } = setup(t);
   assert.equal(store.change("Renamed", "a", rename("a", "B")), false, "nothing was read yet");
-  store.take(server.list);
+  await store.read();
   store.change("Renamed", "a", rename("a", "B"));
   store.change("Pinned", "a", pin("a", true));
   assert.equal(find(store.shown.get()!, "a")!.title, "B");
@@ -133,7 +133,7 @@ test("changes are shown at once and written together", async (t) => {
 
 test("a collection changed elsewhere meanwhile stays as it was made there", async (t) => {
   const { server, store, wait } = setup(t);
-  store.take(server.list);
+  await store.read();
   server.list = rename("a", "Theirs")(server.list);
   store.change("Renamed", "a", rename("a", "Mine"));
   await wait();
@@ -148,14 +148,14 @@ test("a collection changed elsewhere meanwhile stays as it was made there", asyn
 
 test("what could not be written waits and is tried again", async (t) => {
   const { server, store, wait } = setup(t);
-  store.take(server.list);
+  await store.read();
   store.change("Renamed", "a", rename("a", "B"));
   server.down = true;
   await wait();
   assert.deepEqual([store.saving.get(), find(store.shown.get()!, "a")!.title], ["failed", "B"]);
-  store.take(list());
-  assert.equal(find(store.shown.get()!, "a")!.title, "B", "a reading meanwhile does not undo it");
   server.down = false;
+  await store.read();
+  assert.equal(find(store.shown.get()!, "a")!.title, "B", "a reading meanwhile does not undo it");
   server.refuse = true;
   await store.flush();
   assert.deepEqual([store.saving.get(), store.versions().length], ["failed", 0]);
@@ -166,7 +166,7 @@ test("what could not be written waits and is tried again", async (t) => {
 
 test("a picture that comes later is no version of its own", async (t) => {
   const { server, store, wait } = setup(t);
-  store.take(server.list);
+  await store.read();
   store.change("Added", "a", addFolders("a", [folder("new")]));
   await wait();
   store.change("Added", "a", pictureOf("a", "new", "https://img.example/p.jpg"), true);
@@ -175,9 +175,33 @@ test("a picture that comes later is no version of its own", async (t) => {
   assert.equal(foldersOf(find(server.list, "a")!).at(-1)!.coverImageUrl, "https://img.example/p.jpg");
 });
 
+test("a reading that began before a change does not undo it when it comes late", async (t) => {
+  const { server, store, wait } = setup(t);
+  await store.read();
+  const late = store.read();
+  store.change("Renamed", "a", rename("a", "B"));
+  await late;
+  assert.equal(find(store.shown.get()!, "a")!.title, "B");
+  await wait();
+  // One that comes in only after the write, with what was there before it.
+  const old = list();
+  let answer = () => {};
+  server.during = () => {};
+  const slow = createCollectionStore({ pull: () => new Promise((r) => (answer = () => r(old))), push: async () => {}, versions: { get: () => [], set: () => {} }, onShown: () => {}, onSaved: () => {} });
+  const first = slow.read();
+  answer();
+  await first;
+  const behind = slow.read();
+  const [mine] = [answer];
+  slow.change("Renamed", "a", rename("a", "B"));
+  mine();
+  await behind;
+  assert.equal(find(slow.shown.get()!, "a")!.title, "B");
+});
+
 test("a change made during a write goes with the next one", async (t) => {
   const { server, store, wait } = setup(t);
-  store.take(server.list);
+  await store.read();
   store.change("Renamed", "a", rename("a", "B"));
   server.during = () => {
     server.during = () => {};
@@ -190,7 +214,7 @@ test("a change made during a write goes with the next one", async (t) => {
 
 test("an earlier version comes back whole, and can itself be undone", async (t) => {
   const { server, store, wait } = setup(t);
-  store.take(server.list);
+  await store.read();
   store.change("Deleted", "a", remove("a"));
   await wait();
   assert.equal(find(server.list, "a"), undefined);
@@ -209,7 +233,7 @@ test("an earlier version comes back whole, and can itself be undone", async (t) 
 
 test("more than the apps would read is not written", async (t) => {
   const { server, store, wait } = setup(t);
-  store.take(server.list);
+  await store.read();
   store.change("Added", "a", addFolders("a", Array.from({ length: 700 }, (_, i) => folder(`x${i}`))));
   await wait();
   assert.deepEqual([store.saving.get(), server.pushes, foldersOf(find(store.shown.get()!, "a")!).length], ["full", 0, 3]);

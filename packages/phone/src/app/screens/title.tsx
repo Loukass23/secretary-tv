@@ -4,9 +4,10 @@ import { hasRatings, titleRatings } from "@secretary/catalog-kit/src/lib/mdblist
 import type { Rating } from "@secretary/mdblist";
 import { localeTag, tr } from "@secretary/tv-kit/src/i18n.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { onTv } from "../actions.tsx";
-import { type CatalogType, details, episodeKey, going, inLibrary, isTitleWatched, markEpisodes, markTitle, type Title, toggleSaved, version, type Video, watchedEpisodes } from "../data.ts";
+import { askLists, onTv } from "../actions.tsx";
+import { type CatalogType, details, episodeKey, going, inLibrary, isTitleWatched, markEpisodes, markTitle, mayEdit, type Title, toggleSaved, version, type Video, watchedEpisodes } from "../data.ts";
 import { Icon } from "../icons.tsx";
+import { inLists } from "../lists-store.ts";
 import { back, carriedTitle } from "../nav.ts";
 import { current, picked, tvs } from "../remote.ts";
 import { useStore } from "../store.ts";
@@ -123,7 +124,8 @@ export function TitlePage({ type, id }: { type: CatalogType; id: string }) {
           <div class="do-more">
             <button type="button" aria-pressed={saved} onClick={() => say(toggleSaved(type, t) ? tr("Added to My List") : tr("Removed from My List"))}><Icon name={saved ? "check" : "plus"} /><span>{tr("My List")}</span></button>
             <button type="button" aria-pressed={watched} onClick={() => (markTitle(type, t, !watched), say2(!watched))}><Icon name="eye" /><span>{watched ? tr("Watched") : tr("Mark watched")}</span></button>
-            <button type="button" disabled={!tv?.here} onClick={() => void onTv(type, t, false)}><Icon name="tv" /><span>{tr("Open on the TV")}</span></button>
+            {mayEdit() && <button type="button" aria-pressed={inLists(real).length > 0} onClick={() => askLists.set({ type, title: t })}><Icon name="list" /><span>{tr("Lists")}</span></button>}
+            <button type="button" disabled={!tv?.here} aria-label={tr("Open on the TV")} onClick={() => void onTv(type, t, false)}><Icon name="tv" /><span>{tr("On the TV")}</span></button>
           </div>
           {tv && !tv.here && <p class="quiet">{tr("Open Secretary on {tv} to play there.", { tv: tv.name })}</p>}
         </div>

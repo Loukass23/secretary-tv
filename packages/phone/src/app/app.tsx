@@ -7,6 +7,7 @@ import { Home } from "./screens/home.tsx";
 import { AddToCollection, CollectionPage, CollectionsPage, FillPage, FolderActions } from "./screens/collections.tsx";
 import { FolderPage, RowPage, SavedPage } from "./screens/lists.tsx";
 import { Accounts, Me } from "./screens/me.tsx";
+import { AddToList, AskTv, ListPage, ListsPage } from "./screens/ownlists.tsx";
 import { Pair } from "./screens/pair.tsx";
 import { Profiles } from "./screens/profiles.tsx";
 import { Search } from "./screens/search.tsx";
@@ -34,6 +35,8 @@ function PageView({ page, onAdd }: { page: Page; onAdd: () => void }) {
     case "row": return <RowPage kind={page.kind} id={page.id} />;
     case "accounts": return <Accounts />;
     case "saved": return <SavedPage />;
+    case "lists": return <ListsPage />;
+    case "list": return <ListPage id={page.id} />;
     case "tvhome": return <TvHomePage />;
     case "collections": return <CollectionsPage />;
     case "collection": return <CollectionPage id={page.id} />;
@@ -85,6 +88,8 @@ export function App() {
         <TitleActions />
         <FolderActions />
         <AddToCollection />
+        <AddToList />
+        <AskTv />
       </>
     );
   }

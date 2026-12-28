@@ -11,11 +11,14 @@ interface Kept {
 }
 /** Tries a minute, by everybody together: there are 10^12 codes. */
 const TRIES = 60;
+/** New shelves of lists an hour, by everybody together: anyone can ask for one, and each takes room. */
+const SHELVES = 30;
 
 export class Codes {
   private readonly state: Pick<ObjectState, "storage">;
   private readonly now: () => number;
   private tries = { left: TRIES, at: 0 };
+  private shelves = { left: SHELVES, at: 0 };
 
   constructor(state: Pick<ObjectState, "storage">, _env?: unknown, now: () => number = Date.now) {
     this.state = state;
@@ -24,8 +27,13 @@ export class Codes {
 
   async fetch(req: Request): Promise<Response> {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-    // Only a TV's object asks for this one: the Worker has no way to it.
-    if (new URL(req.url).pathname === "/keep") return Response.json({ short: await this.keep(body as unknown as Kept) });
+    const { pathname } = new URL(req.url);
+    // Only a shelf (shelf.ts) and a TV's object ask for these two: the Worker has no way to them.
+    if (pathname === "/room") {
+      if (this.now() - this.shelves.at > 3_600_000) this.shelves = { left: SHELVES, at: this.now() };
+      return new Response(null, { status: --this.shelves.left < 0 ? 429 : 204 });
+    }
+    if (pathname === "/keep") return Response.json({ short: await this.keep(body as unknown as Kept) });
     const no = (status: number, error: string) => Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
     if (this.now() - this.tries.at > 60_000) this.tries = { left: TRIES, at: this.now() };
     if (--this.tries.left < 0) return no(429, "busy");
