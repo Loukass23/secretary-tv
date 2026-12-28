@@ -16,11 +16,13 @@ const about = "A lighthouse keeper finds a boat nobody has reported missing, and
 /** `tmdb.` in the address: only pictures of some hosts are kept (catalog-kit cinemeta.ts toTitle). */
 const art = (i: number, shape: "poster" | "wide") => `${here}/tmdb.art/${shape}/${i}.svg`;
 const preview = (type: "movie" | "series", i: number) => ({ id: id(type === "movie" ? 1 : 2, i), type, name: NAMES[i % NAMES.length], poster: art(i, "poster"), background: art(i, "wide"), releaseInfo: String(1999 + ((i * 7) % 27)), imdbRating: (6 + ((i * 3) % 30) / 10).toFixed(1), description: about, genres: ["Drama", "Mystery"] });
+/** The third season airs now, an episode a week: each show on a day of its own, one of them not before next year. */
+const airs = (i: number, k: number) => Date.now() + ((k - (i % 4)) * 7 + (i % 6) - 2 + (i % 8 === 0 ? 40 : 0)) * 86_400_000;
 const EPISODES = ["Pilot", "The Long Night", "Two Letters", "A Door in the Fog", "Undertow", "Homecoming"];
 const meta = (type: "movie" | "series", i: number) => ({
   ...preview(type, i), runtime: type === "movie" ? "112 min" : "48 min", cast: ["Ada Example", "Noor Sample", "Leo Placeholder"], director: ["Sam Fixture"],
   ...(type === "series" && {
-    videos: [1, 2, 3].flatMap((season) => EPISODES.map((title, k) => ({ id: `${id(2, i)}:${season}:${k + 1}`, season, episode: k + 1, title, overview: about, thumbnail: art(i + k + season, "wide"), released: new Date(Date.UTC(2024 + season, 1, 3 + k * 7)).toISOString() }))),
+    videos: [1, 2, 3].flatMap((season) => EPISODES.map((title, k) => ({ id: `${id(2, i)}:${season}:${k + 1}`, season, episode: k + 1, title, overview: about, thumbnail: art(i + k + season, "wide"), released: new Date(season < 3 ? Date.UTC(2024 + season, 1, 3 + k * 7) : airs(i, k)).toISOString() }))),
   }),
 });
 const catalogs = [["movie", "evening", "Films du soir"], ["movie", "sea", "Au bord de la mer"], ["series", "short", "Séries courtes"], ["series", "north", "Du nord"], ["movie", "heist", "Braquages"], ["movie", "sixties", "Années 60"], ["movie", "family", "En famille"], ["series", "crime", "Enquêtes"], ["series", "space", "Dans l'espace"], ["movie", "festival", "Primés en festival"]].map(([type, cat, name]) => ({ type, id: cat, name, extra: [{ name: "skip" }], showInHome: cat === "evening" || cat === "short" }));
@@ -53,7 +55,7 @@ const nuvio = fakeNuvio(here, [
   },
 ]);
 type Item = { content_id: string; content_type: string };
-const library = new Map<string, Item[]>([["1", [2, 9, 14, 5].map((i) => ({ content_id: id(1, i), content_type: "movie", name: NAMES[i], poster: art(i, "poster"), background: art(i, "wide"), release_info: "2021", added_at: at(i) }))]]);
+const library = new Map<string, Item[]>([["1", [...[2, 9, 14, 5].map((i) => ({ content_id: id(1, i), content_type: "movie", name: NAMES[i], poster: art(i, "poster"), background: art(i, "wide"), release_info: "2021", added_at: at(i) })), ...[5, 8, 13, 18].map((i) => ({ content_id: id(2, i), content_type: "series", name: NAMES[i], poster: art(i, "poster"), background: art(i, "wide"), release_info: "2024", added_at: at(i + 20) }))]]]);
 
 /** What the fake server of the manager's tests does not have: My List, and taking marks and progress away. */
 function more(path: string, body: Record<string, unknown>): unknown {

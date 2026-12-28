@@ -12,6 +12,7 @@ export type Page =
   | { at: "row"; kind: CatalogType; id: string }
   | { at: "accounts" }
   | { at: "saved" }
+  | { at: "alerts" }
   | { at: "lists" }
   | { at: "list"; id: string }
   | { at: "tvhome" }
@@ -43,7 +44,7 @@ export function readPlace(hash: string, tab: Tab): Place {
   if (head === "t" && isKind(a) && (isTitleId(b) || /^tmdb:(movie|tv):\d{1,9}$/.test(b))) return { tab, page: { at: "title", type: a, id: b } };
   if (head === "c" && a && b) return { tab, page: { at: "folder", collection: a, folder: b } };
   if (head === "l" && isKind(a) && b) return { tab, page: { at: "row", kind: a, id: b } };
-  if (head === "accounts" || head === "profiles") return { tab: "me", page: { at: head } };
+  if (head === "accounts" || head === "profiles" || head === "alerts") return { tab: "me", page: { at: head } };
   if (head === "saved" || head === "tvhome" || head === "share") return { tab, page: { at: head } };
   if (head === "lists") return { tab, page: a ? { at: "list", id: a } : { at: "lists" } };
   if (head === "collections") return { tab, page: !a ? { at: "collections" } : b === "add" ? { at: "fill", id: a } : { at: "collection", id: a } };
