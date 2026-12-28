@@ -1195,4 +1195,14 @@ loads once a phone was paired, and 0.5 are French texts. `main` was 0.1 KB under
   much from walk to walk as from each other, and were walked at other moments, so they only show that the new code is not slower.
 - **Typing:** a letter was in the TV's field and answered in 92 to 246 ms, over the internet and back, from a stand-in phone on a
   computer.
-- **Not measured:** a Samsung TV.
+
+**On a TU50CU7025** (Tizen 8, signed in, 2026-12-28, the same walk):
+
+| Home | Walks |
+| --- | --- |
+| The version before the phone | 17, 133, 26 · 17, 133, 25 · 17, 83, 21 |
+| 0.2.0, none paired | 17, 117, 29 · 17, 83, 19 · 17, 67, 18 |
+| A phone connected, 3 minutes later | 17, 33, 2 · 17, 33, 0 · 17, 33, 0 |
+| The same, the phone gone | 17, 33, 1 · 17, 33, 0 · 17, 33, 0 |
+
+- The same here: the last two rows, one after the other, do not differ. A letter took 70 to 90 ms.
