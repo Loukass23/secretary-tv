@@ -177,7 +177,7 @@ On a Chromecast HD (Android TV) the same evening, with keys sent as the remote s
 | Ads | none shown, signed out |
 
 So YouTube's player is made **ahead, without a video** (`warm`), once the remote has rested for a second: when the YouTube card is
-opened on Secretary's home, and on the YouTube screens. It goes again when the card closes. Reading YouTube's script ahead was not
+opened on Secretary's home, or the Continue watching card with a video on it, and on the YouTube screens. It goes again when the card closes. Reading YouTube's script ahead was not
 enough: the player itself takes 2 to 3 s to be ready. Making it holds Secretary's page up for 0.4 to 0.6 s on a Chromecast HD, which is
 why it waits for a rest. Times to the first picture there, on 2026-12-25:
 

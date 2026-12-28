@@ -2209,7 +2209,7 @@ export function App() {
         art[n] = w.a;
       });
     }
-    return { columns, art, artWanted, halfway };
+    return { columns, art, artWanted, videosLeft: everything.some((h) => h.video) };
   };
   // The TV's apps, a card of the row or a shelf under it (Settings › Home screen); none on a child's home, or with them
   // taken off (the "apps" card key, as the manager's).
@@ -2222,7 +2222,7 @@ export function App() {
     () => (focus.area === "apps" ? allApps(ownApps, appOrder, prefs.hiddenApps, [{ id: SETTINGS_ID, name: "TV settings", ...apps.find((a) => a.id === SETTINGS_ID) }], appIcon) : null),
     [focus.area === "apps", ownApps, appOrder, prefs.hiddenApps, apps],
   );
-  const { columns, art, artWanted, halfway } = useMemo(buildRow, [
+  const { columns, art, artWanted, videosLeft } = useMemo(buildRow, [
     // What the viewer changes in the catalog and in Settings (watched ticks, moods, artwork) is read again on return.
     view, marks, today, kids, hidden, me?.name, reminders, weather, recent, found, continueItems, others, continueTab, animeIds, myList, trending, dismissed, arts,
     appItems, appsCard, rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, youtubeOwn, collectionCards, folderTitles, devices, scenes, prefs, order,
@@ -3165,10 +3165,13 @@ export function App() {
     leaveOther,
   };
 
-  /** Its card is open: a video from it is likely next, and YouTube's player takes seconds to make. */
+  /**
+   * Its card is open, or Continue watching with videos in it: one is likely next, and YouTube's player takes seconds to
+   * make. It stays for as long as the card is open: made and dropped title by title, each would hold the page up.
+   */
   const opened = view === "home" && !kids && columns[openCol]?.key;
   const onYoutubeCard = opened === "youtube";
-  const youtubeAhead = (onYoutubeCard || (opened === CONTINUE_KEY && !!halfway[focus.i]?.video)) && YOUTUBE_PLAYER_URL !== "";
+  const youtubeAhead = (onYoutubeCard || (opened === CONTINUE_KEY && videosLeft)) && YOUTUBE_PLAYER_URL !== "";
   youtubeCardOpen.current = onYoutubeCard;
   useEffect(() => {
     if (!onYoutubeCard) readYoutube();

@@ -1224,5 +1224,22 @@ is one card longer after. The first run of each walk is the one that draws the c
 | The opened Anime card, to compare | page frames over 50 ms | | 1, 2, 0 |
 | | janky | | 29, 21, 22 |
 
-The median is 17 ms everywhere. YouTube's player is made while the remote rests on a video of the card: the longest frame was
-400 ms, in the first walk only. `cdp.mjs` then finds two pages and talks to the first, the player's: pick the one at `file:`.
+The median is 17 ms everywhere. YouTube's player was made while the remote rested on a video of the card, and dropped as it
+left it: the longest frame was 400 ms, in the first walk only. `cdp.mjs` then finds two pages and talks to the first, the player's: pick the one at `file:`.
+
+### With its tabs (2026-12-28, later)
+
+The same device and profile, `cdp.mjs walk 250`, page frames over 50 ms in each run. YouTube's player was made and dropped as
+the remote went from a video to an episode and back; then it was made once and stayed until the card closed, as with the
+YouTube card. Both builds within ten minutes, the same titles.
+
+| Walk | Player made for each video | One player while the card is open |
+| --- | --- | --- |
+| The titles under All, videos and an episode | 2, 6, 1, 8, 7 | 6, 0, 1, 1, 0 |
+| the longest frame of each | 150, 367, 84, 134, 384 ms | 217, 33, 50, 50, 17 ms |
+| The tabs: All, Shows, YouTube and back, three times | 3, 0, 0 | 6, 0, 2, then 3, 0, 2, 0 |
+| The titles under Shows, no video | 2, 0 | |
+| The first four cards of the home | 1, 0, 0 | |
+
+The tabs cost the same with the player there as without it: 7.5 to 10 % janky frames against 7 to 7.5 % just before it was made.
+A video from the card is at its place within a second when the player is ready.
