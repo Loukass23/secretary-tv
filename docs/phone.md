@@ -8,6 +8,7 @@ of its own, without the home server or the family manager.
 | --- | --- |
 | The app | `packages/phone/src/app` (Preact, Vite), French and English (`fr.ts`) |
 | The relay between a phone and a TV | `packages/phone/src/relay`: `worker.ts`, one `TvLink` object for each TV (`link.ts`), the typed codes (`codes.ts`) |
+| One's own lists, served as an addon | `src/relay/shelf.ts`, one `Shelf` object for each profile that has some; what is in them: `shelf-format.ts` |
 | What the two say to each other | `src/relay/protocol.ts` and `socket.ts`, used by both ends |
 | The TV's end | `launcher/src/phone.ts`, `phone-line.ts` (loaded once there is a phone), `phone-links.ts`, `phone-settings.tsx` |
 | What the TV offers | text fields: `tv-kit/src/typing.ts`; players: `catalog-kit/src/lib/playerremote.ts` |
@@ -17,7 +18,8 @@ of its own, without the home server or the family manager.
 - **Sign-in** is Nuvio's: its own page takes the password and approves the phone, as it does for a TV. The app never sees it.
 - The catalog code is the TV's (`catalog-kit/src/lib`), without what finds streams: nothing plays on the phone.
 - It **changes** My List, watched marks, Continue watching (taking a title off), the MDBList key, the collections and the cards of
-  the TV's home (below). The lists of addons and plugins are only read.
+  the TV's home (below), and one's own lists. The list of plugins is only read, and the list of addons too, but for one line
+  ("My lists").
 - **MDBList** answers a web page, but refuses the question a browser asks before it sends a change. Those few changes go through
   the Worker (`mdblist.ts`), with the key in a header. The history is not read here: a mark made on MDBList alone has no tick.
 - Another profile starts the page anew, so nothing of the last one can stay.
@@ -44,7 +46,8 @@ Me › Collections, and a long press on a folder: names, order, pictures, folder
   TV's home, and hides the original there. Nuvio's own apps go on showing both.
 - **A folder** is copied from another collection, or made of one list of one of the profile's addons. Its picture is the artwork
   of a title in it, 16:9, with the name written on it. It names the addon by its id: an address may hold a key.
-- **Adding folders:** a tap puts one in and another takes it out, saved like everything else here. What is in the collection already is
+- **Adding folders:** a tap puts one in and another takes it out, saved like everything else here. What is in the collection
+  already is
   ticked. Nothing on a page has to be confirmed at its bottom: what plays on the TV covers that.
 - **Saving** (`src/app/collection-store.ts`): Nuvio replaces the whole list at each write. So changes are made to the list as it was
   stored, with what this app does not understand carried along (`collections.ts`), and go out together 1.2 s after the last one,
@@ -53,6 +56,35 @@ Me › Collections, and a long press on a folder: names, order, pictures, folder
 - **Undo** follows each removal. The five versions before the last changes are kept on the phone, in the browser's file storage
   (`attic.ts`) and not beside the sign-in, and go with the account when it signs out.
 - **A child's profile** has none of this: the manager arranges it.
+
+## My lists
+
+Me › My lists, "Lists" on a title's page, and a long press on a poster: lists of titles somebody picked, as for a movie night.
+
+- **They are kept with the profile**, in its `secretary-phone` settings (`docs/nuvio-cloud.md`): 30 lists, 200 titles in one, 2,000
+  in all. The same phone or another goes on from there (`src/app/own-lists.ts`, `lists-store.ts`).
+- **For the TV** they have to come from an addon: Nuvio's collections hold nothing else. So the app's site keeps a copy and
+  serves it at `/lists/<address>/manifest.json`, off the home screens (`showInHome: false`), and the collection "My lists"
+  (`own:lists`) has a folder for each list. Nuvio's own apps can read it too.
+- **It is asked for once**, before the first list shows on the TV; without it, lists stay on the phone. A yes does four things, each
+  looked at before the next: the address and its key go in the settings, the copy is sent, the site is asked for it, and one
+  line is added
+  to the profile's addons (`addon-row.ts`).
+- **The list of addons is replaced whole at each write**, and this is the only place where the phone does it. It is not written
+  on when the
+  server counts more addons than it gave, and it is read again after. A profile that uses profile 1's addons gets the line there.
+- **The site** knows an address, a hash of the key that may change it, and the titles: not whose they are. The address is
+  random, and
+  whoever has it can read the lists. Only the app's own page can change them. Thirty new addresses an hour are given, to everybody
+  together. One nobody opened for 400 days is forgotten, and the phone sends the copy again.
+- **A folder follows its list**: its name, unless it was given another, whether there are films, series or anime in it, and a
+  first picture.
+- Films, series and what only Kitsu knows are apart in the addon, so on the TV a list has them in turn, not in one order.
+- **A TV that is on** reads its addons again and the titles of its cards when the phone says something changed.
+- **A child's profile** has no lists, and Secretary asks no addon but the family's for a child.
+
+**A reading that comes late** (`entry-store.ts`, `collection-store.ts`): one that began before a change was made here is older than
+what is on the screen, and is left out.
 
 ## Installing
 
@@ -77,7 +109,8 @@ The TV makes its own id and key the first time. Both are random; the first to co
 
 ## The relay
 
-- It passes messages on and **keeps nothing of them**. It stores hashes of the keys, the phones' names and the TV's name. A TV
+- It passes messages on and **keeps nothing of them**. It stores hashes of the keys, the phones' names and the TV's name (and the
+  lists, above). A TV
   nobody used for 200 days is forgotten.
 - A key goes in the first message of a line, never in an address, which logs keep. A pairing code is after the `#`.
 - What a phone asks is checked piece by piece in the relay, and again on the TV (`readAsked`): it can type, open a title, use the
@@ -139,6 +172,11 @@ link and the word of a newer version.
 On Nuvio Cloud the same day, on a profile made for it and put back afterwards: a collection made, renamed and pinned came back as
 it was sent; one changed elsewhere meanwhile stayed as it was there; the cards and their order were kept; a write that came late
 was refused (409); an earlier version was put back.
-**Not checked yet:** installing and sharing on a real phone, a real phone with a Samsung TV, playing from the phone on a Samsung
+**My lists**, 2026-12-28, on the make-believe Nuvio with the TV app in a browser: a first list while the TV was on, a title added
+while its card was open there, a new name, off and on the TV, deleted and brought back, a child's profile without any. On Nuvio
+Cloud, on the same profile and put back afterwards: one line was added to its two addons, which stayed as they were, the list
+opened through the addon, and its folder followed a new name and new kinds.
+**Not checked yet:** my lists on a real TV and in Nuvio's own apps, installing and sharing on a real phone, a real phone with a
+Samsung TV, playing from the phone on a Samsung
 TV, YouTube's and Simkl's codes, and the
 MDBList key.
