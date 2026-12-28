@@ -175,6 +175,7 @@ in two modes (below). `src/nest-nav.ts` moves focus between them and is unit tes
 | Weather | a full card: now, the next 5 hours and the next 4 days | OK says it in the toast; the old forecast drop-down is gone |
 | Calendar | a full card: today's date and the month, today marked | OK goes to the reminders (events come later) |
 | Assistant dock (bottom bar) | fixed at the bottom centre across browsing screens (`Home`, `CatalogHome`, `Detail`, `Folder`, `Timeline`, `Mood`; hidden in `Player`, `Search`, `HubOverlay`, `Party` and profile sign-in) | the **page-tailored** dock (`src/conversation.tsx` `AssistantDock`, `src/assistant-context.ts` `tailorAssistant`). At rest it is **a ball and nothing more**: nothing on it changes while the remote moves. Once the remote has rested 4 s on something (`REST_MS`) it opens and suggests what to ask about it; the next key closes it. While it listens, thinks or answers it is open with what it is doing. Focused, it shows a live context badge (`For you`, `Cinema`, the focused film/show, `Lights`, etc.), a reactive `VoiceWave` orb, status or latest answer, and three remote-clickable suggestion chips tailored to the active page or title (`What's this about?`, `Something like this`, `Add to My List`, etc.), plus Voice, Type and Full chat buttons. Down at the bottom of a card, catalog home, film/series detail or Mood panel focuses the dock; Left/Right walks the orb, chips and buttons; OK runs a chip immediately or speaks; watch answers with multiple picks open into the full conversation with inline posters |
+| Continue watching | right after the Assistant, while anything is left halfway: two stills, the last watched first | opens the card: everything left halfway in one row of large stills. See "The Continue watching card" |
 | Recent | after Today, while there is an answer | goes back to that answer (the picks, the weather, the lights, the reminder, or asks again) |
 | Cinema | a tall poster (the card's style); the label is one word, whatever the card holds | opens the card: every film; a film resumes or opens; with nothing in progress, tonight's picks |
 | Shows | two stacked stills with the title's logo (catalog-kit `titleArt`, Fanart.tv, else the name) | opens the card: every show; resumes the episode or opens the show |
@@ -237,6 +238,26 @@ card opens. OK keeps the order, Back puts the old one back. The Assistant stays 
 saved for each profile under `nest.cardOrder` (catalog-kit `lib/home/order.ts`, which the phone app uses too): cards it does not know keep their default place, and
 the saved keys of removed cards are kept so a card put back finds its place.
 
+### The Continue watching card
+
+One card for everything left halfway (`src/continue-card.ts`): films, shows and anime of the profile, the titles of the
+device's other apps (Android, while Settings › Home screen has them) and Secretary's YouTube videos, the last watched
+first. **Play** on the card goes on with the first one. A long OK on a title opens the menu it has elsewhere.
+
+- **Tabs** above the opened card, where YouTube has its own: All, Movies, Shows, YouTube (`tabbed`), sixteen titles at most in
+  each. OK on the card still lands on the first title; Up goes to the tabs, Left and Right change the tab at once, Down or OK
+  goes into it, a second Up or Back closes the card. A tab with nothing in it is not there, and one kind alone has no tabs. An
+  anime is a show, or a movie when it is a film. Closed, the card is back on All.
+- One title alone fills the card, as a poster, until the viewer picks a style.
+- It can be styled, moved and taken off like the others; its key is `continue`. An order saved before it existed leaves it
+  in its place after the Assistant. The family manager and the phone app list it too.
+- While it is on the home, the **folded** Cinema, Shows, Anime and YouTube cards show other titles, and what is in progress
+  only where nothing else fills them. Opened, they keep their own Continue watching row. Taken off, they are as before.
+- With the YouTube card taken off, no video is on it. A child's home has no such card.
+- It comes and goes with what is in progress. The remote stays on the card it was on, and in an opened
+  card on the title it was on: what was just watched moves to the front of its row, and the remote with it (`follow`).
+- A video's title is on the line under its picture, never over it: most thumbnails have words of their own.
+
 ### Opening a media card
 
 Cinema, Shows and Anime hold up to 8 titles each: what is in progress first, then the catalog's picks. OK opens the card
@@ -279,7 +300,7 @@ has the first two only.
   just asked for shows whether watched or not. Collections keep every title, with a tick on the watched ones, so rankings and
   timelines stay whole.
 - **No title is there twice**, in two rows or under two ids.
-- **Folded**, the covers alternate between what is in progress and My List, moving on at each turn. Tonight's picks only fill
+- **Folded**, the covers alternate between what is in progress (unless the Continue watching card is there) and My List, moving on at each turn. Tonight's picks only fill
   the places left (`src/card-covers.ts`).
 
 ### Opened card: rows, headers and looks

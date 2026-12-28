@@ -29,7 +29,7 @@ export function cardRows({ history, news, later, feed }: { history: readonly See
   const take = <T,>(list: readonly T[], video: (t: T) => Video): T[] => list.filter((t) => !used.has(video(t).id) && used.add(video(t).id)).slice(0, ROW_MAX);
   const plain = (list: readonly Video[]) => take(list, (v) => v).map((video) => ({ video }));
   return [
-    { key: "going", label: tr("Continue watching"), videos: take(history.filter(isGoing), (s) => s.video).map((s) => ({ video: s.video, progress: s.pos / s.dur, left: s.dur - s.pos })) },
+    { key: "going", label: tr("Continue watching"), videos: take(history.filter(isGoing), (s) => s.video).map(halfwayVideo) },
     { key: "new", label: tr("New from your channels"), videos: plain(news) },
     { key: "later", label: tr("Watch later"), videos: plain(later) },
     ...feed.map((r, i) => ({ key: `feed:${i}`, label: tr(r.label), videos: plain(r.videos) })),
@@ -50,13 +50,19 @@ export function homeRows({ history, news, later, like, feed }: { history: readon
   ].filter((r) => r.videos.length);
 }
 
-/** What the folded card shows: two videos left halfway at most, so there is always something new when there is any. */
-export function foldedVideos(rows: readonly CardRow[], count: number): CardVideo[] {
+/**
+ * What the folded card shows: two videos left halfway at most, so there is always something new when there is any. With
+ * the Continue watching card on the home (`elsewhere`), those come only where there is nothing else.
+ */
+export function foldedVideos(rows: readonly CardRow[], count: number, elsewhere?: boolean): CardVideo[] {
   const all = rows.flatMap((r) => r.videos);
   const going = all.filter((v) => v.progress !== undefined);
   const rest = all.filter((v) => v.progress === undefined);
-  return [...going.slice(0, 2), ...rest, ...going.slice(2)].slice(0, count);
+  const lead = elsewhere ? 0 : 2;
+  return [...going.slice(0, lead), ...rest, ...going.slice(lead)].slice(0, count);
 }
+
+const halfwayVideo = (s: Seen): CardVideo => ({ video: s.video, progress: s.pos / s.dur, left: s.dur - s.pos });
 
 const videoItem = ({ video: v, progress, left }: CardVideo): MediaItem => ({
   poster: v.thumb,
@@ -66,11 +72,14 @@ const videoItem = ({ video: v, progress, left }: CardVideo): MediaItem => ({
   ...(progress === undefined ? {} : { resume: true, progress, episode: v.channel, left: timeLeft(0, left ?? 0) }),
 });
 
+/** A video on the Continue watching card, among films and shows: its title is where theirs have the episode, under the picture. */
+export const halfwayVideoItem = (s: Seen): MediaItem => ({ ...videoItem(halfwayVideo(s)), episode: s.video.title, ownWords: true });
+
 /**
  * A media card of wide thumbnails, or with no video to show one way into Secretary's YouTube. Opened, its videos are rows
  * of landscape tiles: OK plays one there, a long OK opens its menu (`lines`), and the end bar goes to the YouTube home.
  */
-export function youtubeCard(rows: readonly CardRow[], act: { watch(v?: Video): void; lines(v: Video): readonly OwnLine[] }): RowColumn {
+export function youtubeCard(rows: readonly CardRow[], act: { watch(v?: Video): void; lines(v: Video): readonly OwnLine[] }, elsewhere?: boolean): RowColumn {
   const home = () => act.watch();
   const [first, ...rest] = rows;
   if (!first) return { kind: "list", key: "youtube", label: "YouTube", items: [{ title: "YouTube", sub: "Search and channels" }], run: home };
@@ -90,7 +99,7 @@ export function youtubeCard(rows: readonly CardRow[], act: { watch(v?: Video): v
     unit: "videos",
     label: "YouTube",
     ...row(first),
-    small: foldedVideos(rows, CARD_VIDEOS).map(videoItem),
+    small: foldedVideos(rows, CARD_VIDEOS, elsewhere).map(videoItem),
     style: THUMBS_STYLE,
     heading: first.label,
     more: rest.map((r) => ({ label: r.label, ...row(r) })),

@@ -10,6 +10,8 @@ export interface Art {
   backgrounds: string[];
   /** Landscape stills for tiles and episodes. */
   stills: string[];
+  /** Video thumbnails: stills with big words of their own, as most on YouTube have. */
+  thumbs: string[];
   icons: string[];
   /** Stylized title logos on transparency, as Fanart.tv gives them (titleArt's `logo`). */
   logos: string[];
@@ -41,6 +43,23 @@ function still(i: number, w: number, h: number): HTMLCanvasElement {
   for (let k = 0; k < 7; k++) g.fillRect(w * 0.06 + k * w * 0.13, h * (0.45 - (k % 3) * 0.08), w * 0.05, h);
   return c;
 }
+
+/** A still with a few loud words low on the left, where a tile would draw a name: whatever covers them shows at once. */
+function thumb(i: number, words: string): HTMLCanvasElement {
+  const c = still(i, 480, 270);
+  const g = c.getContext("2d")!;
+  g.font = "900 46px system-ui, sans-serif";
+  g.lineWidth = 8;
+  g.strokeStyle = "#101014";
+  g.fillStyle = i % 2 ? "#ffe14a" : "#ffffff";
+  words.toUpperCase().split(" ").forEach((w, k, all) => {
+    const y = 246 - (all.length - 1 - k) * 48;
+    g.strokeText(w, 20, y);
+    g.fillText(w, 20, y);
+  });
+  return c;
+}
+const SHOUTS = ["So tidy!", "Night trains", "Too deep", "Watch this", "It works?", "Day one"];
 
 function icon(i: number, letter: string): HTMLCanvasElement {
   const [c, g] = canvas(128, 128);
@@ -107,14 +126,15 @@ let cached: Promise<Art> | null = null;
 
 export function drawArt(): Promise<Art> {
   cached ??= (async () => {
-    const [posters, backgrounds, stills, icons, logos] = await Promise.all([
+    const [posters, backgrounds, stills, thumbs, icons, logos] = await Promise.all([
       Promise.all(TITLES.map((t, i) => blob(poster(i, t)))),
       Promise.all(TITLES.slice(0, 6).map((_, i) => blob(still(i, 1280, 720)))),
       Promise.all(TITLES.map((_, i) => blob(still(i, 480, 270)))),
+      Promise.all(TITLES.map((_, i) => blob(thumb(i, SHOUTS[i % SHOUTS.length])))),
       Promise.all(["C", "S", "A", "M", "P", "W"].map((l, i) => blob(icon(i, l), "image/png"))),
       Promise.all(TITLES.map((t, i) => blob(logo(i, t), "image/png"))),
     ]);
-    return { posters, backgrounds, stills, icons, logos };
+    return { posters, backgrounds, stills, thumbs, icons, logos };
   })();
   return cached;
 }

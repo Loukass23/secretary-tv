@@ -54,7 +54,7 @@ function HistoryDialog({ one, onClose }: { one: One; onClose: () => void }) {
   );
 }
 
-const CARDS = ["weather", "calendar", "recent", "cinema", "shows", "anime", "youtube", "home", "reminders", "apps"] as const satisfies readonly HomeCard[];
+const CARDS = ["continue", "weather", "calendar", "recent", "cinema", "shows", "anime", "youtube", "home", "reminders", "apps"] as const satisfies readonly HomeCard[];
 
 /** A switch for each card; what was changed is then shown and applied like any change, with the profile's language. */
 function CardsDialog({ one, newLang, onClose, onOrder }: { one: One; newLang: boolean; onClose: () => void; onOrder: (o: Order) => void }) {

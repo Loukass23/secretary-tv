@@ -15,7 +15,7 @@ import {
   END_ALL,
   END_RECOMMEND,
   END_TOP,
-  LAUNCH,
+  ABOVE,
   type Column,
   type Layout,
   leave,
@@ -23,14 +23,14 @@ import {
   step,
 } from "../src/nest-nav.ts";
 
-// Cinema (one poster), Shows (two stacked), Anime (3x2 grid): app cards with a Launch button.
-// Then Home (scene buttons), Reminders (2 + Add) and Apps (2-wide, 3) without one.
+// Cinema (one poster), Shows (two stacked), Anime (3x2 grid): three layouts.
+// Then Home (scene buttons), Reminders (2 + Add) and Apps (2-wide, 3).
 const full: Layout = {
   ask: 1,
   cols: [
-    { count: 1, across: 1, launch: true },
-    { count: 2, across: 1, launch: true },
-    { count: 6, across: 3, launch: true },
+    { count: 1, across: 1 },
+    { count: 2, across: 1 },
+    { count: 6, across: 3 },
     { count: 3, across: 1 },
     { count: 3, across: 1 },
     { count: 3, across: 2 },
@@ -70,12 +70,10 @@ test("left and right move card by card, whatever is inside them", () => {
   assert.deepEqual(step(card(1), "Down", full), { area: "ask", i: 0 });
 });
 
-test("OK goes inside: the Launch button first on app cards, the first item on the others", () => {
-  assert.deepEqual(enter(card(0), full), inside(0, LAUNCH));
+test("OK goes inside, on the first item, and Up or Back comes out", () => {
+  assert.deepEqual(enter(card(0), full), inside(0, 0));
   assert.deepEqual(enter(card(4), full), inside(4, 0));
-  assert.deepEqual(step(inside(0, LAUNCH), "Down", full), inside(0, 0));
-  assert.deepEqual(step(inside(0, 0), "Up", full), inside(0, LAUNCH));
-  assert.deepEqual(step(inside(0, LAUNCH), "Up", full), card(0));
+  assert.deepEqual(step(inside(0, 0), "Up", full), card(0));
   assert.deepEqual(step(inside(4, 0), "Up", full), card(4));
   assert.deepEqual(leave(inside(2, 4)), card(2));
   assert.deepEqual(leave(card(2)), card(2));
@@ -85,14 +83,13 @@ test("inside a card, the arrows move within it, and past a side edge to the card
   assert.deepEqual(step(inside(2, 1), "Down", full), inside(2, 4));
   assert.deepEqual(step(inside(2, 4), "Down", full), { area: "ask", i: 0 });
   assert.deepEqual(step(inside(2, 4), "Up", full), inside(2, 1));
-  assert.deepEqual(step(inside(2, 1), "Up", full), inside(2, LAUNCH));
+  assert.deepEqual(step(inside(2, 1), "Up", full), card(2));
   assert.deepEqual(step(inside(2, 4), "Right", full), inside(2, 5));
   assert.deepEqual(step(inside(2, 2), "Right", full), card(3), "the right edge goes on to the next card");
   assert.deepEqual(step(inside(2, 0), "Left", full), card(1), "the left edge goes back to the card before");
   assert.deepEqual(step(inside(5, 0), "Down", full), inside(5, 2));
   assert.deepEqual(step(inside(5, 1), "Right", full), inside(5, 1), "the last card keeps its right edge");
-  assert.deepEqual(step(inside(0, LAUNCH), "Right", full), card(1));
-  assert.deepEqual(step(inside(0, LAUNCH), "Left", full), inside(0, LAUNCH), "the first card keeps its left edge");
+  assert.deepEqual(step(inside(0, 0), "Left", full), inside(0, 0), "the first card keeps its left edge");
 });
 
 test("the bell lands inside Reminders, and Left leaves it without Back", () => {
@@ -108,12 +105,10 @@ test("an opened card that holds the remote keeps its sides", () => {
   assert.deepEqual(step(inside(1, 0), "Right", held), inside(1, 0));
 });
 
-test("empty cards are skipped; an app card with only its Launch button still counts", () => {
-  const gaps: Layout = { ...full, cols: [{ count: 1, across: 1 }, { count: 0, across: 1 }, { count: 0, across: 3, launch: true }] };
+test("empty cards are skipped", () => {
+  const gaps: Layout = { ...full, cols: [{ count: 1, across: 1 }, { count: 0, across: 1 }, { count: 3, across: 3 }] };
   assert.deepEqual(step(card(0), "Right", gaps), card(2));
   assert.deepEqual(step(card(2), "Left", gaps), card(0));
-  assert.deepEqual(enter(card(2), gaps), inside(2, LAUNCH));
-  assert.deepEqual(step(inside(2, LAUNCH), "Down", gaps), { area: "ask", i: 0 });
 });
 
 test("the full chat keeps every arrow to itself and survives a clamp", () => {
@@ -141,8 +136,6 @@ test("clamp follows a shrinking card and leaves an empty one", () => {
   assert.deepEqual(clamp(card(4), fewer), card(4));
   const gone: Layout = { ...full, cols: full.cols.map((c, k) => (k === 4 ? { count: 0, across: 1 } : c)) };
   assert.deepEqual(clamp(inside(4, 0), gone), card(5));
-  const launchOnly: Layout = { ...full, cols: full.cols.map((c, k) => (k === 1 ? { count: 0, across: 1, launch: true } : c)) };
-  assert.deepEqual(clamp(inside(1, 1), launchOnly), inside(1, LAUNCH));
   assert.deepEqual(clamp({ area: "menu", i: 2 }, full), card(0));
 });
 
@@ -263,4 +256,24 @@ test("All apps is a grid that keeps the arrows, down to a short last line", () =
   // An app uninstalled from here, and the grid closed under the remote.
   assert.deepEqual(clamp(at(7), { ...len, apps: 7 }), at(6));
   assert.deepEqual(clamp(at(7), { ...len, apps: 0 }), { area: "shelf", i: 3 });
+});
+
+test("an opened card with no end bar keeps the remote on its last row", () => {
+  const cols: Column[] = [{ count: 3, across: 3, rows: [3], ends: [] }];
+  const at = { area: "row", col: 0, i: 1, inside: true } as const;
+  assert.deepEqual(step(at, "Down", { ask: 1, cols, menu: 0 }), at);
+});
+
+test("tabs above an opened card: Up from its first row, Down back to the first title, and a second Up closes it", () => {
+  const cols: Column[] = [{ count: 5, across: 5, rows: [5], ends: [], above: true }, { count: 1, across: 1 }];
+  const len: Layout = { ask: 1, cols, menu: 0 };
+  assert.deepEqual(enter(card(0), len), inside(0, 0), "OK still lands on the first title");
+  assert.deepEqual(step(inside(0, 3), "Up", len), inside(0, ABOVE));
+  assert.deepEqual(step(inside(0, ABOVE), "Down", len), inside(0, 0));
+  assert.deepEqual(step(inside(0, ABOVE), "Up", len), card(0));
+  // Left and Right change the tab, which the card does itself.
+  for (const key of ["Left", "Right"]) assert.deepEqual(step(inside(0, ABOVE), key, len), inside(0, ABOVE));
+  // One kind of title left, so no tabs any more: on the first title.
+  assert.deepEqual(clamp(inside(0, ABOVE), len), inside(0, ABOVE));
+  assert.deepEqual(clamp(inside(0, ABOVE), { ...len, cols: [{ count: 2, across: 2, rows: [2], ends: [] }] }), inside(0, 0));
 });

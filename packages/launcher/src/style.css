@@ -686,6 +686,11 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 
 /* Continue watching in an opened card (cards.tsx ContinueTile): the logo on the thumb, a thick bar and the episode
    with the time left under it. The line under the art is quiet until its tile has focus (opacity only). */
+/* On a folded card the line on the art is one line: a video's title is long. */
+.nest-media-small .sg-tile-cap { right: 20px; }
+.nest-media-small .sg-tile-cap small { max-width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+/* Alone on the art, which then has words of its own: they must not show through. */
+.nest-media-small .sg-tile-cap small:only-child { background: rgba(10, 10, 14, 0.94); }
 .nest-cw-art .sg-tile-cap { left: 26px; bottom: 22px; right: 26px; font-size: var(--sg-t-l); }
 .nest-cw-art .sg-tile-logo { max-width: 56%; max-height: 104px; }
 .nest-cw-below { position: absolute; left: 0; top: 0; opacity: 0.62; transition: opacity var(--sg-fade) var(--sg-ease); }

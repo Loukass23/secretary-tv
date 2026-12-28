@@ -25,7 +25,8 @@ import { tr, useKeys, useOkHold, type Focus as GridFocus } from "@secretary/tv-k
 import { Glass, GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, openStyleMenu, type StyleMenu, stepStyleMenu } from "@secretary/launcher/src/card-style.ts";
 import { applyOrder, keepOrder, moveKey } from "@secretary/catalog-kit/src/lib/home/order.ts";
-import { expands, ownAt, type OwnLine, rowLayout, targetAt } from "@secretary/launcher/src/cards.tsx";
+import { expands, ownAt, type OwnLine, type RowColumn, rowLayout, targetAt } from "@secretary/launcher/src/cards.tsx";
+import { type ContinueTab, follow } from "@secretary/launcher/src/continue-card.ts";
 import { APPS_ACROSS, type ShelfItem } from "@secretary/launcher/src/shelf.ts";
 import { HEADER_ITEMS, headerButtons, Home as NestHome, type TileMenu } from "@secretary/launcher/src/home.tsx";
 import { MoodPanel } from "@secretary/launcher/src/mood.tsx";
@@ -40,15 +41,16 @@ import { type ConversationFocus, dockItemCount, stepConversation } from "@secret
 import { AssistantDock, ConversationOverlay } from "@secretary/launcher/src/conversation.tsx";
 import { tailorAssistant } from "@secretary/launcher/src/assistant-context.ts";
 
-import { enter, type Focus, HEADER_LIGHTS, HEADER_PROFILE, type Layout, leave, step } from "@secretary/launcher/src/nest-nav.ts";
+import { ABOVE, enter, type Focus, HEADER_LIGHTS, HEADER_PROFILE, type Layout, leave, step } from "@secretary/launcher/src/nest-nav.ts";
 
 import "@secretary/launcher/src/style.css";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Art } from "../art.ts";
 import type { PageProps } from "../app.tsx";
 import { SearchScreen } from "@secretary/launcher/src/search.tsx";
 import YoutubeApp, { type Place } from "@secretary/launcher/src/youtube/app.tsx";
-import { cardRows, youtubeCard } from "@secretary/launcher/src/youtube/card-rows.ts";
+import { cardRows, halfwayVideoItem, youtubeCard } from "@secretary/launcher/src/youtube/card-rows.ts";
+import { isGoing } from "@secretary/launcher/src/youtube/library.ts";
 import { videoMenu } from "@secretary/launcher/src/youtube/menu.ts";
 import { youtubeTab } from "@secretary/launcher/src/youtube/settings.tsx";
 import { setPhoneState } from "@secretary/launcher/src/phone.ts";
@@ -168,20 +170,33 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
   useEffect(() => lib.onChange(() => setRev((n) => n + 1)), [lib]);
   const [gone, setGone] = useState<string[]>([]);
   const takeOff = (name: string) => setGone((l) => [...l, name]);
+  const [played, setPlayed] = useState<string[]>([]);
+  const [tab, setTab] = useState<ContinueTab>("all");
   const [tileMenu, setTileMenu] = useState<{ menu: TileMenu; own?: readonly OwnLine[] } | null>(null);
   const base = useMemo(() => {
     const youtube = youtubeCard(cardRows({ history: lib.history(), news: youtubeVideos(art, 0, 12), later: lib.later(), feed: [{ label: "Popular on YouTube", videos: youtubeVideos(art, 12, 8) }] }), {
       watch: (v) => setSaid(v ? `Plays: ${v.title}` : "Secretary's YouTube"),
       lines: (v) => videoMenu(v, lib, { channel: (c) => setSaid(`Channel: ${c.name}`), app: () => setSaid("YouTube app") }),
-    });
-    const cards = row(art, shown, turn, { youtube, gone, leave: takeOff });
+    }, !child);
+    const videos = lib.history().filter(isGoing).map(halfwayVideoItem);
+    const cards = row(art, shown, turn, { youtube, gone, leave: takeOff, videos: videos.filter((v) => !gone.includes(v.title)), played, tab, pickTab: setTab, play: (name) => {
+      setPlayed((l) => [name, ...l.filter((n) => n !== name)]);
+      setSaid(`Played: ${name}`);
+    } });
     if (child || below) return cards;
     // Before "Add to home", which ends the row.
     const at = cards.at(-1)?.key === "add" ? cards.length - 1 : cards.length;
     return [...cards.slice(0, at), { kind: "apps" as const, key: "apps", label: "Apps", run: noop, items: shelfFixture(art) }, ...cards.slice(at)];
-  }, [art, JSON.stringify(shown), turn, rev, gone]);
+  }, [art, JSON.stringify(shown), turn, rev, gone, played, tab]);
   const columns = useMemo(() => applyOrder(base, order), [base, order]);
   const [focus, setFocus] = useState<Focus>(start === "row" ? { area: "row", col: 0, i: 0 } : { area: start, i: 0 });
+  // As on the TV: a title that changes places keeps the remote (continue-card.ts).
+  const cardsWere = useRef<readonly RowColumn[]>([]);
+  useLayoutEffect(() => {
+    const to = follow(cardsWere.current, columns, focus);
+    cardsWere.current = columns;
+    if (focus.area === "row" && to !== focus) setFocus(to);
+  }, [columns]);
   // The TV's apps, as one card or on the shelf ("apps below"), and All apps; a child's home has none, nor the assistant.
   const appItems = useMemo(() => (child ? [] : shelfFixture(art)), [art, child]);
   const shelf = below ? appItems : NO_APPS;
@@ -203,6 +218,10 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
   useEffect(() => void glowImage(TINTS.orange).then(setGlow), []);
 
   const openCol = focus.area === "row" && focus.inside && expands(columns[focus.col ?? 0]) ? (focus.col ?? 0) : -1;
+  const continueOpen = columns[openCol]?.key === "continue";
+  useEffect(() => {
+    if (!continueOpen) setTab("all");
+  }, [continueOpen]);
   // As in Nest (app.tsx): on a media card as a whole, a short OK opens it and a long one opens its style menu.
   const pickedMedia = !styleMenu && !moving && focus.area === "row" && !focus.inside && expands(columns[focus.col ?? 0]);
   const holdable = !styleMenu && !moving && focus.area === "row" && !focus.inside;
@@ -301,6 +320,15 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
       } else if (focus.area === "apps") setFocus(below ? { area: "shelf", i: shelf.length - 1 } : { area: "row", col: columns.findIndex((c) => c.kind === "apps"), i: appItems.length - 1, inside: true });
       else if (focus.area === "chat" || focus.area === "ask" || focus.area === "shelf") setFocus({ area: "row", col: lastCol.current, i: 0 });
       else setFocus(leave(focus));
+      return true;
+    }
+    const on = focus.inside && focus.i === ABOVE ? columns[focus.col ?? 0] : undefined;
+    if (on?.kind === "media" && on.tabs && (key === "Left" || key === "Right")) {
+      on.tabs.pick(on.tabs.at + (key === "Left" ? -1 : 1));
+      return true;
+    }
+    if (key === "Enter" && on) {
+      setFocus({ ...focus, i: 0 });
       return true;
     }
     if (key === "Enter") {

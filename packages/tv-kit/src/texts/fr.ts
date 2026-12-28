@@ -299,6 +299,9 @@ export const FR: Texts = {
   "{name} is followed": "Vous suivez {name}",
   "{name} is no longer followed": "Vous ne suivez plus {name}",
   "Remove from Continue watching": "Retirer de « Reprendre »",
+  "All [titles]": "Tout",
+  Movies: "Films",
+  Shows: "Séries",
   "Removed from Continue watching": "Retirée de « Reprendre »",
   // YouTube's tabs, its channels and their groups (launcher/src/youtube)
   Home: "Accueil",

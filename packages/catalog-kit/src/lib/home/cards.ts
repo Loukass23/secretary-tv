@@ -6,6 +6,7 @@ export const HIDDEN_KEY = "nest.hiddenCards";
 
 /** The elements the viewer can remove and add back, in row order. */
 export const ELEMENTS = [
+  { key: "continue", label: "Continue watching" },
   { key: "weather", label: "Weather" },
   { key: "calendar", label: "Calendar" },
   { key: "recent", label: "Recent" },
