@@ -18,7 +18,7 @@ Almost every session touches `launcher/src/app.tsx`, so they run **one after ano
 
 | # | Session | Size |
 | --- | --- | --- |
-| 1 | Continue watching card (on the Kino TV since 28 December, tabs included) | M |
+| 1 | Continue watching card (on a Chromecast HD since 28 December, tabs included) | M |
 | 2 | Remove the old home server | M |
 | 3 | French: home, weather, search, menus | M |
 | 4 | French: title pages, player, the rest; Automatic turned on | L |
@@ -52,14 +52,14 @@ The server goes second so that its texts and light code are not translated or ge
 - New pure `launcher/src/continue-card.ts` merges the three lists. Reuse `mergeGoing` (`other-apps.ts`), `continueWatching` (`going.ts`), `isGoing`/`resumeAt` (`youtube/library.ts`) and the tile code in `app.tsx`, moved into a shared helper.
 - With this card on the home, the **folded** Cinema, Shows, Anime and YouTube cards stop showing titles in progress. Their opened Continue watching row stays. Taking the card off brings back today's covers.
 - Add the key to `ELEMENTS` (`home-cards.ts`), `HOME_CARDS` (`nuvio/src/settings.ts`), and the manager's and phone's card lists. Existing saved orders place it after the Assistant. No card when nothing is in progress.
-- **Tried on the Kino TV, 28 December:** its place in a saved order, a video resumed where it was left, the right episode
+- **Tried on a Chromecast HD, 28 December:** its place in a saved order, a video resumed where it was left, the right episode
   opened, smooth.
 - **Changed after that, and tried there the same day:** a video's title was drawn over its thumbnail, which often has words of its own; it
   is under the picture now, and on a solid strip on the closed card. And back from a title, which has moved to the front of its
   row, the remote kept its place and so rested on another one; it goes with the title now, on every opened card. The opened
   card has tabs, at the user's wish: All, Movies, Shows, YouTube.
 - **And after that:** YouTube's player is made once while the card is open, not anew for each video the remote comes to, which
-  held the page up (`performance.md`, "With its tabs"). On the Kino TV since the same day.
+  held the page up (`performance.md`, "With its tabs"). On the Chromecast HD since the same day.
 - **Not tried yet:** a film left halfway, another app's title, the Play key, a Samsung TV.
 
 ### 2. Remove the old home server
@@ -139,7 +139,7 @@ These reorder sources and never hide them. Work goes in `settings.ts`, `rules.ts
 
 1. `pnpm test` and `pnpm typecheck`, then a build for both TVs so `check-budget.mjs` runs.
 2. Workbench: the changed screens in Night and Daylight, English and French, with the linter clean.
-3. With your go-ahead, on the Kino TV and the 50-inch Samsung: `cdp.mjs walk` against `main` for anything touching the home, player or focus, numbers added to `docs/performance.md`.
+3. With your go-ahead, on the Chromecast HD and the 50-inch Samsung: `cdp.mjs walk` against `main` for anything touching the home, player or focus, numbers added to `docs/performance.md`.
 4. By hand on the TV:
    - **1:** stop a film, an episode and a video; all three appear in order and resume.
    - **4, 5:** a French profile shows no English; "quel temps fait-il demain ?" is answered in French.
