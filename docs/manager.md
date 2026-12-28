@@ -161,18 +161,25 @@ come from Secretary Edge (`docs/edge.md`), so the manager itself can stay on a c
    - The streaming services are numbered for France: another country does not get that collection. Titles follow the
      profile's language; studio and genre folders keep their names, which are in the pictures too.
    - The profile's address and its MDBList key are given to Secretary Edge when the change is applied, not before.
-2. **Streams.** Gives a profile the family's own plugin at a private address (`STREAMS_URL` and `STREAMS_KEY`), and keeps
-   one stream addon beside it.
-   - Another address of the same server in the profile's list is replaced in its place.
-   - The manager reads each addon's manifest to see which give streams. All but the chosen one are switched off, not
+2. **Streams.** Gives a profile the family's own streams at a private address (`STREAMS_URL` and `STREAMS_KEY`), and keeps
+   one other stream addon beside them.
+   - **Which app does this profile use?** Nuvio from the Play Store takes no plugins, so it gets an addon. Secretary and a
+     Nuvio installed by hand get the plugin. A profile used in both kinds gets both; an app that takes both may then show
+     the same stream twice. The choice starts on what the profile has now, and what is no longer chosen is taken out.
+   - Both are at the profile's one address (`/u/<token>/manifest.json` and `/u/<token>/addon/manifest.json`), with the same
+     language and set. Another address of the same server in either list is replaced in its place.
+   - The addon gives streams and no lists. It goes before the other addons that give streams, and is never offered as the
+     backup or switched off as one.
+   - The manager reads each other addon's manifest to see which give streams. All but the chosen one are switched off, not
      removed. One that does not answer, or that fills a collection of the profile, is left as it is.
    - The streams are in French, in French and English, or in English. Until one is chosen here they follow the language of
      the profile's titles. The choice is saved at once, apart from the change to the profile, so Undo does not touch it.
    - A profile with a set without anime gets none in its streams. The server is told of every such change, at the same address.
-   - The address opens just before the profile is written, and closes when the profile loses it: by Remove, by undoing
-     the set-up, or when the account is deleted here. Unlinking alone leaves it open. Undoing a removal, or copying the
-     plugin to another profile, makes a new address.
-   - A profile that uses profile 1's plugins is refused. One that uses profile 1's addons gets the plugin only.
+   - The address opens just before the profile is written, and stays open while the profile has the plugin or the addon. It
+     closes when it has neither: by Remove, by undoing the set-up, or when the account is deleted here. Unlinking alone
+     leaves it open. Undoing a removal, or copying either to another profile, makes a new address.
+   - A profile that uses profile 1's addons can take the plugin only, one that uses profile 1's plugins the addon only. One
+     that uses both is refused: set up profile 1.
    - Every address plays through the server's own debrid accounts, and nothing in it looks at age ratings.
 3. **Watched history.** Needs an MDBList key on the profile. Shows what Nuvio and MDBList lack of each other, then writes
    exactly that. The rules are those of `packages/edge/src/sync.ts`. Nothing is deleted, and what someone took away is

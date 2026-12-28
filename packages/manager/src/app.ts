@@ -20,7 +20,7 @@ import { type AccountView, createLinks, type Links } from "./links.ts";
 import { cleanName, createMembers, type Member, type Members, Refused, SESSION_MS } from "./members.ts";
 import { createPolicy, type Policy } from "./policy.ts";
 import { ADDON_PATH, COPY_SECTIONS, type CopySection } from "./rules.ts";
-import { createStreams, type Streams } from "./streams.ts";
+import { createStreams, isStreamGive, type StreamGive, type Streams } from "./streams.ts";
 import { createTv, isKit, type Kit, type Tv } from "./tv.ts";
 import { createYoutube, FIND_MAX, type Youtube } from "./youtube.ts";
 import { cleanSubscriptions, type Subscription } from "@secretary/youtube";
@@ -161,7 +161,9 @@ export function createApp({ db, config, services, now = Date.now }: {
     if (o?.do === "streams") {
       const keep = (o.keep ?? {}) as Record<string, unknown>;
       if (typeof keep !== "object" || Object.values(keep).some((id) => typeof id !== "string" || id.length > 40)) throw new Refused(400, "bad-request");
-      return { do: "streams", targets: targets(o.targets), keep: { ...keep } as Record<string, string>, remove: o.remove === true };
+      const give = (o.give ?? {}) as Record<string, unknown>;
+      if (typeof give !== "object" || !Object.values(give).every(isStreamGive)) throw new Refused(400, "bad-request");
+      return { do: "streams", targets: targets(o.targets), give: { ...give } as Record<string, StreamGive>, keep: { ...keep } as Record<string, string>, remove: o.remove === true };
     }
     if (o?.do === "home") {
       const given = o.cards;
