@@ -1264,4 +1264,13 @@ A video from the card is at its place within a second when the player is ready.
 
 **French for the home, weather, search and menus** (2026-12-28): 291.8 KB of JS gzip for Tizen without keys (Android 288.9, the one-file
 page of a release 286.7), from 283.2, so `budget.json` went from 285 to 294 KB. The French texts went from 10.4 to 18.2 KB, a chunk of
-their own that loads only where French is spoken (in the one-file page they are inside); the rest grew by 0.8 KB. Not measured on a TV.
+their own that loads only where French is spoken (in the one-file page they are inside); the rest grew by 0.8 KB.
+
+On a Chromecast HD, within ten minutes, the same profile in English and the 22-key walk (median, p95 and frames over 50 ms):
+
+| Home | Walks |
+| --- | --- |
+| 0.3.0 | 17, 33, 6 · 17, 17, 0 · 17, 17, 2 · 17, 17, 1 |
+| With the French texts | 17, 33, 11 · 17, 33, 2 · 17, 17, 3 · 17, 17, 1 · 17, 17, 1 |
+
+The first walk of each loads the pictures. Started in French, the first cards seen were in French already (2.3 s).

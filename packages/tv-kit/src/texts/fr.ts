@@ -644,7 +644,7 @@ export const FR: Texts = {
   "the TV's settings": "les réglages de la TV",
   "Press Back again to leave Secretary": "Encore Retour pour quitter Secretary",
   "Not on a child's profile": "Pas sur un profil d'enfant",
-  "Theme: automatic (Daylight 7–19h)": "Thème : automatique (jour de 7 à 19 h)",
+  "Theme: automatic (Daylight 7–19h)": "Thème : auto (jour 7–19 h)",
   "Theme: Daylight": "Thème : jour",
   "Theme: Night": "Thème : nuit",
   "Spoken replies: on": "Réponses parlées : oui",
@@ -905,7 +905,7 @@ export const FR: Texts = {
   "OK switches it. Levels go by voice (\"couch light to 30%\").": "OK allume ou éteint. L'intensité se règle à la voix, en anglais (« couch light to 30% »).",
   // Settings › Accounts (accounts-settings.tsx, anilist-account.tsx, youtube-account.tsx)
   Accounts: "Comptes",
-  "{services} connected.": "Connectés : {services}.",
+  "{services} connected.": "Déjà connecté : {services}.",
   " and ": " et ",
   "Connect a watch tracker to keep history in step, and YouTube for your own feed.": "Connectez un suivi de visionnage pour garder votre historique à jour, et YouTube pour votre propre fil.",
   "Ask who's watching at start": "Demander qui regarde au démarrage",

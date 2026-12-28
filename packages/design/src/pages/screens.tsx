@@ -125,8 +125,8 @@ const SETTINGS_TABS: Record<string, SettingTab | "SmartThings" | "YouTube" | "Up
   "Settings · appearance": "Appearance",
 };
 
-/** The avatar's menu, as app.tsx has it. */
-const menuLines = () => [tr("Switch profile"), tr("TV settings"), tr("Theme: Night"), `🔇 ${tr("Spoken replies: off")}`];
+/** The avatar's menu, as app.tsx has it; of the themes, the longest line. */
+const menuLines = () => [tr("Switch profile"), tr("TV settings"), tr("Theme: automatic (Daylight 7–19h)"), `🔇 ${tr("Spoken replies: off")}`];
 const CATALOG: Record<string, CatalogType> = { Cinema: "movie", Shows: "series", Anime: "anime" };
 
 export function ScreensPage(props: PageProps & { art: Art; screen: number; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
