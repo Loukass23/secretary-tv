@@ -16,6 +16,7 @@ import type { RecState } from "@secretary/launcher/src/recommend.ts";
 import { appIcon } from "@secretary/launcher/src/app-icons.ts";
 import { allApps, type ShelfItem, shelfItems, type TvInput } from "@secretary/launcher/src/shelf.ts";
 import { episodeLabel } from "@secretary/launcher/src/card-rows.ts";
+import { type ContinueTab, type Halfway, tabbed } from "@secretary/launcher/src/continue-card.ts";
 import { tr } from "@secretary/tv-kit";
 import { YOUTUBE_APP_ID } from "@secretary/launcher/src/config.ts";
 import type { AskView } from "@secretary/launcher/src/home.tsx";
@@ -155,11 +156,21 @@ export interface HomeActs {
   youtube?: RowColumn;
   gone?: readonly string[];
   leave?(name: string): void;
+  /** Videos left halfway, for the Continue watching card. */
+  videos?: readonly MediaItem[];
+  /** OK on a title of that card, and the names played so far, the last one first: they lead its row, as on the TV. */
+  play?(name: string): void;
+  played?: readonly string[];
+  /** The tab the opened card is on, and changing it. */
+  tab?: ContinueTab;
+  pickTab?(t: ContinueTab): void;
+  /** No Continue watching card: a child's home, or the card taken off. */
+  apart?: boolean;
 }
 
 /** Today's styles unless the workbench's own menu changed them (`styles`). `turn` is the covers' turn (card-covers.ts):
  *  the folded cards show other titles on each, none twice. */
-export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, turn = 0, { youtube, gone = [], leave = noop }: HomeActs = {}): RowColumn[] {
+export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, turn = 0, { youtube, gone = [], leave = noop, videos = [], play = noop, played = [], tab = "all", pickTab = noop, apart = false }: HomeActs = {}): RowColumn[] {
   const onCovers = new Set<string>();
   const covers = (all: MediaItem[], style: CardStyle) =>
     coverPicks(all, collapsedShape(style).count, turn, onCovers, (it) => ({ id: it.title, name: it.title }));
@@ -187,7 +198,7 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
       items: now,
       target: (i) => (i === other ? null : titles(now, going > 0)(i)),
       own: (i) => (i === other ? { name: now[i].title, lines: () => lines(now[i].title) } : null),
-      small: covers(all, styleFor(styles, key)),
+      small: covers(apart ? all : [...next, ...now], styleFor(styles, key)),
       heading: going ? "Continue watching" : "Tonight's picks",
       wide: going > 0,
       style: styleFor(styles, key),
@@ -206,6 +217,20 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
       ],
     };
   };
+  const cinema = media(art, 0, 10, 2, () => "2019", "today's popular films");
+  const shows = withEpisodes(media(art, 2, 8, 3, (k) => (k < 3 ? "" : "2022"), "today's popular shows"), 3);
+  // Films, shows and videos in turn, as they were last watched (launcher continue-card.ts).
+  const left = [
+    { of: cinema.filter((it) => it.resume), as: { own: { type: "movie" } } },
+    { of: shows.filter((it) => it.resume), as: { own: { type: "series" } } },
+    { of: videos, as: { video: {} } },
+  ].map(({ of, as }) => of.filter((it) => !gone.includes(it.title)).map((it) => ({ it, ...as }) as unknown as Halfway & { it: MediaItem }));
+  const everything = apart ? [] : Array.from({ length: 6 }, (_, k) => left.flatMap((l) => l[k] ?? [])).flat();
+  const turnOf = ({ it }: { it: MediaItem }) => (played.includes(it.title) ? played.indexOf(it.title) : played.length);
+  everything.sort((a, b) => turnOf(a) - turnOf(b));
+  const { tabs, at, list } = tabbed(everything, tab);
+  const itemOf = (h: Halfway) => (h as (typeof everything)[number]).it;
+  const halfway = list.map(itemOf);
   return [
     {
       kind: "assistant",
@@ -215,10 +240,28 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
       greeting: "Good afternoon, Sworm",
       lines: ["2 reminders", "Call the plumber · Today, 17:00"],
     },
+    ...(halfway.length
+      ? [{
+          kind: "media" as const,
+          key: "continue",
+          name: tr("Continue watching"),
+          unit: "titles",
+          label: tr("Continue watching"),
+          heading: "",
+          items: halfway,
+          small: everything.map(itemOf),
+          tabs: tabs.length ? { names: tabs.map((t) => ({ all: tr("All [titles]"), movies: tr("Movies"), shows: tr("Shows"), youtube: "YouTube" })[t]), at, pick: (i: number) => tabs[i] && pickTab(tabs[i]) } : undefined,
+          style: styles.continue ?? { layout: everything.length > 1 ? "stills" : "poster" },
+          wide: true,
+          episodes: true,
+          run: (i: number) => void (halfway[i] && play(halfway[i].title)),
+          own: (i: number) => (halfway[i] ? { name: halfway[i].title, row: "continue/continue", lines: () => [{ id: "leave", label: `⊘ ${tr("Remove from Continue watching")}`, run: () => leave(halfway[i].title) }] } : null),
+        }]
+      : []),
     { kind: "weather", key: "weather", label: "Weather", run: noop, weather: WEATHER },
     { kind: "calendar", key: "calendar", label: "Calendar", run: noop, date: new Date(2026, 10, 20) },
-    card("cinema", "Cinema", "films", media(art, 0, 10, 2, () => "2019", "today's popular films"), 2),
-    card("shows", "Shows", "shows", withEpisodes(media(art, 2, 8, 3, (k) => (k < 3 ? "" : "2022"), "today's popular shows"), 3), 3),
+    card("cinema", "Cinema", "films", cinema, 2),
+    card("shows", "Shows", "shows", shows, 3),
     card("anime", "Anime", "titles", media(art, 4, 8, 0, () => "12 episodes", "today's trending anime"), 0),
     ...(youtube ? [youtube] : []),
     // A Nuvio collection (launcher collections.ts): folded, its folders' covers; opened, the folders and then a row of
@@ -434,7 +477,7 @@ export function longRow(art: Art, styles: Record<string, CardStyle> = {}, turn =
 
 /** A child's home: the weather, Cinema, Shows and the children's collection, and nothing else (catalog-kit lib/home/choice.ts kidsCard). */
 export function childRow(art: Art, styles: Record<string, CardStyle> = {}, turn = 0, acts: HomeActs = {}): RowColumn[] {
-  return nestColumns(art, styles, turn, acts)
+  return nestColumns(art, styles, turn, { ...acts, apart: true })
     .filter((c) => ["weather", "cinema", "shows", "nuvio:example"].includes(c.key))
     .map((c) => (c.kind === "media" ? { ...c, recommend: undefined, recs: undefined, ...(c.key === "nuvio:example" ? { name: "Cartoons", label: "Cartoons" } : {}) } : c));
 }

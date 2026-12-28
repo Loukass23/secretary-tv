@@ -48,3 +48,8 @@ test("the order round-trips through storage and bad data reads as empty", () => 
   mem.set(ORDER_KEY, JSON.stringify(["a", 3, null]));
   assert.deepEqual(loadOrder(store), ["a"]);
 });
+
+test("Continue watching stands after the Assistant in an order saved before it existed", () => {
+  const now = ["assistant", "continue", "weather", "calendar", "cinema", "add"].map((key) => ({ key }));
+  assert.deepEqual(keys(applyOrder(now, ["cinema", "weather", "calendar"])), ["assistant", "continue", "cinema", "weather", "calendar", "add"]);
+});

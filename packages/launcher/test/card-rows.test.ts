@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { MediaItem, RowColumn } from "../src/cards.tsx";
-import { captionMeta, episodeLabel, expandedRows, focusedItem, onRow, ownAt, rowItems, rowTitle, targetAt, tileKey, tileKeys, timeLeft } from "../src/card-rows.ts";
+import { captionMeta, episodeLabel, expandedRows, focusedItem, onRow, ownAt, rowItems, rowTitle, sameTitle, targetAt, tileKey, tileKeys, timeLeft } from "../src/card-rows.ts";
 import { END_ALL, END_RECOMMEND, END_TOP } from "../src/nest-nav.ts";
 
 type Media = Extract<RowColumn, { kind: "media" }>;
@@ -104,4 +104,36 @@ test("time left is said in minutes, then hours", () => {
   assert.equal(timeLeft(0, 3600), "1 h left");
   assert.equal(timeLeft(2390, 2400), "Almost done");
   assert.equal(timeLeft(100, 0), undefined, "no length, nothing said");
+});
+
+test("a title that changes places keeps the remote", () => {
+  const [a, b, c] = ["Harbour Lights", "The Long Field", "Salt Road"].map((t) => item(t, { resume: true }));
+  const row = (...items: MediaItem[]) => card({ heading: "", more: [], items });
+  // Watched, the second one leads its row; one that is new before it pushes it along.
+  assert.equal(sameTitle(row(a, b, c), row(b, a, c), 1), 0);
+  assert.equal(sameTitle(row(a, b), row(c, a, b), 1), 2);
+  assert.equal(sameTitle(row(a, b, c), row(a, b, c), 2), 2);
+  // Taken off: its place, or the last one.
+  assert.equal(sameTitle(row(a, b, c), row(a, c), 1), 1);
+  assert.equal(sameTitle(row(a, b), row(a), 1), 0);
+  // The same title twice in a row: the one it was on.
+  assert.equal(sameTitle(row(a, b, a), row(a, b, a), 2), 2);
+  assert.equal(sameTitle(row(a, b), row(b, a), END_TOP), END_TOP, "the end bar has no title");
+});
+
+test("a title begun from another row is followed to Continue watching, and only then", () => {
+  const was = card();
+  // "Glass Orchard", the second of tonight's picks, after the two in progress.
+  const at = 3;
+  assert.equal(focusedItem(was, at)?.title, "Glass Orchard");
+  const picks = { label: "Tonight's picks", items: [item("North Road"), item("Low Tide")], run: () => {} };
+  const begun = card({ items: [item("Glass Orchard", { resume: true }), ...was.items], more: [picks] });
+  assert.equal(focusedItem(begun, sameTitle(was, begun, at))?.title, "Glass Orchard");
+  assert.equal(sameTitle(was, begun, at), 0);
+  // Kept for later, it is on another row, and the remote stays among the picks.
+  const kept = card({ more: [picks, { label: "My List", items: [item("Glass Orchard"), item("Quiet Hours")], run: () => {} }] });
+  assert.equal(focusedItem(kept, sameTitle(was, kept, at))?.title, "Low Tide");
+  // A row that comes above its own does not move it off its title.
+  const above = card({ items: [item("Salt Road", { resume: true }), ...was.items] });
+  assert.equal(focusedItem(above, sameTitle(was, above, at))?.title, "Glass Orchard");
 });

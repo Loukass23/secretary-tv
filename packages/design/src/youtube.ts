@@ -21,7 +21,7 @@ export function youtubeVideos(art: Art, from: number, n: number): Video[] {
     const i = from + k;
     const c = channel(i % NAMES.length, art);
     const seconds = LENGTHS[i % LENGTHS.length];
-    return { id: `example${String(i).padStart(4, "0")}`, title: TITLES[i % TITLES.length], channel: c.name, channelId: c.id, thumb: art.stills[i % art.stills.length], ...(seconds ? { seconds } : { live: true }), at: Date.now() - (i + 1) ** 3 * 3_600_000 };
+    return { id: `example${String(i).padStart(4, "0")}`, title: TITLES[i % TITLES.length], channel: c.name, channelId: c.id, thumb: art.thumbs[i % art.thumbs.length], ...(seconds ? { seconds } : { live: true }), at: Date.now() - (i + 1) ** 3 * 3_600_000 };
   });
 }
 

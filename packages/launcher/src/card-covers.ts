@@ -53,11 +53,11 @@ export const COVER_EVERY_MS = 5 * 60_000;
 /**
  * What a landscape tile of `w` x `h` draws: a thumb with the logo painted in shows whole on a 16:9 tile, with no logo
  * or name over it; a tile of another shape would crop the painted title, so it takes the textless art and draws the
- * logo (or the name) itself. Never the logo twice.
+ * logo (or the name) itself. Never the logo twice, and nothing over a thumbnail with words of its own.
  */
-export function stillArt(it: Pick<MediaItem, "still" | "plain" | "poster" | "logo" | "stillHasLogo">, w: number, h: number): { src: string; logo?: string; painted: boolean } {
+export function stillArt(it: Pick<MediaItem, "still" | "plain" | "poster" | "logo" | "stillHasLogo" | "ownWords">, w: number, h: number): { src: string; logo?: string; painted: boolean } {
   const fits = Math.abs(w / h - 16 / 9) < 0.12;
-  if (it.stillHasLogo && it.still && fits) return { src: it.still, painted: true };
+  if (it.still && (it.ownWords || (it.stillHasLogo && fits))) return { src: it.still, painted: true };
   if (it.stillHasLogo) return { src: it.plain ?? it.still ?? it.poster, logo: it.logo, painted: false };
   return { src: it.still ?? it.poster, logo: it.logo, painted: false };
 }
