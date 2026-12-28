@@ -225,7 +225,11 @@ opened through the addon, and its folder followed a new name and new kinds.
 video; a profile with a PIN (a wrong one, then the right one), a child's and back; a search on the real YouTube, a video kept for
 later, one played, another in its place by a shared link, one over a film's page; a TV that is off; and with the child on, every
 question about YouTube refused by the TV itself.
-**Not checked yet:** the remote, who's watching and YouTube on a real TV, my lists on a real TV and in Nuvio's own apps, installing and sharing on a real phone, a real phone with a
+On a Chromecast HD the same day, with a stand-in phone through the live relay: every key, OK held for a card's menu, Back and Home;
+two switches between profiles; YouTube's rows, a search, a shared link, a video kept and taken off, one played, paused, moved to 5:00
+and replaced by another; a key after it (speed: `docs/performance.md`, "The phone's line").
+**Not checked yet:** the remote, who's watching and YouTube from a real phone and on a Samsung TV, a PIN asked for by a phone on a real
+TV, my lists on a real TV and in Nuvio's own apps, installing and sharing on a real phone, a real phone with a
 Samsung TV, playing from the phone on a Samsung
 TV, YouTube's and Simkl's codes, and the
 MDBList key.

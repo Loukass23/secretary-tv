@@ -22,7 +22,7 @@ function PairPreview() {
           <b class="acc-code">{code?.letters ?? "····-····"}</b>
         </div>
       </div>
-      <p class="lfx-about">{!code && down ? tr("The phone service does not answer. Check the TV's internet connection.") : tr("The phone then types here, opens titles and controls what plays. Each code works once.")}</p>
+      <p class="lfx-about">{!code && down ? tr("The phone service does not answer. Check the TV's internet connection.") : tr("The phone is then this TV's keyboard and remote. Each code works once.")}</p>
     </div>
   );
 }
@@ -31,7 +31,7 @@ function PhonePreview({ name, here, asked }: { name: string; here: boolean; aske
   return (
     <div class="lfx-pv acc-pv">
       <b class="lfx-title">{name}</b>
-      <p class="lfx-about">{here ? tr("Secretary is open on it now. What it types lands in the field open here.") : tr("It may type here, open titles and control what plays, whoever watches.")}</p>
+      <p class="lfx-about">{here ? tr("Secretary is open on it now. What it types lands in the field open here.") : tr("It may do here what the remote does, whoever watches.")}</p>
       <p class="lfx-about">{asked ? <b>{tr("OK again removes it")}</b> : tr("OK removes this phone")}</p>
     </div>
   );
@@ -45,7 +45,7 @@ export function phonesTab(): HostSettingsTab {
     name: PHONES_TAB,
     get blurb() {
       const n = phoneState().phones.length;
-      return n ? tr("Your phone types here, opens titles and controls what plays.") : tr("Use your phone as the TV's keyboard and remote.");
+      return n ? tr("Your phone is this TV's keyboard and remote.") : tr("Use your phone as the TV's keyboard and remote.");
     },
     rows() {
       const { phones } = phoneState();

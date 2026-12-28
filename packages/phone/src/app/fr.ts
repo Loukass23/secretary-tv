@@ -168,7 +168,7 @@ export const FR: Texts = {
   "Type on {tv}": "Écrire sur {tv}",
   "No source of it plays on the TV": "Aucune source ne se lit sur la TV",
   "Opens the TV's search": "Ouvre la recherche de la TV",
-  "Then this phone types on it, opens titles there and controls what plays.": "Ce téléphone y écrit alors, y ouvre des titres et contrôle la lecture.",
+  "Then this phone is its keyboard and its remote.": "Ce téléphone lui sert alors de clavier et de télécommande.",
   "Open it with the TV's remote: this page follows by itself.": "Ouvrez-le avec la télécommande : cette page suit toute seule.",
   "Looking for the TV…": "Recherche de la TV…",
   "{name} is watching": "{name} regarde",

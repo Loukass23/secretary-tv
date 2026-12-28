@@ -497,8 +497,8 @@ export const FR: Texts = {
   "Scan with the phone's camera": "Scannez avec l'appareil photo du téléphone",
   "or type in the app": "ou saisissez dans l'appli",
   "The phone service does not answer. Check the TV's internet connection.": "Le service des téléphones ne répond pas. Vérifiez la connexion internet de la TV.",
-  "The phone then types here, opens titles and controls what plays. Each code works once.": "Le téléphone écrit alors ici, ouvre des titres et contrôle la lecture. Chaque code sert une fois.",
-  "Your phone types here, opens titles and controls what plays.": "Votre téléphone écrit ici, ouvre des titres et contrôle la lecture.",
+  "The phone is then this TV's keyboard and remote. Each code works once.": "Le téléphone sert alors de clavier et de télécommande à cette TV. Chaque code sert une fois.",
+  "Your phone is this TV's keyboard and remote.": "Votre téléphone sert de clavier et de télécommande à cette TV.",
   "Use your phone as the TV's keyboard and remote.": "Utilisez votre téléphone comme clavier et télécommande de la TV.",
   "Connect a phone": "Connecter un téléphone",
   "Scan the code beside, or type its letters in the app": "Scannez le code à côté, ou saisissez ses lettres dans l'appli",
@@ -512,5 +512,5 @@ export const FR: Texts = {
   "What is typed in the phone app lands in this field.": "Ce qui est saisi dans l'appli du téléphone arrive dans ce champ.",
   "Scan it, or type in the app:": "Scannez, ou saisissez dans l'appli :",
   "Secretary is open on it now. What it types lands in the field open here.": "Secretary y est ouvert. Ce qu'il écrit arrive dans le champ ouvert ici.",
-  "It may type here, open titles and control what plays, whoever watches.": "Il peut écrire ici, ouvrir des titres et contrôler la lecture, qui que ce soit qui regarde.",
+  "It may do here what the remote does, whoever watches.": "Il peut ici ce que peut la télécommande, qui que ce soit qui regarde.",
 };

@@ -186,7 +186,7 @@ export function TvScreen() {
     return (
       <div class="page-pad">
         <h1>{tr("Connect a TV")}</h1>
-        <p>{tr("Then this phone types on it, opens titles there and controls what plays.")}</p>
+        <p>{tr("Then this phone is its keyboard and its remote.")}</p>
         <PairHelp />
       </div>
     );
