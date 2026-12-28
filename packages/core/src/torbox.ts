@@ -5,14 +5,6 @@ export interface TorboxOptions {
   fetch?: typeof fetch;
 }
 
-export interface CloudTorrent {
-  id: number;
-  hash: string;
-  name: string;
-  size: number;
-  files: { id: number; name: string; size: number }[];
-}
-
 export function createTorbox({ apiKey, fetch: f = fetch }: TorboxOptions) {
   const headers = { Authorization: `Bearer ${apiKey}` };
 
@@ -37,29 +29,6 @@ export function createTorbox({ apiKey, fetch: f = fetch }: TorboxOptions) {
       const id = body.data?.torrent_id;
       if (id == null) throw new Error("TorBox returned no torrent id");
       return id;
-    },
-
-    /** Active cached torrents in the user's TorBox cloud library. */
-    async listCloud(): Promise<CloudTorrent[]> {
-      const body = await json<{
-        data?: {
-          id?: number;
-          hash?: string;
-          name?: string;
-          size?: number;
-          download_present?: boolean;
-          files?: { id: number; name: string; size: number }[];
-        }[];
-      }>(`${API}/torrents/mylist`);
-      return (body.data ?? [])
-        .filter((t) => t.id != null && t.hash && t.name && t.download_present !== false)
-        .map((t) => ({
-          id: t.id!,
-          hash: t.hash!.toLowerCase(),
-          name: t.name!,
-          size: t.size ?? 0,
-          files: t.files ?? [],
-        }));
     },
 
     /** Files of a torrent, in TorBox's own file-id space. */

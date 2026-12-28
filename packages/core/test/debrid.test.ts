@@ -56,3 +56,14 @@ test("debrid: TorBox with Cached sources only checks first and never adds an unc
   await tb.resolve("d".repeat(40), undefined, null);
   assert.deepEqual(calls, ["createtorrent", "mylist", "requestdl"]);
 });
+
+test("debrid: TorBox skips a readme at id 0 and plays the largest video", async () => {
+  const f = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/createtorrent")) return new Response(JSON.stringify({ data: { torrent_id: 1 } }));
+    if (url.pathname.endsWith("/mylist")) return new Response(JSON.stringify({ data: { files: [{ id: 0, name: "readme.txt", size: 1 }, { id: 1, name: "movie.mkv", size: 9 }] } }));
+    return new Response(JSON.stringify({ data: `https://cdn.example/file-${url.searchParams.get("file_id")}` }));
+  }) as typeof fetch;
+  const [tb] = debridServices({ tb: "key" }, ["tb"], f, { cachedOnly: () => false });
+  assert.equal(await tb.resolve(HASH, undefined, null), "https://cdn.example/file-1");
+});

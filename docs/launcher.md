@@ -454,7 +454,7 @@ last 8 turns in memory with no server call:
 - **Gemini** (structured intent routing when no local rule matches, free questions, the briefing, voice and spoken
   replies) needs `NEST_GEMINI_API_KEY` in `.env.tizen`. Unmatched phrasings ("I'm in the mood for Miyazaki", "don't let
   me forget the laundry") ask Gemini for a validated JSON intent (`responseSchema` in `packages/assistant/src/schema.ts`)
-  before falling back to the canned briefing. It has its own name because `tizen.mjs` also reads `.env`, and the server's `GEMINI_API_KEY` must not end up in a `.wgt`
+  before falling back to the canned briefing. It has its own name because `tizen.mjs` also reads `.env`, and a `GEMINI_API_KEY` kept there must not end up in a `.wgt`
   unasked. The key ships inside the package: restrict it to the Generative Language API. Without `NEST_GEMINI_API_KEY` or
   `NEST_GROQ_API_KEY`, voice and auto-listen are off and Settings › Home screen explains why.
 - **Eval set** (`packages/assistant/test/fixtures/eval-prompts.ts`, `eval.test.ts`): 60+ prompts and near misses checked
@@ -474,8 +474,7 @@ masks, so they take the theme's ink.
 ## Room microphone
 
 A speakerphone on the TV (a Jabra Speak 510 here) can be Ask Nest's microphone and speaker, so nobody has to hold
-the remote up to their mouth. It has to be connected to the TV, by USB or Bluetooth: the server may run anywhere, even
-in the cloud, and only ever sees the recorded clip. Over Bluetooth the reference TV lists the microphone as
+the remote up to their mouth. It has to be connected to the TV, by USB or Bluetooth. Over Bluetooth the reference TV lists the microphone as
 `Jabra SPEAK 510 USB (bluetooth voice)` and the speaker as `BluetoothMedia (bluetooth media)`, so the speaker label has
 no product name and `ROOM_DEVICE` also matches "bluetooth". Pair it in the TV's Bluetooth speaker list; the voice
 profile is what makes the microphone appear.

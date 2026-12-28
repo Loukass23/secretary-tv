@@ -90,9 +90,6 @@ Debrid services: [TorBox](https://torbox.app) and [Premiumize](https://www.premi
 Checking a TorBox source adds it to the account, so those are checked ahead only when you turn that on. Real-Debrid,
 AllDebrid and Debrid-Link are planned (`packages/core`, one file per service).
 
-There is also a home server with a phone companion, Secretary Desk (`packages/server`). It is optional and
-[being retired](docs/server-retirement.md): the TV no longer uses it.
-
 ## Packages
 
 | Package | What it does |
@@ -111,7 +108,6 @@ There is also a home server with a phone companion, Secretary Desk (`packages/se
 | `presets` | The manager's ready-made collections |
 | `party` | Watch-party rooms on a Cloudflare Worker |
 | `phone` | The phone app and its relay to the TV, on a Cloudflare Worker |
-| `server` | The home server and Secretary Desk |
 
 ## Development
 
@@ -133,7 +129,6 @@ Both checks run on every pull request, with a build of each TV app. [CONTRIBUTIN
 - [launcher.md](docs/launcher.md): the home screen, search, the assistant, and coming back to it on a Samsung TV
 - [manager.md](docs/manager.md): the family manager, and hosting it
 - [edge.md](docs/edge.md): lists, pictures and history sync on Cloudflare
-- [hosting.md](docs/hosting.md): the home server on the internet
 - [language.md](docs/language.md): how Secretary speaks French
 
 **Accounts and services**
@@ -152,7 +147,6 @@ Both checks run on every pull request, with a build of each TV app. [CONTRIBUTIN
 - [design.md](docs/design.md): the workbench, tokens and the TV rules linter
 - [performance.md](docs/performance.md): measured numbers, and the reasoning behind them
 - [lessons.md](docs/lessons.md): what a Samsung TV does and does not allow
-- [server-retirement.md](docs/server-retirement.md): how the TV stopped needing the home server
 - [antigravity.md](docs/antigravity.md): working on it with Google Antigravity
 - [history/](docs/history): finished plans and investigations, kept for their reasons
 
