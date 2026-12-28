@@ -38,6 +38,7 @@ export function Me() {
       {!kids && (
         <div class="group">
           <Line icon="tv" title={tr("TV home")} sub={tr("Move and hide its cards")} onClick={() => go("#/tvhome")} />
+          <Line icon="list" title={tr("My lists")} sub={tr("Titles you pick yourself")} onClick={() => go("#/lists")} />
           <Line icon="layers" title={tr("Collections")} sub={tr("Change them, or make your own")} onClick={() => go("#/collections")} />
         </div>
       )}

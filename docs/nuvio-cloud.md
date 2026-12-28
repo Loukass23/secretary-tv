@@ -71,15 +71,16 @@ What the TV keeps belongs to the profile that is watching (`catalog-kit/src/lib/
 ## Home settings
 Which cards the home shows is kept in Nuvio's settings store (`sync_pull_profile_settings_blob`,
 `sync_push_profile_settings_blob`): one JSON object for each profile and platform name, replaced whole at each write. So
-there are two, each with its own writer (`packages/nuvio/src/settings.ts`), beside the Nuvio apps' own (next section):
+there are these, each with its own writer (`packages/nuvio/src/settings.ts`), beside the Nuvio apps' own (next section):
 
 | Platform | Written by | Holds |
 |---|---|---|
 | `secretary` | the family manager (`docs/manager.md`) | `kids`, `cards` (on or off), `auto` (the cards that came with a set), `lang` (`fr` or `en`, for Secretary's own texts) |
 | `secretary-tv` | the TV; `cards` and `order` the phone app too | `cards`, `order`, `styles`, `rowLooks` and `apps` (the shelf's order) as the viewer left them |
+| `secretary-phone` | the phone app | `lists`: one's own lists of titles, and `shelf`: where the app's site serves them and the key that may change them (`docs/phone.md`, "My lists") |
 
 - A card is shown as the viewer chose, else as the manager did, else it is shown (catalog-kit `lib/home/choice.ts`).
-- Both are read at start, on every wake and on a switch. A change on the TV goes up 1.5 s after the last one; offline it
+- The TV reads the first two at start, on every wake and on a switch. A change on the TV goes up 1.5 s after the last one; offline it
   waits, marked in `nest.homeUnsent`. Between two TVs, the last to change wins. The phone app writes with the guarded call and
   changes only what was changed on it (`docs/phone.md`).
 - The first time, what the TV already had becomes the profile's.

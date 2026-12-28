@@ -16,12 +16,14 @@ import { kidsMode, MANAGED_KEY, profileMode } from "@secretary/catalog-kit/src/l
 import { installId, nuvioLibrary, nuvioRemote } from "@secretary/catalog-kit/src/lib/profile-sync.ts";
 import { episodeKey, forgetProgress, isTitleWatched, markEpisodesWatched, markTitleWatched, setResumeRemote, setResumeTrackers, setTitleWatchedHere, syncAllResume, tickedIds, type UnifiedResumeEntry, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
 import type { CatalogType, Title, Video } from "@secretary/catalog-kit/src/lib/types.ts";
-import { deleteWatched, listCounts, listProfiles, MANAGER_SETTINGS, type NuvioCollection, progressKey, deleteProgress, pullAddons, pullCollections, pullEntry, pullSettings, pushCollections, pushSettingsGuarded, pushWatched, serviceKeys, sharesPrimary, toHome, TV_SETTINGS } from "@secretary/nuvio";
+import { deleteWatched, listCounts, listProfiles, type ListRow, MANAGER_SETTINGS, type NuvioCollection, progressKey, deleteProgress, pullAddons, pullCollections, pullEntry, pullSettings, pushCollections, pushSettingsGuarded, pushWatched, serviceKeys, sharesPrimary, toHome, TV_SETTINGS } from "@secretary/nuvio";
 import { currentLang } from "@secretary/tv-kit/src/i18n.ts";
 import { attic } from "./attic.ts";
 import { createCollectionStore, type Version } from "./collection-store.ts";
 import { add, copyOf, find, type ListRef, parsed, type Raw } from "./collections.ts";
-import { choiceOf, createHomeStore, type HomeRow, homeRows, setCard, setOrder } from "./home-store.ts";
+import { isListsAddon } from "../relay/shelf-format.ts";
+import { createEntryStore } from "./entry-store.ts";
+import { choiceOf, type HomeRow, homeRows, setCard, setOrder } from "./home-store.ts";
 import { applyLanguage } from "./language.ts";
 import { accounts, cloud, owner, profileNow } from "./session.ts";
 import { createStore } from "./store.ts";
@@ -30,7 +32,7 @@ export type { CatalogType, LibraryEntry, Title, UnifiedResumeEntry, Video };
 
 /** Goes up with every change of what is kept, so the screens draw again from it. */
 export const version = createStore(0);
-const bump = () => version.set(version.get() + 1);
+export const bump = (): void => version.set(version.get() + 1);
 /** Nuvio did not answer the last time it was asked. */
 export const offline = createStore(false);
 /** The profile's MDBList: a key or none; null until it was read. */
@@ -44,14 +46,16 @@ setResumeRemote(nuvioRemote("movie"));
 setLibraryRemote(nuvioLibrary());
 setCollectionsRemote({
   owner: () => owner,
-  // While a change made here waits, what is shown stays: the list that comes back does not have it yet.
-  pull: () => pullCollections(cloud, profileNow()).then((c) => (c && edits.take(c.raw), c && parsed(edits.shown.get() ?? c.raw)), () => null),
+  // Through the store of changes: what was just changed here is newer than an answer that was on its way.
+  pull: async () => ((await edits.read()) ? parsed(edits.shown.get() ?? []) : null),
 });
 
 // --- The TV's home and the collections, as they are changed here -----------------------------------------------------
 
 const HOME = "phone.tvHome";
-const readOwn = <T>(key: string): T | null => {
+/** Storage kept apart for each profile. */
+export const ownStore = own;
+export const readOwn = <T>(key: string): T | null => {
   try {
     return JSON.parse(own.getItem(key) ?? "null") as T | null;
   } catch {
@@ -70,7 +74,7 @@ export const edits = createCollectionStore({
   onShown: (list) => (keepNuvioCollections(parsed(list)), bump()),
   onSaved: () => changed.list(),
 });
-export const homeCards = createHomeStore({
+export const homeCards = createEntryStore({
   pull: () => pullEntry(cloud, profileNow(), TV_SETTINGS),
   push: (value, at) => pushSettingsGuarded(cloud, profileNow(), TV_SETTINGS, value, at),
   kept: { get: () => readOwn(HOME), set: (o) => own.setItem(HOME, JSON.stringify(o)) },
@@ -78,7 +82,9 @@ export const homeCards = createHomeStore({
 });
 homeCards.shown.subscribe(bump);
 /** Sends what waits: before a page is left, and before the app goes to the background. */
-export const saveNow = (): void => void Promise.allSettled([edits.flush(), homeCards.flush()]);
+export const saveNow = (): void => void Promise.allSettled([edits, homeCards, ...others].map((s) => s.flush()));
+/** What else waits to be sent: one's own lists (lists-store.ts), which stand on this file. */
+const others: { flush(): Promise<void> }[] = [];
 
 const managedCards = (): Choice => {
   try {
@@ -115,11 +121,12 @@ export interface List extends ListRef {
   url: string;
 }
 const KIND_OF: Record<string, CatalogType> = { movie: "movie", series: "series", tv: "series", anime: "anime" };
-/** Every list that needs no search, those kept off the home screen too: that is where a collection's come from. */
+/** Every list that needs no search, those kept off the home screen too: that is where a collection's come from. One's own
+ *  are folders already (lists-store.ts). */
 export const everyList = (): List[] =>
   addonStore.active().flatMap((a) =>
     a.manifest && hasResource(a.manifest, "catalog")
-      ? a.manifest.catalogs.flatMap((c) => (KIND_OF[c.type] && catalogTakes(c, {}) ? [{ addonId: a.manifest!.id, addonName: a.name, type: c.type, catalogId: c.id, name: c.name, kind: KIND_OF[c.type], url: addons.catalogUrl(a, c) }] : []))
+      && !isListsAddon(a.manifest.id) ? a.manifest.catalogs.flatMap((c) => (KIND_OF[c.type] && catalogTakes(c, {}) ? [{ addonId: a.manifest!.id, addonName: a.name, type: c.type, catalogId: c.id, name: c.name, kind: KIND_OF[c.type], url: addons.catalogUrl(a, c) }] : []))
       : [],
   );
 /** The artwork of a list's first title that has any, for a folder made of it. */
@@ -172,6 +179,17 @@ async function readKeys(): Promise<void> {
   mdblistOn.set(Boolean(c));
 }
 
+let alsoRead: () => Promise<void> = async () => {};
+/** Read with the rest, and sent with it. */
+export function joinIn(read: () => Promise<void>, store: { flush(): Promise<void> }): void {
+  alsoRead = read;
+  others.push(store);
+}
+/** The profile's addons as they are after a change made here. */
+export function takeAddons(rows: readonly ListRow[]): void {
+  addonStore.replace(rows);
+}
+
 let running: Promise<void> | null = null;
 /** Reads everything again; one at a time. Each part shows as soon as it is in. */
 export function refresh(): Promise<void> {
@@ -189,7 +207,8 @@ export function refresh(): Promise<void> {
         listProfiles(cloud).then((list) => id && accounts.keepProfiles(id, list)).then(bump),
         readAddons().finally(addonsIn),
         syncNuvioCollections().then(bump),
-        kidsMode() ? null : pullEntry(cloud, profileNow(), TV_SETTINGS).then((e) => e && homeCards.take(e.value)),
+        kidsMode() ? null : homeCards.read(),
+        kidsMode() ? null : alsoRead(),
         readKeys().then(() => syncLibrary()).then(bump),
         syncAllResume().then(bump).then(() => addonsReady).then(() => findNext()).then((more) => more && bump()),
         kidsMode() ? null : animeImdbIds().then(bump),

@@ -54,11 +54,11 @@ export function SaveNote({ store }: { store: Saver }) {
 
 /** The list was never read: with no network there is nothing to change. */
 const NotYet = () => (navigator.onLine === false ? <Empty title={tr("Nuvio does not answer")}><p>{tr("Check the phone's connection.")}</p></Empty> : <Spinner />);
-const NotHere = () => <Empty title={tr("Not on a child's profile")}><p>{tr("The family manager arranges a child's profile.")}</p></Empty>;
+export const NotHere = () => <Empty title={tr("Not on a child's profile")}><p>{tr("The family manager arranges a child's profile.")}</p></Empty>;
 
 // --- All of them ------------------------------------------------------------------------------------------------------
 
-function NameSheet({ title, first = "", go: label, onName, onClose }: { title: string; first?: string; go: string; onName: (name: string) => void; onClose: () => void }) {
+export function NameSheet({ title, first = "", go: label, onName, onClose }: { title: string; first?: string; go: string; onName: (name: string) => void; onClose: () => void }) {
   const [name, setName] = useState(first);
   const clean = cleanTitle(name);
   return (

@@ -45,7 +45,7 @@ async function takeShare(req) {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method === "POST" && url.origin === location.origin && url.pathname === "/share") return e.respondWith(takeShare(e.request));
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/mdblist/")) return;
+  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/mdblist/") || url.pathname.startsWith("/lists/")) return;
   if (e.request.mode === "navigate") {
     // The newest page when there is a network, the kept one when there is none.
     e.respondWith(

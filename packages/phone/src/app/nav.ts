@@ -12,6 +12,8 @@ export type Page =
   | { at: "row"; kind: CatalogType; id: string }
   | { at: "accounts" }
   | { at: "saved" }
+  | { at: "lists" }
+  | { at: "list"; id: string }
   | { at: "tvhome" }
   | { at: "collections" }
   | { at: "collection"; id: string }
@@ -43,6 +45,7 @@ export function readPlace(hash: string, tab: Tab): Place {
   if (head === "l" && isKind(a) && b) return { tab, page: { at: "row", kind: a, id: b } };
   if (head === "accounts" || head === "profiles") return { tab: "me", page: { at: head } };
   if (head === "saved" || head === "tvhome" || head === "share") return { tab, page: { at: head } };
+  if (head === "lists") return { tab, page: a ? { at: "list", id: a } : { at: "lists" } };
   if (head === "collections") return { tab, page: !a ? { at: "collections" } : b === "add" ? { at: "fill", id: a } : { at: "collection", id: a } };
   if (head === "pair") {
     const p = readPair(rest.join("/"));

@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { about, aboutFolder, onTv } from "./actions.tsx";
 import { type CatalogType, details, kindOf, mayEdit, type Pager, type RowDef, tickedIds, type Title, titlesAt, type UnifiedResumeEntry } from "./data.ts";
 import { Icon } from "./icons.tsx";
+import { listBy } from "./lists-store.ts";
+import { isListsAddon } from "../relay/shelf-format.ts";
 import { go, openTitle } from "./nav.ts";
 import { backdropOf, Button, Picture, posterOf, Spinner, usePress } from "./ui.tsx";
 
@@ -56,7 +58,9 @@ export function GoingTile({ entry }: { entry: UnifiedResumeEntry }) {
 
 const SHAPE = { POSTER: "is-poster", LANDSCAPE: "is-wide", SQUARE: "is-square" } as const;
 export function FolderTile({ collection, folder }: { collection: NuvioCollection; folder: CollectionFolder }) {
-  const press = usePress(() => go(`#/c/${encodeURIComponent(collection.id)}/${encodeURIComponent(folder.id)}`), mayEdit() ? () => aboutFolder.set({ collection: collection.id, folder: folder.id }) : undefined);
+  // One's own list opens as itself, where it can be changed.
+  const mine = folder.catalogSources.flatMap((s) => (s.provider === "addon" && isListsAddon(s.addonId) ? (listBy(s.catalogId) ?? []) : []))[0];
+  const press = usePress(() => go(mine ? `#/lists/${mine.id}` : `#/c/${encodeURIComponent(collection.id)}/${encodeURIComponent(folder.id)}`), mayEdit() ? () => aboutFolder.set({ collection: collection.id, folder: folder.id }) : undefined);
   return (
     <button type="button" class={`folder ${SHAPE[folder.tileShape]}`} {...press}>
       <span class="folder-art">

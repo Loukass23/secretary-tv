@@ -1,8 +1,9 @@
 import { render } from "preact";
 import { App } from "./app.tsx";
-import { refresh, saveNow } from "./data.ts";
+import { joinIn, refresh, saveNow } from "./data.ts";
 import { watchInstall, watchVersion } from "./install.tsx";
 import { applyLanguage } from "./language.ts";
+import { entry, readLists } from "./lists-store.ts";
 import { place, startNav } from "./nav.ts";
 import { startRemote } from "./remote.ts";
 import { readImages } from "./screens/profiles.tsx";
@@ -11,6 +12,7 @@ import "./style.css";
 
 declare const __BUILT__: boolean;
 
+joinIn(readLists, entry);
 applyLanguage();
 startNav(Boolean(owner));
 render(<App />, document.getElementById("app")!);

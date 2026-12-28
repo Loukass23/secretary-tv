@@ -200,6 +200,10 @@ button.line:active { background: var(--sg-fill); }
 .note p { color: rgba(244, 244, 246, 0.86); }
 .title-in { margin-left: -6px; flex: 1; min-width: 0; height: 48px; padding: 0 10px; border: 0; border-radius: 14px; background: none; font: 600 24px/1.1 var(--sg-font-display); letter-spacing: -0.02em; text-overflow: ellipsis; }
 .title-in:focus { background: var(--sg-fill); outline: 2px solid var(--sg-accent); }
+.between { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: -8px 0; }
+.page-pad.is-end { padding-top: 22px; }
+.drag .line.is-title { padding-left: 0; }
+.drag .line.is-title > .thumb { width: 36px; height: 52px; border-radius: 7px; }
 .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 14px 12px; }
 .folders .folder { width: 100%; }
 .arts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 14px 10px; }
@@ -238,7 +242,7 @@ button.line:active { background: var(--sg-fill); }
 .over .btn { background: rgba(20, 14, 11, 0.6); }
 .do { display: grid; gap: 12px; }
 .do > .btn { min-height: 54px; border-radius: 27px; }
-.do-more { display: grid; grid-template-columns: repeat(3, 1fr); }
+.do-more { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .do-more button { display: grid; gap: 6px; justify-items: center; align-content: start; min-height: 62px; padding: 8px 4px; font-size: 13px; font-weight: 600; text-align: center; color: rgba(244, 244, 246, 0.8); }
 .do-more [aria-pressed="true"] .ic { color: var(--sg-accent); }
 .story { font-size: 15.5px; line-height: 1.55; color: rgba(244, 244, 246, 0.86); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }

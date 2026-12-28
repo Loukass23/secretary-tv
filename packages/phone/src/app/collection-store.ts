@@ -43,6 +43,8 @@ export function createCollectionStore({ pull, push, versions, onShown, onSaved, 
   let pending: Change[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | null = null;
+  /** Goes up with each change and each write: a reading that began before one is older than what is here. */
+  let turn = 0;
   const shown = createStore<RawList | null>(null);
   const saving = createStore<Saving>("saved");
 
@@ -88,6 +90,7 @@ export function createCollectionStore({ pull, push, versions, onShown, onSaved, 
         const said = todo.filter((c) => !c.minor);
         if (said.length) remember([...new Set(said.map((c) => c.what))].join(" · "), got);
         base = next;
+        turn++;
         onSaved();
       }
       // What came in the meantime goes next.
@@ -106,15 +109,20 @@ export function createCollectionStore({ pull, push, versions, onShown, onSaved, 
   return {
     shown,
     saving,
-    /** The list as it was just read from Nuvio. Changes that wait stay on top of it. */
-    take(list: RawList): void {
-      if (running || pending.length) return;
+    /** Reads the list again; false when it cannot be read. What was changed meanwhile, or waits to be sent, is newer and stays. */
+    async read(): Promise<boolean> {
+      const at = turn;
+      const list = await pull().catch(() => null);
+      if (!list) return false;
+      if (at !== turn || running || pending.length) return true;
       base = list;
       show();
+      return true;
     },
     /** False while the list was never read: there is nothing to change yet. */
     change(what: string, id: string, edit: Edit, minor = false): boolean {
       if (!base) return false;
+      turn++;
       pending.push({ what, id, edit, minor });
       show();
       if (saving.get() !== "saving") saving.set("waiting");
