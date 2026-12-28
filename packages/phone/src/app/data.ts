@@ -1,22 +1,26 @@
 // What the phone shows and changes of the profile: read from Nuvio Cloud and the profile's addons, with the code the TV
-// uses (packages/catalog-kit/src/lib). The lists of addons, plugins and collections are only ever read here.
+// uses (packages/catalog-kit/src/lib). The lists of addons and plugins are only ever read here.
 import { findCatalogs } from "@secretary/assistant/src/search.ts";
 import { addons, addonStore, searchLists } from "@secretary/catalog-kit/src/lib/addon-store.ts";
-import { addonRowDefs } from "@secretary/catalog-kit/src/lib/addons.ts";
+import { addonRowDefs, catalogTakes, hasResource } from "@secretary/catalog-kit/src/lib/addons.ts";
 import { animeImdbIds, kindFor, onlyKind, withoutAnime } from "@secretary/catalog-kit/src/lib/animeguard.ts";
 import { fetchMeta, fetchRow, getTmdbKey, mergeMeta, rowsFor, setMetaKeys } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { hasAired } from "@secretary/catalog-kit/src/lib/episodes.ts";
 import { continueWatching, findNext } from "@secretary/catalog-kit/src/lib/going.ts";
+import { type Choice, hiddenCards } from "@secretary/catalog-kit/src/lib/home/choice.ts";
 import { inLibrary, type LibraryEntry, loadLibrary, setLibraryBeside, setLibraryRemote, syncLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
 import { createMdblist, mdblistTracker, mdblistWatchlist, setRatings } from "@secretary/catalog-kit/src/lib/mdblist.ts";
-import { interleave, loadNuvioCollections, loadSourcePage, type ResolvedSource, resolveSources, setCollectionsRemote, type SourceKeys, syncNuvioCollections, withImdbId } from "@secretary/catalog-kit/src/lib/nuviocollections.ts";
+import { interleave, keepNuvioCollections, loadNuvioCollections, loadSourcePage, type ResolvedSource, resolveSources, setCollectionsRemote, type SourceKeys, syncNuvioCollections, withImdbId } from "@secretary/catalog-kit/src/lib/nuviocollections.ts";
 import { sameOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { kidsMode, MANAGED_KEY, profileMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
 import { installId, nuvioLibrary, nuvioRemote } from "@secretary/catalog-kit/src/lib/profile-sync.ts";
 import { episodeKey, forgetProgress, isTitleWatched, markEpisodesWatched, markTitleWatched, setResumeRemote, setResumeTrackers, setTitleWatchedHere, syncAllResume, tickedIds, type UnifiedResumeEntry, watchedEpisodes } from "@secretary/catalog-kit/src/lib/resume.ts";
 import type { CatalogType, Title, Video } from "@secretary/catalog-kit/src/lib/types.ts";
-import { deleteWatched, listCounts, listProfiles, MANAGER_SETTINGS, type NuvioCollection, progressKey, deleteProgress, pullAddons, pullCollections, pullSettings, pushWatched, serviceKeys, sharesPrimary, toHome } from "@secretary/nuvio";
+import { deleteWatched, listCounts, listProfiles, MANAGER_SETTINGS, type NuvioCollection, progressKey, deleteProgress, pullAddons, pullCollections, pullEntry, pullSettings, pushCollections, pushSettingsGuarded, pushWatched, serviceKeys, sharesPrimary, toHome, TV_SETTINGS } from "@secretary/nuvio";
 import { currentLang } from "@secretary/tv-kit/src/i18n.ts";
+import { createCollectionStore, type Version } from "./collection-store.ts";
+import { add, copyOf, find, type ListRef, parsed, type Raw } from "./collections.ts";
+import { choiceOf, createHomeStore, type HomeRow, homeRows, setCard, setOrder } from "./home-store.ts";
 import { applyLanguage } from "./language.ts";
 import { accounts, cloud, owner, profileNow } from "./session.ts";
 import { createStore } from "./store.ts";
@@ -39,19 +43,90 @@ setResumeRemote(nuvioRemote("movie"));
 setLibraryRemote(nuvioLibrary());
 setCollectionsRemote({
   owner: () => owner,
-  pull: () => pullCollections(cloud, profileNow()).then((c) => c?.collections ?? null, () => null),
+  // While a change made here waits, what is shown stays: the list that comes back does not have it yet.
+  pull: () => pullCollections(cloud, profileNow()).then((c) => (c && edits.take(c.raw), c && parsed(edits.shown.get() ?? c.raw)), () => null),
 });
 
-/** The cards the profile's TV home leaves out: their kinds are left out here too. */
+// --- The TV's home and the collections, as they are changed here -----------------------------------------------------
+
+const VERSIONS = "phone.collections.before";
+const HOME = "phone.tvHome";
+const readOwn = <T>(key: string): T | null => {
+  try {
+    return JSON.parse(own.getItem(key) ?? "null") as T | null;
+  } catch {
+    return null;
+  }
+};
+/** A child's profile is arranged by the family manager alone. */
+export const mayEdit = (): boolean => profileMode() === "open";
+
+export const edits = createCollectionStore({
+  pull: () => pullCollections(cloud, profileNow()).then((c) => c?.raw ?? null),
+  push: (list) => pushCollections(cloud, profileNow(), list),
+  versions: { get: () => readOwn<Version[]>(VERSIONS) ?? [], set: (v) => own.setItem(VERSIONS, JSON.stringify(v)) },
+  onShown: (list) => (keepNuvioCollections(parsed(list)), bump()),
+  onSaved: () => changed.list(),
+});
+export const homeCards = createHomeStore({
+  pull: () => pullEntry(cloud, profileNow(), TV_SETTINGS),
+  push: (value, at) => pushSettingsGuarded(cloud, profileNow(), TV_SETTINGS, value, at),
+  kept: { get: () => readOwn(HOME), set: (o) => own.setItem(HOME, JSON.stringify(o)) },
+  onSaved: () => changed.list(),
+});
+homeCards.shown.subscribe(bump);
+/** Sends what waits: before a page is left, and before the app goes to the background. */
+export const saveNow = (): void => void Promise.allSettled([edits.flush(), homeCards.flush()]);
+
+const managedCards = (): Choice => {
+  try {
+    return { ...toHome(JSON.parse(kv.managed() ?? "null") as Record<string, unknown> | null).cards };
+  } catch {
+    return {};
+  }
+};
+export const cardOf = (collection: string): string => `nuvio:${collection}`;
+
+/** The cards of the TV's home in their order, those taken off among them. */
+export function tvHome(): HomeRow[] {
+  const all = loadNuvioCollections();
+  return homeRows([...all.filter((c) => c.pinToTop), ...all.filter((c) => !c.pinToTop)].map((c) => ({ key: cardOf(c.id), label: c.title })), homeCards.shown.get(), managedCards());
+}
+
+/** One's own version of a collection of the manager's, in its place on the TV's home. The new one's id. */
+export function makeOwn(id: string, what: string): string | null {
+  const from = find(edits.shown.get() ?? [], id);
+  if (!from || !mayEdit()) return null;
+  const copy: Raw = copyOf(from);
+  const mine = String(copy.id);
+  if (!edits.change(what, mine, add(copy, id))) return null;
+  const keys = tvHome().map((c) => c.key).filter((k) => k !== cardOf(mine));
+  keys.splice(keys.indexOf(cardOf(id)) + 1, 0, cardOf(mine));
+  homeCards.change(setCard(cardOf(id), false));
+  homeCards.change(setOrder(keys));
+  return mine;
+}
+
+/** A list of one of the profile's addons, to fill a folder with. */
+export interface List extends ListRef {
+  kind: CatalogType;
+  url: string;
+}
+const KIND_OF: Record<string, CatalogType> = { movie: "movie", series: "series", tv: "series", anime: "anime" };
+/** Every list that needs no search, those kept off the home screen too: that is where a collection's come from. */
+export const everyList = (): List[] =>
+  addonStore.active().flatMap((a) =>
+    a.manifest && hasResource(a.manifest, "catalog")
+      ? a.manifest.catalogs.flatMap((c) => (KIND_OF[c.type] && catalogTakes(c, {}) ? [{ addonId: a.manifest!.id, addonName: a.name, type: c.type, catalogId: c.id, name: c.name, kind: KIND_OF[c.type], url: addons.catalogUrl(a, c) }] : []))
+      : [],
+  );
+/** The artwork of a list's first title that has any, for a folder made of it. */
+export const pictureFor = (l: List): Promise<string | undefined> => titlesAt(l.url, l.kind).then((t) => t.find((x) => x.background)?.background, () => undefined);
+
+/** The kinds whose cards the profile's TV home has: the others are left out here too. */
 export function kinds(): CatalogType[] {
-  const cards = (() => {
-    try {
-      return toHome(JSON.parse(kv.managed() ?? "null") as Record<string, unknown> | null).cards;
-    } catch {
-      return {};
-    }
-  })();
-  return [...(cards.cinema === false ? [] : ["movie" as const]), ...(cards.shows === false ? [] : ["series" as const]), ...(cards.anime === false ? [] : ["anime" as const])];
+  const off = hiddenCards(mayEdit() ? choiceOf(homeCards.shown.get()) : {}, managedCards());
+  return [...(off.includes("cinema") ? [] : ["movie" as const]), ...(off.includes("shows") ? [] : ["series" as const]), ...(off.includes("anime") ? [] : ["anime" as const])];
 }
 
 // --- Bringing it up to date ------------------------------------------------------------------------------------------
@@ -112,6 +187,7 @@ export function refresh(): Promise<void> {
         listProfiles(cloud).then((list) => id && accounts.keepProfiles(id, list)).then(bump),
         readAddons().finally(addonsIn),
         syncNuvioCollections().then(bump),
+        kidsMode() ? null : pullEntry(cloud, profileNow(), TV_SETTINGS).then((e) => e && homeCards.take(e.value)),
         readKeys().then(() => syncLibrary()).then(bump),
         syncAllResume().then(bump).then(() => addonsReady).then(() => findNext()).then((more) => more && bump()),
         kidsMode() ? null : animeImdbIds().then(bump),

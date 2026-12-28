@@ -42,6 +42,21 @@ export const pullSettings = async (c: NuvioClient, profile: number, platform: st
 export const pushSettings = (c: NuvioClient, profile: number, platform: string, value: Obj | null) =>
   c.rpc<void>("sync_push_profile_settings_blob", { p_profile_id: profile, p_platform: platform, p_settings_json: value ?? {} });
 
+/**
+ * Writes an entry only if nobody wrote it since it was read: `updatedAt` is that reading's. False when somebody did, and
+ * nothing is changed then. An older server has no such call: it was read a moment ago, so the plain one is nearly as good.
+ */
+export async function pushSettingsGuarded(c: NuvioClient, profile: number, platform: string, value: Obj | null, updatedAt: string | null): Promise<boolean> {
+  try {
+    await c.rpc("sync_push_profile_settings_blob_guarded", { p_profile_id: profile, p_platform: platform, p_settings_json: value ?? {}, p_expected_updated_at: updatedAt });
+  } catch (e) {
+    if (e instanceof NuvioError && (e.status === 409 || e.code === "PT409")) return false;
+    if (!(e instanceof NuvioError) || (e.code !== "PGRST202" && e.status !== 404)) throw e;
+    await pushSettings(c, profile, platform, value);
+  }
+  return true;
+}
+
 /** The cards of Secretary's home that can come off it, in row order. */
 export const HOME_CARDS = ["weather", "calendar", "recent", "cinema", "shows", "anime", "youtube", "home", "reminders", "apps"] as const;
 export type HomeCard = (typeof HOME_CARDS)[number];

@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HOME_CARDS, type NuvioClient, NuvioError } from "@secretary/nuvio";
-import { loadOrder } from "../src/card-order.ts";
-import { HIDDEN_KEY } from "../src/home-cards.ts";
-import { hiddenCards, kidsCard, loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "../src/home-prefs.ts";
+import { loadOrder } from "@secretary/catalog-kit/src/lib/home/order.ts";
+import { HIDDEN_KEY } from "@secretary/catalog-kit/src/lib/home/cards.ts";
+import { hiddenCards, kidsCard } from "@secretary/catalog-kit/src/lib/home/choice.ts";
+import { loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "../src/home-prefs.ts";
 
 function memory(init: Record<string, unknown> = {}) {
   const data = new Map(Object.entries(init).map(([k, v]) => [k, JSON.stringify(v)]));

@@ -1,21 +1,19 @@
-// Which cards a profile's home shows, and keeping that with the profile (docs/nuvio-cloud.md, "Home settings"). The
+// Keeping which cards a profile's home shows with the profile (docs/nuvio-cloud.md, "Home settings"). The
 // family manager writes one object on Nuvio, this TV writes another: a card is shown as the viewer chose, else as the
 // manager did, else it is shown. Pure apart from the store and the client it is handed, so it is unit tested.
-import { HOME_CARDS, MANAGER_SETTINGS, type NuvioClient, pullSettings, pushSettings, toHome, TV_SETTINGS } from "@secretary/nuvio";
-import { KIDS_COLLECTION, MANAGED_KEY } from "@secretary/catalog-kit/src/lib/profilemode.ts";
-import { ORDER_KEY } from "./card-order.ts";
+import { MANAGER_SETTINGS, type NuvioClient, pullSettings, pushSettings, toHome, TV_SETTINGS } from "@secretary/nuvio";
+import { HIDDEN_KEY, loadHidden } from "@secretary/catalog-kit/src/lib/home/cards.ts";
+import { type Choice, toChoice } from "@secretary/catalog-kit/src/lib/home/choice.ts";
+import { ORDER_KEY } from "@secretary/catalog-kit/src/lib/home/order.ts";
+import { MANAGED_KEY } from "@secretary/catalog-kit/src/lib/profilemode.ts";
 import { APP_ORDER_KEY } from "./shelf.ts";
 import { STYLES_KEY } from "./card-style.ts";
-import { canRemove, HIDDEN_KEY, loadHidden } from "./home-cards.ts";
 import { ROW_LOOKS_KEY } from "./row-look.ts";
 
 interface Store {
   getItem(k: string): string | null;
   setItem(k: string, v: string): void;
 }
-
-/** On or off by card key, for the cards the viewer decided about; a collection's card (`nuvio:<id>`) too. */
-export type Choice = Record<string, boolean>;
 
 export const CHOICE_KEY = "nest.cardChoice";
 /** Set while this TV has choices Nuvio has not got: a mark that changes with each choice. */
@@ -29,11 +27,6 @@ function read(store: Store, key: string): unknown {
   }
 }
 
-const toChoice = (raw: unknown): Choice =>
-  raw && typeof raw === "object" && !Array.isArray(raw)
-    ? Object.fromEntries(Object.entries(raw).filter((e): e is [string, boolean] => canRemove(e[0]) && typeof e[1] === "boolean"))
-    : {};
-
 /** The viewer's choices; before there were any, the cards an older Secretary took off. */
 export function loadChoice(store: Store): Choice {
   const raw = read(store, CHOICE_KEY);
@@ -44,15 +37,6 @@ export const saveChoice = (store: Store, choice: Choice): void => store.setItem(
 
 /** The manager's, as last read. */
 export const loadManaged = (store: Store): Choice => ({ ...toHome(read(store, MANAGED_KEY) as Record<string, unknown> | null).cards });
-
-/** The cards that are off, the viewer's choice first. */
-export function hiddenCards(choice: Choice, managed: Choice): string[] {
-  const off = HOME_CARDS.filter((k) => !(choice[k] ?? managed[k] ?? true));
-  return [...off, ...Object.keys(choice).filter((k) => k.startsWith("nuvio:") && !choice[k])];
-}
-
-/** What a child's home may hold: the children's collection, what is in progress and My List. */
-export const kidsCard = (key: string): boolean => key === "weather" || key === "cinema" || key === "shows" || key === `nuvio:${KIDS_COLLECTION}`;
 
 /** What this TV keeps on Nuvio, and the key each part has here. */
 const PARTS = { cards: CHOICE_KEY, order: ORDER_KEY, styles: STYLES_KEY, rowLooks: ROW_LOOKS_KEY, apps: APP_ORDER_KEY } as const;

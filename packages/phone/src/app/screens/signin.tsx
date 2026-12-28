@@ -4,6 +4,7 @@ import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import { readJson, writeJson } from "@secretary/tv-kit/src/storage.ts";
 import { useEffect, useState } from "preact/hooks";
 import { phoneName } from "../remote.ts";
+import { InstallFirst, installFirst } from "../install.tsx";
 import { accounts } from "../session.ts";
 import { Button } from "../ui.tsx";
 
@@ -12,7 +13,17 @@ const LOGIN = "phone.login";
 const guestKey = (k: string) => `phone.guest.${k}`;
 const newGuest = () => createClient({ config: accounts.client().config, kv: { get: (k) => readJson(guestKey(k)), set: (k, v) => writeJson(guestKey(k), v) } });
 
-export function SignIn({ onDone, onClose }: { onDone: (account: string) => void; onClose?: () => void }) {
+interface Props {
+  onDone: (account: string) => void;
+  onClose?: () => void;
+}
+export function SignIn(p: Props) {
+  // Not when an account is added: the app is in use where it is.
+  const [here, setHere] = useState(() => Boolean(p.onClose) || readJson(LOGIN) !== null || !installFirst());
+  return here ? <NuvioSignIn {...p} /> : <InstallFirst onGoOn={() => setHere(true)} />;
+}
+
+function NuvioSignIn({ onDone, onClose }: Props) {
   const [guest] = useState(newGuest);
   const [login, setLogin] = useState<QrLogin | null>(null);
   const [opened, setOpened] = useState(false);

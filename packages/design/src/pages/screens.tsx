@@ -24,7 +24,7 @@ import { stepTitleMenu, titleMenu } from "@secretary/catalog-kit/src/lib/titleme
 import { tr, useKeys, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
 import { Glass, GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, openStyleMenu, type StyleMenu, stepStyleMenu } from "@secretary/launcher/src/card-style.ts";
-import { applyOrder, keepOrder, moveKey } from "@secretary/launcher/src/card-order.ts";
+import { applyOrder, keepOrder, moveKey } from "@secretary/catalog-kit/src/lib/home/order.ts";
 import { expands, ownAt, type OwnLine, rowLayout, targetAt } from "@secretary/launcher/src/cards.tsx";
 import { APPS_ACROSS, type ShelfItem } from "@secretary/launcher/src/shelf.ts";
 import { HEADER_ITEMS, headerButtons, Home as NestHome, type TileMenu } from "@secretary/launcher/src/home.tsx";

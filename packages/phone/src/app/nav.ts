@@ -11,6 +11,12 @@ export type Page =
   | { at: "folder"; collection: string; folder: string }
   | { at: "row"; kind: CatalogType; id: string }
   | { at: "accounts" }
+  | { at: "saved" }
+  | { at: "tvhome" }
+  | { at: "collections" }
+  | { at: "collection"; id: string }
+  | { at: "fill"; id: string }
+  | { at: "share" }
   | { at: "profiles" }
   | { at: "pair"; tv: string; code: string };
 export interface Place {
@@ -36,6 +42,8 @@ export function readPlace(hash: string, tab: Tab): Place {
   if (head === "c" && a && b) return { tab, page: { at: "folder", collection: a, folder: b } };
   if (head === "l" && isKind(a) && b) return { tab, page: { at: "row", kind: a, id: b } };
   if (head === "accounts" || head === "profiles") return { tab: "me", page: { at: head } };
+  if (head === "saved" || head === "tvhome" || head === "share") return { tab, page: { at: head } };
+  if (head === "collections") return { tab, page: !a ? { at: "collections" } : b === "add" ? { at: "fill", id: a } : { at: "collection", id: a } };
   if (head === "pair") {
     const p = readPair(rest.join("/"));
     return p ? { tab: "tv", page: { at: "pair", ...p } } : { tab: "tv", page: null };
@@ -85,7 +93,8 @@ export function back(): void {
 /** Titles by id, as the list they were tapped in has them: the page shows at once. */
 const carried = new Map<string, Title>();
 export const carriedTitle = (type: CatalogType, id: string): Title | undefined => carried.get(`${type}:${id}`);
+export const carry = (type: CatalogType, t: Title): void => void carried.set(`${type}:${t.id}`, t);
 export function openTitle(type: CatalogType, t: Title): void {
-  carried.set(`${type}:${t.id}`, t);
+  carry(type, t);
   go(`#/t/${type}/${encodeURIComponent(t.id)}`);
 }

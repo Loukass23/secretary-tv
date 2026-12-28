@@ -1,6 +1,6 @@
 // Collections from the Nuvio profile (docs/nuvio-cloud.md, phase 8): each one is a home row of folder cards, and a
 // folder opens a page of its catalogs. Kept apart from the app's own curated sagas (lib/collections.ts). The last
-// pull is cached per account and profile; editing stays on nuvio.tv.
+// pull is cached per account and profile. The TV only reads them; they are changed on nuvio.tv and in the phone app.
 import type { AddonSource, CollectionFolder, CollectionSource, NuvioCollection, TileShape, TmdbSource } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
 import { type AddonCatalog, type AddonState, catalogPath, resourceUrl } from "./addons.ts";
@@ -41,6 +41,12 @@ export async function syncNuvioCollections(): Promise<NuvioCollection[]> {
   const got = await remote.pull();
   if (got) writeJson(CACHE, { owner, collections: got } satisfies Cached);
   return loadNuvioCollections();
+}
+
+/** What was just changed here, before the next pull brings it (packages/phone). */
+export function keepNuvioCollections(collections: NuvioCollection[]): void {
+  const owner = remote?.owner();
+  if (owner) writeJson(CACHE, { owner, collections } satisfies Cached);
 }
 
 export function clearLocalNuvioCollections(): void {
