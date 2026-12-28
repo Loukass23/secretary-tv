@@ -531,17 +531,21 @@ export const folderAnswer = (art: Art, url: string) => {
 const PLAYER_PAGES: Record<string, MenuPage> = {
   top: { id: "top", title: "Options", rows: [
     { id: "audio", label: "Audio", value: "English", go: "audio" },
-    { id: "subs", label: "Subtitles", value: "Off", go: "subs" },
+    { id: "subs", label: "Subtitles", value: "Off [subtitles]", go: "subs" },
     { id: "picture", label: "Picture", value: "Fit", cycles: true },
-    { id: "lights", label: "Lights while playing", value: "Dimmed", cycles: true },
-    { id: "info", label: "Information", go: "info" },
+    { id: "room", label: "Room", go: "room" },
+    { id: "info", label: "Info", go: "info" },
   ] },
+  room: { id: "room", title: "Room", rows: ["Lights off", "Lights soft", "Movie scene", "Back to normal"].map((label, i) => ({ id: `r${i}`, label })) },
   audio: { id: "audio", title: "Audio", rows: [
     { id: "a0", label: "English", value: "Dolby Digital 5.1", checked: true },
     { id: "a1", label: "French", value: "AAC 2.0" },
     { id: "a2", label: "English, with the director's comments over the whole film", value: "AAC 2.0" },
   ] },
-  subs: { id: "subs", title: "Subtitles", rows: ["Off", "English", "French", "Spanish", "German", "Italian", "Dutch", "Danish", "Norwegian", "Swedish"].map((label, i) => ({ id: `s${i}`, label, checked: i === 0 })) },
-  info: { id: "info", title: "Information", rows: [], empty: "Nothing here yet" },
+  subs: { id: "subs", title: "Subtitles", rows: ["Off [subtitles]", "English", "French", "Spanish", "German", "Italian", "Dutch", "Danish", "Norwegian", "Swedish"].map((label, i) => ({ id: `s${i}`, label, checked: i === 0 })) },
+  info: { id: "info", title: "Info", rows: [], empty: "Nothing here" },
 };
-export const playerPage = (id: string): MenuPage | undefined => PLAYER_PAGES[id];
+export const playerPage = (id: string): MenuPage | undefined => {
+  const page = PLAYER_PAGES[id];
+  return page && { ...page, title: tr(page.title), empty: page.empty && tr(page.empty), rows: page.rows.map((r) => ({ ...r, label: tr(r.label), value: r.value && tr(r.value) })) };
+};

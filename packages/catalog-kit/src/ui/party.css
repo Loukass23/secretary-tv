@@ -39,7 +39,7 @@
 .pty-main .sg-btn-row { margin-top: 0; }
 
 /* Detail's Watch together card (Detail.tsx): start a party or type a code. */
-.pty-card { padding: 34px 40px; display: flex; flex-direction: column; gap: 14px; }
-.pty-card h2 { margin: 0; font-size: var(--sg-t-xl); font-weight: 700; }
+.pty-card { padding: 28px 40px; display: flex; flex-direction: column; gap: 12px; }
+.pty-card h2 { flex: none; margin: 0; font-size: var(--sg-t-xl); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pty-card p { margin: 0; font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
 .pty-card .sg-btn-row { margin-top: auto; }

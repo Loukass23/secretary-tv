@@ -1,12 +1,13 @@
 // The sources sheet inside the player (lib/playersources.ts): the pause menu's Sources opens it over the paused video.
 // The same lines and chips as the title page's sheet (ui/sheet.ts, ui/Detail.tsx), on the player's smoked glass with no
 // frost (the video is a plane behind the page). Only the rows around focus are rendered; focus moves by transform.
-import { keyName, windowOf } from "@secretary/tv-kit";
+import { currentLang, keyName, tr, trn, windowOf } from "@secretary/tv-kit";
 import { Glass, GlassRoot, ListCard, Segmented } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SHEET_START, type SheetNav, stepSheet } from "../lib/playersources.ts";
+import { sizeLabel } from "../lib/say.ts";
 import { parseStreamInfo, type Stream } from "../lib/streams.ts";
-import { applyFilters, type Filter, filterChips, filterLabel, focusable, isVerified, type SheetOrder, sheetRows, sourceLanguages } from "./sheet.ts";
+import { applyFilters, type Filter, filterChips, filterLabel, focusable, hiddenBy, isVerified, type SheetOrder, sheetRows, sourceLanguages } from "./sheet.ts";
 import "./player.css";
 
 const SHEET = { x: 1060, y: 60, w: 800, h: 960 };
@@ -44,7 +45,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
   const chips = useMemo(() => (list ? filterChips(list, langOf) : []), [list, langOf]);
   const { kept, hidden } = useMemo(() => (list ? applyFilters(list, filters, langOf) : { kept: [], hidden: 0 }), [list, filters, langOf]);
   const best = kept.find((s) => s === playing);
-  const items = useMemo(() => sheetRows(kept, { best, order, isLow }), [kept, best, order, isLow]);
+  const items = useMemo(() => sheetRows(kept, { best, order, isLow }), [kept, best, order, isLow, currentLang()]);
   const rowsAt = useMemo(() => focusable(items), [items]);
   const parsed = useMemo(() => new Map(kept.map((s) => [s, parseStreamInfo(s)])), [kept]);
 
@@ -87,10 +88,10 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
   const shift = Math.max(0, (ys[focusedAt] ?? 0) - 3 * SOURCE_STRIDE);
   const [from, to] = windowOf(focusedAt, items.length, 4, 8);
   const title = list
-    ? `${list.length} source${list.length === 1 ? "" : "s"}${hidden ? ` · ${hidden} hidden by ${[...filters].map(filterLabel).join(", ")}` : ""}`
+    ? trn(list.length, "{n} source", "{n} sources") + hiddenBy(hidden, filters)
     : streams === "error"
-      ? "The sources could not be found"
-      : "Looking for sources…";
+      ? tr("The sources could not be found")
+      : tr("Looking for sources…");
 
   // The chips take their labels' width, more than the sheet holds: they slide (a transform, so the frame stays put) to
   // keep the focused one in view. One layout read per chip step, only while the chips have focus.
@@ -113,7 +114,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
   return (
     <GlassRoot mode="flat" class="ply-src-root">
       <Glass {...SHEET} frost={false} class="ply-src">
-        <span class="ply-state" ref={chipsAt}>{`Change source · ${heading}`}</span>
+        <span class="ply-state" ref={chipsAt}>{`${tr("Change source")} · ${heading}`}</span>
         <h2>{title}</h2>
         {list && (
           <Segmented
@@ -129,7 +130,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
         )}
         {list && !kept.length && (
           <div class="sg-sec" style={{ left: "36px", top: `${LIST_TOP}px` }}>
-            {hidden ? "All hidden by the filters · OK shows all" : "No sources for this one"}
+            {hidden ? tr("All hidden by the filters · OK shows all") : tr("No sources for this one")}
           </div>
         )}
         {list && (
@@ -140,7 +141,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
                 if (it.kind === "header") {
                   return (
                     <div key={it.key} class="sg-sec" style={{ top: `${ys[idx]}px` }}>
-                      {it.label === "Best for this TV" ? "Playing now" : it.label}
+                      {it.key === "h:best" ? tr("Playing now") : it.label}
                     </div>
                   );
                 }
@@ -156,8 +157,8 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
                     h={SOURCE_H}
                     frost={false}
                     title={p.cleanTitle}
-                    sub={st.notice ? "ⓘ A message from the provider, not a film" : st === playing ? `▶ Playing now · ${tags}` : tags}
-                    meta={st.notice ? "Notice" : (p.size ?? "Cached")}
+                    sub={st.notice ? tr("ⓘ A message from the provider, not a film") : st === playing ? `▶ ${tr("Playing now")} · ${tags}` : tags}
+                    meta={st.notice ? tr("Notice") : p.size ? sizeLabel(p.size) : tr("Cached")}
                     color={st === playing ? "var(--sg-accent)" : undefined}
                     focused={idx === focusedAt && nav.chip == null}
                   />

@@ -91,9 +91,10 @@ export function foldAnime<E extends { type: CatalogType; title: Kinded }>(kind: 
   return asAnimeKind(here, ids);
 }
 
-/** The word a title page shows for its kind. */
+const [FILM, ANIME, SHOW] = ["Film", "Anime", "Show"];
+/** The word for a title's kind, in English: who shows it says it with `tr`. */
 export const typeLabel = (type: CatalogType, t: Kinded, ids: ReadonlySet<string> = learnt): string =>
-  type === "movie" ? "Film" : kindFor(type, t, ids) === "anime" ? "Anime" : "Show";
+  type === "movie" ? FILM : kindFor(type, t, ids) === "anime" ? ANIME : SHOW;
 
 /** `titles` without the anime, for the Shows and Cinema rows; the Anime rows pass through. */
 export async function withoutAnime(type: CatalogType, titles: Title[], f?: typeof fetch): Promise<Title[]> {

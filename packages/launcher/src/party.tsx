@@ -1,7 +1,7 @@
 // Nest's "Watch together" (docs/watch-party.md): type the code a friend's TV shows, see what the party is watching,
 // and open the catalog app that plays it, on that title, joining the room (the launch payload's `room`).
 import { contentApp, normalizeCode, partyErrorText, type RoomSummary } from "@secretary/party/src/client.ts";
-import { getTvInputBridge, useKeys } from "@secretary/tv-kit";
+import { getTvInputBridge, tr, trn, useKeys } from "@secretary/tv-kit";
 import { ButtonRow, Glass, Kicker } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { cloud, partyApi } from "./cloud.ts";
@@ -36,10 +36,10 @@ export function WatchTogether({
 }) {
   const [step, setStep] = useState<Step>(() =>
     !partyApi.configured
-      ? { kind: "idle", note: "Watch together is not set up in this build." }
+      ? { kind: "idle", note: tr("Watch together is not set up in this build.") }
       : cloud.session.signedIn()
         ? { kind: "idle" }
-        : { kind: "idle", note: "Sign in to Nuvio first: the party knows you by your profile." },
+        : { kind: "idle", note: tr("Sign in to Nuvio first: the party knows you by your profile.") },
   );
   const [focus, setFocus] = useState(0);
   const head = usePanelHeader(header, HEADER_PARTY);
@@ -47,14 +47,14 @@ export function WatchTogether({
 
   const look = (raw: string) => {
     const code = normalizeCode(raw);
-    if (!code) return setStep({ kind: "idle", note: raw.trim() ? `"${raw.trim()}" is not a party code: six letters and digits.` : undefined });
+    if (!code) return setStep({ kind: "idle", note: raw.trim() ? tr('"{code}" is not a party code: six letters and digits.', { code: raw.trim() }) : undefined });
     setStep({ kind: "checking", code });
     partyApi.summary(code).then(
       (room) => {
-        setStep(room.state === "ended" ? { kind: "idle", note: "That party has ended." } : { kind: "found", room });
+        setStep(room.state === "ended" ? { kind: "idle", note: tr("That party has ended.") } : { kind: "found", room });
         setFocus(0);
       },
-      (e) => setStep({ kind: "idle", note: partyErrorText(e) }),
+      (e) => setStep({ kind: "idle", note: tr(partyErrorText(e)) }),
     );
   };
 
@@ -65,7 +65,7 @@ export function WatchTogether({
       onCommit: look,
       onCancel: () => setStep({ kind: "idle" }),
     });
-    if (!ok) setStep({ kind: "idle", note: "The TV keyboard isn't available here." });
+    if (!ok) setStep({ kind: "idle", note: tr("The TV keyboard isn't available here.") });
   };
 
   // The panel opens on its first button: the TV's own keyboard covers the lower half of the screen, so it opens only
@@ -77,7 +77,7 @@ export function WatchTogether({
     onJoinHere({ type: kind, title: { id: titleId, name: room.title }, room: room.code });
   };
 
-  const buttons = step.kind === "found" ? ["Join the party", "Another code"] : ready ? ["Type a code"] : [];
+  const buttons = step.kind === "found" ? [tr("Join the party"), tr("Another code")] : ready ? [tr("Type a code")] : [];
 
   useKeys(step.kind !== "typing", (key) => {
     if (head.key(key)) return;
@@ -95,11 +95,11 @@ export function WatchTogether({
 
   const status =
     step.kind === "typing"
-      ? "Type the code on the TV keyboard"
+      ? tr("Type the code on the TV keyboard")
       : step.kind === "checking"
-        ? `Looking for ${step.code}…`
+        ? tr("Looking for {code}…", { code: step.code })
         : step.kind === "found"
-          ? `${step.room.members} watching · ${STATE_TEXT[step.room.state]}`
+          ? `${trn(step.room.members, "{n} watching [one]", "{n} watching")} · ${tr(STATE_TEXT[step.room.state])}`
           : (step.note ?? "");
 
   return (
@@ -107,12 +107,12 @@ export function WatchTogether({
     {head.view}
     <Glass {...PANEL} class="nest-account nest-party">
       <div class="nest-party-text">
-        <Kicker>Watch together</Kicker>
-        <h1>{step.kind === "found" ? step.room.title || "A party" : "Join a party"}</h1>
+        <Kicker>{tr("Watch together")}</Kicker>
+        <h1>{step.kind === "found" ? step.room.title || tr("A party") : tr("Join a party")}</h1>
         <p class="nest-signin-note">
           {step.kind === "found"
-            ? `Code ${step.room.code}. Everyone plays the same release from their own debrid account; play, pause and seek are shared.`
-            : "The host's TV shows a six-character code in its Watch together panel. Type it here to join on this TV, with this profile."}
+            ? tr("Code {code}. Everyone plays the same release from their own debrid account; play, pause and seek are shared.", { code: step.room.code })
+            : tr("The host's TV shows a six-character code in its Watch together panel. Type it here to join on this TV, with this profile.")}
         </p>
         <div class="nest-signin-status">{status}</div>
       </div>

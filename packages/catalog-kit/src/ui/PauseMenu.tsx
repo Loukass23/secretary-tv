@@ -3,6 +3,7 @@
 // what is playing, where it is and the row of buttons at the bottom left. It replaces the old pause card and the bare
 // progress bar while Settings › Watching › Pause panel is on. The video is a plane behind the page, so nothing here
 // frosts (GlassRoot "flat"), and the buttons show focus by opacity and transform only (tv-kit Button).
+import { tr } from "@secretary/tv-kit";
 import { ButtonRow, GlassRoot, Progress } from "@secretary/tv-kit/src/glass/index.ts";
 import { type PauseAction, timeLeftLabel } from "../lib/pausemenu.ts";
 import "./player.css";
@@ -96,7 +97,7 @@ export function PauseMenu({
     <GlassRoot mode="flat" class="ply-pause-root">
       {smoke && <PauseSmoke on />}
       <div class="ply-pf-top">
-        <span class="ply-state">Paused</span>
+        <span class="ply-state">{tr("Paused")}</span>
         {logo ? <img class="ply-pause-logo" src={logo} alt={name} /> : <h1 class="ply-pm-name">{name}</h1>}
       </div>
       <div class="ply-pf-info">
@@ -119,7 +120,7 @@ export function PauseMenu({
         <ButtonRow
           items={actions.map((a) => ({
             id: a,
-            label: values[a] ? `${LABEL[a]} · ${values[a]}` : LABEL[a],
+            label: values[a] ? `${tr(LABEL[a])} · ${values[a]}` : tr(LABEL[a]),
             primary: a === "play",
           }))}
           focusIndex={at}

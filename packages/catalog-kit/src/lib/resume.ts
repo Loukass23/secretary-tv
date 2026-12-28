@@ -2,6 +2,8 @@ import { stageOf } from "@secretary/nuvio/src/progress.ts";
 import { currentOwner, readMine as readJson, sameOwner, storeFor, writeMine as writeJson } from "./owner.ts";
 import { kindFor } from "./animeguard.ts";
 import { hasAired } from "./episodes.ts";
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
+import { leftLabel } from "./say.ts";
 import { stripSeasonSuffix } from "./cinemeta.ts";
 import { mdblistStartOver } from "./mdblist-state.ts";
 import { simklStartOver } from "./simkl.ts";
@@ -204,17 +206,19 @@ export function mergeEpisodeMaps(a: Readonly<Record<string, readonly string[]>>,
   return out;
 }
 
+const KIND: Record<CatalogType, string> = { movie: "Film", series: "Show", anime: "Anime" };
+
 export function badgeForResume(entry: {
   type: CatalogType;
   episode?: ResumeEntry["episode"];
   title?: Pick<Title, "year">;
   posSec?: number;
 }): string {
-  const kind = entry.type === "movie" ? "Film" : entry.type === "series" ? "Show" : "Anime";
+  const kind = tr(KIND[entry.type]);
   if (entry.episode) {
     const s = String(entry.episode.season).padStart(2, "0");
     const e = String(entry.episode.episode).padStart(2, "0");
-    if (entry.posSec === 0) return `Next · S${s}E${e}`;
+    if (entry.posSec === 0) return `${tr("Next")} · S${s}E${e}`;
     return `${kind} · S${s}E${e}`;
   }
   if (entry.title?.year) return `${kind} · ${entry.title.year}`;
@@ -281,8 +285,7 @@ export function resumeLabel(posSec: number, durSec: number): string {
   if (!resumeStart(posSec, durSec)) return "";
   const pct = Math.max(1, Math.min(99, Math.round((posSec / durSec) * 100)));
   const leftMin = Math.max(1, Math.round((durSec - posSec) / 60));
-  const left = leftMin >= 60 ? `${Math.floor(leftMin / 60)} h ${leftMin % 60} min` : `${leftMin} min`;
-  return `${pct}% watched · ${left} left`;
+  return `${tr("{n}% watched", { n: pct })} · ${leftLabel(leftMin)}`;
 }
 
 /** Newest first, one entry per title, finished titles dropped. Pure so it can be tested. */

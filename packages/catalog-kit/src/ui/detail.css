@@ -70,6 +70,8 @@
 @keyframes detSheetIn { from { opacity: 0; } to { opacity: 1; } }
 
 .det-sheet h2 { margin: 10px 10px 0; font-size: var(--sg-t-xl); font-weight: 700; line-height: 1.15; }
+/* The count and what the chips hide: one line, or its second would run under the chips. */
+.det-sheet h2.is-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .det-sheet .sg-card-row { font-size: var(--sg-t-m); }
 .det-sheet .sg-card small { font-size: var(--sg-t-xs); margin-left: 26px; }
 /* Provider tabs over the source list: placed like the list (the sheet's other children flow), and up to nine, so

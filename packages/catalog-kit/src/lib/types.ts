@@ -79,8 +79,6 @@ export interface HomeRow {
   rowKind?: "standard" | "collections" | "timeline" | "folders";
   /** Folder rows: the card shape every card of the row takes. */
   tileShape?: "POSTER" | "LANDSCAPE" | "SQUARE";
-  /** Origin / subtitle displayed next to the row heading. */
-  originLabel?: string;
   /** Associated sagaId if this is a pinned timeline row. */
   sagaId?: string;
 }

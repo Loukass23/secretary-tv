@@ -1,5 +1,7 @@
-import { currentLang } from "@secretary/tv-kit/src/i18n.ts";
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
+import { standInName } from "./episodes.ts";
 import { kidsMode } from "./profilemode.ts";
+import { decimal } from "./say.ts";
 import type { CatalogType, Title, Video } from "./types.ts";
 
 declare const __TMDB_API_KEY__: string | undefined;
@@ -31,28 +33,42 @@ export function getTmdbKey(): string {
   return configuredTmdbKey;
 }
 
-/** The home rows for a catalog type. Movies and series come from Cinemeta, anime from the Kitsu addon. */
-export function rowsFor(type: CatalogType) {
-  const genre = (id: string, name: string, title = name) => ({ id: `genre-${id}`, title, url: `${META}/catalog/${type}/top/genre=${encodeURIComponent(name)}.json` });
-  if (type === "anime") {
-    const anime = (name: string) => ({ id: `genre-${name.toLowerCase()}`, title: name, url: `${KITSU}/catalog/anime/kitsu-anime-popular/genre=${encodeURIComponent(name)}.json` });
-    return [
-      { id: "trending", title: "Trending", url: `${KITSU}/catalog/anime/kitsu-anime-trending.json` },
-      { id: "airing", title: "Airing now", url: `${KITSU}/catalog/anime/kitsu-anime-airing.json` },
-      { id: "popular", title: "Popular", url: `${KITSU}/catalog/anime/kitsu-anime-popular.json` },
-      { id: "rated", title: "Top rated", url: `${KITSU}/catalog/anime/kitsu-anime-rating.json` },
-      anime("Action"),
-      anime("Comedy"),
-    ] as const;
-  }
-  return [
-    { id: "top", title: "Popular", url: `${CATALOGS}/top/catalog/${type}/top.json` },
-    { id: "rated", title: "Top rated", url: `${CATALOGS}/imdbRating/catalog/${type}/imdbRating.json` },
-    { id: "new", title: "New releases", url: `${CATALOGS}/year/catalog/${type}/year.json` },
-    // Genre rows: reached by pressing Down through the home, like the rows above.
-    ...(type === "movie" ? [genre("action", "Action"), genre("comedy", "Comedy"), genre("scifi", "Sci-Fi"), genre("thriller", "Thriller")] : [genre("drama", "Drama"), genre("comedy", "Comedy"), genre("crime", "Crime")]),
-  ] as const;
+interface RowDef {
+  id: string;
+  title: string;
+  url: string;
 }
+const kitsu = (id: string, title: string, path: string): RowDef => ({ id, title, url: `${KITSU}/catalog/anime/kitsu-anime-${path}.json` });
+const kitsuGenre = (name: string) => kitsu(`genre-${name.toLowerCase()}`, name, `popular/genre=${encodeURIComponent(name)}`);
+const CHARTS = [["top", "Popular", "top"], ["rated", "Top rated", "imdbRating"], ["new", "New releases", "year"]] as const;
+/** Genre rows: reached by pressing Down through the home, like the charts above them. */
+const GENRES = {
+  movie: [["action", "Action"], ["comedy", "Comedy"], ["scifi", "Sci-Fi"], ["thriller", "Thriller"]],
+  series: [["drama", "Drama"], ["comedy", "Comedy"], ["crime", "Crime"]],
+} as const;
+const ANIME_ROWS: readonly RowDef[] = [
+  kitsu("trending", "Trending", "trending"),
+  kitsu("airing", "Airing now", "airing"),
+  kitsu("popular", "Popular", "popular"),
+  kitsu("rated", "Top rated", "rating"),
+  kitsuGenre("Action"),
+  kitsuGenre("Comedy"),
+];
+
+/**
+ * The home rows for a catalog type. Movies and series come from Cinemeta, anime from the Kitsu addon. Their names are in
+ * English, as the TV keeps them with the row: `rowName` says them.
+ */
+export function rowsFor(type: CatalogType): readonly RowDef[] {
+  if (type === "anime") return ANIME_ROWS;
+  return [
+    ...CHARTS.map(([id, title, chart]) => ({ id, title, url: `${CATALOGS}/${chart}/catalog/${type}/${chart}.json` })),
+    ...GENRES[type].map(([id, name]) => ({ id: `genre-${id}`, title: name, url: `${META}/catalog/${type}/top/genre=${encodeURIComponent(name)}.json` })),
+  ];
+}
+
+/** A row's name as it is shown. An addon's catalogs and the profile's collections were named by whoever made them. */
+export const rowName = (r: { id: string; title: string }): string => (/^(?:addon|nuvio-col):/.test(r.id) ? r.title : tr(`${r.title} [genre]`));
 
 /** Kitsu serves `small` posters (284 px wide) beside the `medium` ones its catalog links to. */
 const smallPoster = (url: string) =>
@@ -143,7 +159,7 @@ export function toVideo(v: RawVideo): Video | null {
     id: v.id,
     season: v.season,
     episode,
-    name: v.name ?? v.title ?? `Episode ${episode}`,
+    name: v.name ?? v.title ?? standInName(episode),
     released: v.released,
     thumbnail: v.thumbnail,
     overview: v.overview ?? v.description,
@@ -165,7 +181,7 @@ export function ratingOf(v: unknown): string {
 /** The rating's label on a card or page: "★ 7.0", "★ 7,0" in French (not "IMDb": TMDB rates too). Empty when there is none. */
 export const ratingLabel = (v: unknown): string => {
   const r = ratingOf(v);
-  return r && `★ ${currentLang() === "fr" ? r.replace(".", ",") : r}`;
+  return r && `★ ${decimal(r)}`;
 };
 
 /**
@@ -416,7 +432,7 @@ export async function fetchTvdbAnimeMeta(
       id: `${imdbId}:${ep.seasonNumber}:${ep.number}`,
       season: ep.seasonNumber,
       episode: ep.number,
-      name: ep.name || `Episode ${ep.number}`,
+      name: ep.name || standInName(ep.number),
       released: ep.aired || undefined,
       thumbnail: ep.image
         ? ep.image.startsWith("http")
@@ -566,7 +582,7 @@ export async function fetchTmdbMeta(
           id: `${id}:${ep.season_number}:${ep.episode_number}`,
           season: ep.season_number,
           episode: ep.episode_number,
-          name: ep.name || `Episode ${ep.episode_number}`,
+          name: ep.name || standInName(ep.episode_number),
           released: ep.air_date || undefined,
           thumbnail: ep.still_path ? `https://image.tmdb.org/t/p/w300${ep.still_path}` : undefined,
           overview: ep.overview || undefined,

@@ -4,7 +4,7 @@
 // shows (films, shows or anime) comes from the Secretary card the viewer opened it from (CatalogConfig.type); there are
 // no section tabs. Same rules as Secretary's home (tv-kit/src/glass, docs/performance.md): transform and opacity only,
 // faked blur, no soft shadows, and only the rows around focus are rendered.
-import { type Dir, type Focus, move, rowColumn, rowView, useKeys } from "@secretary/tv-kit";
+import { type Dir, type Focus, move, rowColumn, rowView, tr, useKeys } from "@secretary/tv-kit";
 import {
   Button,
   Glass,
@@ -25,7 +25,7 @@ import {
   stepHeader,
 } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { backgroundUrl, fetchMeta, posterUrl, ratingLabel } from "../lib/cinemeta.ts";
+import { backgroundUrl, fetchMeta, posterUrl, ratingLabel, rowName } from "../lib/cinemeta.ts";
 import { cachedTitleArt } from "../lib/fanart.ts";
 import {
   CARD_SHAPE_LABELS,
@@ -239,7 +239,7 @@ export function Home({
     // Continue watching is always stills, so its menu is the title's.
     if (activeRow.id === "continue") return void (current && setTitled({ title: current, lines: menuOf(current), at: 0 }));
     const own = rowStyles[activeRow.id] ?? {};
-    setMenu({ rowId: activeRow.id, title: activeRow.title, orig: own, style: own, line: MENU_SHAPES.indexOf(own.shape ?? "auto") });
+    setMenu({ rowId: activeRow.id, title: rowName(activeRow), orig: own, style: own, line: MENU_SHAPES.indexOf(own.shape ?? "auto") });
   };
   /** Each step shows on the row at once (the row is the preview); OK keeps it, Back puts the old one back. */
   const menuStep = (m: StyleMenu, style: RowStyle, line = m.line) => {
@@ -384,10 +384,10 @@ export function Home({
   const year = current?.year || more?.year || "";
 
   // The kind (Cinema, Shows, Anime) over the title: the row's name is already over its tiles.
-  const kicker = current?.folder ? `${heading} · Collection` : heading;
+  const kicker = current?.folder ? `${heading} · ${tr("Collection")}` : heading;
   const meta = current
     ? [
-        isContinue && current.progressPct ? `${current.progressPct}% watched` : "",
+        isContinue && current.progressPct ? tr("{n}% watched", { n: current.progressPct }) : "",
         current.badge ?? "",
         year && current.badge?.includes(year) ? "" : year,
         ratingLabel(current.rating || more?.rating),
@@ -424,7 +424,7 @@ export function Home({
             const { shift, from, to } = rowView(col, items.length, box.stride, box.w, 1920 - 2 * PAD, PAD);
             return (
               <section key={row.id} class="cat-row" style={{ top: `${tops[r]}px`, height: `${LABEL_H + box.h}px` }}>
-                <RowLabel x={PAD} y={0} label={row.title} count={items.length} />
+                <RowLabel x={PAD} y={0} label={rowName(row)} count={items.length} />
                 <div class="sg-scroll" style={{ top: `${LABEL_H}px`, transform: `translate3d(${PAD - shift}px,0,0)` }}>
                   {items.slice(from, to).map((m, j) => {
                     const c = from + j;
@@ -437,7 +437,7 @@ export function Home({
                         y={0}
                         src={backgroundUrl(m)}
                         title={m.name}
-                        sub={m.progressPct ? `${m.progressPct}% watched` : m.year}
+                        sub={m.progressPct ? tr("{n}% watched", { n: m.progressPct }) : m.year}
                         progress={m.progressPct != null ? m.progressPct / 100 : undefined}
                         watched={m.watched}
                         focused={focused}
@@ -453,12 +453,12 @@ export function Home({
           {rows.length > 0 && focus.row >= rows.length - 1 - ROWS_BELOW && (
             <Glass x={PAD} y={rowsEnd} w={1920 - 2 * PAD} h={END_H} frost={false} class="cat-end">
               <div class="cat-end-text">
-                <b>You're all caught up</b>
-                <small>That's every row for now</small>
+                <b>{tr("You're all caught up")}</b>
+                <small>{tr("That's every row for now")}</small>
               </div>
               <div class="cat-end-actions">
                 {END_ACTIONS.map((a, i) => (
-                  <Button key={a.id} label={a.label} icon={a.icon} focused={endIdx === i} />
+                  <Button key={a.id} label={tr(a.label)} icon={a.icon} focused={endIdx === i} />
                 ))}
               </div>
             </Glass>
@@ -475,10 +475,10 @@ export function Home({
 function RowStyleMenu({ menu }: { menu: StyleMenu }) {
   const shape = menu.style.shape ?? "auto";
   const lines = [
-    ...MENU_SHAPES.map((s) => ({ id: s, label: CARD_SHAPE_LABELS[s], picked: shape === s })),
-    { id: "size", label: "Size", value: `‹ ${CARD_SIZE_LABELS[menu.style.size ?? "auto"]} ›` },
+    ...MENU_SHAPES.map((s) => ({ id: s, label: tr(CARD_SHAPE_LABELS[s]), picked: shape === s })),
+    { id: "size", label: tr("Size"), value: `‹ ${tr(CARD_SIZE_LABELS[menu.style.size ?? "auto"])} ›` },
   ];
-  return <Menu {...MENU} title={`${menu.title} · row look`} lines={lines} at={menu.line} />;
+  return <Menu {...MENU} title={tr("{name} · row look", { name: menu.title })} lines={lines} at={menu.line} />;
 }
 
 /**

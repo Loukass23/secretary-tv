@@ -1,8 +1,10 @@
 // Subtitles from addons, drawn by the page. AVPlay cannot take them: on the reference TV setExternalSubtitlePath answers
 // PLAYER_ERROR_INVALID_PARAMETER for every form of path, remote or local (docs/lessons.md), and selecting a TEXT track
 // is forbidden. So the file is fetched, read into cues, and the cue for the player's position is shown over the video.
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import { langName } from "../player/tracks.ts";
 import type { Subtitle } from "./addons.ts";
+import { decimal } from "./say.ts";
 
 export interface Cue {
   start: number;
@@ -81,12 +83,14 @@ export async function loadCues(url: string, f: typeof fetch = fetch): Promise<Cu
 }
 
 export interface SubChoice {
-  /** The language's name, or its code, for the list. */
+  /** The language's name in English, or its code: `tr` says it, and the phone says it its own way. */
   label: string;
   /** Two-letter code where known: what carries to the next episode. */
   lang: string;
   subs: Subtitle[];
 }
+
+const UNKNOWN = "Unknown";
 
 /** Subtitles grouped by language, the viewer's preferred languages first, then A to Z; undetermined last. */
 export function groupSubtitles(subs: readonly Subtitle[], preferred: readonly string[] = []): SubChoice[] {
@@ -94,18 +98,18 @@ export function groupSubtitles(subs: readonly Subtitle[], preferred: readonly st
   for (const s of subs) {
     const n = langName(s.lang);
     const key = n.code || s.lang.toLowerCase();
-    const g = groups.get(key) ?? { label: n.name || (s.lang === "und" ? "Unknown" : s.lang.toUpperCase()), lang: n.code, subs: [] };
+    const g = groups.get(key) ?? { label: n.name || (s.lang === "und" ? UNKNOWN : s.lang.toUpperCase()), lang: n.code, subs: [] };
     g.subs.push(s);
     groups.set(key, g);
   }
   const rank = (g: SubChoice) => (g.lang === "" ? 2 : preferred.includes(g.lang) ? 0 : 1);
-  return [...groups.values()].sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? preferred.indexOf(a.lang) - preferred.indexOf(b.lang) : a.label.localeCompare(b.label)));
+  return [...groups.values()].sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? preferred.indexOf(a.lang) - preferred.indexOf(b.lang) : tr(a.label).localeCompare(tr(b.label))));
 }
 
 export const SUB_SIZES = [80, 100, 125, 150, 200] as const;
 export const DELAY_STEP = 0.5;
 export const MAX_DELAY = 30;
-export const delayLabel = (d: number) => (d === 0 ? "In sync" : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} s`);
+export const delayLabel = (d: number) => (d === 0 ? tr("In sync") : `${d > 0 ? "+" : "−"}${decimal(Math.abs(d).toFixed(1))} s`);
 
 /** The viewer's subtitle language, kept for the next episode in this session; null is off. */
 let chosen: string | null = null;

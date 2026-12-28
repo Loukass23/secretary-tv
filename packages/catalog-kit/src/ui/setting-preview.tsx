@@ -66,7 +66,7 @@ function Episode({ n, name, look, tone }: { n: number; name: string; look: "clea
     <div class={`set-ep is-${look}`}>
       {look === "hide" ? <i class="set-still set-still-none">{n}</i> : look === "blur" ? <i class={`set-still set-still-soft set-tone-${tone}`} /> : <Still tone={tone} />}
       <b>
-        E{n} · {tr(name)}
+        E{n} · {name}
       </b>
       {look === "clear" && <small>{tr("A storm keeps the ferry in port for the night.")}</small>}
       {look === "blur" && (
@@ -159,9 +159,9 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
       const look = mode === "off" ? "clear" : mode;
       return (
         <div class="set-eps">
-          <Episode n={1} name="Landfall" look="clear" tone={1} />
-          <Episode n={2} name="The Long Night" look={look} tone={2} />
-          <Episode n={3} name="Low Tide" look={look} tone={3} />
+          <Episode n={1} name={tr("Landfall")} look="clear" tone={1} />
+          <Episode n={2} name={tr("The Long Night")} look={look} tone={2} />
+          <Episode n={3} name={tr("Low Tide")} look={look} tone={3} />
           <em>{tr("Episode 1 watched; 2 and 3 not yet")}</em>
         </div>
       );

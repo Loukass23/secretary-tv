@@ -1,3 +1,4 @@
+import { tr, trn } from "@secretary/tv-kit/src/i18n.ts";
 import { sizeGb } from "../lib/rules.ts";
 import { audioLanguages } from "../lib/sourcepref.ts";
 import { parseStreamInfo, type Stream } from "../lib/streams.ts";
@@ -10,14 +11,15 @@ export type SheetItem =
   | { kind: "header"; key: string; label: string }
   | { kind: "row"; key: string; stream: Stream; best: boolean };
 
-const SECTIONS = ["4K HDR", "4K", "1080p HDR", "1080p", "720p", "Other"] as const;
+const OTHER = "Other";
+const SECTIONS = ["4K HDR", "4K", "1080p HDR", "1080p", "720p", OTHER] as const;
 
 function sectionOf(s: Stream): (typeof SECTIONS)[number] {
   const p = parseStreamInfo(s);
   if (p.resolution === "4K") return p.hdr ? "4K HDR" : "4K";
   if (p.resolution === "1080p") return p.hdr ? "1080p HDR" : "1080p";
   if (p.resolution === "720p") return "720p";
-  return "Other";
+  return OTHER;
 }
 
 /**
@@ -35,7 +37,7 @@ export function sheetRows(
   const items: SheetItem[] = [];
   const top = indexed.find(({ s }) => s === best);
   if (top) {
-    items.push({ kind: "header", key: "h:best", label: "Best for this TV" });
+    items.push({ kind: "header", key: "h:best", label: tr("Best for this TV") });
     items.push({ kind: "row", key: key(top.s, top.i), stream: top.s, best: true });
   }
   for (const section of SECTIONS) {
@@ -44,7 +46,7 @@ export function sheetRows(
       .map((x) => ({ ...x, gb: sizeGb(x.s), low: isLow(x.s) || Boolean(x.s.notice) }))
       .sort((a, b) => Number(a.low) - Number(b.low) || (b.gb ?? -1) - (a.gb ?? -1) || a.i - b.i);
     if (!rows.length) continue;
-    items.push({ kind: "header", key: `h:${section}`, label: `${section} · ${rows.length}` });
+    items.push({ kind: "header", key: `h:${section}`, label: `${tr(section)} · ${rows.length}` });
     for (const { s, i } of rows) items.push({ kind: "row", key: key(s, i), stream: s, best: false });
   }
   return items;
@@ -64,14 +66,18 @@ const LANG_NAMES: Record<string, string> = { en: "EN", fr: "FR", it: "IT", es: "
 
 export const filterLabel = (f: Filter) =>
   f === "no-hdr"
-    ? "HDR off"
+    ? tr("HDR off")
     : f === "mp4"
-      ? "MP4 only"
+      ? tr("MP4 only")
       : f === "cached"
-        ? "Cached only"
+        ? tr("Cached only")
         : f === "verified"
-          ? "✔ Verified"
-          : `Audio ${LANG_NAMES[f.slice(6)] ?? f.slice(6).toUpperCase()}`;
+          ? `✔ ${tr("Verified")}`
+          : `${tr("Audio")} ${LANG_NAMES[f.slice(6)] ?? f.slice(6).toUpperCase()}`;
+
+/** After the count of sources: " · 4 hidden by Cached only", or nothing when none is. */
+export const hiddenBy = (n: number, on: ReadonlySet<Filter>) =>
+  n ? ` · ${trn(n, "{n} hidden by {filters} [one]", "{n} hidden by {filters}", { filters: [...on].map(filterLabel).join(", ") })}` : "";
 
 /** The right title and episode from a trusted source, as its provider says (`_meta`). */
 export const isVerified = (s: Stream) => s.meta?.verified === true;

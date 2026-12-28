@@ -1,10 +1,10 @@
-import { mark, measure, useKeys } from "@secretary/tv-kit";
+import { mark, measure, tr, useKeys, useLanguage } from "@secretary/tv-kit";
 import { ButtonRow, Glass, GlassRoot, Progress } from "@secretary/tv-kit/src/glass/index.ts";
 import { LoadingScreen } from "./Loading.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SkipSource, tryInOrder } from "../lib/autopick.ts";
 import { backgroundUrl } from "../lib/cinemeta.ts";
-import { episodeLabel } from "../lib/episodes.ts";
+import { episodeCode, episodeLabel, episodeName } from "../lib/episodes.ts";
 import { addons, loadDebrid, playable } from "../lib/plugins.ts";
 import { reportPlayback, saveProgress } from "../lib/resume.ts";
 import { endsAtLabel, logoUrl, pauseFacts, pausePanelShown } from "../lib/pausepanel.ts";
@@ -14,6 +14,7 @@ import { creditsStart, pillAt, type Segment, segmentKey } from "../lib/skip.ts";
 import { atEnd, cardAt, type Countdown, countdownSec, durationWatch, prefetchAt, STABLE_MS, stepCard } from "../lib/upnext.ts";
 import { checkFailure, failureReason, worthProbing } from "../lib/failures.ts";
 import { checkSource, createVerifier, safeToCheck } from "../lib/verify.ts";
+import { sizeLabel } from "../lib/say.ts";
 import { parseStreamInfo, type Stream } from "../lib/streams.ts";
 import type { CatalogType, Title, Video } from "../lib/types.ts";
 import { createHtml5Player } from "../player/html5.ts";
@@ -32,7 +33,7 @@ import { type PauseAction, pauseActions, pauseMenuShown, stepPause } from "../li
 import { type MenuPage, type MenuRow, type PlayerRoom } from "../lib/playermenu.ts";
 import type { Subtitle } from "../lib/addons.ts";
 import { chosenSubLang, type Cue, cueAt, DELAY_STEP, delayLabel, groupSubtitles, loadCues, MAX_DELAY, rememberSubLang, SUB_SIZES } from "../lib/subtitles.ts";
-import { ASPECT_LABEL, ASPECTS, chosenAudioLang, preferredAudio, rememberAudioLang } from "../player/tracks.ts";
+import { ASPECT_LABEL, ASPECTS, chosenAudioLang, preferredAudio, rememberAudioLang, trackLabel } from "../player/tracks.ts";
 import { HeroLayers, useBase, useHeroArt } from "./art.tsx";
 import "./player.css";
 
@@ -102,6 +103,9 @@ interface Props {
   clockFormat?: "24h" | "12h";
 }
 
+/** The subtitles' state, and the first as the phone is told it. */
+const [OFF, ON, PLAIN_OFF] = ["Off [subtitles]", "On [subtitles]", "Off"];
+
 const clock = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
   const h = Math.floor(s / 3600);
@@ -137,6 +141,7 @@ export function PlayerView({
     autoSkip = false;
     pausePanel = false;
   }
+  const lang = useLanguage();
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<TvPlayer | null>(null);
   const cancelled = useRef(false);
@@ -161,7 +166,7 @@ export function PlayerView({
   const lastKeyAt = useRef(0);
   const [, setPauseTick] = useState(0);
   const [logoReady, setLogoReady] = useState(false);
-  const [status, setStatus] = useState("Spreading wings…");
+  const [status, setStatus] = useState(() => tr("Spreading wings…"));
   const [activeIdx, setActiveIdx] = useState(0);
   const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -223,7 +228,7 @@ export function PlayerView({
   const base = useBase(type);
   // The starting screen shows the title's art at once; it is only on screen until the first frame.
   const hero = useHeroArt(title.id, backgroundUrl(title), !started, true);
-  const heading = episode ? `${title.name} · ${episodeLabel(episode)} ${episode.name}` : title.name;
+  const heading = episode ? `${title.name} · ${episodeLabel(episode)} ${episodeName(episode.name)}` : title.name;
   const activeStreamInfo = useMemo(
     () => (streams[activeIdx] ? parseStreamInfo(streams[activeIdx]) : null),
     [streams, activeIdx],
@@ -297,7 +302,7 @@ export function PlayerView({
       onError(message) {
         failedNow.current = true;
         console.warn("[player] error during playback", message);
-        setStatus("Playback error");
+        setStatus(tr("Playback error"));
         setFailed(true);
       },
     };
@@ -374,7 +379,7 @@ export function PlayerView({
           max: MAX_SOURCES,
           cancelled: () => cancelled.current,
           onTry: (i, total) =>
-            setStatus(i === 0 ? "Spreading wings…" : `Serpent stomped — striking source ${i + 1} of ${total}…`),
+            setStatus(i === 0 ? tr("Spreading wings…") : tr("Serpent stomped — striking source {n} of {all}…", { n: i + 1, all: total })),
         },
       );
       if (cancelled.current) return;
@@ -392,7 +397,7 @@ export function PlayerView({
       if (winner == null && party) {
         // Together, everyone plays the same file: no other source, no built-in player.
         failedNow.current = true;
-        setStatus("This release is not available on your account.");
+        setStatus(tr("This release is not available on your account."));
         setFailed(true);
         return;
       }
@@ -400,7 +405,7 @@ export function PlayerView({
         // Last resort: the TV's own <video>, which decodes some files AVPlay refuses.
         try {
           root.classList.remove("avplay");
-          setStatus("Trying the built-in player…");
+          setStatus(tr("Trying the built-in player…"));
           const p = createHtml5Player(host.current!, events);
           player.current = p;
           await p.load(await playable(streams[0].url), startSec);
@@ -408,7 +413,7 @@ export function PlayerView({
         } catch (err) {
           console.warn("[player] html5 fallback failed", err);
           if (!cancelled.current) {
-            setStatus("All sources refused to cooperate.");
+            setStatus(tr("All sources refused to cooperate."));
             setFailed(true);
           }
           return;
@@ -491,7 +496,7 @@ export function PlayerView({
     else if (a === "subs") openMenu("subs");
     else if (a === "audio") openMenu("audio");
     else if (a === "sources") openSources();
-    else if (a === "picture") menuPick("top", { id: "aspect", label: "Picture" }, 1);
+    else if (a === "picture") menuPick("top", { id: "aspect", label: tr("Picture") }, 1);
   };
   /** Sources from the pause menu: the sheet opens at once and fills when the search answers (usually from its cache). */
   const openSources = () => {
@@ -564,7 +569,7 @@ export function PlayerView({
     player.current?.stop();
     player.current = null;
     setStarted(false);
-    setStatus(`Up next: ${episodeLabel(next)} ${next.name}`);
+    setStatus(tr("Up next: {name}", { name: `${episodeLabel(next)} ${episodeName(next.name)}` }));
     onNext(next, playingSource.current).catch(() => onExit());
   };
 
@@ -777,7 +782,7 @@ export function PlayerView({
   }, [started]);
 
   // Subtitles: the list is asked for once there is a picture; a language the viewer chose last time comes back by itself.
-  const groups = useMemo(() => groupSubtitles(subList ?? [], [...(chosenSubLang() ? [chosenSubLang()!] : []), ...(settingsSubLangs ?? [])]), [subList]);
+  const groups = useMemo(() => groupSubtitles(subList ?? [], [...(chosenSubLang() ? [chosenSubLang()!] : []), ...(settingsSubLangs ?? [])]), [subList, lang]);
   useEffect(() => {
     if (!started) return;
     let live = true;
@@ -834,55 +839,55 @@ export function PlayerView({
 
   const menuPage = (id: string): MenuPage | undefined => {
     const p = player.current;
-    const tracks = p?.audioTracks?.() ?? [];
+    const tracks = (p?.audioTracks?.() ?? []).map((t) => ({ ...t, said: trackLabel(t) }));
     const current = p?.audioIndex?.() ?? -1;
     const aspect = p?.aspect?.();
     if (id === "top") {
       const rows: MenuRow[] = [];
-      rows.push({ id: "audio", label: "Audio", go: "audio", value: tracks.find((t) => t.index === current)?.label.split(" · ")[0] ?? "" });
+      rows.push({ id: "audio", label: tr("Audio"), go: "audio", value: tracks.find((t) => t.index === current)?.said.split(" · ")[0] ?? "" });
       const shown = subPick ? groups.find((g) => g.lang === subPick.key || g.label === subPick.key) : undefined;
-      rows.push({ id: "subs", label: "Subtitles", go: "subs", value: shown?.label ?? "Off" });
-      if (aspect) rows.push({ id: "aspect", label: "Picture", cycles: true, value: ASPECT_LABEL[aspect] });
-      if (room && (room.lights || room.scenes)) rows.push({ id: "room", label: "Room", go: "room" });
-      rows.push({ id: "info", label: "Info", go: "info" });
-      return { id, title: "Options", rows };
+      rows.push({ id: "subs", label: tr("Subtitles"), go: "subs", value: shown ? tr(shown.label) : tr(OFF) });
+      if (aspect) rows.push({ id: "aspect", label: tr("Picture"), cycles: true, value: tr(ASPECT_LABEL[aspect]) });
+      if (room && (room.lights || room.scenes)) rows.push({ id: "room", label: tr("Room"), go: "room" });
+      rows.push({ id: "info", label: tr("Info"), go: "info" });
+      return { id, title: tr("Options"), rows };
     }
     if (id === "audio") {
       return {
         id,
-        title: "Audio",
-        rows: tracks.map((t) => ({ id: String(t.index), label: t.label, checked: t.index === current })),
-        empty: "This file lists no audio tracks to choose from.",
+        title: tr("Audio"),
+        rows: tracks.map((t) => ({ id: String(t.index), label: t.said, plain: t.label, checked: t.index === current })),
+        empty: tr("This file lists no audio tracks to choose from."),
       };
     }
     if (id === "subs") {
-      const rows: MenuRow[] = [{ id: "sub-off", label: "Off", checked: !subPick }];
+      const rows: MenuRow[] = [{ id: "sub-off", label: tr(OFF), plain: PLAIN_OFF, checked: !subPick }];
       for (const g of groups) {
         const key = g.lang || g.label;
         const on = subPick?.key === key;
-        rows.push({ id: `sub:${key}`, label: g.label, checked: on, value: g.subs.length > 1 ? `${on ? subPick!.n + 1 : 1} of ${g.subs.length}` : "", cycles: g.subs.length > 1 });
+        rows.push({ id: `sub:${key}`, label: tr(g.label), plain: g.label, checked: on, value: g.subs.length > 1 ? tr("{n} of {all}", { n: on ? subPick!.n + 1 : 1, all: g.subs.length }) : "", cycles: g.subs.length > 1 });
       }
       if (subPick) {
-        rows.push({ id: "sub-size", label: "Size", cycles: true, value: `${SUB_SIZES[subSize]}%` });
-        rows.push({ id: "sub-delay", label: "Delay", cycles: true, value: delayLabel(subDelay) });
+        rows.push({ id: "sub-size", label: tr("Size"), cycles: true, value: tr("{n}%", { n: SUB_SIZES[subSize] }) });
+        rows.push({ id: "sub-delay", label: tr("Delay"), cycles: true, value: delayLabel(subDelay) });
       }
-      const empty = subList == null ? "Looking for subtitles…" : "No installed addon has subtitles for this title.";
-      return { id, title: subState === "loading" ? "Subtitles · loading" : subState === "failed" ? "Subtitles · could not load" : "Subtitles", rows: subList?.length || subPick ? rows : [], empty };
+      const empty = subList == null ? tr("Looking for subtitles…") : tr("No installed addon has subtitles for this title.");
+      return { id, title: subState === "loading" ? tr("Subtitles · loading") : subState === "failed" ? tr("Subtitles · could not load") : tr("Subtitles"), rows: subList?.length || subPick ? rows : [], empty };
     }
     if (id === "room" && room) {
       const rows: MenuRow[] = [];
-      if (room.lights) rows.push({ id: "dark", label: "Lights off" }, { id: "soft", label: "Lights soft" });
-      if (room.scenes) rows.push({ id: "movie", label: "Movie scene" }, { id: "restore", label: "Back to normal" });
-      return { id, title: "Room", rows };
+      if (room.lights) rows.push({ id: "dark", label: tr("Lights off") }, { id: "soft", label: tr("Lights soft") });
+      if (room.scenes) rows.push({ id: "movie", label: tr("Movie scene") }, { id: "restore", label: tr("Back to normal") });
+      return { id, title: tr("Room"), rows };
     }
     if (id === "info") {
       const s = streams[activeIdx];
-      const rows: MenuRow[] = [{ id: "title", label: "Title", value: heading }];
+      const rows: MenuRow[] = [{ id: "title", label: tr("Title"), value: heading }];
       // The file's name, never the link.
-      if (s) rows.push({ id: "file", label: "File", value: s.file ?? activeStreamInfo?.cleanTitle ?? "" });
-      if (badges.length) rows.push({ id: "quality", label: "Quality", value: badges.join(" · ") });
-      if (activeStreamInfo?.size) rows.push({ id: "size", label: "Size", value: activeStreamInfo.size });
-      return { id, title: "Info", rows };
+      if (s) rows.push({ id: "file", label: tr("File"), value: s.file ?? activeStreamInfo?.cleanTitle ?? "" });
+      if (badges.length) rows.push({ id: "quality", label: tr("Quality"), value: badges.join(" · ") });
+      if (activeStreamInfo?.size) rows.push({ id: "size", label: tr("Size"), value: sizeLabel(activeStreamInfo.size) });
+      return { id, title: tr("Info"), rows };
     }
     return undefined;
   };
@@ -946,19 +951,20 @@ export function PlayerView({
     playerChanged();
     return true;
   };
-  const choices = (page: "audio" | "subs") => menuPage(page)?.rows.filter((r) => r.checked !== undefined).map((r) => ({ id: r.id, label: r.label, on: r.checked === true }));
+  // In English: the phone says them in its own language.
+  const choices = (page: "audio" | "subs") => menuPage(page)?.rows.filter((r) => r.checked !== undefined).map((r) => ({ id: r.id, label: r.plain ?? r.label, on: r.checked === true }));
   const remote = useRef({ now: () => null as ReturnType<Parameters<typeof offerControls>[0]["now"]>, run: byPhone });
   remote.current = {
     now: () => ({
       title: title.name,
-      ...(episode ? { sub: `${episodeLabel(episode)} · ${episode.name}` } : title.year ? { sub: title.year } : {}),
+      ...(episode ? { sub: `${episodeCode(episode)} · ${episode.name}` } : title.year ? { sub: title.year } : {}),
       art: backgroundUrl(title),
       pos: player.current?.position() ?? time.pos,
       dur: time.dur,
       playing: started && playing,
       waiting: !failed && (!started || buffering),
       failed,
-      ...(next ? { next: `${episodeLabel(next)} · ${next.name}` } : {}),
+      ...(next ? { next: `${episodeCode(next)} · ${next.name}` } : {}),
       audio: started ? choices("audio") : [],
       subs: started ? choices("subs") : [],
       together,
@@ -986,12 +992,12 @@ export function PlayerView({
             status={
               together && partyView && !failed && loaded.current
                 ? partyView.tl?.state === "paused" && party!.canControl()
-                  ? "Ready for everyone"
+                  ? tr("Ready for everyone")
                   : partyLine(partyView)
                 : status
             }
             badges={badges}
-            meta={activeStreamInfo?.size}
+            meta={activeStreamInfo?.size && sizeLabel(activeStreamInfo.size)}
             bar={failed ? "failed" : "loading"}
           />
         </GlassRoot>
@@ -1000,7 +1006,7 @@ export function PlayerView({
         // A focused glass pill over the video: OK skips. Smoked, no frost, like the controls.
         <GlassRoot mode="flat" class="ply-skip-root">
           <Glass x={1540} y={760} w={300} h={70} focused class="ply-skip">
-            <span>{pill.type === "recap" ? "Skip recap ›" : "Skip intro ›"}</span>
+            <span>{pill.type === "recap" ? tr("Skip recap") : tr("Skip intro")} ›</span>
           </Glass>
         </GlassRoot>
       )}
@@ -1010,16 +1016,16 @@ export function PlayerView({
           <Glass x={1060} y={500} w={780} h={310} class="ply-next">
             {next.thumbnail && <img class="ply-next-art" src={next.thumbnail} alt="" />}
             <div class="ply-next-text">
-              <span class="ply-state">Up next</span>
-              <span class="ply-title">{`${episodeLabel(next)} · ${next.name}`}</span>
-              <span class="ply-dim">{cardCount != null ? `Starts in ${cardCount} s · Back cancels` : "Back cancels"}</span>
+              <span class="ply-state">{tr("Up next")}</span>
+              <span class="ply-title">{`${episodeLabel(next)} · ${episodeName(next.name)}`}</span>
+              <span class="ply-dim">{cardCount != null ? tr("Starts in {n} s · Back cancels", { n: cardCount }) : tr("Back cancels")}</span>
               {cardCount != null && (
                 <Progress at={1} barClass="ply-count" barStyle={{ animationDuration: `${cardCount}s` }} />
               )}
               <ButtonRow
                 items={[
-                  { id: "play", label: "Play now", primary: true },
-                  { id: "cancel", label: "Cancel" },
+                  { id: "play", label: tr("Play now"), primary: true },
+                  { id: "cancel", label: tr("Cancel") },
                 ]}
                 focusIndex={cardFocus}
               />
@@ -1044,8 +1050,8 @@ export function PlayerView({
           actions={pauseButtons}
           at={pauseAt}
           values={{
-            subs: subPick ? (groups.find((g) => g.lang === subPick.key || g.label === subPick.key)?.label ?? "On") : "Off",
-            picture: player.current?.aspect ? ASPECT_LABEL[player.current.aspect()] : undefined,
+            subs: tr(subPick ? (groups.find((g) => g.lang === subPick.key || g.label === subPick.key)?.label ?? ON) : OFF),
+            picture: player.current?.aspect ? tr(ASPECT_LABEL[player.current.aspect()]) : undefined,
           }}
           badges={badges}
         />
@@ -1056,7 +1062,7 @@ export function PlayerView({
           <Glass x={80} y={850} w={1760} h={182} class="ply-controls">
             <div class="ply-row">
               <span class="ply-title">{heading}</span>
-              <span class="ply-state">{party && partyView ? partyLine(partyView) : buffering ? "Buffering…" : playing ? "Playing" : "Paused"}</span>
+              <span class="ply-state">{party && partyView ? partyLine(partyView) : buffering ? tr("Buffering…") : playing ? tr("Playing") : tr("Paused")}</span>
             </div>
             <Progress at={pct} />
             <div class="ply-row">
@@ -1068,7 +1074,7 @@ export function PlayerView({
                 ))}
               </div>
               <span class="ply-time">
-                {!together && <span class="ply-hint">Up · Options</span>}
+                {!together && <span class="ply-hint">{tr("Up · Options")}</span>}
                 {clock(time.pos)} / {clock(time.dur)}
               </span>
             </div>
@@ -1085,7 +1091,7 @@ export function PlayerView({
         <PlayerSources
           streams={sourceList}
           playing={Array.isArray(sourceList) ? sourceList.find((s) => s.url === playingSource.current?.url) : undefined}
-          heading={episode ? `${episodeLabel(episode)} ${episode.name}` : title.name}
+          heading={episode ? `${episodeLabel(episode)} ${episodeName(episode.name)}` : title.name}
           order={sheetOrder}
           isLow={(s) => deadLinks.get(s) != null}
           onPick={switchSource}

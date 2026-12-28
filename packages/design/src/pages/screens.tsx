@@ -4,11 +4,16 @@ import { loadSettings, type DashboardSettings, DEFAULT_SETTINGS, type SettingTab
 import { HubOverlay } from "@secretary/catalog-kit/src/ui/HubOverlay.tsx";
 import { PauseMenu } from "@secretary/catalog-kit/src/ui/PauseMenu.tsx";
 import { pauseActions, stepPause } from "@secretary/catalog-kit/src/lib/pausemenu.ts";
+import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { endsAtLabel, shortSynopsis } from "@secretary/catalog-kit/src/lib/pausepanel.ts";
 import { PlayerSources } from "@secretary/catalog-kit/src/ui/PlayerSources.tsx";
 import { PlayerMenu } from "@secretary/catalog-kit/src/ui/PlayerMenu.tsx";
 import { ControlCentre } from "@secretary/catalog-kit/src/ui/ControlCentre.tsx";
 import { SagaTimeline } from "@secretary/catalog-kit/src/ui/SagaTimeline.tsx";
+import { PlayerView } from "@secretary/catalog-kit/src/ui/PlayerView.tsx";
+import { CURATED_SAGAS } from "@secretary/catalog-kit/src/lib/sagas.ts";
+import { ASPECT_LABEL, ASPECTS } from "@secretary/catalog-kit/src/player/tracks.ts";
+import { episodes, failOne, fakeParty, fakeTv, keepSegments, showTitle, SOURCES, videoAnswer } from "../player.ts";
 import { NuvioFolder } from "@secretary/catalog-kit/src/ui/NuvioFolder.tsx";
 import { Profiles, SignIn } from "@secretary/launcher/src/account.tsx";
 import { ProfilePage } from "@secretary/launcher/src/profile.tsx";
@@ -102,7 +107,12 @@ export const SCREENS = [
   "Settings · YouTube",
   "Player · options",
   "Control centre",
+  "Player · intro",
+  "Player · up next",
+  "Player · together",
+  "Film page · sources",
   "Timeline",
+  "Timeline · our own",
   "Folder",
   "Profile",
   "Who's watching",
@@ -137,6 +147,8 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   if (name === "Phone app") return <PhoneApp />;
   if (name.startsWith("YouTube")) return <YoutubePage key={name} {...props} name={name} />;
   if (name === "Player · options" || name === "Control centre") return <OverVideo key={name} art={props.art} centre={name === "Control centre"} />;
+  if (name === "Player · intro" || name === "Player · up next" || name === "Player · together") return <Playing key={name} art={props.art} name={name} />;
+  if (name === "Timeline · our own") return <OwnSagas art={props.art} />;
   if (name === "Timeline") return <SagaTimeline collection={sagaFixture(props.art)} active onOpenTitle={noop} onStateChange={noop} onBack={noop} />;
   if (name === "Folder") return <Folder art={props.art} />;
   if (name === "Profile" || name === "Who's watching" || name === "Watch together" || name === "Sign in") return <People key={name} {...props} name={name} />;
@@ -426,6 +438,61 @@ function OverVideo({ art, centre }: { art: Art; centre: boolean }) {
   );
 }
 
+/**
+ * The player itself (catalog-kit ui/PlayerView.tsx) on a TV that only counts (../player.ts): with the intro's pill, with the
+ * next episode's card, or in a party. Its keys are the TV's: Up opens the options, Space pauses.
+ */
+function Playing({ art, name }: { art: Art; name: string }) {
+  const [ready, setReady] = useState(false);
+  const eps = useMemo(() => episodes(art), [art]);
+  const start = name === "Player · up next" ? 3085 : name === "Player · intro" ? 89 : 1394;
+  const party = useMemo(() => (name === "Player · together" ? fakeParty(eps[2].id, start) : undefined), [name]);
+  useEffect(() => {
+    const w = window as { webapis?: unknown };
+    const real = window.fetch;
+    window.fetch = (async () => videoAnswer()) as typeof fetch;
+    w.webapis = fakeTv();
+    keepSegments();
+    setReady(true);
+    return () => {
+      window.fetch = real;
+      delete w.webapis;
+    };
+  }, []);
+  return (
+    <>
+      <img src={art.backgrounds[1 % art.backgrounds.length]} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+      {ready && (
+        <PlayerView
+          type="series"
+          title={showTitle(art)}
+          episode={eps[2]}
+          next={eps[3]}
+          streams={SOURCES.slice(0, 1)}
+          startSec={start}
+          countdown="off"
+          remember={false}
+          party={party}
+          room={{ lights: true, scenes: true, softLights: noop, darkLights: noop, movieScene: noop, restoreScene: noop }}
+          findSources={async () => SOURCES}
+          onSwitchSource={noop}
+          onExit={noop}
+          onNext={() => new Promise(noop)}
+          onPrefetchNext={noop}
+        />
+      )}
+    </>
+  );
+}
+
+/** The app's own sagas (catalog-kit lib/sagas.ts) with the fixtures' art; OK on a step goes to the next saga. */
+function OwnSagas({ art }: { art: Art }) {
+  const [at, setAt] = useState(0);
+  const saga = CURATED_SAGAS[at];
+  const steps = useMemo(() => saga.steps.map((s, i) => ({ ...s, poster: art.posters[i % art.posters.length], background: art.backgrounds[i % art.backgrounds.length] })), [saga, art]);
+  return <SagaTimeline key={saga.id} collection={{ ...saga, steps }} active onOpenTitle={() => setAt((n) => (n + 1) % CURATED_SAGAS.length)} onStateChange={noop} onBack={noop} />;
+}
+
 /** A collection's folder (catalog-kit ui/NuvioFolder.tsx) of three lists; `fetch` answers from the fixtures while it is up. */
 function Folder({ art }: { art: Art }) {
   const [ready, setReady] = useState(false);
@@ -668,7 +735,7 @@ function PausedPlayer({ art }: { art: Art }) {
         <PauseMenu
           name="The Quiet Harbour"
           episodeLine="S1E3 · A Door in the Fog"
-          facts="2024  ·  ★ 8.1  ·  Drama, Mystery"
+          facts={`2024  ·  ${ratingLabel("8.1")}  ·  Drama, Mystery`}
           runtime="52 min"
           synopsis={shortSynopsis(
             "The fog rolls in for a week and the ferry stops running. Ines finds a door in the old lighthouse that was bricked up before she was born, and her brother will not say why. In town, the harbour master starts keeping a list of the people who walk out into the fog and come back.",
@@ -678,7 +745,7 @@ function PausedPlayer({ art }: { art: Art }) {
           dur={3120}
           actions={actions}
           at={at}
-          values={{ subs: "English", picture: ["Fit", "Fill", "Stretch"][aspect] }}
+          values={{ subs: tr("English"), picture: tr(ASPECT_LABEL[ASPECTS[aspect]]) }}
           badges={["4K", "HDR10", "Atmos"]}
         />
       )}
@@ -730,7 +797,7 @@ function Catalog({ type, art }: { type: CatalogType; art: Art }) {
       focus={focus}
       active
       status={null}
-      heading={type === "movie" ? "Cinema" : type === "series" ? "Shows" : "Anime"}
+      heading={tr(type === "movie" ? "Cinema" : type === "series" ? "Shows" : "Anime")}
       person={{ name: "Robin", color: "#5b52e6" }}
       header={HEADER}
       onFocus={setFocus}
@@ -770,13 +837,15 @@ const HEADER: HostHeader = {
 const PANEL_HEADER = { ...HEADER, person: { name: "Alex", color: "#5a7dff" }, press: () => {} };
 
 const streams: StreamClient = { get: async () => [], watch: (_i, _h, _t, cb) => (cb([], true), () => {}), warm: async () => {} };
+const withSources: StreamClient = { get: async () => SOURCES, watch: (_i, _h, _t, cb) => (cb(SOURCES, true), () => {}), warm: async () => {} };
 
 /** Detail on fixture data. `fetch` is stubbed while it is mounted: "Detail slim" gets its synopsis from the network, "offline" never does. */
 function DetailScreen({ variant, art }: { variant: string; art: Art }) {
   const series = variant.startsWith("Show page");
   // Spoiler protection as Settings › Watching sets it: Off on the plain show page.
   const spoilers = variant === "Show page · blur" ? "blur" : variant === "Show page · hide" ? "hide" : "off";
-  const slim = variant !== "Film page" && !series;
+  const sources = variant === "Film page · sources";
+  const slim = variant !== "Film page" && !sources && !series;
   const offline = variant === "Film page · offline";
   // A show with two seasons, the first two episodes watched: the page opens on S1E3, up next, and ticks the two. Each
   // episode has its own synopsis (but the fourth), and the last two of season 2 are still to come.
@@ -806,6 +875,7 @@ function DetailScreen({ variant, art }: { variant: string; art: Art }) {
   };
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    if (sources) failOne();
     if (series) localStorage.setItem("sectv.watched.episodes.v1", JSON.stringify({ tt0113277: ["1:1", "1:2"] }));
     const real = window.fetch;
     window.fetch = (async () =>
@@ -822,7 +892,8 @@ function DetailScreen({ variant, art }: { variant: string; art: Art }) {
     <Detail
       type={series ? "series" : "movie"}
       title={title}
-      streams={streams}
+      streams={sources ? withSources : streams}
+      party={{ start: noop, join: noop }}
       resume={series ? undefined : { title, posSec: 4200, durSec: 10200, updated: 1 }}
       header={HEADER}
       spoilerProtection={spoilers}

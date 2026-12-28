@@ -1,3 +1,4 @@
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import type { Video } from "./types.ts";
 
 /** Real seasons ascending, specials (season 0) last. */
@@ -58,8 +59,20 @@ export function defaultEpisode(
   return regular.slice(furthest + 1).find((v) => !seen(v)) ?? regular.find((v) => !seen(v)) ?? regular[0] ?? all.find((v) => hasAired(v, now)) ?? null;
 }
 
-export const episodeLabel = (v: Pick<Video, "season" | "episode">) =>
-  v.season === 0 ? `Special ${v.episode}` : `S${v.season}E${v.episode}`;
+const [SPECIAL, EPISODE] = ["Special {n}", "Episode {n}"];
+/** "S1E3", or "Special 2", as this TV says it. */
+export const episodeLabel = (v: Pick<Video, "season" | "episode">) => (v.season === 0 ? tr(SPECIAL, { n: v.episode }) : episodeCode(v));
+/** The same for whoever reads it elsewhere (a party's room): English, whatever this TV speaks. */
+export const episodeCode = (v: Pick<Video, "season" | "episode">) =>
+  v.season === 0 ? SPECIAL.replace("{n}", String(v.episode)) : `S${v.season}E${v.episode}`;
+
+/** The name of an episode whose catalog gives none, kept in English; `episodeName` says it. */
+export const standInName = (n: number) => EPISODE.replace("{n}", String(n));
+/** An episode's name as it is shown: its own, but "Episode 5" is said in the viewer's language. */
+export const episodeName = (name: string): string => {
+  const n = /^Episode (\d+)$/.exec(name)?.[1];
+  return n ? tr(EPISODE, { n }) : name;
+};
 
 /** What it takes to pick the right file out of an anime batch: IMDb-style numbers and the running number. */
 export interface FileHint {
