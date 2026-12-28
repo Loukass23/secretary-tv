@@ -1,6 +1,6 @@
 # Secretary TV
 
-One Preact app for Samsung Tizen TVs and Android TV, **Secretary**, plus its home server and phone companion. MIT licensed. Read
+One Preact app for Samsung Tizen TVs and Android TV, **Secretary**, plus its phone app and the family manager. MIT licensed. Read
 `README.md` and `CONTRIBUTING.md` first.
 
 ## The product: one app, Secretary
@@ -36,11 +36,10 @@ shell, for Android TV.
 | Package | What it is |
 | --- | --- |
 | `core` | Debrid cache checks and links, file choice, release ranking |
-| `assistant` | The assistant's answers (`route()`), Gemini, watch intents, catalog search and weather; shared by the server and Secretary |
+| `assistant` | The assistant's answers (`route()`), Gemini, watch intents, catalog search and weather |
 | `plugins` | Runs Nuvio-format plugin repositories on the TV, one Worker per provider |
 | `launcher` | **Secretary, the app**: the glass home screen, with the catalog and player mounted inside |
 | `catalog-kit` | The catalog screens Secretary embeds: home rows, detail, Hub (search, settings), sources, AVPlay player |
-| `server` | Home server and Secretary Desk, its old phone page; being retired (`docs/server-retirement.md`) |
 | `nuvio` | Nuvio Cloud client |
 | `simkl` | Simkl client: device sign-in, scrobbling, watch history and stats (`docs/simkl.md`) |
 | `mdblist` | MDBList client: history, scrobbling, watchlist, ratings and episode numbers; shared by the TV, Edge and the manager (`docs/mdblist.md`) |
@@ -89,8 +88,7 @@ Releases and updates from the app (`docs/releases.md`): a key or address a build
 `launcher/setup.ts`. A change to `launcher/tizen/config.xml.tpl`, or to the scripts in `tv-kit/tizen` that a page relies on,
 raises `tizen.shell` in `launcher/package.json`: Samsung TVs swap the page, not the package.
 
-`scripts/check-budget.mjs` enforces Secretary's `budget.json` after every build. Server: `pnpm --filter
-@secretary/server start`, or the root `Dockerfile` for hosting it with a `SERVER_KEY` (`docs/hosting.md`).
+`scripts/check-budget.mjs` enforces Secretary's `budget.json` after every build.
 
 ## UI direction
 

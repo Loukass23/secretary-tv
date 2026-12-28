@@ -21,7 +21,7 @@ moves forward. Marking a title watched completes it, and the lists come back as 
    `#access_token=…` works as well.
 
 Pasting needs the watch-party Worker to be deployed and `PARTY_URL` set in the build (`docs/watch-party.md`,
-Deploying). Secretary Desk's keyboard cannot carry a token, since it keeps 120 characters. Without `PARTY_URL`, OK opens
+Deploying). Without `PARTY_URL`, OK opens
 the TV keyboard, which is only practical for a token sent to the TV some other way. AniList tokens last a year; an
 expired token, or a 401, signs out.
 

@@ -126,8 +126,7 @@ const SEARCH_TIMEOUT_MS = 8000;
 const abortReason = (s: AbortSignal): unknown => s.reason ?? new DOMException("The search was cancelled", "AbortError");
 
 /**
- * Searches the film, series and anime catalogs at once, straight from where it runs (the TV, or the server's /search
- * while it lasts). Each catalog request is aborted when `signal` fires or after `timeout`; a catalog that fails or times
+ * Searches the film, series and anime catalogs at once, straight from the TV. Each catalog request is aborted when `signal` fires or after `timeout`; a catalog that fails or times
  * out counts as no results, unless every catalog does: then it throws SearchUnavailable, so the screen can say search
  * is not answering instead of "nothing found".
  */

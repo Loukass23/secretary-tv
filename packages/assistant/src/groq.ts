@@ -1,5 +1,5 @@
 // Speech to text on Groq's hosted Whisper, over plain fetch. Only the transcription: answers and spoken replies stay on
-// Gemini. Nest on the TV and the server can both call it (docs/launcher.md, "Voice").
+// Gemini. Called from the TV (docs/launcher.md, "Voice").
 import { AssistantUnavailable } from "./gemini.ts";
 
 /** The fast Whisper: a short clip comes back in well under a second. */

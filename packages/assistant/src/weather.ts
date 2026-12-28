@@ -1,4 +1,4 @@
-// Weather from Open-Meteo (no key, CORS open): the server's /weather and Nest on the TV both use it.
+// Weather from Open-Meteo (no key, CORS open), for the TV (launcher/src/weather.ts).
 
 export type WeatherPlace = { lat: number; lon: number; name?: string } | { city: string };
 
@@ -138,21 +138,4 @@ export function parseForecast({ current, hourly, daily }: RawForecast, place?: s
     }));
   }
   return out;
-}
-
-let geocoded: { city: string; lat: number; lon: number; name: string } | null = null;
-
-/** The forecast for a place from the environment; a city is looked up once. */
-export async function fetchWeather(place: WeatherPlace, f: typeof fetch = fetch): Promise<Weather | null> {
-  try {
-    if (!("city" in place)) return await fetchForecast(place, f);
-    if (geocoded?.city !== place.city) {
-      const hit = await geocode(place.city, f);
-      if (!hit) return null;
-      geocoded = { city: place.city, ...hit };
-    }
-    return await fetchForecast(geocoded, f);
-  } catch {
-    return null;
-  }
 }

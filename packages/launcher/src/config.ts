@@ -40,8 +40,8 @@ export const ST_CLIENT_SECRET = typeof __ST_CLIENT_SECRET__ !== "undefined" ? __
 export const ST_TOKEN = typeof __ST_TOKEN__ !== "undefined" ? __ST_TOKEN__ : "";
 
 /**
- * Gemini straight from the TV (docs/launcher.md, "Ask Nest on the TV"): voice, spoken replies and free questions with no
- * server. The key ships inside the .wgt, so use one restricted to the Generative Language API.
+ * Gemini straight from the TV (docs/launcher.md, "Ask Nest on the TV"): voice, spoken replies and free questions.
+ * The key ships inside the .wgt, so use one restricted to the Generative Language API.
  */
 export const GEMINI_KEY = typeof __GEMINI_KEY__ !== "undefined" ? __GEMINI_KEY__ : "";
 /** Groq's Whisper for turning the room microphone's clip into words, ahead of Gemini; empty uses Gemini. */

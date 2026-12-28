@@ -20,8 +20,7 @@ Read `.agents/rules/assistant.md` first, then `packages/assistant/src/route.ts`,
 5. **Model calls** go through `firstPart()` in `gemini.ts` with plain `fetch`, the fallback list and the 8 s timeout.
    For structured answers ask for JSON (`generationConfig.responseMimeType: "application/json"` with a
    `responseSchema`) and validate it; fall back to the canned reply on anything unexpected.
-6. **Wire it on the TV** in `launcher/src/brain.ts` (`localBrain`). The server is being retired: do not add server
-   routes.
+6. **Wire it on the TV** in `launcher/src/brain.ts` (`localBrain`).
 7. **Tests** in `packages/assistant/test/` (and `packages/launcher/test/` for the TV wiring): the prompts from step
    1, the near misses, a fake `fetch` asserting the request body, and the failure path (model refuses, times out,
    returns junk).

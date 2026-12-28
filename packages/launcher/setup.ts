@@ -16,7 +16,7 @@ export const SETUP: Record<string, string> = {
   __ST_CLIENT_SECRET__: "SMARTTHINGS_CLIENT_SECRET",
   __ST_TOKEN__: "SMARTTHINGS_TOKEN",
   // Ask Nest on the TV (docs/launcher.md): Gemini, and where the weather is for.
-  // Its own name: tizen.mjs also reads .env, and the server's GEMINI_API_KEY must not end up in a .wgt unasked.
+  // Its own name: tizen.mjs also reads .env, and a GEMINI_API_KEY kept there for something else must not end up in a .wgt.
   __GEMINI_KEY__: "NEST_GEMINI_API_KEY",
   __GROQ_KEY__: "NEST_GROQ_API_KEY",
   // The YouTube card (docs/launcher.md): a Data API key for what is popular, and the TV's YouTube app id.
