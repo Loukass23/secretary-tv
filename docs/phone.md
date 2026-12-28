@@ -44,6 +44,8 @@ Me › Collections, and a long press on a folder: names, order, pictures, folder
   TV's home, and hides the original there. Nuvio's own apps go on showing both.
 - **A folder** is copied from another collection, or made of one list of one of the profile's addons. Its picture is the artwork
   of a title in it, 16:9, with the name written on it. It names the addon by its id: an address may hold a key.
+- **Adding folders:** a tap puts one in and another takes it out, saved like everything else here. What is in the collection already is
+  ticked. Nothing on a page has to be confirmed at its bottom: what plays on the TV covers that.
 - **Saving** (`src/app/collection-store.ts`): Nuvio replaces the whole list at each write. So changes are made to the list as it was
   stored, with what this app does not understand carried along (`collections.ts`), and go out together 1.2 s after the last one,
   or when the page is left. Before that the list is read again: a collection changed elsewhere meanwhile stays as it is there, and
@@ -134,6 +136,9 @@ On 2026-12-28 the same on a TU50CU7025, and a real phone works with the Chromeca
 On 2026-12-28, on the make-believe Nuvio with the TV app in a browser: a new order of the cards reached it at once, and a
 renamed collection; copying, making, deleting, Undo and earlier versions; a child's profile with none of it; as built, a shared
 link and the word of a newer version.
+On Nuvio Cloud the same day, on a profile made for it and put back afterwards: a collection made, renamed and pinned came back as
+it was sent; one changed elsewhere meanwhile stayed as it was there; the cards and their order were kept; a write that came late
+was refused (409); an earlier version was put back.
 **Not checked yet:** installing and sharing on a real phone, a real phone with a Samsung TV, playing from the phone on a Samsung
 TV, YouTube's and Simkl's codes, and the
 MDBList key.

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LISTS_ID } from "../../edge/src/addon.ts";
 import { ADDON_ID, PREFIX } from "../../presets/src/index.ts";
-import { addFolders, cleanTitle, copyOf, type Edit, find, fits, folderFrom, foldersOf, isManaged, newCollection, newId, orderFolders, OWN, parsed, pictureOf, pin, type Raw, type RawList, remove, removeFolder, rename, renameFolder, same } from "../src/app/collections.ts";
+import { addFolders, cleanTitle, copyFolder, copyIn, copyOf, type Edit, find, fits, folderFrom, foldersOf, isManaged, listIn, newCollection, newId, orderFolders, OWN, parsed, pictureOf, pin, type Raw, type RawList, remove, removeFolder, rename, renameFolder, same } from "../src/app/collections.ts";
 import { createCollectionStore, type Version, VERSIONS, WAIT_MS } from "../src/app/collection-store.ts";
 
 const source = (catalogId: string, addonId = "org.example") => ({ addonId, type: "movie", catalogId, title: catalogId });
@@ -61,6 +61,21 @@ test("a folder made of a list is one the TV reads, and holds no address", () => 
   const [c] = parsed(addFolders("n", [f])([newCollection("New", [], "n")]));
   assert.deepEqual(c.folders[0], { id: f.id, title: "Short ones", coverImageUrl: "https://img.example/p.jpg", tileShape: "LANDSCAPE", hideTitle: false, heroBackdropUrl: "https://img.example/p.jpg", catalogSources: [{ provider: "addon", addonId: "org.example", type: "series", catalogId: "short", title: "Short series" }] });
   assert.doesNotMatch(JSON.stringify(f), /manifest|https?:\/\/(?!img\.example)/);
+});
+
+test("what is in a collection already is known, whatever its id, its picture and its new name", () => {
+  const l = { addonId: "org.example", addonName: "Example", type: "movie", catalogId: "sea", name: "By the sea" };
+  const from = find(list(), "a")!;
+  const [one, two] = foldersOf(from);
+  let now: RawList = [newCollection("New", [copyFolder(one), folderFrom(l, "By the sea")], "n")];
+  const c = () => find(now, "n")!;
+  assert.ok(copyIn(c(), one) && !copyIn(c(), two) && listIn(c(), l));
+  assert.equal(listIn(c(), { ...l, type: "series" }), undefined);
+  const mine = String(listIn(c(), l)!.id);
+  now = pictureOf("n", mine, "https://img.example/q.jpg")(renameFolder("n", mine, "Waves")(now));
+  assert.equal(listIn(c(), l)!.title, "Waves");
+  now = removeFolder("n", mine)(now);
+  assert.ok(!listIn(c(), l) && copyIn(c(), one));
 });
 
 test("names are cleaned, and what is too much for the apps is seen", () => {
@@ -147,6 +162,17 @@ test("what could not be written waits and is tried again", async (t) => {
   server.refuse = false;
   await store.flush();
   assert.deepEqual([store.saving.get(), find(server.list, "a")!.title], ["saved", "B"]);
+});
+
+test("a picture that comes later is no version of its own", async (t) => {
+  const { server, store, wait } = setup(t);
+  store.take(server.list);
+  store.change("Added", "a", addFolders("a", [folder("new")]));
+  await wait();
+  store.change("Added", "a", pictureOf("a", "new", "https://img.example/p.jpg"), true);
+  await wait();
+  assert.deepEqual([server.pushes, store.versions().map((v) => v.what)], [2, ["Added"]]);
+  assert.equal(foldersOf(find(server.list, "a")!).at(-1)!.coverImageUrl, "https://img.example/p.jpg");
 });
 
 test("a change made during a write goes with the next one", async (t) => {

@@ -102,6 +102,15 @@ export function folderFrom(l: ListRef, title: string, picture?: string, id = new
   };
 }
 
+/** The folder of a collection that is a copy of this one: the same name and the same lists, whatever its id and picture. */
+export const copyIn = (c: Raw, f: Raw): Raw | undefined => foldersOf(c).find((x) => x.title === f.title && same(rawSources(x), rawSources(f)));
+/** The folder that holds this list and nothing else, whatever it is called now. */
+export const listIn = (c: Raw, l: ListRef): Raw | undefined =>
+  foldersOf(c).find((x) => {
+    const [s, more] = rawSources(x);
+    return s && !more && s.addonId === l.addonId && s.type === l.type && s.catalogId === l.catalogId;
+  });
+
 /** Whether every collection that shows would still be read by the TV (Nuvio's own limits, `COLLECTION_CAPS`). */
 export function fits(list: RawList): boolean {
   const usable = list.filter((c) => isRaw(c) && foldersOf(c).some((f) => rawSources(f).length));
