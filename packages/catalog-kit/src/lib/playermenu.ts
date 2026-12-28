@@ -3,6 +3,8 @@
 export interface MenuRow {
   id: string;
   label: string;
+  /** The label in English, for the phone (ui/PlayerView.tsx). */
+  plain?: string;
   /** What the row is set to, shown at its right edge. */
   value?: string;
   /** The row is the one in use, in a list of choices. */

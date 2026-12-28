@@ -2,7 +2,7 @@
 // with the code and who is in, reactions as they arrive, and on Up the panel: the code and a QR to join, the members
 // and their state, reactions to send, and the host's controls.
 import { REACTIONS, type MemberView, type Reaction } from "@secretary/party/src/protocol.ts";
-import { useKeys } from "@secretary/tv-kit";
+import { tr, useKeys } from "@secretary/tv-kit";
 import { ButtonRow, Glass, GlassRoot } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { encode } from "uqr";
@@ -21,6 +21,12 @@ export const EMOJI: Record<Reaction, string> = {
 };
 
 const NOTICE_MS = 3000;
+/** The panel's buttons; the last one is the host's. */
+const ACTIONS = [
+  { id: "close", label: "Close" },
+  { id: "leave", label: "Leave" },
+  { id: "end", label: "End for everyone" },
+] as const;
 
 /** The QR as one SVG path of dark modules (crisp at any size, no canvas), as in Nest's sign-in. */
 function QrCode({ text, size }: { text: string; size: number }) {
@@ -38,23 +44,23 @@ function QrCode({ text, size }: { text: string; size: number }) {
   );
 }
 
+const PHASE: Record<MemberView["phase"], string> = { loading: "Opening…", ready: "Ready", paused: "Paused", playing: "Watching [party]", buffering: "Buffering…", ended: "Finished", error: "Can't play this release" };
 const memberLine = (m: MemberView) => {
-  if (!m.connected) return "Reconnecting…";
-  if (m.status === "catching_up") return "Catching up";
-  return { loading: "Opening…", ready: "Ready", paused: "Paused", playing: "Watching", buffering: "Buffering…", ended: "Finished", error: "Can't play this release" }[m.phase];
+  if (!m.connected) return tr("Reconnecting…");
+  return m.status === "catching_up" ? tr("Catching up") : tr(PHASE[m.phase]);
 };
 
 /** The room's state in a few words, for the chip and the starting screen. */
 export function partyLine(v: PartyView): string {
-  if (v.status === "closed") return LEAVE_TEXT[v.reason ?? "left"];
-  if (v.status !== "open") return v.you ? "Reconnecting to the party…" : "Joining the party…";
+  if (v.status === "closed") return tr(LEAVE_TEXT[v.reason ?? "left"]);
+  if (v.status !== "open") return v.you ? tr("Reconnecting to the party…") : tr("Joining the party…");
   if (!v.tl) return "";
   if (v.tl.state === "waiting") {
     const behind = v.members.filter((m) => m.connected && m.status === "synced" && m.phase !== "ready" && m.phase !== "paused");
-    return behind.length ? `Starting together · waiting for ${behind.map((m) => m.name).join(", ")}` : "Starting together…";
+    return behind.length ? tr("Starting together · waiting for {names}", { names: behind.map((m) => m.name).join(", ") }) : tr("Starting together…");
   }
-  if (v.tl.state === "paused") return "Paused for everyone";
-  return "Watching together";
+  if (v.tl.state === "paused") return tr("Paused for everyone");
+  return tr("Watching together");
 }
 
 /** Subscribes to the session: the view, re-rendered on every change and each second while something fades out. */
@@ -90,7 +96,7 @@ export function PartyOverlay({ session, view, open, onClose, onLeave }: Props) {
   const [col, setCol] = useState(0);
   const host = session.isHost();
   const others = view.members.filter((m) => m.id !== view.you);
-  const actions = host ? (["Close", "Leave", "End for everyone"] as const) : (["Close", "Leave"] as const);
+  const actions = host ? ACTIONS : ACTIONS.slice(0, 2);
   const lengths = [REACTIONS.length, host ? others.length : 0, actions.length];
 
   useEffect(() => {
@@ -121,9 +127,9 @@ export function PartyOverlay({ session, view, open, onClose, onLeave }: Props) {
         if (to) session.handOver(to.id);
         return;
       }
-      const act = actions[col];
-      if (act === "Close") return onClose();
-      if (act === "End for everyone") session.command("end");
+      const act = actions[col]?.id;
+      if (act === "close") return onClose();
+      if (act === "end") session.command("end");
       return onLeave();
     }
     return false;
@@ -140,7 +146,7 @@ export function PartyOverlay({ session, view, open, onClose, onLeave }: Props) {
       {!open && (
         <Glass x={1500} y={60} w={340} h={64} class="pty-chip">
           <span>👥 {view.code}</span>
-          <span class="ply-dim">{view.status === "open" ? `${connected} in · Up opens` : "Reconnecting…"}</span>
+          <span class="ply-dim">{view.status === "open" ? tr("{n} in · Up opens", { n: connected }) : tr("Reconnecting…")}</span>
         </Glass>
       )}
       {reactions.map((r, i) => (
@@ -151,16 +157,16 @@ export function PartyOverlay({ session, view, open, onClose, onLeave }: Props) {
       ))}
       {notice && (
         <Glass x={660} y={60} w={600} h={64} class="pty-notice">
-          <span>{notice}</span>
+          <span>{tr(notice)}</span>
         </Glass>
       )}
       {open && (
         <Glass x={80} y={80} w={1760} h={660} class="pty-panel">
           <div class="pty-join">
             <div class="pty-qr-box">{view.joinUrl && <QrCode text={view.joinUrl} size={260} />}</div>
-            <span class="ply-state">Party code</span>
+            <span class="ply-state">{tr("Party code")}</span>
             <b class="pty-code">{view.code}</b>
-            <span class="ply-dim">Home › 👥 Watch together on the other TV, then type this code.</span>
+            <span class="ply-dim">{tr("Home › 👥 Watch together on the other TV, then type this code.")}</span>
           </div>
           <div class="pty-main">
             <span class="ply-state">{partyLine(view)}</span>
@@ -172,9 +178,9 @@ export function PartyOverlay({ session, view, open, onClose, onLeave }: Props) {
                     <i style={{ background: m.color }}>{m.name.charAt(0).toUpperCase()}</i>
                     <b>
                       {m.name}
-                      {m.id === view.you ? " (you)" : ""}
+                      {m.id === view.you ? ` ${tr("(you)")}` : ""}
                     </b>
-                    <small>{m.host ? `Host · ${memberLine(m)}` : memberLine(m)}</small>
+                    <small>{m.host ? `${tr("Host")} · ${memberLine(m)}` : memberLine(m)}</small>
                   </div>
                 );
               })}
@@ -182,11 +188,11 @@ export function PartyOverlay({ session, view, open, onClose, onLeave }: Props) {
             <span class="ply-dim">
               {host
                 ? others.length
-                  ? "Pick someone to hand them the remote."
-                  : "Nobody else yet: share the code."
+                  ? tr("Pick someone to hand them the remote.")
+                  : tr("Nobody else yet: share the code.")
                 : view.control === "host"
-                  ? "The host controls playback."
-                  : "Everyone controls playback."}
+                  ? tr("The host controls playback.")
+                  : tr("Everyone controls playback.")}
             </span>
             <div class="pty-reactions">
               {REACTIONS.map((r, i) => (
@@ -195,7 +201,7 @@ export function PartyOverlay({ session, view, open, onClose, onLeave }: Props) {
                 </span>
               ))}
             </div>
-            <ButtonRow items={actions.map((a) => ({ id: a, label: a }))} focusIndex={row === 2 ? col : -1} />
+            <ButtonRow items={actions.map((a) => ({ id: a.id, label: tr(a.label) }))} focusIndex={row === 2 ? col : -1} />
           </div>
         </Glass>
       )}

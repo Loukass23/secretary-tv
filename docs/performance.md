@@ -1274,3 +1274,14 @@ On a Chromecast HD, within ten minutes, the same profile in English and the 22-k
 | With the French texts | 17, 33, 11 · 17, 33, 2 · 17, 17, 3 · 17, 17, 1 · 17, 17, 1 |
 
 The first walk of each loads the pictures. Started in French, the first cards seen were in French already (2.3 s).
+
+On a TU50CU7025 (Tizen 8), within ten minutes, the same profile (0.3.0 with its home in English, then in French), the same walk:
+
+| Home | Walks |
+| --- | --- |
+| 0.3.0 | 17, 67, 18 · 17, 33, 2 · 17, 33, 2 · 17, 33, 0 |
+| With the French texts | 17, 83, 22 · 17, 33, 0 · 17, 33, 0 · 17, 33, 0 · 17, 33, 0 |
+
+**French for the title pages, the player and the catalog** (2026-12-28): 302.6 KB of JS gzip for Tizen without keys (Android 299.7, the
+one-file page of a release 297.4), so `budget.json` went from 294 to 305 KB. The French texts went from 18.2 to 27.8 KB, about half
+of the new ones being the app's own sagas; the rest grew by 1.2 KB.

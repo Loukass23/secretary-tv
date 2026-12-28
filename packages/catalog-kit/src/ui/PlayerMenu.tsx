@@ -1,4 +1,4 @@
-import { keyName } from "@secretary/tv-kit";
+import { keyName, tr } from "@secretary/tv-kit";
 import { Glass, GlassRoot, MENU, MenuLines } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type MenuKey, menuAt, type MenuPage, type MenuRow, openingRow, startMenu, stepMenu, TOP_PAGE, windowRows } from "../lib/playermenu.ts";
@@ -73,7 +73,7 @@ export function PlayerMenu({
           lines={win.rows.map((row) => ({ id: row.id, label: row.label, picked: row.checked, value: row.go ? `${row.value ?? ""} ›` : row.value }))}
           at={open ? nav.row - win.from : -1}
         />
-        {!rows.length && <div class="pm-empty">{page?.empty ?? "Nothing here"}</div>}
+        {!rows.length && <div class="pm-empty">{page?.empty ?? tr("Nothing here")}</div>}
       </Glass>
     </GlassRoot>
   );

@@ -1,3 +1,4 @@
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import type { AvplayTrack } from "./webapis.ts";
 
 /** One audio track as the options menu lists it. */
@@ -54,6 +55,14 @@ function field(extra: string, name: string): string {
 const CODECS: Record<string, string> = { ac3: "AC3", eac3: "E-AC3", "ec-3": "E-AC3", dtsc: "DTS", dtsh: "DTS-HD", truehd: "TrueHD", mp4a: "AAC", aac: "AAC", opus: "Opus", mp3: "MP3", flac: "FLAC" };
 const CHANNELS: Record<string, string> = { "1": "mono", "2": "stereo", "6": "5.1", "8": "7.1" };
 
+const TRACK = "Track {n}";
+/** A track's label in the viewer's language; the label itself stays English, and the phone says it its own way. */
+export function trackLabel(t: Pick<AudioTrackInfo, "label">): string {
+  const [name, codec] = t.label.split(" · ");
+  const n = /^Track (\d+)$/.exec(name)?.[1];
+  return [n ? tr(TRACK, { n }) : tr(name), codec?.replace("stereo", tr("stereo"))].filter(Boolean).join(" · ");
+}
+
 /** The audio tracks of a prepared source, numbered "Track n" in order when a file names none. */
 export function audioTracks(tracks: readonly AvplayTrack[]): AudioTrackInfo[] {
   return tracks
@@ -63,7 +72,7 @@ export function audioTracks(tracks: readonly AvplayTrack[]): AudioTrackInfo[] {
       const known = raw && raw !== "und" && raw !== "unknown" ? LANGS[raw] : undefined;
       const codec = CODECS[field(t.extra_info, "fourcc").toLowerCase()] ?? "";
       const ch = CHANNELS[field(t.extra_info, "channels")] ?? "";
-      const name = known?.[0] ?? (raw && raw !== "und" && raw !== "unknown" ? raw.toUpperCase() : `Track ${n + 1}`);
+      const name = known?.[0] ?? (raw && raw !== "und" && raw !== "unknown" ? raw.toUpperCase() : TRACK.replace("{n}", String(n + 1)));
       return {
         index: t.index,
         label: [name, [codec, ch].filter(Boolean).join(" ")].filter(Boolean).join(" · "),

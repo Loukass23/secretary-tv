@@ -1,4 +1,4 @@
-import { keyName } from "@secretary/tv-kit";
+import { keyName, tr } from "@secretary/tv-kit";
 import { Glass, GlassRoot, MENU, MenuLines } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type DashboardSettings, SETTING_ITEMS, type SettingItemDef } from "../lib/settings.ts";
@@ -88,15 +88,15 @@ export function ControlCentre({
           <span class="cc-now">
             {nowPlaying ? (
               <>
-                <b>Now playing</b> {nowPlaying.title}
+                <b>{tr("Now playing")}</b> {nowPlaying.title}
                 {nowPlaying.badges.length ? ` · ${nowPlaying.badges.join(" · ")}` : ""}
               </>
             ) : (
-              <b>Control centre</b>
+              <b>{tr("Control centre")}</b>
             )}
           </span>
         </div>
-        <MenuLines top={HEAD_H} lines={ITEMS.map((item) => ({ id: item.id, label: item.label, value: item.getValue(settings) }))} at={open ? row : -1} />
+        <MenuLines top={HEAD_H} lines={ITEMS.map((item) => ({ id: item.id, label: tr(`${item.label} [centre]`), value: item.ownWords ? item.getValue(settings) : tr(item.getValue(settings)) }))} at={open ? row : -1} />
       </Glass>
     </GlassRoot>
   );

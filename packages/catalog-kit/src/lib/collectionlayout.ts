@@ -3,6 +3,7 @@
 // carry their own choice on top (a long OK on the row, the View button in the folder), kept on this TV only.
 // Behaviour follows nuvio-native-legacy's row styles, "Exibição" views and tab styles; nothing is copied from it.
 import type { TileShape, ViewMode } from "@secretary/nuvio";
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import { readMine as readJson, writeMine as writeJson } from "./owner.ts";
 import { autoLook, type LookBox, type LookHints, lookBox, RANKING_MAX, ROW_LOOK_LABEL, ROW_LOOKS, type RowLook } from "@secretary/tv-kit/src/row-look.ts";
 import type { Title } from "./types.ts";
@@ -182,5 +183,5 @@ export function byDecade<T extends Pick<Title, "year">>(list: readonly T[]): { l
   }
   return [...groups.entries()]
     .sort((a, b) => (a[0] === -1 ? 1 : b[0] === -1 ? -1 : b[0] - a[0]))
-    .map(([d, items]) => ({ label: d === -1 ? "Undated" : `${d}s`, items }));
+    .map(([d, items]) => ({ label: d === -1 ? tr("Undated") : tr("{n}s", { n: d }), items }));
 }

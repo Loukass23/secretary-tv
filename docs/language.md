@@ -1,9 +1,9 @@
 # Secretary's language
 
 Secretary is in English and French. **In progress:** the home with its cards, menus and notices, the weather, the search, the
-accounts and profiles, the moods, Settings and the YouTube screens have their French texts. The title pages, the player, Watch
-together and the catalog's own screens do not yet, nor does what the assistant says, understands and suggests
-(`docs/tv-improvements.md`, sessions 4 and 5).
+accounts and profiles, the moods, Settings, the YouTube screens, the title pages, the player, Watch together and the catalog's own
+screens have their French texts. What the assistant says, understands and suggests does not yet (`docs/tv-improvements.md`,
+session 5).
 
 ## Which one
 
@@ -33,8 +33,13 @@ trn(found.length, "{n} result", "{n} results")
   from what is saved gets its use the same way: ``tr(`${w.label} [sky]`)`` is the forecast's "Clear", not the keyboard's.
 - Never compare a text with what is shown: compare the setting or the state behind it.
 - What the TV keeps stays English, or is no text at all, so that it follows the language: the forecast's words, a row's look
-  (`<card>/My List`), a notice from the home (`"{name} left"` with its name), why a sign-in failed.
-- Dates, hours and numbers take `localeTag()`; a rating is "★ 7,4" in French.
+  (`<card>/My List`), a notice from the home (`"{name} left"` with its name), why a sign-in or a source failed (`failureLabel`
+  says it), "Episode 5" where a catalog names none (`episodeName`), a source's size (`sizeLabel`).
+- So does what leaves the TV: the tracks' names go to the phone in English, and it says them in its own language (`plain` in the
+  player's menu); a party's room and the friends get `episodeCode`, not `episodeLabel`.
+- Dates, hours and numbers take `localeTag()`; a rating is "★ 7,4" in French (`decimal`, in `catalog-kit/src/lib/say.ts`).
+- A list's name is said only when it is ours (`rowName`, `sagaWords`): one that an addon, a collection or TMDB named stays as it is,
+  even when it reads like one of our words.
 - What a field is for (`useTyping`, the TV keyboard's `label`) stays English: only the phone shows it, in its own words.
 
 The French goes in `tv-kit/src/texts/fr.ts`, a chunk read only when it is spoken. `launcher/test/french.test.ts` reads the
@@ -45,7 +50,7 @@ It also fails on **words that reach the viewer without `tr`**. `launcher/test/vi
 does and tells words from keys, classes and the like by their look and their place. A table of a module may hold them, as long as
 they have their French. Two lists there hold the rest: `NO_WORDS`, what only looks like a text (the TV's own names, searches), and
 `GAPS`, the files that are still English with how many texts each has. No file is added to `GAPS`, and a number there only goes
-down: the test asks for the new one. It is empty once sessions 4 and 5 are done.
+down: the test asks for the new one. Only the assistant's files are left on it, until session 5.
 
 The test cannot see that a table is drawn through `tr`. The workbench can: put Secretary in French there (Settings ›
 Appearance), and look at the screen (`docs/design.md`).

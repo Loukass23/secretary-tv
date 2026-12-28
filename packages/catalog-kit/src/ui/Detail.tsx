@@ -1,4 +1,4 @@
-import { type Dir, type Focus, getTvInputBridge, move, rowView, useKeys, windowOf } from "@secretary/tv-kit";
+import { type Dir, type Focus, getTvInputBridge, move, rowView, tr, trn, useKeys, useLanguage, windowOf } from "@secretary/tv-kit";
 import {
   ButtonRow,
   Glass,
@@ -30,8 +30,9 @@ import {
   type SagaDef,
   fetchTmdbCollection,
   findSagaForTitle,
+  sagaWords,
 } from "../lib/sagas.ts";
-import { defaultEpisode, episodeLabel, episodesOf, fileHintFor, hasAired, seasonsOf } from "../lib/episodes.ts";
+import { defaultEpisode, episodeLabel, episodeName, episodesOf, fileHintFor, hasAired, seasonsOf } from "../lib/episodes.ts";
 import { inLibrary, toggleLibrary } from "../lib/library.ts";
 import {
   episodeKey,
@@ -57,7 +58,8 @@ import { bandedStill, BLANK, readableStill, stillBands } from "./stillbands.ts";
 import type { ProviderStatus } from "@secretary/plugins";
 import { decide, type StartAfter, waitMs } from "../lib/autoplay.ts";
 import { releaseOf } from "../lib/party.ts";
-import { ago } from "../lib/failures.ts";
+import { ago, failureLabel } from "../lib/failures.ts";
+import { sizeLabel } from "../lib/say.ts";
 import { onPluginStatus, pluginStore, pluginsActive, shortName } from "../lib/plugins.ts";
 import { compilePattern, pickIndex, rankSources, type Rules } from "../lib/rules.ts";
 import { matchPref } from "../lib/sourcepref.ts";
@@ -69,7 +71,7 @@ import { type CatalogType, isSeries, streamType, type Title, type Video } from "
 import { cancelPreload, deadLinks, preload, prepareAheadEnabled, sourcePrefs } from "../player/session.ts";
 import { HeroLayers, TitleMark, useBase, useHeroArt, useLogo } from "./art.tsx";
 import { island } from "./Island.tsx";
-import { applyFilters, type Filter, filterChips, filterLabel, focusable, isVerified, type SheetOrder, sheetRows, sourceLanguages } from "./sheet.ts";
+import { applyFilters, type Filter, filterChips, filterLabel, focusable, hiddenBy, isVerified, type SheetOrder, sheetRows, sourceLanguages } from "./sheet.ts";
 import "./detail.css";
 import "./party.css";
 
@@ -187,31 +189,31 @@ function SourceDetails({
   const p = parseStreamInfo(stream);
   const provider = providers.find((x) => x.id === stream.provider)?.name ?? stream.provider;
   const facts: [string, string | undefined][] = [
-    ["Provider", provider],
-    ["Quality", p.badges.join(" · ")],
-    ["Size", p.size],
-    ["Audio", languages.length ? languages.map((l) => l.toUpperCase()).join(", ") : undefined],
-    ["Subtitles", stream.meta?.langs?.subs.length ? stream.meta.langs.subs.map((l) => l.toUpperCase()).join(", ") : undefined],
+    [tr("Provider"), provider],
+    [tr("Quality"), p.badges.join(" · ")],
+    [tr("Size"), p.size && sizeLabel(p.size)],
+    [tr("Audio"), languages.length ? languages.map((l) => l.toUpperCase()).join(", ") : undefined],
+    [tr("Subtitles"), stream.meta?.langs?.subs.length ? stream.meta.langs.subs.map((l) => l.toUpperCase()).join(", ") : undefined],
     [
-      "Match",
+      tr("Match"),
       isVerified(stream)
-        ? "✔ Verified: the right title and episode, from a trusted source"
+        ? tr("✔ Verified: the right title and episode, from a trusted source")
         : stream.meta?.match === "loose"
-          ? "Close match: the provider is not sure of the title or episode"
+          ? tr("Close match: the provider is not sure of the title or episode")
           : undefined,
     ],
-    ["File", stream.file],
-    ["Release group", stream.group],
+    [tr("File"), stream.file],
+    [tr("Release group"), stream.group],
   ];
   return (
     <Glass x={20} y={120} w={SHEET.w - 40} h={SHEET.h - 150} frost={false} class="det-details">
-      <Kicker>Source details</Kicker>
+      <Kicker>{tr("Source details")}</Kicker>
       <Scroller x={30} y={84} w={SHEET.w - 120} h={SHEET.h - 290} axis="y" offset={scroll} pad={10}>
         <dl class="det-facts">
           {facts
             .filter(([, v]) => v)
             .flatMap(([k, v]) => [<dt key={`${k}:t`}>{k}</dt>, <dd key={`${k}:d`}>{v}</dd>])}
-          <dt>As the provider names it</dt>
+          <dt>{tr("As the provider names it")}</dt>
           <dd class="det-raw">
             {stream.name}
             {"\n"}
@@ -275,8 +277,8 @@ function EpisodeTile({
       x={x}
       y={0}
       src={shown}
-      title={v.name}
-      sub={aired ? episodeTag(v) : `${episodeTag(v)} · soon`}
+      title={episodeName(v.name)}
+      sub={aired ? episodeTag(v) : `${episodeTag(v)} · ${tr("soon")}`}
       progress={progress}
       watched={watched}
       focused={focused}
@@ -334,6 +336,7 @@ export function Detail({
   onWatchedChange,
   onBack,
 }: Props) {
+  const lang = useLanguage();
   const [meta, setMeta] = useState<Title>(title);
   const [metaState, setMetaState] = useState<"loading" | "done" | "failed">("loading");
   // The page waits for the title's own details (seasons, episodes, runtime) so it never shows them at 0 and then jumps;
@@ -565,7 +568,7 @@ export function Detail({
           setFound((f) => ({ ...f, [ask.id]: s.length ? s : "none" }));
           // Providers that failed this search, one line on the island each (updated in place on the next search).
           for (const p of pluginStatusNow.current.filter((x) => x.state === "error")) {
-            island.push({ key: `provider:${p.id}`, text: `${shortName(p)} failed`, level: "error" });
+            island.push({ key: `provider:${p.id}`, text: tr("{name} failed", { name: shortName(p) }), level: "error" });
           }
         } else setPartial((was) => ({ ...was, [ask.id]: s }));
       });
@@ -669,7 +672,7 @@ export function Detail({
   // The sheet's lines (ui/sheet.ts): grouped by quality with the best first, or in the providers' order.
   const sheetItems = useMemo(
     () => (shown ? sheetRows(shown, { best, order: sheetOrder, isLow: (s) => failedOf(s) != null }) : []),
-    [shown, best, sheetOrder, failedOf],
+    [shown, best, sheetOrder, failedOf, lang],
   );
   const rowsAt = useMemo(() => focusable(sheetItems), [sheetItems]);
 
@@ -711,13 +714,13 @@ export function Detail({
     setPending(null);
     if ("sheet" in d || "none" in d || !listed) setAutoFailed(true);
     if ("sheet" in d && pending.together) {
-      island.push({ key: "source", text: "No source to share by itself · start the party from Play's source", level: "error" });
+      island.push({ key: "source", text: tr("No source to share by itself · start the party from Play's source"), level: "error" });
       return;
     }
     if ("sheet" in d) {
       // Sources, but none autoplay may pick: the viewer picks one.
       console.info(`[autoplay] ${d.sheet}: the sources open`);
-      setSheetNote(rules.require ? "None matches your Require pattern · pick one" : "No source to play by itself · pick one");
+      setSheetNote(rules.require ? tr("None matches your Require pattern · pick one") : tr("No source to play by itself · pick one"));
       setSourceIdx(0);
       setProviderTab(0);
       setFilters(new Set());
@@ -727,12 +730,12 @@ export function Detail({
     }
     if ("none" in d || !listed) {
       // Play pressed and the search came back empty: say so rather than doing nothing.
-      island.push({ key: "source", text: pending.together ? "No torrent source to share for this title" : "No source found for this title", level: "error" });
+      island.push({ key: "source", text: pending.together ? tr("No torrent source to share for this title") : tr("No source found for this title"), level: "error" });
       return;
     }
     if (pending.together && party) return party.start(meta, pending.episode, pool[d.go], pending.from);
     console.info(`[autoplay] source ${d.go + 1} of ${listed.length}: ${listed[d.go] === previous ? "remembered" : d.reason}`);
-    if (listed[d.go] === previous) island.push({ key: "source", text: "Playing your source from last time", level: "info" });
+    if (listed[d.go] === previous) island.push({ key: "source", text: tr("Playing your source from last time"), level: "info" });
     play(pending.episode, pending.from, listed[d.go], listed);
   }, [pending, active, listed, found, pluginStatus, tick]);
 
@@ -757,30 +760,30 @@ export function Detail({
   const progress = startSec > 0 && resume ? resumeLabel(resume.posSec, resume.durSec) : "";
   const progressPct = progress && resume ? resume.posSec / resume.durSec : 0;
   if (series && !target) {
-    actionSpecs.push({ id: "play", label: "No episodes" });
+    actionSpecs.push({ id: "play", label: tr("No episodes") });
   } else {
     const what = series && target ? ` ${episodeLabel(target)}` : "";
-    actionSpecs.push({ id: "play", label: `${startSec > 0 ? "Resume" : "Play"}${what}` });
-    if (startSec > 0) actionSpecs.push({ id: "restart", label: "Start over" });
+    actionSpecs.push({ id: "play", label: `${startSec > 0 ? tr("Resume") : tr("Play")}${what}` });
+    if (startSec > 0) actionSpecs.push({ id: "restart", label: tr("Start over") });
   }
 
   // One label whatever the search finds, so the row never reflows: the count is on the line under the buttons.
-  actionSpecs.push({ id: "sources", label: "Sources" });
+  actionSpecs.push({ id: "sources", label: tr("Sources") });
 
-  if (party) actionSpecs.push({ id: "together", label: "Watch together" });
+  if (party) actionSpecs.push({ id: "together", label: tr("Watch together") });
 
-  actionSpecs.push({ id: "watched", label: watched ? "✓ Watched" : "Mark watched" });
+  actionSpecs.push({ id: "watched", label: watched ? tr("✓ Watched") : tr("Mark watched") });
 
-  actionSpecs.push({ id: "mylist", label: saved ? "✓ My List" : "My List" });
+  actionSpecs.push({ id: "mylist", label: saved ? `✓ ${tr("My List")}` : tr("My List") });
 
   // A film's page says more than its caption has room for: the whole synopsis, the writers, the full cast.
-  if (!series) actionSpecs.push({ id: "about", label: "About" });
+  if (!series) actionSpecs.push({ id: "about", label: tr("About") });
 
   // Last, since the saga lookup can answer after the page is up: arriving, it never pushes the other pills along.
   if (sagaCol) {
     actionSpecs.push({
       id: "timeline",
-      label: `Timeline (${sagaCol.steps.length})`,
+      label: `${tr("Timeline")} (${sagaCol.steps.length})`,
     });
   }
 
@@ -913,7 +916,7 @@ export function Detail({
         setPartyCard(null);
         if (partyCard === 1) {
           const ok = getTvInputBridge().open("", { label: "Party code", onCommit: (code) => code.trim() && party.join(code) });
-          if (!ok) island.push({ key: "party", text: "The TV keyboard isn't available here", level: "error" });
+          if (!ok) island.push({ key: "party", text: tr("The TV keyboard isn't available here"), level: "error" });
           return;
         }
         if (series && !target) return;
@@ -1094,19 +1097,19 @@ export function Detail({
     !targetId
       ? ""
       : pending
-        ? `Starting when a good source is found${pluginProgress ? ` · ${pluginProgress}` : ""}`
+        ? `${tr("Starting when a good source is found")}${pluginProgress ? ` · ${pluginProgress}` : ""}`
         : done === undefined
           ? !running
-            ? "Found when you press Play or Sources"
+            ? tr("Found when you press Play or Sources")
             : pluginsActive() && pluginProgress
               ? pluginProgress
-              : "Hunting cached prey on your debrid…"
+              : tr("Hunting cached prey on your debrid…")
           : done === "none"
-            ? "No cached prey in the tall grass"
+            ? tr("No cached prey in the tall grass")
             : done === "error"
               ? pluginsActive()
-                ? "The plugins could not be reached"
-                : "Server nest unreachable"
+                ? tr("The plugins could not be reached")
+                : tr("Server nest unreachable")
               : null;
 
   const { shift, from, to } = rowView(focus.row === 2 ? focus.col : 0, episodes.length, EP_STRIDE, LANDSCAPE.w, 1920 - 2 * PAD, PAD);
@@ -1117,7 +1120,7 @@ export function Detail({
   const listTop = chipsY + 62;
 
   // Seasons as tabs (tv-kit pieces): one width each, the row scrolls to keep the focused one in view.
-  const seasonLabel = (s: number) => (s === 0 ? "Specials" : `Season ${s}`);
+  const seasonLabel = (s: number) => (s === 0 ? tr("Specials") : tr("Season {n}", { n: s }));
   const cap = series ? CAPTION_SERIES : CAPTION_MOVIE;
   const aboutBox = series ? ABOUT_SERIES : ABOUT_MOVIE;
   // A show's caption follows the focused episode (else the one Play would start) under the show's mark; a film's is the film's.
@@ -1125,22 +1128,23 @@ export function Detail({
   const panel = series && target ? episodePanel(meta, target, spoilers) : null;
   const look: EpisodeLook = series && target ? episodeLook(target, spoilers) : "clear";
   const credits = series ? [] : creditLines(meta);
-  const facts = series ? "" : factLine(meta, sagaCol?.title);
+  const saga = sagaCol && sagaWords(sagaCol)(sagaCol.title);
+  const facts = series ? "" : factLine(meta, saga);
   const kind = typeLabel(type, meta);
   const seasonsText = seasonsLabel(videos);
   const kicker = series
-    ? [kind === "Anime" ? "Anime" : "Show", seasonsText].filter(Boolean).join(" · ")
-    : sagaCol
-      ? `Film · ${sagaCol.title}`
-      : kind === "Anime" ? "Anime film" : "Film";
+    ? [tr(kind === "Anime" ? "Anime" : "Show"), seasonsText].filter(Boolean).join(" · ")
+    : saga
+      ? `${tr("Film")} · ${saga}`
+      : kind === "Anime" ? tr("Anime film") : tr("Film");
   // A show's progress is the focused episode's, in its line; a film's has its own bar over the buttons.
   const metaLine = (
     panel
-      ? [...panel.meta.slice(1), progress, target && epWatched.has(episodeKey(target)) ? "✓ Watched" : ""]
-      : [!ratings.length && ratingLabel(meta.rating), meta.year, meta.runtime, meta.genre?.slice(0, 3).join(", "), watched && "✓ Watched"]
+      ? [...panel.meta.slice(1), progress, target && epWatched.has(episodeKey(target)) ? tr("✓ Watched") : ""]
+      : [!ratings.length && ratingLabel(meta.rating), meta.year, meta.runtime, meta.genre?.slice(0, 3).join(", "), watched && tr("✓ Watched")]
   ).filter((x): x is string => Boolean(x));
   const about = panel ? (panel.hidden ? undefined : panel.about) : meta.description;
-  const aboutEmpty = !about && !panel?.hidden ? (metaState === "loading" ? "Loading synopsis…" : "No synopsis for this title.") : undefined;
+  const aboutEmpty = !about && !panel?.hidden ? (metaState === "loading" ? tr("Loading synopsis…") : tr("No synopsis for this title.")) : undefined;
   // The sheet's lines (ui/sheet.ts): headers and sources, laid out top to bottom; only sources take focus.
   const ys: number[] = [];
   sheetItems.reduce((y, it) => (ys.push(y), y + (it.kind === "header" ? HEADER_STRIDE : SOURCE_STRIDE)), 0);
@@ -1150,7 +1154,7 @@ export function Detail({
   const [srcFrom, srcTo] = windowOf(focusedAt, sheetItems.length, 4, 8);
   /** "Example Provider (Source A + Source B)" to "Example", with its count, "…" while searching, or "failed". */
   const tabLabel = (p: ProviderStatus) =>
-    `${shortName(p).split(/\s+/)[0]} ${p.state === "searching" ? "…" : p.state === "error" ? "failed" : p.count}`;
+    `${shortName(p).split(/\s+/)[0]} ${p.state === "searching" ? "…" : p.state === "error" ? tr("failed") : p.count}`;
 
   return (
     <div class={`detail-glass${waiting ? " is-waiting" : ""}`} style={active ? undefined : "display:none"}>
@@ -1161,8 +1165,8 @@ export function Detail({
         {(waiting || loaderOut) && (
           <div class={`det-loading${waiting ? "" : " is-out"}`}>
             <LoadingScreen
-              heading={series && target && autoPlay ? `${meta.name} · ${episodeLabel(target)} ${target.name}` : meta.name}
-              status={pending && pluginProgress ? pluginProgress : "Spreading wings…"}
+              heading={series && target && autoPlay ? `${meta.name} · ${episodeLabel(target)} ${episodeName(target.name)}` : meta.name}
+              status={pending && pluginProgress ? pluginProgress : tr("Spreading wings…")}
               bar="loading"
             />
           </div>
@@ -1175,7 +1179,7 @@ export function Detail({
           {series && (
             <b class="det-ep-name">
               {target && <span class="det-ep-tag">{episodeTag(target)}</span>}
-              {panel?.title ?? (seasons.length ? "" : "No episodes yet")}
+              {panel?.title ?? (seasons.length ? "" : tr("No episodes yet"))}
             </b>
           )}
           <small class="det-meta">{metaLine.join(" · ") || " "}</small>
@@ -1226,20 +1230,18 @@ export function Detail({
           <div class="det-will" key={ready && topParsed ? "will" : "status"}>
             {ready && topParsed ? (
               <>
-                <span class="det-will-k">Will play</span>
+                <span class="det-will-k">{tr("Will play")}</span>
                 {topParsed.badges.map((b) => (
                   <span key={b} class="det-badge">
                     {b}
                   </span>
                 ))}
-                {topParsed.size && <span>{topParsed.size}</span>}
-                <span class="det-will-dim">
-                  cached · {ready.length} source{ready.length === 1 ? "" : "s"}
-                </span>
+                {topParsed.size && <span>{sizeLabel(topParsed.size)}</span>}
+                <span class="det-will-dim">{trn(ready.length, "cached · {n} source", "cached · {n} sources")}</span>
               </>
             ) : (
               <>
-                <span class="det-will-k">Sources</span>
+                <span class="det-will-k">{tr("Sources")}</span>
                 <span class="det-will-dim">{statusText}</span>
               </>
             )}
@@ -1248,7 +1250,7 @@ export function Detail({
 
         {!series && similar.length > 0 && (
           <>
-            <RowLabel x={PAD} y={SIM.labelY} label="More like this" count={similar.length} />
+            <RowLabel x={PAD} y={SIM.labelY} label={tr("More like this")} count={similar.length} />
             <div class="sg-clip" style={{ left: "0px", top: `${SIM.y - 20}px`, width: "1920px", height: `${Math.round(POSTER.h * SIM_SCALE) + 40}px` }}>
               <div class="sg-scroll" style={{ transform: `translate3d(${PAD - sims.shift}px,20px,0)` }}>
                 {similar.slice(sims.from, sims.to).map((t, k) => (
@@ -1303,7 +1305,7 @@ export function Detail({
         {ctx && (
           <>
             <div class="det-scrim" />
-            <Menu x={1280} y={300} title={series && focus.row === 2 && target ? `${episodeLabel(target)} ${target.name}` : meta.name} lines={ctx.lines} at={ctx.at} class="det-menu" />
+            <Menu x={1280} y={300} title={series && focus.row === 2 && target ? `${episodeLabel(target)} ${episodeName(target.name)}` : meta.name} lines={ctx.lines} at={ctx.at} class="det-menu" />
           </>
         )}
 
@@ -1311,11 +1313,11 @@ export function Detail({
           <>
             <div class="det-scrim" />
             <Glass {...SHEET} class="det-sheet det-about-sheet">
-              <Kicker>About</Kicker>
+              <Kicker>{tr("About")}</Kicker>
               <h2>{meta.name}</h2>
               {meta.description && <p class="det-about-full">{meta.description}</p>}
               <dl class="det-facts">
-                {aboutFacts(meta, sagaCol?.title).flatMap((f) => [<dt key={`${f.label}t`}>{f.label}</dt>, <dd key={`${f.label}d`}>{f.value}</dd>])}
+                {aboutFacts(meta, saga).flatMap((f) => [<dt key={`${f.label}t`}>{f.label}</dt>, <dd key={`${f.label}d`}>{f.value}</dd>])}
               </dl>
             </Glass>
           </>
@@ -1326,14 +1328,12 @@ export function Detail({
             <div class="det-scrim" />
             <Glass {...SHEET} class="det-sheet">
               <Kicker>
-                {sheetNote ?? `Sources · ${series && target ? `${episodeLabel(target)} ${target.name}` : meta.name}`}
+                {sheetNote ?? `${tr("Sources")} · ${series && target ? `${episodeLabel(target)} ${episodeName(target.name)}` : meta.name}`}
               </Kicker>
-              <h2>
+              <h2 class={listed ? "is-line" : undefined}>
                 {listed
-                  ? `${listed.length} source${listed.length === 1 ? "" : "s"}${searching ? " so far" : ""}${
-                      hidden ? ` · ${hidden} hidden by ${[...filters].map(filterLabel).join(", ")}` : ""
-                    }`
-                  : statusText || "Resolving sources…"}
+                  ? (searching ? trn(listed.length, "{n} source so far", "{n} sources so far") : trn(listed.length, "{n} source", "{n} sources")) + hiddenBy(hidden, filters)
+                  : statusText || tr("Resolving sources…")}
               </h2>
               {tabs.length > 0 && !detailsOf && (
                 <Segmented
@@ -1342,7 +1342,7 @@ export function Detail({
                   w={SHEET.w - 60}
                   h={56}
                   class="det-tabs"
-                  items={["All", ...tabs.map(tabLabel)]}
+                  items={[tr("All"), ...tabs.map(tabLabel)]}
                   picked={providerTab}
                   focusIndex={-1}
                 />
@@ -1361,7 +1361,7 @@ export function Detail({
               )}
               {shown && !shown.length && hidden > 0 && (
                 <div class="sg-sec" style={{ left: "36px", top: `${listTop}px` }}>
-                  All hidden by the filters · OK shows all
+                  {tr("All hidden by the filters · OK shows all")}
                 </div>
               )}
               {shown && !detailsOf && (
@@ -1382,7 +1382,7 @@ export function Detail({
                       const st = it.stream;
                       const p = parsedShown.get(st)!;
                       const failed = failedOf(st);
-                      const tags = `${isVerified(st) ? "✔ " : ""}${p.badges.join(" · ")}${p.badges.length ? " · " : ""}${st === best ? "Auto-picked" : st.name}`;
+                      const tags = `${isVerified(st) ? "✔ " : ""}${p.badges.join(" · ")}${p.badges.length ? " · " : ""}${st === best ? tr("Auto-picked") : st.name}`;
                       return (
                         <ListCard
                           key={it.key}
@@ -1394,14 +1394,14 @@ export function Detail({
                           title={p.cleanTitle}
                           sub={
                             st.notice
-                              ? "ⓘ A message from the provider, not a film"
+                              ? tr("ⓘ A message from the provider, not a film")
                               : failed
-                                ? `⚠ Failed ${ago(Date.now() - failed.at)} · ${failed.reason}`
+                                ? `⚠ ${tr("Failed {when}", { when: ago(Date.now() - failed.at) })} · ${failureLabel(failed.reason)}`
                                 : st === previous
-                                  ? `★ Your previous choice · ${tags}`
+                                  ? `★ ${tr("Your previous choice")} · ${tags}`
                                   : tags
                           }
-                          meta={st.notice ? "Notice" : (p.size ?? "Cached")}
+                          meta={st.notice ? tr("Notice") : p.size ? sizeLabel(p.size) : tr("Cached")}
                           color={st === best ? "var(--sg-accent)" : undefined}
                           focused={idx === focusedAt && chipAt == null}
                         />
@@ -1415,17 +1415,14 @@ export function Detail({
           </>
         )}
         {partyCard != null && (
-          <Glass x={PAD} y={700} w={1060} h={300} class="pty-card">
-            <Kicker>Watch together</Kicker>
+          <Glass x={PAD} y={690} w={1060} h={372} class="pty-card">
+            <Kicker>{tr("Watch together")}</Kicker>
             <h2>{series && target ? `${meta.name} · ${episodeLabel(target)}` : meta.name}</h2>
-            <p>
-              Start a party and share its code: every TV plays the same release from its own debrid account, with play,
-              pause and seek shared. Or join a friend's party with the code their TV shows.
-            </p>
+            <p>{tr("Start a party and share its code: every TV plays the same release from its own debrid account, with play, pause and seek shared. Or join a friend's party with the code their TV shows.")}</p>
             <ButtonRow
               items={[
-                { id: "start", label: "Start a party", primary: true, icon: "party" },
-                { id: "join", label: "Join with a code" },
+                { id: "start", label: tr("Start a party"), primary: true, icon: "party" },
+                { id: "join", label: tr("Join with a code") },
               ]}
               focusIndex={partyCard}
             />

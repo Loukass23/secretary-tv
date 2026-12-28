@@ -1,4 +1,4 @@
-import { rowView, useKeys } from "@secretary/tv-kit";
+import { rowView, tr, useKeys, useLanguage } from "@secretary/tv-kit";
 import { ButtonRow, Glass, GlassRoot, Kicker, MediaTile, Progress, Segmented } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { backgroundUrl, posterUrl, ratingLabel } from "../lib/cinemeta.ts";
@@ -7,6 +7,7 @@ import {
   computeSagaView,
   formatRemainingRuntime,
   isSagaPinned,
+  sagaWords,
   type TimelineOrderMode,
   togglePinSaga,
 } from "../lib/sagas.ts";
@@ -61,9 +62,11 @@ export function SagaTimeline({
   );
   const [clockText, setClockText] = useState(() => formatClock(clockFormat));
 
+  const lang = useLanguage();
+  const say = sagaWords(collection);
   const view = useMemo(
     () => computeSagaView(collection, orderMode, watchedIds),
-    [collection, orderMode, watchedIds],
+    [collection, orderMode, watchedIds, lang],
   );
 
   // Focus zones:
@@ -222,10 +225,10 @@ export function SagaTimeline({
   const filledTrackWidth = Math.min(totalTrackWidth, Math.max(0, completedIdx * STEP_STRIDE));
   const actions = focusedStep
     ? [
-        `▶ Play step ${focusedStep.stepNumber}`,
-        "Title details",
-        focusedStep.watched ? "✓ Watched" : "Mark watched",
-        pinned ? "★ Pinned to Discover" : "☆ Pin to Discover",
+        `▶ ${tr("Play step {n}", { n: focusedStep.stepNumber })}`,
+        tr("Title details"),
+        focusedStep.watched ? tr("✓ Watched") : tr("Mark watched"),
+        pinned ? tr("★ Pinned to Discover") : tr("☆ Pin to Discover"),
       ]
     : [];
 
@@ -236,14 +239,14 @@ export function SagaTimeline({
 
         <div class="tl-head" style={{ left: `${PAD}px`, top: "44px" }}>
           <Kicker>
-            {collection.kicker} · {orderMode === "chronological" ? "story order" : "release order"}
+            {say(collection.kicker)} · {orderMode === "chronological" ? tr("story order") : tr("release order")}
           </Kicker>
-          <h1>{collection.title}</h1>
-          <p>{collection.subtitle}</p>
+          <h1>{say(collection.title)}</h1>
+          <p>{say(collection.subtitle)}</p>
         </div>
         <Segmented
           {...SEG}
-          items={[`Story order · 1–${view.totalCount}`, `Release · ${view.yearSpan}`]}
+          items={[tr("Story order · 1–{n}", { n: view.totalCount }), tr("Release · {years}", { years: view.yearSpan })]}
           picked={orderMode === "chronological" ? 0 : 1}
           focusIndex={zone === "order" ? orderCol : -1}
         />
@@ -269,12 +272,12 @@ export function SagaTimeline({
                     w={STEP_W}
                     h={STEP_H}
                     src={posterUrl(step.titleObj)}
-                    badge={step.isNext ? "Next" : undefined}
+                    badge={step.isNext ? tr("Next") : undefined}
                     focused={zone === "steps" && idx === stepIdx}
                   />
                   <b>{step.name}</b>
                   <small>
-                    {step.year} · {step.runtimeMin >= 180 && step.catalogType !== "movie" ? "Show" : `${step.runtimeMin}m`}
+                    {step.year} · {step.runtimeMin >= 180 && step.catalogType !== "movie" ? tr("Show") : tr("{n}m", { n: step.runtimeMin })}
                   </small>
                 </div>
               );
@@ -286,12 +289,12 @@ export function SagaTimeline({
           <>
             <Glass {...WHY} class="tl-why">
               <Kicker>
-                Step {focusedStep.stepNumber} of {view.totalCount} · {focusedStep.eraLabel}
-                {focusedStep.isNext ? " · up next" : focusedStep.watched ? " · watched" : ""}
+                {tr("Step {n} of {all}", { n: focusedStep.stepNumber, all: view.totalCount })} · {focusedStep.eraLabel}
+                {focusedStep.isNext ? ` · ${tr("up next")}` : focusedStep.watched ? ` · ${tr("watched")}` : ""}
               </Kicker>
               <h2>{focusedStep.name}</h2>
               <div class="cat-meta">
-                {[ratingLabel(focusedStep.rating), focusedStep.year, `${focusedStep.runtimeMin} min`, focusedStep.catalogType]
+                {[ratingLabel(focusedStep.rating), focusedStep.year, `${focusedStep.runtimeMin} min`, tr(focusedStep.catalogType)]
                   .filter(Boolean)
                   .join("  ·  ")}
               </div>
@@ -300,27 +303,25 @@ export function SagaTimeline({
             </Glass>
 
             <Glass {...ABOUT} class="tl-about">
-              <Kicker>Saga progress</Kicker>
-              <h3>
-                {view.watchedCount} of {view.totalCount} watched
-              </h3>
+              <Kicker>{tr("Saga progress")}</Kicker>
+              <h3>{tr("{n} of {all} watched", { n: view.watchedCount, all: view.totalCount })}</h3>
               <Progress at={Math.max(0.04, view.progressPct / 100)} />
               <div class="tl-grid">
                 <div>
-                  <small>Next step</small>
-                  <b>{view.watchedCount >= view.totalCount ? "Completed ✓" : `#${view.nextStep.stepNumber} ${view.nextStep.name}`}</b>
+                  <small>{tr("Next step")}</small>
+                  <b>{view.watchedCount >= view.totalCount ? `${tr("Completed")} ✓` : `#${view.nextStep.stepNumber} ${view.nextStep.name}`}</b>
                 </div>
                 <div>
-                  <small>Remaining</small>
+                  <small>{tr("Remaining")}</small>
                   <b>{formatRemainingRuntime(view.remainingMinutes)}</b>
                 </div>
                 <div>
-                  <small>Era span</small>
+                  <small>{tr("Era span")}</small>
                   <b>{view.yearSpan}</b>
                 </div>
                 <div>
-                  <small>Home</small>
-                  <b>{pinned ? "Pinned in Discover" : "Sagas"}</b>
+                  <small>{tr("Home")}</small>
+                  <b>{pinned ? tr("Pinned in Discover") : tr("Sagas")}</b>
                 </div>
               </div>
             </Glass>

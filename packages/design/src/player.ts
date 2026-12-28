@@ -1,0 +1,112 @@
+// The player's own screens on made-up data: a Samsung player that only counts, sources at documentation-only addresses, and
+// a party's room with nobody in it but its fixtures. Nothing is fetched, opened or sent.
+import type { PartySession, PartyView } from "@secretary/catalog-kit/src/lib/party.ts";
+import { deadLinks } from "@secretary/catalog-kit/src/player/session.ts";
+import type { Stream } from "@secretary/catalog-kit/src/lib/streams.ts";
+import type { Title, Video } from "@secretary/catalog-kit/src/lib/types.ts";
+import type { AvplayListener, AvplayState, AvplayTrack, Webapis } from "@secretary/catalog-kit/src/player/webapis.ts";
+import type { Art } from "./art.ts";
+
+const DUR = 3120;
+const track = (index: number, language: string, fourCC: string, channels: string): AvplayTrack => ({ index, type: "AUDIO", extra_info: JSON.stringify({ language, fourCC, channels }) });
+
+/** What the TV gives the page, counting seconds in place of playing; put on the page while a player screen is up. */
+export function fakeTv(): Webapis {
+  let [state, at]: [AvplayState, number] = ["NONE", 0];
+  let said: AvplayListener = {};
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const tick = () => said.oncurrentplaytime?.(at * 1000);
+  return {
+    avplay: {
+      open: () => void (state = "IDLE"),
+      close: () => void (state = "NONE"),
+      prepareAsync: (ok) => void setTimeout(() => ((state = "READY"), ok()), 60),
+      play() {
+        state = "PLAYING";
+        clearInterval(timer);
+        timer = setInterval(() => ((at = Math.min(DUR, at + 0.5)), tick()), 500);
+      },
+      pause() {
+        state = "PAUSED";
+        clearInterval(timer);
+      },
+      stop() {
+        state = "IDLE";
+        clearInterval(timer);
+      },
+      seekTo: (ms) => void (at = ms / 1000),
+      getState: () => state,
+      getDuration: () => DUR * 1000,
+      getCurrentTime: () => at * 1000,
+      setDisplayRect() {},
+      setListener: (l) => void (said = l),
+      getTotalTrackInfo: () => [track(1, "fra", "eac3", "6"), track(2, "eng", "ac3", "6"), track(3, "eng", "aac", "2"), track(4, "", "", "")],
+      getCurrentStreamInfo: () => [track(1, "fra", "eac3", "6")],
+    },
+  };
+}
+
+/** An answer that lets a source through its check (catalog-kit lib/verify.ts): a video of eight gigabytes. */
+export const videoAnswer = () => new Response("", { status: 206, headers: { "content-type": "video/mp4", "content-range": "bytes 0-1023/8589934592" } });
+
+const HASH = "0123456789abcdef0123456789abcdef01234567";
+/** One source of each kind the sheet tells apart: verified, by its audio, a loose match, a torrent, a failed one, a message. */
+export const SOURCES: Stream[] = [
+  { name: "Example 4K", title: "The.Quiet.Harbour.2160p.WEB-DL.HDR10.HEVC.Atmos.MULTI\n18.2 GB", url: "https://cdn.example.com/a.mkv", provider: "one", file: "The.Quiet.Harbour.2160p.WEB-DL.HDR10.HEVC.Atmos.MULTI.mkv", group: "EXAMPLE", meta: { verified: true, trusted: true, langs: { audio: ["fr", "en"], subs: ["fr", "en", "es"], multi: true } } },
+  { name: "Example 4K ⚡", title: "The.Quiet.Harbour.2160p.WEB-DL.HEVC\n14.1 GB", url: `debrid:pm:${HASH}/0`, provider: "one", meta: { verified: false, trusted: false, match: "loose" } },
+  { name: "Example 1080p", title: "The.Quiet.Harbour.1080p.WEB-DL.x264\n3.4 GB", url: "https://cdn.example.com/c.mp4", provider: "two" },
+  { name: "Example 1080p", title: "The.Quiet.Harbour.1080p.WEB-DL.HEVC.MULTI", url: "https://cdn.example.com/d.mkv", provider: "two" },
+  { name: "Example 720p", title: "The.Quiet.Harbour.720p.WEB-DL.x264\n820 MB", url: "https://cdn.example.com/e.mp4", provider: "two" },
+  { name: "Example", title: "The.Quiet.Harbour.DVDRip\n700 MB", url: "https://cdn.example.com/f.avi", provider: "two" },
+  { name: "Configure this addon", title: "", url: "https://example.com/configure", provider: "two", notice: true },
+];
+export const failOne = () => deadLinks.mark(SOURCES[2], "server refused (403)");
+
+export const episodes = (art: Art): Video[] =>
+  [1, 2, 3, 4].map((episode) => ({ id: `tt0000001:1:${episode}`, season: 1, episode, name: ["Landfall", "Low Tide", "A Door in the Fog", "Episode 4"][episode - 1], thumbnail: art.stills[episode % art.stills.length], overview: "The fog rolls in for a week and the ferry stops running. Ines finds a door in the old lighthouse that was bricked up before she was born, and her brother will not say why." }));
+export const showTitle = (art: Art): Title => ({ id: "tt0000001", name: "The Quiet Harbour", year: "2024", rating: "8.1", genre: ["Drama", "Mystery"], runtime: "52 min", poster: art.posters[0], background: art.backgrounds[1 % art.backgrounds.length], logo: art.logos[0], videos: episodes(art) });
+
+/** Where the intro and the recap are, as lib/skip.ts keeps an answer: it asks nobody then. */
+export const keepSegments = () =>
+  localStorage.setItem("sectv.skip.v1", JSON.stringify(Object.fromEntries([3, 4].map((e) => [`tt0000001:1:${e}`, { at: Date.now(), segments: [{ type: "recap", start: 5, end: 60, source: "theintrodb" }, { type: "intro", start: 90, end: 150, source: "theintrodb" }] }]))));
+
+type MemberView = PartyView["members"][number];
+const member = (id: string, name: string, color: string, more: Partial<MemberView> = {}): MemberView => ({ id, name, color, host: false, status: "synced", phase: "playing", connected: true, ...more });
+/** A room of eight, each in a state of its own, playing this episode at `pos`. */
+export function fakeParty(contentId: string, pos: number): PartySession {
+  const view: PartyView = {
+    status: "open",
+    code: "7KQ2MX",
+    joinUrl: "https://party.example.com/7KQ2MX",
+    you: "a",
+    control: "host",
+    tl: { rev: 1, state: "playing", pos0: pos, t0: Date.now(), contentId, title: "The Quiet Harbour · S1E3", release: { infoHash: HASH, fileIdx: 0, size: 0 }, contentRev: 1, cause: "play" },
+    members: [
+      member("a", "Robin", "#e2703a", { host: true }),
+      member("b", "Alex", "#5a7dff"),
+      member("c", "Sam", "#93ad86", { phase: "loading" }),
+      member("d", "Charlie", "#d4a03c", { status: "catching_up" }),
+      member("e", "Noa", "#7d97bd", { phase: "error" }),
+      member("f", "Lou", "#b06ab3", { connected: false }),
+    ],
+    notice: { text: "Someone else pressed first.", at: Date.now() },
+    reactions: [],
+  };
+  return {
+    get: () => view,
+    subscribe: () => () => {},
+    follow: (fn: ((tl: NonNullable<PartyView["tl"]>) => void) | null) => fn?.(view.tl!),
+    connect() {},
+    serverNow: () => Date.now(),
+    rtt: () => 20,
+    send: () => true,
+    isHost: () => true,
+    canControl: () => true,
+    command: () => true,
+    react: () => true,
+    handOver: () => true,
+    leave() {},
+    suspend() {},
+    resume() {},
+  } as PartySession;
+}

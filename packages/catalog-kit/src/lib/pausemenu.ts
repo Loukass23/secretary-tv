@@ -1,5 +1,7 @@
 // The pause menu (ui/PauseMenu.tsx): what paused playback offers, in the order the buttons run. Pure, so it is tested.
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import { pausePanelShown } from "./pausepanel.ts";
+import { leftLabel } from "./say.ts";
 
 export type PauseAction = "play" | "restart" | "next" | "subs" | "audio" | "sources" | "picture";
 
@@ -32,8 +34,7 @@ export function pauseActions(o: PauseOffer): PauseAction[] {
 export function timeLeftLabel(pos: number, dur: number): string {
   if (!(dur > 0)) return "";
   const min = Math.max(0, Math.round((dur - pos) / 60));
-  if (min < 1) return "Less than a minute left";
-  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min left` : `${min} min left`;
+  return min < 1 ? tr("Less than a minute left") : leftLabel(min);
 }
 
 /**

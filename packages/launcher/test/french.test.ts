@@ -5,7 +5,17 @@ import { DEFAULT_SETTINGS, type DashboardSettings, LANGUAGES, languageLabel, SET
 import { LANG_NAME } from "@secretary/catalog-kit/src/lib/language.ts";
 import { ACCENTS, DISPLAY_FONTS, TEXT_SIZES, TYPE_STYLES } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { ELEMENTS } from "@secretary/catalog-kit/src/lib/home/cards.ts";
-import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
+import { ratingLabel, rowName, rowsFor } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
+import { episodeCode, episodeLabel, episodeName, standInName } from "@secretary/catalog-kit/src/lib/episodes.ts";
+import { ago, failureLabel, failureReason } from "@secretary/catalog-kit/src/lib/failures.ts";
+import { timeLeftLabel } from "@secretary/catalog-kit/src/lib/pausemenu.ts";
+import { badgeForResume, resumeLabel } from "@secretary/catalog-kit/src/lib/resume.ts";
+import { computeSagaView, CURATED_SAGAS, getSagaById } from "@secretary/catalog-kit/src/lib/sagas.ts";
+import { sizeLabel } from "@secretary/catalog-kit/src/lib/say.ts";
+import { searchSummary } from "@secretary/catalog-kit/src/lib/searchsummary.ts";
+import { delayLabel } from "@secretary/catalog-kit/src/lib/subtitles.ts";
+import { aboutFacts, airLine, releasedLabel, seasonsLabel } from "@secretary/catalog-kit/src/lib/titlepage.ts";
+import { trackLabel } from "@secretary/catalog-kit/src/player/tracks.ts";
 import { describeWeather } from "@secretary/assistant/src/weather.ts";
 import { localeTag, setLanguage, tr } from "@secretary/tv-kit";
 import { FR } from "@secretary/tv-kit/src/texts/fr.ts";
@@ -47,6 +57,8 @@ function fromTables(): string[] {
     }
     const note = voiceSettingNote(item.id, { listen: false, speak: false });
     if (note) out.push(note.sub, note.value);
+    // The control centre has less room for a name than Settings.
+    if (`${item.label} [centre]` in FR) out.push(`${item.label} [centre]`);
   }
   return [...new Set(out)];
 }
@@ -84,6 +96,30 @@ const NO_WORDS: Record<string, readonly string[] | "all"> = {
   "launcher/src/phone-remote.ts": "all",
   // A page for whoever builds Secretary.
   "launcher/src/lab/youtube.tsx": "all",
+  // Why Play waits or starts, and why a source is passed over, for the log.
+  "catalog-kit/src/lib/autoplay.ts": ["no sources", "nothing found yet", "every provider answered", "nothing autoplay may pick", "the remembered source is here", "the remembered source's provider is still searching", "waited {} s", "waiting for a source autoplay may pick", "waiting for every provider", "a source at the best resolution is here", "waiting for a better source"],
+  // Codes of a check and of the player, which failures.ts puts into words.
+  "catalog-kit/src/lib/verify.ts": ["not video", "warning clip", "no answer"],
+  "catalog-kit/src/player/android.ts": ["prepare timed out", "no first frame"],
+  // A length reads the same in French, and an authorisation is no text.
+  "catalog-kit/src/lib/cinemeta.ts": ["{} min", "Bearer {}"],
+  "catalog-kit/src/lib/pausepanel.ts": ["{} min", "{} h {} min"],
+  "catalog-kit/src/ui/SagaTimeline.tsx": ["{} min"],
+  // Titles with the same name in French.
+  "catalog-kit/src/lib/sagas.ts": ["{} min", "Dune (1984)", "Prometheus", "Better Call Saul → Breaking Bad → El Camino (2002 – 2010)", "Better Call Saul", "Breaking Bad", "House of the Dragon", "Game of Thrones", "The Boys", "Gen V", "Vinland Saga", "Fullmetal Alchemist: Brotherhood", "Akira", "Ghost in the Shell", "Cyberpunk: Edgerunners"],
+  // As the providers write a size: say.ts says it.
+  "catalog-kit/src/lib/streams.ts": ["{} GB", "{} MB"],
+  // The name a room's release carries, shown nowhere.
+  "catalog-kit/src/lib/party.ts": ["Watch together"],
+  // English's own months: French asks the locale.
+  "catalog-kit/src/lib/titlepage.ts": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  // Names of sound formats, of keys and of nothing.
+  "catalog-kit/src/player/tracks.ts": ["TrueHD", "Opus"],
+  "catalog-kit/src/ui/sheet.ts": ["Multi"],
+  "catalog-kit/src/ui/PlayerMenu.tsx": ["Back"],
+  "catalog-kit/src/ui/PlayerSources.tsx": ["Back"],
+  "catalog-kit/src/ui/PlayerView.tsx": ["failed recently: {}", "a provider notice", "Stop", "PlayPause"],
+  "catalog-kit/src/ui/setting-preview.tsx": ["Aa 12", "· OK"],
   // Settings draws these through `tr`, line by line: `fromTables` reads them all.
   "catalog-kit/src/lib/settings.ts": "all",
   "catalog-kit/src/lib/language.ts": ["Français"],
@@ -96,40 +132,6 @@ const NO_WORDS: Record<string, readonly string[] | "all"> = {
  * none comes on it: a new text is written with `tr` from the start. Empty at the end of session 5 (docs/tv-improvements.md).
  */
 const GAPS: Record<string, number> = {
-  // Session 4: the title pages, the player and the catalog's own screens.
-  "launcher/src/party.tsx": 19,
-  "catalog-kit/src/app.tsx": 11,
-  "catalog-kit/src/lib/animeguard.ts": 3,
-  "catalog-kit/src/lib/autoplay.ts": 11,
-  "catalog-kit/src/lib/cinemeta.ts": 24,
-  "catalog-kit/src/lib/collectionlayout.ts": 1,
-  "catalog-kit/src/lib/episodes.ts": 1,
-  "catalog-kit/src/lib/failures.ts": 16,
-  "catalog-kit/src/lib/nuviocollections.ts": 9,
-  "catalog-kit/src/lib/party.ts": 15,
-  "catalog-kit/src/lib/pausemenu.ts": 3,
-  "catalog-kit/src/lib/pausepanel.ts": 4,
-  "catalog-kit/src/lib/resume.ts": 7,
-  "catalog-kit/src/lib/sagas.ts": 139,
-  "catalog-kit/src/lib/searchsummary.ts": 4,
-  "catalog-kit/src/lib/streams.ts": 4,
-  "catalog-kit/src/lib/subtitles.ts": 2,
-  "catalog-kit/src/lib/titlepage.ts": 44,
-  "catalog-kit/src/lib/verify.ts": 3,
-  "catalog-kit/src/player/android.ts": 2,
-  "catalog-kit/src/player/tracks.ts": 5,
-  "catalog-kit/src/ui/ControlCentre.tsx": 2,
-  "catalog-kit/src/ui/Detail.tsx": 73,
-  "catalog-kit/src/ui/Home.tsx": 5,
-  "catalog-kit/src/ui/NuvioFolder.tsx": 9,
-  "catalog-kit/src/ui/PartyOverlay.tsx": 29,
-  "catalog-kit/src/ui/PauseMenu.tsx": 6,
-  "catalog-kit/src/ui/PlayerMenu.tsx": 2,
-  "catalog-kit/src/ui/PlayerSources.tsx": 13,
-  "catalog-kit/src/ui/PlayerView.tsx": 54,
-  "catalog-kit/src/ui/SagaTimeline.tsx": 26,
-  "catalog-kit/src/ui/setting-preview.tsx": 5,
-  "catalog-kit/src/ui/sheet.ts": 8,
   // Session 5: what the assistant says, understands and suggests.
   "launcher/src/assistant-context.ts": 83,
   "launcher/src/assistant.ts": 2,
@@ -186,6 +188,45 @@ test("the home speaks French once it is picked", () => {
   assert.deepEqual(allMoods([]).map((m) => m.label), ["Cinéma", "Musique", "Repas", "Éteint"]);
   assert.equal(recLine({ status: "loading" }, "shows").sub, "Il cherche des séries qui pourraient vous plaire");
   assert.equal(tasteChoices("movie").find((c) => c.genre === "Comedy")?.why, "Les films populaires · comédie");
+});
+
+test("the title pages speak French once it is picked", () => {
+  setLanguage("fr", FR);
+  const now = Date.UTC(2026, 11, 28);
+  assert.deepEqual([airLine({ released: "2024-03-12" }, now), airLine({ released: "2027-02-03" }, now), releasedLabel("2026-11-20")], ["Diffusé le 12 mars 2024", "Diffusion le 3 févr. 2027", "20 nov. 2026"]);
+  assert.deepEqual([seasonsLabel([{ season: 1 }]), seasonsLabel([{ season: 1 }, { season: 2 }])], ["1 saison", "2 saisons"]);
+  assert.deepEqual([resumeLabel(600, 3600), timeLeftLabel(0, 3900), timeLeftLabel(3530, 3600)], ["Vu à 17 % · 50 min restantes", "1 h 5 min restantes", "1 min restante"].map((s) => s.replace(" %", "\u00a0%")));
+  assert.deepEqual(aboutFacts({ rating: "7.4", director: ["A", "B"] }), [{ label: "Note", value: "★ 7,4" }, { label: "Réalisation", value: "A, B" }]);
+  assert.deepEqual(rowsFor("movie").map(rowName).slice(0, 5), ["Populaires", "Les mieux notés", "Nouveautés", "Action", "Comédie"]);
+  assert.equal(rowName({ id: "addon:x:movie:top", title: "Popular" }), "Popular", "an addon's list keeps the name it came with");
+  assert.equal(badgeForResume({ type: "series", episode: { id: "x", season: 1, episode: 2, name: "" } }), "Série · S01E02");
+});
+
+test("sources and the player speak French once it is picked", () => {
+  setLanguage("fr", FR);
+  assert.deepEqual(["12.3 GB", "820 MB"].map(sizeLabel), ["12,3 Go", "820 Mo"]);
+  assert.equal(searchSummary([{ state: "searching", count: 0 }, { state: "ok", count: 12 }, { state: "error", count: 0 }]).replaceAll("\u00a0", " "), "Recherche · réponses : 2 sur 3 · 12 trouvées · 1 n'a pas répondu");
+  assert.deepEqual([ago(10_000), ago(12 * 60_000), ago(3 * 3600_000)], ["à l'instant", "il y a 12 min", "il y a 3 h"]);
+  assert.deepEqual([delayLabel(0), delayLabel(-1.5)], ["Aucun", "−1,5 s"]);
+  assert.deepEqual(["English · AC3 5.1", "French · AAC stereo", "Track 2", "XYZ"].map((label) => trackLabel({ label })), ["Anglais · AC3 5.1", "Français · AAC stéréo", "Piste 2", "XYZ"]);
+  // What the TV keeps of a failure is English, and is said when it is shown.
+  assert.deepEqual(["refused (403)", "no tb key in Settings", "play failed: PLAYER_ERROR_SEEK_FAILED", "something odd"].map((raw) => failureReason(raw)), ["server refused (403)", "no tb key in Settings", "player error (seek failed)", "it would not play"]);
+  assert.deepEqual(["server refused (403)", "not a video (a web page or an error)", "no tb key in Settings", "player error (seek failed)"].map(failureLabel), ["le serveur a refusé (403)", "pas une vidéo (une page web ou une erreur)", "pas de clé tb dans les Réglages", "erreur du lecteur (seek failed)"]);
+});
+
+test("what leaves the TV or stays on it is not in the viewer's language", () => {
+  setLanguage("fr", FR);
+  const special = { season: 0, episode: 2 };
+  assert.deepEqual([episodeLabel(special), episodeCode(special), episodeLabel({ season: 1, episode: 3 })], ["Hors-série 2", "Special 2", "S1E3"]);
+  assert.deepEqual([standInName(5), episodeName(standInName(5)), episodeName("Episode 5: The Fog")], ["Episode 5", "Épisode 5", "Episode 5: The Fog"]);
+  assert.equal(rowsFor("anime")[0].title, "Trending");
+});
+
+test("the app's own sagas are in French, and TMDB's keep their words", () => {
+  setLanguage("fr", FR);
+  assert.equal(computeSagaView(getSagaById("middle-earth")!, "release", []).steps[0].name.replaceAll("\u00a0", " "), "Le Seigneur des anneaux : La Communauté de l'anneau");
+  const step = { ...CURATED_SAGAS[0].steps[0], name: "Home" };
+  assert.equal(computeSagaView({ ...CURATED_SAGAS[0], id: "tmdb-col-1", steps: [step] }, "release", []).steps[0].name, "Home");
 });
 
 test("in English the words are those they were", () => {

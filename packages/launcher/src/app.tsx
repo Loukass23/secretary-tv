@@ -2181,7 +2181,7 @@ export function App() {
   const appsCard = prefs.appsAs === "card" && appItems.length > 0;
   const shelf = appsCard ? NO_APPS : appItems;
   const everyApp = useMemo(
-    () => (focus.area === "apps" ? allApps(ownApps, appOrder, prefs.hiddenApps, [{ id: SETTINGS_ID, name: tr("TV settings"), ...apps.find((a) => a.id === SETTINGS_ID) }], appIcon) : null),
+    () => (focus.area === "apps" ? allApps(ownApps, appOrder, prefs.hiddenApps, [{ ...apps.find((a) => a.id === SETTINGS_ID), id: SETTINGS_ID, name: tr("TV settings") }], appIcon) : null),
     [focus.area === "apps", ownApps, appOrder, prefs.hiddenApps, apps, lang],
   );
   const { columns, art, artWanted, videosLeft } = useMemo(buildRow, [

@@ -3,6 +3,7 @@
 // pull is cached per account and profile. The TV only reads them; they are changed on nuvio.tv and in the phone app.
 import type { AddonSource, CollectionFolder, CollectionSource, NuvioCollection, TileShape, TmdbSource } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
+import { tr, trn } from "@secretary/tv-kit/src/i18n.ts";
 import { type AddonCatalog, type AddonState, catalogPath, resourceUrl } from "./addons.ts";
 import { KIDS_COLLECTION, kidsMode } from "./profilemode.ts";
 import { toTitle, type RawMeta } from "./cinemeta.ts";
@@ -112,7 +113,6 @@ export function collectionRows(list: readonly NuvioCollection[]): HomeRow[] {
     title: c.title,
     rowKind: "folders",
     tileShape: rowShape(c.folders),
-    originLabel: "Nuvio · collection",
     items: c.folders.map((f) => ({
       id: `nuvio-folder:${c.id}/${f.id}`,
       name: f.title,
@@ -121,7 +121,7 @@ export function collectionRows(list: readonly NuvioCollection[]): HomeRow[] {
       ...(f.coverImageUrl ? { poster: f.coverImageUrl } : {}),
       ...(folderBackdrop(c, f) ? { background: folderBackdrop(c, f) } : {}),
       // In the info panel, not on the card: covers are artwork, and a badge sits on top of it.
-      description: `${f.catalogSources.length} ${f.catalogSources.length === 1 ? "catalog" : "catalogs"}`,
+      description: trn(f.catalogSources.length, "{n} catalog", "{n} catalogs"),
       folder: { collectionId: c.id, folderId: f.id, emoji: f.coverEmoji, hideTitle: f.hideTitle },
     })),
   }));
@@ -195,10 +195,10 @@ export function resolveSource(s: CollectionSource, kind: CatalogType, active: re
     if (!keys.tmdb) return null;
     // Discover sources often differ only in their filters (one per genre), so the filters are part of the key.
     const key = `tmdb:${s.tmdbSourceType}:${s.mediaType}:${s.tmdbId}:${s.sortBy ?? ""}:${JSON.stringify(s.filters ?? {})}`;
-    return { key, title: s.title ?? TMDB_NAMES[s.tmdbSourceType], kind, source: s };
+    return { key, title: s.title ?? tr(TMDB_NAMES[s.tmdbSourceType]), kind, source: s };
   }
   if (!keys.trakt) return null;
-  return { key: `trakt:${s.traktListId}:${s.mediaType}:${s.sortBy ?? ""}:${s.sortHow ?? ""}`, title: s.title ?? "Trakt list", kind, source: s };
+  return { key: `trakt:${s.traktListId}:${s.mediaType}:${s.sortBy ?? ""}:${s.sortHow ?? ""}`, title: s.title ?? tr("Trakt list"), kind, source: s };
 }
 
 const KIND_LABEL: Record<CatalogType, string> = { movie: "Films", series: "Shows", anime: "Anime" };
@@ -213,7 +213,7 @@ export function resolveSources(list: readonly CollectionSource[], active: readon
     const found = kinds.map((k) => resolveSource(s, k, active, keys)).filter((r): r is ResolvedSource => r !== null);
     return kinds.length > 1 ? found.map((r) => ({ ...r, key: `${r.key}:${r.kind}` })) : found;
   });
-  return all.map((r) => (all.some((o) => o.title === r.title && o.kind !== r.kind) ? { ...r, title: `${r.title} · ${KIND_LABEL[r.kind]}` } : r));
+  return all.map((r) => (all.some((o) => o.title === r.title && o.kind !== r.kind) ? { ...r, title: `${r.title} · ${tr(KIND_LABEL[r.kind])}` } : r));
 }
 
 /** Whether a source can be read here, for collectionsFor. */

@@ -3,7 +3,7 @@
 // tabs ("All" first, every catalog together); rows show every catalog at once, and decades one row per decade. The
 // View button (top right) sets this folder's own view; the tabs take one of four styles. Pages are read as focus
 // nears the end. Glass rules as the home (docs/performance.md): transform-only motion, windowed lists, no blur.
-import { type Dir, type Focus, move, rowColumn, rowView, useKeys, windowOf } from "@secretary/tv-kit";
+import { type Dir, type Focus, move, rowColumn, rowView, tr, trn, useKeys, useLanguage, windowOf } from "@secretary/tv-kit";
 import { Glass, GlassRoot, Kicker, MediaTile, Menu, RankNumber, RowLabel, Segmented } from "@secretary/tv-kit/src/glass/index.ts";
 import type { CollectionFolder, NuvioCollection } from "@secretary/nuvio";
 import type { ComponentChildren } from "preact";
@@ -99,7 +99,8 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
   const view = resolveFolderView(own, look.folderView, auto);
   const withTabs = tabbed(view);
   const allTab = withTabs && collection.showAllTab && sources.length > 1;
-  const tabs = useMemo(() => (allTab ? ["All", ...sources.map((s) => s.title)] : sources.map((s) => s.title)), [sources, allTab]);
+  const lang = useLanguage();
+  const tabs = useMemo(() => (allTab ? [tr("All [titles]"), ...sources.map((s) => s.title)] : sources.map((s) => s.title)), [sources, allTab, lang]);
   const tabStyle = resolveTabStyle(look.tabStyle, tabs.length);
 
   const [state, setState] = useState<Record<string, SourceState>>({});
@@ -144,7 +145,7 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
   );
   /** The one-catalog views' list, in the order shown; the timeline goes by year. */
   const line = view === "timeline" ? byYear(tabItems) : tabItems;
-  const decades = useMemo(() => (view === "decades" ? byDecade(tabItems) : []), [tabItems, view]);
+  const decades = useMemo(() => (view === "decades" ? byDecade(tabItems) : []), [tabItems, view, lang]);
   /** Rows and decades: the rows, their names and their titles. */
   const stacked =
     view === "rows"
@@ -207,8 +208,8 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
         (found) =>
           found
             ? onOpen(found.catalogType ?? type, found)
-            : island.push({ key: "folder", text: `No IMDb entry for ${t.name}, so no sources`, level: "info", ms: 2500 }),
-        () => island.push({ key: "folder", text: "Couldn't reach TMDB", level: "info", ms: 2500 }),
+            : island.push({ key: "folder", text: tr("No IMDb entry for {name}, so no sources", { name: t.name }), level: "info", ms: 2500 }),
+        () => island.push({ key: "folder", text: tr("Couldn't reach TMDB"), level: "info", ms: 2500 }),
       )
       .finally(() => (opening.current = false));
   };
@@ -284,9 +285,9 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
 
   const status = (list: readonly ResolvedSource[]) => {
     const st = list.map((r) => state[r.key]);
-    if (st.some((s) => !s || s.loading)) return "Loading…";
-    if (st.every((s) => s?.failed)) return "Couldn't reach this folder's catalogs";
-    return "Nothing here yet";
+    if (st.some((s) => !s || s.loading)) return tr("Loading…");
+    if (st.every((s) => s?.failed)) return tr("Couldn't reach this folder's catalogs");
+    return tr("Nothing here yet");
   };
 
   const focusedItems = zone === "items" && !popup;
@@ -304,12 +305,12 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
           <p>
             {current
               ? [current.year, ratingLabel(current.rating)].filter(Boolean).join("  ·  ") || folder.title
-              : `${sources.length} ${sources.length === 1 ? "catalog" : "catalogs"}`}
+              : trn(sources.length, "{n} catalog", "{n} catalogs")}
           </p>
         </div>
 
         <Glass {...VIEW_BTN} focused={zone === "view" && !popup} class="nf-view">
-          <span>View · {FOLDER_VIEW_LABELS[view]}</span>
+          <span>{tr("View")} · {tr(FOLDER_VIEW_LABELS[view])}</span>
         </Glass>
 
         {hasTabBar && <TabBar style={tabStyle} tabs={tabs} tab={tab} focused={zone === "tabs" && !popup} />}
@@ -342,7 +343,7 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
                           ? r.items.length
                             ? (r.source.addon?.name ?? r.source.source.provider.toUpperCase())
                             : status([r.source])
-                          : `${r.items.length} ${r.items.length === 1 ? "title" : "titles"}`
+                          : trn(r.items.length, "{n} title", "{n} titles")
                       }
                     />
                     <div class="sg-scroll" style={{ top: `${LABEL_H}px`, transform: `translate3d(${PAD - shift}px,0,0)` }}>
@@ -367,11 +368,11 @@ export function NuvioFolder({ type, collection, folder, sources, keys, look, row
 
         {popup && (
           <PopupList
-            title={popup.kind === "tabs" ? folder.title : "View"}
+            title={popup.kind === "tabs" ? folder.title : tr("View")}
             items={
               popup.kind === "tabs"
                 ? tabs
-                : viewChoices.map((v) => (v ? FOLDER_VIEW_LABELS[v] : `Default (${FOLDER_VIEW_LABELS[resolveFolderView(null, look.folderView, auto)]})`))
+                : viewChoices.map((v) => (v ? tr(FOLDER_VIEW_LABELS[v]) : tr("Default ({name})", { name: tr(FOLDER_VIEW_LABELS[resolveFolderView(null, look.folderView, auto)]) })))
             }
             cursor={popup.cursor}
             picked={popup.kind === "tabs" ? tab : viewChoices.indexOf(own)}

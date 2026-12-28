@@ -1,6 +1,7 @@
 // The app's own curated sagas and timelines (story and release order), kept for the upcoming Discover page. They no
 // longer have home rows: the home shows the profile's Nuvio collections (lib/nuviocollections.ts). The detail page
 // still links a title to its saga, which opens ui/SagaTimeline.tsx. Stored keys keep their old names.
+import { tr, trn } from "@secretary/tv-kit/src/i18n.ts";
 import { readMine as readJson, writeMine as writeJson } from "./owner.ts";
 import { getTmdbKey } from "./cinemeta.ts";
 import { loadWatchedIds } from "./resume.ts";
@@ -581,6 +582,9 @@ export function getSagaById(id: string): SagaDef | undefined {
   return CURATED_SAGAS.find((c) => c.id === id);
 }
 
+/** Says a saga's texts: the app's own have their French, and TMDB's come in the words TMDB has (a film named "Home" stays so). */
+export const sagaWords = (c: Pick<SagaDef, "id">): ((text: string) => string) => (getSagaById(c.id) ? (text) => tr(text) : (text) => text);
+
 export function findSagaForTitle(titleId: string, type?: CatalogType): SagaDef | undefined {
   if (!titleId) return undefined;
   const preferred = type ? CURATED_SAGAS.filter((c) => c.type === type) : CURATED_SAGAS;
@@ -615,20 +619,21 @@ export function togglePinSaga(type: CatalogType, sagaId: string): boolean {
 }
 
 export function formatRemainingRuntime(minutes: number): string {
-  if (minutes <= 0) return "Completed";
+  if (minutes <= 0) return tr("Completed");
   const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m}m`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}m`;
+  const n = minutes % 60;
+  if (h === 0) return tr("{n}m", { n });
+  return n === 0 ? tr("{n}h", { n: h }) : tr("{h}h {n}m", { h, n });
 }
 
+/** A saga as the screen shows it: its steps' names, eras and notes in the viewer's language, so call it while drawing. */
 export function computeSagaView(
   collection: SagaDef,
   orderMode: TimelineOrderMode = "chronological",
   watchedIds: readonly string[] = loadWatchedIds(),
 ): ComputedSagaView {
   const watchedSet = new Set(watchedIds);
+  const say = sagaWords(collection);
   const sorted = [...collection.steps].sort((a, b) => {
     if (orderMode === "release") {
       if (a.releaseRank !== b.releaseRank) return a.releaseRank - b.releaseRank;
@@ -656,24 +661,26 @@ export function computeSagaView(
     if (!Number.isNaN(y)) years.push(y);
 
     const stepNumber = idx + 1;
+    const said = { name: say(s.name), eraLabel: say(s.eraLabel), curatorNote: say(s.curatorNote) };
     const titleObj: Title = {
       id: s.id,
-      name: s.name,
+      name: said.name,
       year: s.year,
       rating: s.rating,
       runtime: `${s.runtimeMin} min`,
-      description: s.curatorNote,
+      description: said.curatorNote,
       poster: s.poster,
       background: s.background,
       catalogType: s.catalogType,
       sequenceNum: stepNumber,
       watched,
       isNextStep: isNext,
-      badge: isNext ? "NEXT" : watched ? "✓ Watched" : `Step ${stepNumber}`,
+      badge: isNext ? tr("NEXT") : watched ? tr("✓ Watched") : tr("Step {n}", { n: stepNumber }),
     };
 
     return {
       ...s,
+      ...said,
       stepNumber,
       watched,
       isNext,
@@ -715,15 +722,15 @@ export function buildSagasRow(
     const view = computeSagaView(col, "chronological", watchedIds);
     const nextLabel =
       view.watchedCount >= view.totalCount
-        ? `All ${view.totalCount} completed`
-        : `${view.watchedCount} of ${view.totalCount} watched · Next: ${view.nextStep?.name ?? ""}`;
+        ? tr("All {n} completed", { n: view.totalCount })
+        : `${tr("{n} of {all} watched", { n: view.watchedCount, all: view.totalCount })} · ${tr("Next: {name}", { name: view.nextStep?.name ?? "" })}`;
     return {
       id: `col:${col.id}`,
       sagaId: col.id,
-      name: col.title,
+      name: tr(col.title),
       year: view.yearSpan,
       rating: view.nextStep?.rating ?? "",
-      description: col.subtitle,
+      description: tr(col.subtitle),
       catalogType: type,
       badge: nextLabel,
       progressPct: Math.max(6, view.progressPct),
@@ -733,9 +740,8 @@ export function buildSagasRow(
 
   return {
     id: "collections",
-    title: "Sagas & Timelines",
+    title: tr("Sagas & Timelines"),
     rowKind: "collections",
-    originLabel: "Interactive Saga Timelines · Story & Release Order",
     items,
   };
 }
@@ -757,9 +763,8 @@ export function buildPinnedSagaRows(
     out.push({
       id: `timeline:${col.id}`,
       sagaId: col.id,
-      title: `${col.title} · Timeline`,
+      title: `${tr(col.title)} · ${tr("Timeline")}`,
       rowKind: "timeline",
-      originLabel: `${view.watchedCount}/${view.totalCount} Watched · Story Order`,
       items: view.steps.map((s) => s.titleObj),
     });
   }
@@ -793,7 +798,7 @@ interface TmdbExternalIdsResponse {
  */
 export async function fetchTmdbCollection(
   tmdbCollectionId: number,
-  fallbackName = "Saga Collection",
+  fallbackName = tr("Saga Collection"),
   tmdbKey = getTmdbKey(),
   f: typeof fetch = fetch,
 ): Promise<SagaDef | null> {
@@ -834,8 +839,8 @@ export async function fetchTmdbCollection(
             catalogType: "movie" as const,
             chronologicalRank: idx + 1,
             releaseRank: idx + 1,
-            eraLabel: year ? `Released ${year}` : `Chapter ${idx + 1}`,
-            curatorNote: part.overview || `Chapter ${idx + 1} in ${data.name || fallbackName}.`,
+            eraLabel: year ? tr("Released {date} [year]", { date: year }) : tr("Chapter {n}", { n: idx + 1 }),
+            curatorNote: part.overview || tr("Chapter {n} in {saga}.", { n: idx + 1, saga: data.name || fallbackName }),
             poster: part.poster_path ? `https://image.tmdb.org/t/p/w342${part.poster_path}` : undefined,
             background: part.backdrop_path ? `https://image.tmdb.org/t/p/w1280${part.backdrop_path}` : undefined,
           } satisfies SagaStepDef;
@@ -851,8 +856,8 @@ export async function fetchTmdbCollection(
     return {
       id: `tmdb-col-${tmdbCollectionId}`,
       title: data.name || fallbackName,
-      subtitle: data.overview || `Complete ${steps.length}-film theatrical saga`,
-      kicker: `TMDB SAGA · ${steps.length} FILMS`,
+      subtitle: data.overview || tr("Complete {n}-film theatrical saga", { n: steps.length }),
+      kicker: tr("TMDB SAGA · {n} FILMS", { n: steps.length }),
       type: "movie",
       steps,
     };

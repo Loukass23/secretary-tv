@@ -1,6 +1,7 @@
 import { episodeHint } from "@secretary/core";
 import type { StreamMeta } from "@secretary/plugins";
 import type { FileHint } from "./episodes.ts";
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 
 export interface Stream {
   name: string;
@@ -100,10 +101,10 @@ export function parseStreamInfo(stream: Stream): ParsedStreamInfo {
   if (audio) badges.push(audio);
   if (container === "MP4") badges.push("MP4");
 
-  const firstLine = (stream.title || stream.name || "Cached Stream")
+  const firstLine = (stream.title || stream.name || tr("Cached Stream"))
     .split(/\r?\n/)
     .map((s) => s.trim())
-    .filter(Boolean)[0] ?? "Cached Stream";
+    .filter(Boolean)[0] ?? tr("Cached Stream");
 
   return {
     resolution,

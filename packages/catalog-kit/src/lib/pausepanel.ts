@@ -1,4 +1,6 @@
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import { ratingLabel } from "./cinemeta.ts";
+import { episodeLabel, episodeName } from "./episodes.ts";
 import type { Title, Video } from "./types.ts";
 
 /**
@@ -50,7 +52,7 @@ export function endsAtLabel(pos: number, dur: number, now: Date, hour12 = false)
   const end = new Date(now.getTime() + Math.max(0, dur - pos) * 1000);
   const h = end.getHours();
   const mm = String(end.getMinutes()).padStart(2, "0");
-  return `Ends at ${hour12 ? `${h % 12 || 12}:${mm} ${h < 12 ? "AM" : "PM"}` : `${String(h).padStart(2, "0")}:${mm}`}`;
+  return tr("Ends at {time}", { time: hour12 ? `${h % 12 || 12}:${mm} ${h < 12 ? "AM" : "PM"}` : `${String(h).padStart(2, "0")}:${mm}` });
 }
 
 /** "47 min", "1 h 52 min": the file's own length, for titles whose details give none. */
@@ -73,7 +75,7 @@ export interface PauseFacts {
 /** What the pause screen says about what is playing (ui/PauseMenu.tsx). */
 export function pauseFacts(title: Title, episode?: Video, dur = 0): PauseFacts {
   const episodeLine = episode
-    ? `${episode.season === 0 ? `Special ${episode.episode}` : `S${episode.season}E${episode.episode}`}${episode.name ? ` · ${episode.name}` : ""}`
+    ? `${episodeLabel(episode)}${episode.name ? ` · ${episodeName(episode.name)}` : ""}`
     : "";
   const genres = (title.genre ?? []).slice(0, 3).join(", ");
   const facts = [title.year, ratingLabel(title.rating), genres].filter(Boolean).join("  ·  ");

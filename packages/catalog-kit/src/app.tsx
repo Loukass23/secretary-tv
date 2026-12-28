@@ -1,4 +1,4 @@
-import { type Focus, isTvImeOpen, mark, record, tr, useKeys } from "@secretary/tv-kit";
+import { type Focus, isTvImeOpen, mark, record, tr, useKeys, useLanguage } from "@secretary/tv-kit";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { animeImdbIds, kindFor, withoutAnime } from "./lib/animeguard.ts";
 import { kidsMode } from "./lib/profilemode.ts";
@@ -16,7 +16,7 @@ import { createPartySession, LEAVE_TEXT, type PartySession, releaseOf, type Sock
 import { inLibrary, loadLibrary, setLibraryRemote, syncLibrary, toggleLibrary } from "./lib/library.ts";
 import { continueWatching, findNext } from "./lib/going.ts";
 import { episodeHint } from "@secretary/core";
-import { episodeLabel, fileHintFor, nextEpisode } from "./lib/episodes.ts";
+import { episodeCode, episodeLabel, fileHintFor, nextEpisode } from "./lib/episodes.ts";
 import { type CardShape, loadRowStyles, saveRowStyle } from "./lib/collectionlayout.ts";
 import {
   collectionRows,
@@ -70,7 +70,7 @@ import { PlayerView } from "./ui/PlayerView.tsx";
 
 export interface CatalogConfig {
   type: CatalogType;
-  /** The kind's name (Cinema, Shows, Anime), shown on the catalog home before a title has focus. */
+  /** The kind's name in English (Cinema, Shows, Anime), said by the catalog: over its home's titles. */
   heading: string;
   /** Secretary, which this catalog runs inside (docs/embedding-catalog.md). */
   embedded: EmbeddedHost;
@@ -158,6 +158,8 @@ const HEADING_FOR: Record<CatalogType, string> = {
 export function CatalogApp({ type, heading, embedded, open, folder, hub }: CatalogConfig) {
   // One Nuvio client for the page: Secretary's.
   if (embedded.cloud) shareCloud(embedded.cloud);
+  // Every screen here is drawn again with this one: what is worked out once (its rows) follows the language too.
+  const lang = useLanguage();
   // A child's profile: its own lists only, and no way to Settings, the assistant or a party (docs/launcher.md).
   const kids = kidsMode();
   const [activeType, setActiveType] = useState<CatalogType>(type);
@@ -235,7 +237,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
   // Continue watching lists anime under Anime (lib/animeguard.ts): read it again once the anime ids are known.
   useEffect(() => void animeImdbIds().then(() => setResume(continueWatching()), () => {}), []);
   const [focus, setFocus] = useState<Focus>({ row: 0, col: 0 });
-  const [status, setStatus] = useState<string | null>(catalog.length ? null : "Loading…");
+  const [status, setStatus] = useState<string | null>(catalog.length ? null : tr("Loading…"));
   // The control centre (ui/ControlCentre.tsx): a held CH+ opens it, a short one opens Nest (or closes it).
   const [controlCentre, setControlCentre] = useState(false);
   const [ccClock, setCcClock] = useState("");
@@ -289,13 +291,13 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
     let live = true;
     const cached = loadHome(activeType);
     setCatalog(cached);
-    setStatus(cached.length ? null : "Loading…");
+    setStatus(cached.length ? null : tr("Loading…"));
     // Shows and Cinema leave out what the Anime app lists (lib/animeguard.ts).
     Promise.allSettled(rowDefs.map((r) => fetchRow(r.url).then((items) => withoutAnime(activeType, items)))).then((results) => {
       if (!live) return;
       const rows: HomeRow[] = results.flatMap((res, i) =>
         res.status === "fulfilled" && res.value.length
-          ? [{ id: rowDefs[i].id, title: rowDefs[i].title, items: res.value, originLabel: rowDefs[i].origin }]
+          ? [{ id: rowDefs[i].id, title: rowDefs[i].title, items: res.value }]
           : [],
       );
       if (rows.length) {
@@ -303,7 +305,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
         setStatus(null);
         saveHome(activeType, rows);
       } else if (!cached.length) {
-        setStatus("Can't reach the catalogs");
+        setStatus(tr("Can't reach the catalogs"));
       }
     });
     return () => {
@@ -322,13 +324,13 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
     if (going.length) {
       topRows.push({
         id: "continue",
-        title: "Continue watching",
+        title: tr("Continue watching"),
         items: going.map(toContinueTitle),
       });
     }
     const saved = loadLibrary().filter((e) => kindFor(e.type, e.title) === activeType);
     if (saved.length) {
-      topRows.push({ id: "mylist", title: "My List", originLabel: "Nuvio · your profile", items: saved.map((e) => ({ ...e.title, catalogType: e.type })) });
+      topRows.push({ id: "mylist", title: tr("My List"), items: saved.map((e) => ({ ...e.title, catalogType: e.type })) });
     }
     topRows.push(...nuvioRows.filter((r) => pinnedNuvio.has(r.id)));
     topRows.push(...nuvioRows.filter((r) => !pinnedNuvio.has(r.id)));
@@ -338,7 +340,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
     const ticked = (r: HomeRow): HomeRow =>
       r.id === "continue" || !r.items.some((m) => seen.has(m.id)) ? r : { ...r, items: r.items.map((m) => (seen.has(m.id) ? { ...m, watched: true } : m)) };
     return [...topRows, ...catalog].map(ticked);
-  }, [resume, catalog, activeType, watchedRev, shownCols]);
+  }, [resume, catalog, activeType, watchedRev, shownCols, lang]);
 
   const openFolder = (collectionId: string, folderId: string, rowLook?: CardShape) => {
     if (!findFolder(shownCols, collectionId, folderId)) return;
@@ -361,7 +363,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
       .map((s) => resolveSource(s, activeType, addonStore.active(), sourceKeys))
       .filter((r): r is ResolvedSource => r !== null);
     return { ...hit, sources };
-  }, [folderOpen, shownCols, addonRev]);
+  }, [folderOpen, shownCols, addonRev, lang]);
 
   useEffect(() => {
     focusedRowId.current = rows[focus.row]?.id;
@@ -503,7 +505,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
     const episode = meta.videos?.find((v) => v.id === tl.contentId);
     const stream = streamFor(tl.release, debrids()[0]?.id, tl.title, { ...episodeHint(tl.contentId), ...(episode ? fileHintFor(episode) : undefined) });
     if (!stream) {
-      island.push({ key: "party", text: "Add a TorBox or Premiumize key in Settings to watch together", level: "error" });
+      island.push({ key: "party", text: tr("Add a TorBox or Premiumize key in Settings to watch together"), level: "error" });
       s.leave();
       return;
     }
@@ -514,27 +516,27 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
 
   const joinParty = (raw: string) => {
     const code = normalizeCode(raw);
-    if (!code) return island.push({ key: "party", text: `"${raw.trim()}" is not a party code`, level: "error" });
-    island.push({ key: "party", text: `Joining party ${code}…`, level: "info" });
+    if (!code) return island.push({ key: "party", text: tr('"{code}" is not a party code', { code: raw.trim() }), level: "error" });
+    island.push({ key: "party", text: tr("Joining party {code}…", { code }), level: "info" });
     partyApi.ticket(code, cloud.session.profile()).then(
       (b) => {
         partyContent.current = null;
         partySession(code, b.joinUrl, b.wsUrl);
       },
-      (e) => island.push({ key: "party", text: partyErrorText(e), level: "error" }),
+      (e) => island.push({ key: "party", text: tr(partyErrorText(e)), level: "error" }),
     );
   };
 
   const startParty = (itemType: CatalogType, title: Title, episode: Video | undefined, chosen: Stream, from: number) => {
     const release = releaseOf(chosen, parseStreamInfo(chosen).size);
-    if (!release) return island.push({ key: "party", text: "This source can't be shared: pick a torrent source", level: "error" });
+    if (!release) return island.push({ key: "party", text: tr("This source can't be shared: pick a torrent source"), level: "error" });
     const contentId = episode?.id ?? title.id;
-    island.push({ key: "party", text: "Starting a party…", level: "info" });
+    island.push({ key: "party", text: tr("Starting a party…"), level: "info" });
     partyApi
       .create({
         profile: cloud.session.profile(),
         contentId,
-        title: episode ? `${title.name} · ${episodeLabel(episode)}` : title.name,
+        title: episode ? `${title.name} · ${episodeCode(episode)}` : title.name,
         release,
         control: "host",
         startPos: from,
@@ -546,7 +548,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
           mark("ok");
           setView({ name: "player", itemType, title, episode, streams: [chosen], start: from, together: true });
         },
-        (e) => island.push({ key: "party", text: partyErrorText(e), level: "error" }),
+        (e) => island.push({ key: "party", text: tr(partyErrorText(e)), level: "error" }),
       );
   };
 
@@ -557,7 +559,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
     const check = () => {
       const v = party.get();
       if (v.status === "closed") {
-        if (v.reason !== "left") island.push({ key: "party", text: LEAVE_TEXT[v.reason ?? "left"], level: v.reason === "ended" ? "info" : "error" });
+        if (v.reason !== "left") island.push({ key: "party", text: tr(LEAVE_TEXT[v.reason ?? "left"]), level: v.reason === "ended" ? "info" : "error" });
         partyContent.current = null;
         // Out of the player the session is done; in it, the player keeps playing alone until Back.
         const cur = viewNow.current;
@@ -631,7 +633,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
       : null;
   const nextOf = (title: Title, episode: Video | undefined) =>
     episode && title.videos ? nextEpisode(title.videos, episode.id) : null;
-  const currentHeading = activeType === type ? heading : HEADING_FOR[activeType];
+  const currentHeading = tr(activeType === type ? heading : HEADING_FOR[activeType]);
   const homeFocusedTitle = view.name === "home" ? rows[focus.row]?.items[focus.col] : undefined;
   const activeDetailResume = shown ? resume.find((e) => e.type === shown.itemType && e.title.id === shown.title.id) : undefined;
   useEffect(() => {
@@ -878,7 +880,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
               const pick = [found[same], ...found].find((s) => s && releaseOf(s));
               const release = pick && releaseOf(pick, parseStreamInfo(pick).size);
               if (!release) throw new Error("no torrent source to share for the next episode");
-              party.command("next", { pos: 0, contentId: next.id, title: `${view.title.name} · ${episodeLabel(next)}`, release });
+              party.command("next", { pos: 0, contentId: next.id, title: `${view.title.name} · ${episodeCode(next)}`, release });
               return;
             }
             // The next episode starts with the same kind of release as the one that just played (lib/sourcepref.ts).

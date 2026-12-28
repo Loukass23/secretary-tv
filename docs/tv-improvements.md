@@ -21,8 +21,8 @@ Almost every session touches `launcher/src/app.tsx`, so they run **one after ano
 | 1 | Continue watching card (on a Chromecast HD since 28 December, tabs included) | M |
 | 2 | Remove the old home server (done) | M |
 | 3 | French: home, weather, search, menus (done) | M |
-| 4 | French: title pages, player, the rest; Automatic turned on | L |
-| 5 | French assistant | M |
+| 4 | French: title pages, player, the rest (done) | L |
+| 5 | French assistant; Automatic turned on | M |
 | 6 | Settings reorganised, Picture and sound | L |
 | 7 | Night mode | M |
 | 8 | Sleep timer | S |
@@ -43,7 +43,7 @@ The server goes second so that its texts and light code are not translated or ge
 - New texts use `tr()` with French in `tv-kit/src/texts/fr.ts`.
 - Code only some screens need is loaded on demand (`budget.json`: 282 KB gzipped).
   Session 1 raised that to 284 KB, with the Samsung build at 282.5 KB; session 2 brought the build to 280.6 KB and the limit back.
-  The phone's remote then took it to 285 KB, and session 3 to 294 KB for its French texts. Session 4 has more of them to add.
+  The phone's remote then took it to 285 KB, session 3 to 294 KB and session 4 to 305 KB for their French texts.
 - No sources named, no keys in code or builds.
 
 ## Sessions
@@ -71,17 +71,21 @@ The server goes second so that its texts and light code are not translated or ge
 
 ### 3 and 4. French everywhere
 - **3:** `home.tsx`, `cards.tsx`, the card labels and notices in `app.tsx`, `home-cards.ts`, weather and calendar cards, `search.tsx`, `shelf.tsx`, `profile.tsx`, `mood*.tsx`, `moods.ts`, accounts and SmartThings settings.
-- **4:** `Detail.tsx`, `PlayerView.tsx`, player and pause menus, `Home.tsx`, `NuvioFolder.tsx`, `SagaTimeline.tsx`, party and loading screens. Then set `AUTOMATIC_FRENCH = true`.
+- **4:** `Detail.tsx`, `PlayerView.tsx`, player and pause menus, `Home.tsx`, `NuvioFolder.tsx`, `SagaTimeline.tsx`, party and loading screens.
 - Weather words are kept as English text today (`describeWeather`). Translate them when drawn, from the code or glyph, so a saved forecast follows the language.
 - Dates, hours and numbers use `localeTag()`.
 - The current test only checks texts already in `tr()`. Add one that finds visible text **without** it, with a list of known gaps that must be empty at the end of 4.
 - **Session 3 done, 28 December:** no English is left on its screens in French, checked in the workbench in Night and Daylight, Normal and Large. Added to the list as they show there: the friends' notices, the notices from SmartThings, the screen a new profile waits on, the hold pill and the names of the genre rows. English is as it was.
 - **Size:** the Samsung build went from 283.2 to 291.8 KB. The French texts are 7.8 KB of that, and they load only where French is spoken; what everyone loads grew by 0.8 KB. At your wish the limit counts them still, and went from 285 to 294 KB.
 - **Tried on a Chromecast HD, 28 December:** installed over 0.3.0, the sign-in and the settings stayed. The switch to French in Settings, a start in French, the home, the weather, the search, the menus, the profile page, the picker, Accounts and Recommend me, on a profile of its own: one line was too long, the theme in the profile's menu, and is shorter since. The home moves as before (`performance.md`).
-- **Not tried yet:** a Samsung TV; the moods, the lights card and Settings › SmartThings on any TV, as that Chromecast has no SmartThings.
+- **Tried on the 50-inch Samsung, 28 December:** `main` over 0.3.0. The sign-ins stayed, nothing was cut off, and the home moves as before (`performance.md`).
+- **Not tried yet:** the moods, the lights card and Settings › SmartThings on any TV, as neither of those two has SmartThings.
+- **Session 4 done, 28 December:** the title pages with their sources, the player with its menus, Watch together, the catalog's home and folders and the app's own sagas are in French, checked in the workbench in Night and Daylight, Normal and Large. English is as it was, compared with `main` screen by screen. The app's sagas have the French titles of their films and shows.
+- **Mended on the way:** the Watch together card of a title page cut its buttons off, and the count over the sources ran under the filters, in both languages. A Samsung TV's own name for its settings no longer wins in All apps.
+- **Size:** the Samsung build went from 291.8 to 302.6 KB. The French texts are 9.6 KB of that, and what everyone loads grew by 1.2 KB. The limit went from 294 to 305 KB.
+- **Not tried yet, session 4:** any TV.
 - The test and its list are in `launcher/test/french.test.ts` (`GAPS`; `docs/language.md` says how). The assistant's files are on it too, so it is empty at the end of 5, not 4.
-- **For 4:** `catalog-host.tsx` hands the catalog its heading ("Cinema") in English, for the catalog to say with `tr`. `partyErrorText` has its French already; the catalog's two uses of it lack `tr`. A synopsis and a genre come from the addons as they are.
-- **For 5:** a reminder's time is kept as it was typed ("tomorrow at 8"), so the Reminders card shows it in English until it is drawn from `dueAt`. The dock and the chat are still English.
+- **For 5:** a reminder's time is kept as it was typed ("tomorrow at 8"), so the Reminders card shows it in English until it is drawn from `dueAt`. The dock and the chat are still English. Then set `AUTOMATIC_FRENCH = true`, with its check in `launcher/test/language.test.ts`: at your wish it waits for the assistant, so that no profile on Automatic turns half French.
 
 ### 5. French assistant
 - Understand French as well as English in `packages/assistant`: weather, reminders ("rappelle-moi demain à 8 h"), lights, routines, watch requests, My List, title questions, follow-ups. One word table per language beside each parser, not a translation step.

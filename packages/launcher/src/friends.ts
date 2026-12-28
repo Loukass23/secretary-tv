@@ -1,7 +1,7 @@
 // Friends on the party Worker (docs/watch-party.md, "Friends"). The Profile page turns them on: from then on this TV
 // sends its card (what plays, the party it is in) every two minutes and whenever that changes, and brings back the
 // friends list and party invites. A new invite shows as a toast on the home screen.
-import { episodeLabel } from "@secretary/catalog-kit/src/lib/episodes.ts";
+import { episodeCode } from "@secretary/catalog-kit/src/lib/episodes.ts";
 import { onPresence, presence, setWatching } from "@secretary/catalog-kit/src/lib/presence.ts";
 import type { ResumeTracker } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { type FriendsAnswer, friendErrorText, PartyHttpError } from "@secretary/party/src/client.ts";
@@ -50,7 +50,7 @@ export const presenceTracker: ResumeTracker = {
   progress(_type, title, episode, _pos, _dur, s) {
     if (s === "stopped") return setWatching(null);
     const contentId = episode ? `${title.id}:${episode.season}:${episode.episode}` : title.id;
-    setWatching({ title: episode ? `${title.name} · ${episodeLabel(episode)}` : title.name, contentId });
+    setWatching({ title: episode ? `${title.name} · ${episodeCode(episode)}` : title.name, contentId });
   },
   finished: async () => {},
   watched: async () => {},
