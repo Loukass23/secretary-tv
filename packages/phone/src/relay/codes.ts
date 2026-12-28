@@ -11,7 +11,7 @@ interface Kept {
 }
 /** Tries a minute, by everybody together: there are 10^12 codes. */
 const TRIES = 60;
-/** New shelves of lists an hour, by everybody together: anyone can ask for one, and each takes room. */
+/** New shelves of lists and new bells an hour, by everybody together: anyone can ask for one, and each takes room. */
 const SHELVES = 30;
 
 export class Codes {
@@ -28,7 +28,7 @@ export class Codes {
   async fetch(req: Request): Promise<Response> {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     const { pathname } = new URL(req.url);
-    // Only a shelf (shelf.ts) and a TV's object ask for these two: the Worker has no way to them.
+    // Only a shelf (shelf.ts), a bell (bell.ts) and a TV's object ask for these two: the Worker has no way to them.
     if (pathname === "/room") {
       if (this.now() - this.shelves.at > 3_600_000) this.shelves = { left: SHELVES, at: this.now() };
       return new Response(null, { status: --this.shelves.left < 0 ? 429 : 204 });

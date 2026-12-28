@@ -18,5 +18,5 @@ export default defineConfig(({ command }) => ({
   },
   // Nothing inlined: the content policy allows the app's own files only.
   build: { target: "es2022", assetsInlineLimit: 0, modulePreload: { polyfill: false } },
-  server: { port: 5182, strictPort: true, proxy: { "/tv": relay, "/mdblist": relay, "/lists": relay } },
+  server: { port: 5182, strictPort: true, proxy: { "/tv": relay, "/mdblist": relay, "/lists": relay, "/alerts": relay } },
 }));

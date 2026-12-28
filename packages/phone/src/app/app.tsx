@@ -6,6 +6,7 @@ import { go, goTab, type Page, place, type Tab, TABS } from "./nav.ts";
 import { Home } from "./screens/home.tsx";
 import { AddToCollection, CollectionPage, CollectionsPage, FillPage, FolderActions } from "./screens/collections.tsx";
 import { FolderPage, RowPage, SavedPage } from "./screens/lists.tsx";
+import { AlertsPage } from "./screens/alerts.tsx";
 import { Accounts, Me } from "./screens/me.tsx";
 import { AddToList, AskTv, ListPage, ListsPage } from "./screens/ownlists.tsx";
 import { Pair } from "./screens/pair.tsx";
@@ -35,6 +36,7 @@ function PageView({ page, onAdd }: { page: Page; onAdd: () => void }) {
     case "folder": return <FolderPage collection={page.collection} folder={page.folder} />;
     case "row": return <RowPage kind={page.kind} id={page.id} />;
     case "accounts": return <Accounts />;
+    case "alerts": return <AlertsPage />;
     case "saved": return <SavedPage />;
     case "lists": return <ListsPage />;
     case "list": return <ListPage id={page.id} />;

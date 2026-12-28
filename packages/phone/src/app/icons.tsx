@@ -40,6 +40,7 @@ const PATHS = {
   addBox: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',
   weather: ICON_PATHS.partly,
   bell: ICON_PATHS.bell,
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.8h2"/>',
   lights: ICON_PATHS.lights,
   apps: ICON_PATHS.apps,
   film: ICON_PATHS.cinema,

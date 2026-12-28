@@ -9,9 +9,11 @@ import type { Linking, Service } from "../../relay/protocol.ts";
 import { back, go, goTab } from "../nav.ts";
 import { ask, current, forgetTv, picked, type Tv, tvs } from "../remote.ts";
 import { accounts, cloud, leave, me, profileNow } from "../session.ts";
+import { alerts } from "../alerts-store.ts";
 import { InstallLine } from "../install.tsx";
 import { useStore } from "../store.ts";
 import { Avatar, Button, Field, Line, say, Segmented, Sheet } from "../ui.tsx";
+import { hourWords } from "./alerts.tsx";
 import { PairHelp } from "./pair.tsx";
 import { images } from "./profiles.tsx";
 
@@ -19,6 +21,7 @@ export function Me() {
   useStore(version);
   const pictures = useStore(images);
   const list = useStore(tvs);
+  const told = useStore(alerts);
   const [language, setLanguage] = useState<LanguageChoice>(languageChoice);
   const [forgetting, setForgetting] = useState<Tv | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -40,6 +43,7 @@ export function Me() {
           <Line icon="tv" title={tr("TV home")} sub={tr("Move and hide its cards")} onClick={() => go("#/tvhome")} />
           <Line icon="list" title={tr("My lists")} sub={tr("Titles you pick yourself")} onClick={() => go("#/lists")} />
           <Line icon="layers" title={tr("Collections")} sub={tr("Change them, or make your own")} onClick={() => go("#/collections")} />
+          <Line icon="bell" title={tr("Notifications")} sub={told.on ? tr("New episodes, every day at {hour}", { hour: hourWords(told.hour) }) : tr("New episodes of your shows")} onClick={() => go("#/alerts")} />
         </div>
       )}
       <h2>{tr("TVs")}</h2>

@@ -39,7 +39,7 @@ function site() {
     }
     return shelves.get(id)!;
   };
-  const env = { CODES, LINKS: CODES, SHELVES: { idFromName: (n: string) => n, get: (id: unknown) => at(id).shelf }, ASSETS: { fetch: async () => new Response("page") } };
+  const env = { CODES, LINKS: CODES, BELLS: CODES, SIGNER: CODES, SHELVES: { idFromName: (n: string) => n, get: (id: unknown) => at(id).shelf }, ASSETS: { fetch: async () => new Response("page") } };
   const app = "https://app.example.com";
   return {
     at,

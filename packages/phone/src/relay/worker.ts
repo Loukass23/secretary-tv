@@ -4,8 +4,10 @@ import type { Env } from "./cf.ts";
 import { passToMdblist } from "./mdblist.ts";
 import { isKey } from "./protocol.ts";
 
+export { Bell } from "./bell.ts";
 export { Codes } from "./codes.ts";
 export { TvLink } from "./link.ts";
+export { Signer } from "./push.ts";
 export { Shelf } from "./shelf.ts";
 
 export default {
@@ -19,6 +21,13 @@ export default {
       if (!isKey(list[1]) || (write && req.headers.get("origin") !== url.origin)) return new Response("Not found", { status: 404 });
       const init = write ? { method: "POST", headers: { "x-lists-key": req.headers.get("x-lists-key") ?? "" }, body: await req.text() } : { method: req.method };
       return env.SHELVES.get(env.SHELVES.idFromName(list[1])).fetch(new Request(`https://shelf${list[2] ?? "/"}`, init));
+    }
+    if (url.pathname === "/alerts/key" && req.method === "GET") return env.SIGNER.get(env.SIGNER.idFromName("signer")).fetch(new Request("https://signer/key"));
+    const bell = /^\/alerts\/([^/]+)(\/(?:note|test|off))?$/.exec(url.pathname);
+    if (url.pathname.startsWith("/alerts/")) {
+      if (!bell || !isKey(bell[1]) || req.method !== "POST" || req.headers.get("origin") !== url.origin) return new Response("Not found", { status: 404 });
+      const init = { method: "POST", headers: { "x-alerts-key": req.headers.get("x-alerts-key") ?? "" }, body: (await req.text()).slice(0, 8000) };
+      return env.BELLS.get(env.BELLS.idFromName(bell[1])).fetch(new Request(`https://bell${bell[2] ?? "/"}?site=${encodeURIComponent(url.origin)}`, init));
     }
     // Pairing is asked by the app's own page. A TV's page has no origin of its own, and proves itself with its key.
     const own = req.method === "POST" && req.headers.get("origin") === url.origin;

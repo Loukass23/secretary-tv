@@ -9,6 +9,7 @@ on a Cloudflare Worker of its own, without the home server or the family manager
 | The app | `packages/phone/src/app` (Preact, Vite), French and English (`fr.ts`) |
 | The relay between a phone and a TV | `packages/phone/src/relay`: `worker.ts`, one `TvLink` object for each TV (`link.ts`), the typed codes (`codes.ts`) |
 | One's own lists, served as an addon | `src/relay/shelf.ts`, one `Shelf` object for each profile that has some; what is in them: `shelf-format.ts` |
+| Telling of new episodes | `src/relay/bell.ts`, one `Bell` object for each phone and profile that wants it; `airing.ts` (what is new, and its words), `push.ts` (waking a phone, the `Signer` object); on the phone `bells.ts`, `alerts-store.ts`, `screens/alerts.tsx` and `public/sw.js` |
 | What the two say to each other | `src/relay/protocol.ts` and `socket.ts`, used by both ends |
 | The TV's end | `launcher/src/phone.ts`, `phone-line.ts` (loaded once there is a phone), `phone-remote.ts`, `phone-youtube.ts`, `phone-links.ts`, `phone-settings.tsx` |
 | What the TV offers | text fields: `tv-kit/src/typing.ts`; players: `catalog-kit/src/lib/playerremote.ts` |
@@ -86,6 +87,36 @@ Me › My lists, "Lists" on a title's page, and a long press on a poster: lists 
 **A reading that comes late** (`entry-store.ts`, `collection-store.ts`): one that began before a change was made here is older than
 what is on the screen, and is left out.
 
+## Notifications
+
+Me › Notifications: new episodes, once a day at an hour picked on the phone. Off until it is turned on; the phone then asks.
+
+- **Which shows:** those watched in the last 400 days, also when nothing of them is left to watch, and those of My List. Each has a
+  switch, and one started later is there by itself. Anime that only Kitsu knows is left out: its dates are not in the same place.
+- **One notification for all of them**, and none on a day without an episode. A tap opens the show, or this page for several, which
+  has what came out this week and is not watched.
+- **Each phone has its own**, for each profile on it. Signing out ends them, and so does a profile that becomes a child's: a child's
+  profile has none of this.
+
+How it works:
+
+1. The phone gets an address from its browser's push service (Google's, Apple's, Mozilla's or Microsoft's: no other is ever called) and
+   gives it to the site with the shows' ids, the hour, the time zone and the language. The site knows nothing else of it: not whose
+   it is, nor what was watched. As with lists, the address of this record is random and only its key changes it.
+2. Once a day at that hour the record's own alarm asks a public catalog for the shows' dates, 40 at a time (a Worker may ask only so
+   many addresses each time it wakes).
+3. With something new it wakes the phone. **Nothing is said in that message**: the service worker comes and fetches the text, so it
+   does not pass through Google or Apple. The shows' names are the phone's own, in its language.
+
+- **New** goes by the episode's number, not by its date alone (`freshOnes`): one the catalog adds late is told of once, and one whose
+  date moved is not told of twice. What is older than two weeks is no news.
+- **A phone that was off** gets one message when it is back within three days, with all that came out meanwhile.
+- **The key that signs** the messages is made on Cloudflare the first time and stays in its object; there is nothing to set up. Without
+  it every phone would have to sign up again, which the app does by itself when it is opened.
+- A push service that is busy is asked three times, ten minutes apart. A phone that no longer takes messages is forgotten, as is
+  one whose app was not opened for 200 days. The app renews its record once a week.
+- **On an iPhone** only the installed app can notify, and the page says so with the steps.
+
 ## Installing
 
 - Where the browser offers it (Chrome and its kin) Home has a card with an Install button until it is put away; Me keeps one.
@@ -151,7 +182,7 @@ The TV makes its own id and key the first time. Both are random; the first to co
 ## The relay
 
 - It passes messages on and **keeps nothing of them**. It stores hashes of the keys, the phones' names and the TV's name (and the
-  lists, above). A TV
+  lists and what notifications need, above). A TV
   nobody used for 200 days is forgotten.
 - A key goes in the first message of a line, never in an address, which logs keep. A pairing code is after the `#`.
 - What a phone asks is checked piece by piece in the relay, and again on the TV (`readAsked`): it can type, press the remote's keys,
@@ -181,7 +212,7 @@ pnpm --filter @secretary/phone ship      # build and deploy to Cloudflare as "se
 Then put the address in `.env.tizen` as `PHONE_URL` and deploy Secretary to each TV once: a release carries no address
 (`docs/releases.md`, "Keys"). The app itself updates at its next start.
 
-It holds no keys and no secrets. Anyone who knows the address can open the app; they see what their own Nuvio account has.
+It holds no keys and no secrets to set up; the key that signs notifications is made there (above). Anyone who knows the address can open the app; they see what their own Nuvio account has.
 
 The Cloudflare tool is pinned in `package.json`: its newer versions need Node 22.19.
 
@@ -195,6 +226,9 @@ pnpm --filter @secretary/phone relay     # the relay, on 8788
 pnpm --filter @secretary/phone dev       # the app, on http://localhost:5182
 cd packages/launcher && PHONE_URL=http://localhost:5182 NUVIO_URL=http://localhost:5183 NUVIO_KEY=demo pnpm exec vite --port 5179
 ```
+
+Notifications need the app as built, as `pnpm dev` has no service worker, and `--var TRIAL:http://localhost:5183/addon` for the relay
+(`wrangler dev`), which then asks the make-believe addon for the dates.
 
 YouTube needs a browser for the TV page that does not hold it to CORS, as a TV does not (Chrome with `--disable-web-security` and a
 `--user-data-dir` of its own), and `NEST_YOUTUBE_PLAYER_URL` for a video to play.
@@ -210,7 +244,7 @@ wrong
 key, a used code and a removed phone were refused. On a Chromecast HD, with a stand-in phone on a computer: pairing by letters,
 typing,
 results, opening a title page, and removing the phone in Settings (speed: `docs/performance.md`, "The phone's line").
-On 2026-12-28 the same on a TU50CU7025, and a real phone works with the Chromecast HD.
+On 2026-12-28 the same on a TU50CU7025, and a real phone works with the Chromecast HD, also with the remote and YouTube.
 On 2026-12-28, on the make-believe Nuvio with the TV app in a browser: a new order of the cards reached it at once, and a
 renamed collection; copying, making, deleting, Undo and earlier versions; a child's profile with none of it; as built, a shared
 link and the word of a newer version.
@@ -228,7 +262,11 @@ question about YouTube refused by the TV itself.
 On a Chromecast HD the same day, with a stand-in phone through the live relay: every key, OK held for a card's menu, Back and Home;
 two switches between profiles; YouTube's rows, a search, a shared link, a video kept and taken off, one played, paused, moved to 5:00
 and replaced by another; a key after it (speed: `docs/performance.md`, "The phone's line").
-**Not checked yet:** the remote, who's watching and YouTube from a real phone and on a Samsung TV, a PIN asked for by a phone on a real
+**Notifications**, 2026-12-28, as built, on the make-believe Nuvio with the relay on the same computer and a browser signed up with its
+real push service: turned on, one sent at once, the daily alarm with the app closed and the words of two shows' episodes, a tap that
+opens the show, turned off and signed out (the record and the sign-up are gone), and a sign-up the browser had dropped, made again by
+the app. `wrangler dev` forgets its alarms when it restarts, as it does at each change of the code: sign up again after one.
+**Not checked yet:** notifications on a real phone and on an iPhone, the remote, who's watching and YouTube on a Samsung TV, a PIN asked for by a phone on a real
 TV, my lists on a real TV and in Nuvio's own apps, installing and sharing on a real phone, a real phone with a
 Samsung TV, playing from the phone on a Samsung
 TV, YouTube's and Simkl's codes, and the

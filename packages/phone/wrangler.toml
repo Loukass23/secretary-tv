@@ -8,7 +8,7 @@ workers_dev = true
 directory = "dist"
 binding = "ASSETS"
 # Only the relay's own paths run the Worker; the files are served without it.
-run_worker_first = ["/tv/*", "/mdblist/*", "/lists/*"]
+run_worker_first = ["/tv/*", "/mdblist/*", "/lists/*", "/alerts/*"]
 
 # One for each TV: who may talk to it, and the sockets of those who do.
 [[durable_objects.bindings]]
@@ -25,6 +25,15 @@ class_name = "Codes"
 name = "SHELVES"
 class_name = "Shelf"
 
+# One for each phone and profile that hears of new episodes (src/relay/bell.ts), and the key that signs (push.ts).
+[[durable_objects.bindings]]
+name = "BELLS"
+class_name = "Bell"
+
+[[durable_objects.bindings]]
+name = "SIGNER"
+class_name = "Signer"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TvLink", "Codes"]
@@ -32,3 +41,7 @@ new_sqlite_classes = ["TvLink", "Codes"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Shelf"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Bell", "Signer"]
