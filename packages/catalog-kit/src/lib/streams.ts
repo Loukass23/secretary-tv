@@ -6,7 +6,7 @@ export interface Stream {
   name: string;
   title: string;
   url: string;
-  /** The plugin provider (scraper id) that found it; absent for the server's streams. */
+  /** The plugin provider (scraper id) that found it. */
   provider?: string;
   /** A provider's message in a source's place (packages/plugins isNotice): shown in the sheet, never autoplayed. */
   notice?: boolean;
@@ -119,7 +119,7 @@ export function parseStreamInfo(stream: Stream): ParsedStreamInfo {
 
 const TTL_MS = 4 * 60_000;
 
-/** Adds the episode numbers to a resolve URL as ?s=&e=&a=, which the server uses to pick a file from a batch. */
+/** Adds the episode numbers to a resolve URL as ?s=&e=&a=, which say which file of a batch to play (lib/playable.ts). */
 export function withHint(url: string, hint: FileHint): string {
   const params = [["s", hint.season], ["e", hint.episode], ["a", hint.absolute]]
     .filter(([, v]) => v != null)
@@ -127,62 +127,6 @@ export function withHint(url: string, hint: FileHint): string {
     .join("&");
   if (!params) return url;
   return url + (url.includes("?") ? "&" : "?") + params;
-}
-
-/**
- * Talks to packages/server. `id` is a title id ("tt123") or an episode id
- * ("tt123:1:2"). Results are cached per id and shared between callers in
- * flight, so a dwell on Home, the detail page and the Play press make one
- * request between them.
- */
-export function createStreamClient(
-  base: string,
-  defaultType: "movie" | "series",
-  f: typeof fetch = fetch,
-  now: () => number = Date.now,
-) {
-  const cache = new Map<string, { at: number; p: Promise<Stream[]> }>();
-
-  function get(id: string, hint?: FileHint, overrideType?: "movie" | "series"): Promise<Stream[]> {
-    const type = overrideType ?? defaultType;
-    const key = hint
-      ? `${type}:${id}|${hint.season ?? ""}|${hint.episode ?? ""}|${hint.absolute ?? ""}`
-      : `${type}:${id}`;
-    const hit = cache.get(key);
-    if (hit && now() - hit.at < TTL_MS) return hit.p;
-    const p = (async () => {
-      const res = await f(`${base}/stream/${type}/${encodeURIComponent(id)}.json`);
-      if (!res.ok) throw new Error(`server ${res.status}`);
-      const { streams = [] } = (await res.json()) as { streams?: Stream[] };
-      return hint ? streams.map((s) => ({ ...s, url: withHint(s.url, hint) })) : streams;
-    })();
-    cache.set(key, { at: now(), p });
-    p.catch(() => cache.delete(key));
-    return p;
-  }
-
-  /** Makes the server resolve the CDN link now, so the player's open() is fast. Never throws. */
-  async function warm(url: string): Promise<void> {
-    try {
-      await f(url, { redirect: "manual" });
-    } catch {
-      // Best effort.
-    }
-  }
-
-  return { get, warm, watch: watchByGet(get) };
-}
-
-/** watch() for a client that only has whole answers: the final list, once. */
-function watchByGet(get: StreamClient["get"]): StreamClient["watch"] {
-  return (id, hint, type, cb) => {
-    let live = true;
-    get(id, hint, type).then(
-      (s) => live && cb(s, true),
-      () => live && cb([], true),
-    );
-    return () => void (live = false);
-  };
 }
 
 /** What the plugin host answers (packages/plugins); passed in so this file stays free of the Worker build. */
@@ -196,29 +140,17 @@ export type FindStreams = (
 ) => Promise<{ streams: Stream[] }>;
 
 /**
- * Streams from Nuvio plugins on the TV, with the server client's shape so the detail page, autoplay and
- * prefetch work unchanged. Plugin torrents (debrid:…) carry the episode numbers for the file choice; links from
- * a provider are used as they are. `fallback` answers while no plugin repository is set up, and when the plugins
- * find nothing.
+ * Streams from Nuvio plugins and addons, found on the TV. Results are cached for each title and shared between callers
+ * in flight, so a dwell on the page and the Play press make one search between them. Plugin torrents (debrid:…) carry the
+ * episode numbers for the file choice; links from a provider are used as they are. Nothing is found while none is `active`.
  */
 export function createPluginStreamClient(
   find: FindStreams,
   active: () => boolean,
-  fallback: StreamClient,
   playable: (url: string) => Promise<string>,
   defaultType: "movie" | "series",
   now: () => number = Date.now,
-  /** How long the fallback may take: a server that is down must not leave a search, and a pending Play, open. */
-  fallbackMs = 8000,
 ): StreamClient {
-  const fallbackWithin = (id: string, hint: FileHint | undefined, type: "movie" | "series" | undefined) =>
-    new Promise<Stream[]>((resolve) => {
-      const timer = setTimeout(() => resolve([]), fallbackMs);
-      fallback.get(id, hint, type).then(
-        (s) => (clearTimeout(timer), resolve(s)),
-        () => (clearTimeout(timer), resolve([])),
-      );
-    });
   // One search per title and episode, shared by every caller; `partial` is the latest snapshot while it runs. A search
   // only watched (a title page) is stopped once its last watcher leaves before it is done; one asked with `get` (the
   // player's failover, a prefetch) is kept to the end (`held`).
@@ -260,12 +192,7 @@ export function createPluginStreamClient(
       },
       entry.stop.signal,
     ).then(({ streams }) =>
-      entry.stop.signal.aborted
-        ? []
-        : streams.length
-        ? withHints(streams, hint, id)
-        : // Nothing from the plugins: a server with an addon, when the build has one, may still know the title.
-          fallbackWithin(id, hint, overrideType),
+      entry.stop.signal.aborted ? [] : withHints(streams, hint, id),
     );
     // A partial list is never kept as the answer: only the final one is cached.
     cache.set(key, entry);
@@ -277,7 +204,7 @@ export function createPluginStreamClient(
   }
 
   function get(id: string, hint?: FileHint, overrideType?: "movie" | "series"): Promise<Stream[]> {
-    if (!active()) return fallback.get(id, hint, overrideType);
+    if (!active()) return Promise.resolve([]);
     const entry = search(id, hint, overrideType);
     entry.held = true;
     return entry.p;
@@ -289,9 +216,12 @@ export function createPluginStreamClient(
     overrideType: "movie" | "series" | undefined,
     cb: StreamWatcher,
   ): () => void {
-    if (!active()) return fallback.watch(id, hint, overrideType, cb);
-    const entry = search(id, hint, overrideType);
     let live = true;
+    if (!active()) {
+      void Promise.resolve().then(() => live && cb([], true));
+      return () => void (live = false);
+    }
+    const entry = search(id, hint, overrideType);
     const w: StreamWatcher = (s, done) => {
       if (live) cb(s, done);
     };

@@ -1207,8 +1207,8 @@ loads once a phone was paired, and 0.5 are French texts. `main` was 0.1 KB under
 
 - The same here: the last two rows, one after the other, do not differ. A letter took 70 to 90 ms.
 
-**The remote, who's watching and YouTube for the phone** (2026-12-28): 285.3 KB of JS gzip for Tizen without keys, with the
-Continue watching card, so `budget.json` went from 284 to 286 KB. The part that loads with a phone grew from 2.8 to 3.2 KB, and
+**The remote, who's watching and YouTube for the phone** (2026-12-28): 283.4 KB of JS gzip for Tizen without keys, with the
+Continue watching card and without the home server's parts, so `budget.json` went from 282 to 285 KB. The part that loads with a phone grew from 2.8 to 3.2 KB, and
 what answers about YouTube loads at the first question.
 
 On a Chromecast HD, within ten minutes, the same profile and the 22-key walk; in the last row the keys came from a phone over the

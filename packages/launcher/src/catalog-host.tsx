@@ -18,7 +18,7 @@ export interface CatalogEntry {
 
 const HEADING = { movie: "Cinema", series: "Shows", anime: "Anime" } as const;
 
-export function CatalogHost({ entry, host, serverUrl }: { entry: CatalogEntry; host: EmbeddedHost; serverUrl: string }) {
+export function CatalogHost({ entry, host }: { entry: CatalogEntry; host: EmbeddedHost }) {
   const [App, setApp] = useState<ComponentType<CatalogConfig> | null>(null);
   useEffect(() => {
     let live = true;
@@ -33,7 +33,7 @@ export function CatalogHost({ entry, host, serverUrl }: { entry: CatalogEntry; h
   const key = `${entry.type}|${entry.open?.title.id ?? ""}|${entry.folder?.folderId ?? ""}|${entry.hub?.tab ?? ""}|${entry.turn ?? ""}`;
   return (
     <div class="nest-catalog-in">
-      <App key={key} type={entry.type} heading={HEADING[entry.type]} serverUrl={serverUrl} embedded={host} open={entry.open} folder={entry.folder} hub={entry.hub} />
+      <App key={key} type={entry.type} heading={HEADING[entry.type]} embedded={host} open={entry.open} folder={entry.folder} hub={entry.hub} />
     </div>
   );
 }

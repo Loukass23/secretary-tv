@@ -1,5 +1,8 @@
 # Hosting the server
 
+**Secretary on the TV no longer uses this server** (`docs/server-retirement.md`). This page is for whoever still runs it for
+Secretary Desk, until it is deleted.
+
 `packages/server` normally runs on a computer at home and the TV reaches it on the LAN. It can also run on any host
 that runs a Docker image, which gives it HTTPS (so Secretary Desk can use the phone's microphone) and keeps it up
 when the home computer is off. The room microphone for Ask Nest still plugs into the TV (`docs/launcher.md`, "Room
@@ -44,13 +47,7 @@ TypeScript directly.
 
 The host terminates HTTPS. Request bodies over 2 MB are refused (a voice clip is at most 1 MB).
 
-## Point the TV and phone at it
-
-In `.env.tizen`, set the server URL with the key on the end, then redeploy Secretary (`packages/launcher`):
-
-```bash
-SECRETARY_TV_SERVER_URL=https://tv.example.com/<SERVER_KEY>
-```
+## Point the phone at it
 
 Desk is at `https://tv.example.com/<SERVER_KEY>/companion`. Bookmark it on the phone.
 

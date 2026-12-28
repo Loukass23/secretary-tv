@@ -12,14 +12,11 @@ test("reminders on the TV: add, toggle, survive a reload", () => {
   const rem = localReminders(store);
   rem.add("water the plants", "18:00", 1);
   const [r] = rem.add("call mum", undefined, 2);
-  assert.equal(r.source, "local");
-  assert.ok(rem.owns(r.id));
   rem.toggle(r.id);
   assert.deepEqual(
     localReminders(store).list().map((x) => [x.text, x.completed, x.due]),
     [["call mum", true, undefined], ["water the plants", false, "18:00"]],
   );
-  assert.equal(rem.owns("srv-1"), false);
   store.setItem("nest.reminders", "not json");
   assert.deepEqual(localReminders(store).list(), []);
 });
@@ -66,7 +63,7 @@ test("the TV answers directly and gives each new turn a higher positive id", asy
   const brain = localBrain({
     reminders: rem,
     lights: async () => {
-      throw new NestError("Lights need SmartThings on this TV, or Secretary Server.");
+      throw new NestError("Lights need SmartThings on this TV.");
     },
     fetch: () => Promise.reject(new Error("offline")),
   });
@@ -74,7 +71,7 @@ test("the TV answers directly and gives each new turn a higher positive id", asy
   assert.equal(t1.action, "reminder_added");
   assert.equal(rem.list()[0].text, "feed the cat");
   const t2 = await brain.ask("cinema mode");
-  assert.deepEqual([t2.action, t2.reply], ["error", "Lights need SmartThings on this TV, or Secretary Server."]);
+  assert.deepEqual([t2.action, t2.reply], ["error", "Lights need SmartThings on this TV."]);
   // The catalogs are unreachable: the watch answer says so instead of failing.
   assert.equal((await brain.ask("show me a comedy")).reply, "I couldn't find anything for comedy films and series.");
   const st = brain.state();

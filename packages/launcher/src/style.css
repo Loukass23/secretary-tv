@@ -15,10 +15,8 @@ html, body {
 
 /* --- the profile menu (home.tsx), dropping down under the avatar --- */
 
-/* Under the person's name: what the TV is connected to, as icons; an alert dot on one that is off. */
+/* Under the person's name: what the TV is connected to, as icons. */
 .nest-links { display: flex; gap: 18px; margin-top: 6px; font-size: var(--sg-t-l); }
-.nest-link { position: relative; display: block; }
-.nest-link-off { position: absolute; right: -5px; top: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--sg-accent); }
 
 /* A new answer rises into place: opacity and transform only. */
 @keyframes nestRise {

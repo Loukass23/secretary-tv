@@ -1,9 +1,8 @@
 # Nuvio Cloud
 
-Secretary is moving its accounts and sync from `@secretary/server` to Nuvio Cloud. Nuvio Cloud is the
+Secretary keeps its accounts and sync on Nuvio Cloud, and nowhere else. Nuvio Cloud is the
 Supabase-compatible API behind the official Nuvio apps, at `https://api.nuvio.tv`. Signing in to the same account and profile
-shares Continue Watching, watched history, the library, addons and plugin repositories with the official apps. The server
-stays in the repo as a dev and test backend (`SYNC_BACKEND=secretary`).
+shares Continue Watching, watched history, the library, addons and plugin repositories with the official apps.
 
 The client is `packages/nuvio` (`@secretary/nuvio`). It is plain TypeScript with an injectable `fetch`, and it does not use
 `@supabase/supabase-js` because of the 300 KB budget.
@@ -203,7 +202,6 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
     a sign-out or profile switch in Nest.
 - Checked on the TV: the session and profile 3 arrived in Movies with their own `session_id`. The apps read the
   payload in phase 3.
-- `SYNC_BACKEND=secretary` in `.env.tizen` turns all of this off (dev and tests against the home server).
 
 ## Watch sync (phase 3)
 - The catalog uses Secretary's client (`shareCloud` in `catalog-kit/src/lib/cloud.ts`). What follows describes the
@@ -215,7 +213,7 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
     `/handoff`, and Nest no longer posts there.
   - An `open.room` (a watch-party code, from Nest's 👥 Watch together) also joins that room, which then opens its own
     episode and release (`docs/watch-party.md`, "The TV client").
-- `resume.ts` syncs through a `ResumeRemote` (`nuvioRemote`). Without one it keeps the home server path.
+- `resume.ts` syncs through a `ResumeRemote` (`nuvioRemote`). Signed out, what the TV has stays on the TV.
   - **Sync rule** (`mergeWithCloud`): the cloud's list is the truth up to the last successful sync
     (`sectv.resume.lastSync`). Entries saved on the TV since then win when they are newer, and are pushed again, so
     a save made offline is not lost.

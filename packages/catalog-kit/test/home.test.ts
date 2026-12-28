@@ -25,22 +25,23 @@ test("movie lights: Nest's scenes on SmartThings while its token is good", async
   mem.clear();
   saveHomeGrant({ token: "tok", exp: 10 * 60_000, movie: "scene-movie", restore: "scene-bright" });
   const { calls, f } = recorder();
-  assert.equal(await runMovieScene("movie", "http://192.0.2.10:7000", f, 0), true);
-  assert.equal(await runMovieScene("restore", "http://192.0.2.10:7000", f, 0), true);
+  assert.equal(await runMovieScene("movie", f, 0), true);
+  assert.equal(await runMovieScene("restore", f, 0), true);
   assert.deepEqual(calls, [
     "POST https://api.smartthings.com/v1/scenes/scene-movie/execute Bearer tok ",
     "POST https://api.smartthings.com/v1/scenes/scene-bright/execute Bearer tok ",
   ]);
 });
 
-test("movie lights: an expiring grant falls back to the server's cinema preset, and nothing restores", async () => {
+test("movie lights: an expiring grant, or a scene SmartThings refuses, leaves the room as it is", async () => {
   mem.clear();
   saveHomeGrant({ token: "tok", exp: 30_000, movie: "scene-movie" });
   assert.equal(homeGrant(0), null);
   const { calls, f } = recorder();
-  assert.equal(await runMovieScene("movie", "http://192.0.2.10:7000/", f, 0), false);
-  assert.equal(await runMovieScene("restore", "http://192.0.2.10:7000/", f, 0), false);
-  assert.deepEqual(calls, ['POST http://192.0.2.10:7000/domotics/command  {"scene":"cinema"}']);
-  assert.equal(await runMovieScene("movie", "", f, 0), false);
-  assert.equal(calls.length, 1);
+  assert.equal(await runMovieScene("movie", f, 0), false);
+  assert.equal(await runMovieScene("restore", f, 0), false);
+  assert.deepEqual(calls, []);
+  saveHomeGrant({ token: "tok", exp: 10 * 60_000, movie: "scene-movie" });
+  const refused = (async () => new Response("", { status: 403 })) as typeof fetch;
+  assert.equal(await runMovieScene("movie", refused, 0), false);
 });

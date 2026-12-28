@@ -53,9 +53,7 @@ stored in `localStorage` under the keys `sectv.plugins` and `sectv.plugin.code:*
 6. **Two kinds of streams are skipped:**
    - those that need `headers`, because AVPlay cannot send them;
    - torrents that no debrid service has cached.
-7. **When the plugins find nothing**, the app asks the server's Stremio addon instead, if the build has a server and
-   the server has `UPSTREAM_ADDON`. That request has 8 seconds: a server that is down ends the search empty rather than leaving it, and a pending Play,
-   open. Play on a title with no source says "No source found for this title" on the island.
+7. **When the plugins and addons find nothing**, the search ends empty. Play on a title with no source says "No source found for this title" on the island.
 
 The detail page shows each provider's progress while it waits, for example "Example Provider 15 · Anime Provider searching".
 The sources sheet is grouped by quality (`catalog-kit/src/ui/sheet.ts`). It starts with "Best for this TV", the source
@@ -320,8 +318,7 @@ built; a released one carries none (`docs/releases.md`, "Keys").
   saved position.
 - Game of Thrones S01E01: 29 streams, every provider within 0.9 s. Attack on Titan episode 1 from its Kitsu id,
   mapped through ARM because the catalog places it in season 1: 36 streams. One Piece episode 1000, which has only an
-  absolute number, returned nothing, because those providers do not take `kitsu:` ids. The server's addon answers
-  that one when the build has one.
+  absolute number, returned nothing, because those providers do not take `kitsu:` ids.
 
 ## Not done yet
 

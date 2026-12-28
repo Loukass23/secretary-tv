@@ -8,7 +8,7 @@ import { simklLastSync, simklPullSoon, simklSignOut, simklStartOver, simklTracke
 import { createSimkl, type PinCode, type SimklClient, startPin, waitForPin } from "@secretary/simkl";
 import { currentOwner, kvNow, onOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { anilist, anilistRows } from "./anilist-account.tsx";
-import { askWho, cloudEnabled, setAskWho } from "./cloud.ts";
+import { askWho, setAskWho } from "./cloud.ts";
 import { presenceTracker } from "./friends.ts";
 import { dropMdblist, mdblistNow, mdblistRows, mdblistState } from "./mdblist-account.tsx";
 import type { AccountLink } from "./phone-links.ts";
@@ -218,7 +218,7 @@ export function accountsTab(): HostSettingsTab {
   return {
     name: ACCOUNTS_TAB,
     blurb: on.length ? `${on.join(" and ")} connected.` : "Connect a watch tracker to keep history in step, and YouTube for your own feed.",
-    rows: () => [...(cloudEnabled ? [askRow()] : []), ...mdblistRows(changed, since), ...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
+    rows: () => [askRow(), ...mdblistRows(changed, since), ...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
     subscribe(redraw) {
       listeners.add(redraw);
       return () => void listeners.delete(redraw);

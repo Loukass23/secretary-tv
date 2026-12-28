@@ -18,10 +18,10 @@ import { addonManifestUrl } from "./addons.ts";
 import type { CollectionsRemote } from "./nuviocollections.ts";
 import { isFirstOwner, readMine, writeMine } from "./owner.ts";
 import { createListSync, type ListSide } from "./listsync.ts";
-import { cloud, cloudEnabled, installId, owner } from "./profile-sync.ts";
+import { cloud, installId, owner } from "./profile-sync.ts";
 import { saveHomeGrant } from "./home.ts";
 
-export { cloud, cloudEnabled, nuvioLibrary, nuvioRemote, owner, shareCloud } from "./profile-sync.ts";
+export { cloud, nuvioLibrary, nuvioRemote, owner, shareCloud } from "./profile-sync.ts";
 
 declare const __PARTY_URL__: string | undefined;
 
@@ -61,7 +61,7 @@ export function takeLaunch(
   if (!p || p.at <= (readJson<number>(LAUNCH_AT) ?? 0)) return null;
   writeJson(LAUNCH_AT, p.at);
   if (p.home) saveHomeGrant(p.home);
-  if (p.grant && cloudEnabled) {
+  if (p.grant) {
     const next = `${p.grant.session.userId}:${p.grant.profile}`;
     if (owner() !== next) {
       cloud.session.set(p.grant.session);
@@ -79,7 +79,7 @@ export function nuvioCollections(): CollectionsRemote {
   return {
     owner,
     async pull() {
-      if (!cloudEnabled || !cloud.session.signedIn()) return null;
+      if (!cloud.session.signedIn()) return null;
       try {
         return (await pullCollections(cloud, cloud.session.profile()))?.collections ?? null;
       } catch {
@@ -94,7 +94,7 @@ export function nuvioCollections(): CollectionsRemote {
  * set to use profile 1's lists reads them and never writes them.
  */
 export function startListSync(plugins: ListSide, addons: ListSide): { sync(): Promise<void>; stop(): void } {
-  const live = () => cloudEnabled && cloud.session.signedIn();
+  const live = () => cloud.session.signedIn();
   let share = { addons: false, plugins: false };
   let foreign: Awaited<ReturnType<typeof pullPlugins>>["foreign"] = [];
   const pluginSync = createListSync({

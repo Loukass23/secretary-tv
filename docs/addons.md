@@ -72,9 +72,8 @@ Order: plugin providers first, then addons in install order. Addon jobs are one 
 once, outside the Worker pool of six. They are cut at the same per-provider and round deadlines.
 
 Addons use the title's own id, not the TMDB target, so they still run when plugins are off or when the id cannot be
-mapped to TMDB. `pluginsActive()` is true when any enabled addon serves streams. `createPluginStreamClient` is
-unchanged: it caches, sends partial lists to `watch`, and falls back to the server's addon only when plugins and
-addons together found nothing.
+mapped to TMDB. `pluginsActive()` is true when any enabled addon serves streams. `createPluginStreamClient`
+caches, and sends partial lists to `watch`.
 
 ## Meta
 

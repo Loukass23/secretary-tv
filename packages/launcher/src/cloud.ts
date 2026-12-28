@@ -4,7 +4,7 @@ import { createAccounts, type NuvioClient, nuvioConfig } from "@secretary/nuvio"
 import { createPartyApi } from "@secretary/party/src/client.ts";
 import { forgetUser, setOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { readJson, writeJson } from "@secretary/tv-kit";
-import { NUVIO_KEY, NUVIO_URL, PARTY_URL, SYNC_BACKEND } from "./config.ts";
+import { NUVIO_KEY, NUVIO_URL, PARTY_URL } from "./config.ts";
 
 /** Settings › Accounts "Ask who's watching at start": for the TV, as it is read before anyone is picked. */
 const ASK = "nest.askWho";
@@ -17,12 +17,10 @@ export const accounts = createAccounts({ config: nuvioConfig(NUVIO_URL, NUVIO_KE
 /** The client of the account that is watching. A live binding, swapped on a switch: read it once before an `await`. */
 export let cloud: NuvioClient = accounts.client();
 
-export const cloudEnabled = SYNC_BACKEND === "nuvio";
-
 /** Whose TV it is (catalog-kit lib/owner.ts), from the first import on: every list and setting is read as that profile's. */
 const tellOwner = () => {
   cloud = accounts.client();
-  const s = cloudEnabled ? cloud.session.get() : null;
+  const s = cloud.session.get();
   setOwner(s && !s.anonymous ? `${s.userId}:${cloud.session.profile()}` : null);
 };
 tellOwner();

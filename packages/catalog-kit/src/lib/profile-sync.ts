@@ -29,7 +29,6 @@ import type { CatalogType, Title, Video } from "./types.ts";
 
 declare const __NUVIO_URL__: string | undefined;
 declare const __NUVIO_KEY__: string | undefined;
-declare const __SYNC_BACKEND__: string | undefined;
 
 const kv = { get: readJson, set: writeJson };
 
@@ -50,9 +49,6 @@ export function shareCloud(host: NuvioClient): void {
   cloud = host;
 }
 
-/** "secretary" builds keep the home server as the only backend (dev and tests). */
-export const cloudEnabled = !(typeof __SYNC_BACKEND__ !== "undefined" && __SYNC_BACKEND__ === "secretary");
-
 /** The account and profile this app's local lists belong to. */
 export const owner = () => {
   const s = cloud.session.get();
@@ -65,7 +61,7 @@ const PULL_MAX = 60;
 
 /** Resume and watched sync with the signed-in profile; every call fails soft (the lists stay local). */
 export function nuvioRemote(appType: CatalogType): ResumeRemote {
-  const live = () => cloudEnabled && cloud.session.signedIn();
+  const live = () => cloud.session.signedIn();
   const profile = () => cloud.session.profile();
   return {
     async pull(known) {
@@ -153,7 +149,7 @@ export function installId(): string {
 
 /** My List synced with the profile's library; changes go in the order they were made. */
 export function nuvioLibrary(): LibraryRemote {
-  const live = () => cloudEnabled && cloud.session.signedIn();
+  const live = () => cloud.session.signedIn();
   return {
     async pull() {
       if (!live()) return null;

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { backgroundUrl, posterUrl, rowsFor, toTitle, toVideo } from "../src/lib/cinemeta.ts";
 import { fileHintFor } from "../src/lib/episodes.ts";
-import { createStreamClient, withHint } from "../src/lib/streams.ts";
+import { withHint } from "../src/lib/streams.ts";
 import { isSeries, streamType } from "../src/lib/types.ts";
 
 test("kitsu catalog items keep their kitsu id (not the unrelated imdb one) and their artwork", () => {
@@ -50,21 +50,6 @@ test("withHint appends only the numbers that exist, with ? or &", () => {
   assert.equal(withHint("http://s/resolve/abc/0?s=1&e=2", { absolute: 5 }), "http://s/resolve/abc/0?s=1&e=2&a=5");
   assert.equal(withHint("http://s/r", { season: 1, episode: 3, absolute: 3 }), "http://s/r?s=1&e=3&a=3");
   assert.equal(withHint("http://s/r", {}), "http://s/r");
-});
-
-test("stream client: the hint goes on every url and is part of the cache key", async () => {
-  const urls: string[] = [];
-  const f = (async (u: string) => {
-    urls.push(u);
-    return new Response(JSON.stringify({ streams: [{ name: "n", title: "t", url: "http://s/resolve/abc" }] }));
-  }) as unknown as typeof fetch;
-  const c = createStreamClient("http://s", "series", f);
-  const a = await c.get("kitsu:1:2", { absolute: 2 });
-  const b = await c.get("kitsu:1:2", { absolute: 3 });
-  assert.equal(a[0].url, "http://s/resolve/abc?a=2");
-  assert.equal(b[0].url, "http://s/resolve/abc?a=3");
-  assert.equal(urls.length, 2);
-  assert.ok(urls[0].includes("/stream/series/kitsu%3A1%3A2.json"));
 });
 
 test("anime is a series catalog for streams and has its own rows", () => {
