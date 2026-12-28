@@ -3,10 +3,12 @@
 import { nowPlaying, onPlayer, runPlayer, type TrackChoice } from "@secretary/catalog-kit/src/lib/playerremote.ts";
 import { currentOwner, onOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { markEpisodesWatched, setTitleWatchedHere } from "@secretary/catalog-kit/src/lib/resume.ts";
-import { type Asked, isKey, OFFER_MS, ownerMark, pairUrl, type PhoneInfo, type PhoneMessage, randomKey, readAsked, showShort, type TvMessage, type TvState } from "@secretary/phone/src/relay/protocol.ts";
+import { type Asked, fitRows, isKey, MESSAGE_MAX, OFFER_MS, ownerMark, pairUrl, type PhoneInfo, type PhoneMessage, randomKey, readAsked, showShort, type TvMessage, type TvState, type VideoRow } from "@secretary/phone/src/relay/protocol.ts";
 import { type Line, openLine } from "@secretary/phone/src/relay/socket.ts";
 import { enterInto, onTypingField, readJson, tr, typeInto, typingField, writeJson } from "@secretary/tv-kit";
 import { childHere, type PhoneHost, phoneState, setPhoneState, tvName } from "./phone.ts";
+import { profileMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
+import { pressKey } from "./phone-remote.ts";
 import { linkNow, linkServices, onLink, startLink, stopLink } from "./phone-links.ts";
 
 /** This TV's id with the relay and the key that proves it, made here the first time. */
@@ -23,6 +25,7 @@ function identity(): { id: string; key: string } {
 const EVERY_MS = 10_000;
 /** Longest lists of tracks and texts sent: a message has a limit. */
 const TRACKS = 40;
+const FEW_TRACKS = 12;
 const cut = (s: string | undefined, n: number) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** A picture the phone can open too. One of this computer only while trying things out on it. */
@@ -125,17 +128,19 @@ export function tellSoon(): void {
   soon ??= setTimeout(() => {
     soon = null;
     if (!phoneState().phones.some((p) => p.here)) return;
-    const state = stateNow();
+    let state = stateNow();
+    // Dozens of tracks and of profiles together: the first of the tracks do.
+    if (JSON.stringify(state).length > MESSAGE_MAX - 500) state = stateNow(FEW_TRACKS);
     const text = JSON.stringify(state);
     if (text === last) return;
     if (line?.send({ m: { say: "state", state } satisfies TvMessage })) last = text;
   }, 60);
 }
 
-function stateNow(): TvState {
+function stateNow(most = TRACKS): TvState {
   const p = nowPlaying();
   const who = host.who();
-  const tracks = (list: TrackChoice[] | undefined) => list?.slice(0, TRACKS).map((t) => ({ id: cut(t.id, 80)!, label: cut(t.label, 60)!, on: t.on }));
+  const tracks = (list: TrackChoice[] | undefined) => list?.slice(0, most).map((t) => ({ id: cut(t.id, 80)!, label: cut(t.label, 60)!, on: t.on }));
   const field = typingField();
   return {
     who: who && { ...who, name: cut(who.name, 40)!, img: picture(who.img) },
@@ -146,24 +151,29 @@ function stateNow(): TvState {
     },
     linking: linkNow(),
     services: childHere() ? {} : linkServices(),
+    can: ["keys", "people", ...(profileMode() === "open" ? ["youtube" as const] : [])],
+    people: host.people().map((x) => ({ ...x, name: cut(x.name, 40)!, img: picture(x.img) })),
   };
 }
 
 // --- Doing ----------------------------------------------------------------------------------------------------------
 
 async function answer(from: string, m: Asked): Promise<void> {
-  let why: string | null;
+  let why: string | null = null;
+  let rows: VideoRow[] | undefined;
   try {
-    why = await run(m);
+    const did = await run(m);
+    if (Array.isArray(did)) rows = fitRows(did);
+    else why = did;
   } catch (err) {
     console.warn("[phone]", m.do, err);
     why = "failed";
   }
-  line?.send({ to: from, m: { say: "done", n: m.n, ok: why === null, ...(why && { why }) } satisfies TvMessage });
+  line?.send({ to: from, m: { say: "done", n: m.n, ok: why === null, ...(why && { why }), ...(rows && { rows }) } satisfies TvMessage });
 }
 
-/** Does it; the reason when it does not. */
-async function run(m: PhoneMessage): Promise<string | null> {
+/** Does it; the reason when it does not. Asked for videos, it has them. */
+async function run(m: PhoneMessage): Promise<string | null | VideoRow[]> {
   switch (m.do) {
     case "type":
       return typeInto(m.field, m.text, m.rev) ? null : "closed";
@@ -180,6 +190,16 @@ async function run(m: PhoneMessage): Promise<string | null> {
     case "unlink":
       stopLink();
       return null;
+    case "key":
+      if (m.key === "home") host.home();
+      else pressKey(m.key, m.hold);
+      return null;
+    case "profile":
+      return host.pick(m.id);
+    case "videos":
+      return profileMode() === "open" ? host.videos(m.text) : "child";
+    case "video":
+      return profileMode() === "open" ? host.video(m.id, m.act) : "child";
     case "changed": {
       if (!currentOwner() || m.mark !== ownerMark(currentOwner())) return null;
       const w = m.watched;

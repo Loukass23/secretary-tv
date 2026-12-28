@@ -15,6 +15,7 @@ import { SharePage } from "./screens/share.tsx";
 import { SignIn } from "./screens/signin.tsx";
 import { TitlePage } from "./screens/title.tsx";
 import { MiniPlayer, TvScreen } from "./screens/tv.tsx";
+import { VideoActions } from "./screens/videos.tsx";
 import { TvHomePage } from "./screens/tvhome.tsx";
 import { NewVersion } from "./install.tsx";
 import { accounts, owner } from "./session.ts";
@@ -86,6 +87,7 @@ export function App() {
           </nav>
         </div>
         <TitleActions />
+        <VideoActions />
         <FolderActions />
         <AddToCollection />
         <AddToList />

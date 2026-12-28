@@ -1,8 +1,8 @@
 # Secretary on the phone
 
 `packages/phone` is a web app to install on a phone, Android or iPhone, with the TV's look. It shows the catalog, My List and
-Continue watching of a Nuvio profile, and is the keyboard and remote of the TVs it is paired with. It runs on a Cloudflare Worker
-of its own, without the home server or the family manager.
+Continue watching of a Nuvio profile, and is the keyboard and the remote of the TVs it is paired with, with their YouTube. It runs
+on a Cloudflare Worker of its own, without the home server or the family manager.
 
 | Part | Where |
 | --- | --- |
@@ -10,7 +10,7 @@ of its own, without the home server or the family manager.
 | The relay between a phone and a TV | `packages/phone/src/relay`: `worker.ts`, one `TvLink` object for each TV (`link.ts`), the typed codes (`codes.ts`) |
 | One's own lists, served as an addon | `src/relay/shelf.ts`, one `Shelf` object for each profile that has some; what is in them: `shelf-format.ts` |
 | What the two say to each other | `src/relay/protocol.ts` and `socket.ts`, used by both ends |
-| The TV's end | `launcher/src/phone.ts`, `phone-line.ts` (loaded once there is a phone), `phone-links.ts`, `phone-settings.tsx` |
+| The TV's end | `launcher/src/phone.ts`, `phone-line.ts` (loaded once there is a phone), `phone-remote.ts`, `phone-youtube.ts`, `phone-links.ts`, `phone-settings.tsx` |
 | What the TV offers | text fields: `tv-kit/src/typing.ts`; players: `catalog-kit/src/lib/playerremote.ts` |
 
 ## What it reads and changes
@@ -94,9 +94,50 @@ what is on the screen, and is left out.
   names the one in its language.
 - **Sharing to it** (Android): the service worker takes what is shared and keeps it until the page has read it
   (`src/app/share.ts`), so it is
-  sent to no server. A link of IMDb or TMDB opens the title, other text is searched for. YouTube links are not opened yet.
+  sent to no server. A link of IMDb or TMDB opens the title, one to a YouTube video its menu (below), other text is searched for.
 - **A newer version:** an app that stays open looks every half hour, and when it comes back, whether the page names another
   script, and then offers to start again.
+
+## The remote
+
+The TV page has arrows, OK, Back and Home (`src/app/screens/pad.tsx`). While something plays, two buttons at its top go between
+the player's controls and the remote.
+
+- **Each key becomes the one the TV's own remote sends** (`launcher/src/phone-remote.ts`), to whatever has the focus. So every
+  screen that works with the remote works with the phone, and a new one needs nothing for it. Home is Secretary's first card,
+  as the Home button is on Android TV.
+- **Held:** an arrow goes on every 150 ms, and waits while three presses are unanswered, so that it does not run on after the
+  finger is gone. OK held is one message, and the TV holds its key long enough for the menu: a line that drops leaves no key down.
+- It works only while Secretary is on show. It does not turn a TV on, and reaches no other app.
+- While the TV's own keyboard is open the keys are the keyboard's: OK is its Done, Back leaves it.
+
+## Who's watching
+
+"Change" on the TV page lists everyone signed in on the TV, and a tap switches it. What plays there stops.
+
+- **A PIN is typed on the TV.** The phone is told that it is asked for (`pin`), and the TV opens "Who's watching?" on that profile
+  with its keyboard. The profiles are read again before the switch, so a PIN set a moment ago counts.
+- The TV names its people by `ownerMark`, which says nothing outside it, with their name and picture.
+- A child's profile can be picked and left, as with the remote.
+
+## YouTube
+
+Under Search, beside Films & shows (`src/app/screens/videos.tsx`): Continue watching, New from your channels, Watch later and the
+feed of the TV's YouTube card, and a search. A video's menu plays it on the TV, or keeps it for later.
+
+- **The TV does all of it** (`launcher/src/phone-youtube.ts`), as YouTube refuses web pages: a TV has to be on, and it is the
+  YouTube of whoever watches there, which the page says. Only the pictures come to the phone from YouTube itself.
+- What is kept for later goes where the TV keeps it (`docs/youtube.md`).
+- The phone names a video by its id. The TV has the rest from what it told last, or, for a link that was shared, from YouTube's
+  page for embedding (`videoById`). Links to a channel or a list are not opened.
+- An answer has to fit one message: the longest rows lose their last videos first (`fitRows`).
+- **Not for a child:** the TV refuses it while a child's profile is on, whoever's phone asks, and a child's profile on the phone
+  does not have the page.
+
+## Older versions
+
+A TV says what it can do (`can`: `keys`, `people`, `youtube`). A phone leaves out what is missing. It remembers
+that a TV had YouTube, to say so while it is off; with another TV picked that has none yet, the page says that it has to be updated. The relay drops what it does not know, so **the site is published before the TVs are updated**.
 
 ## Pairing
 
@@ -113,8 +154,9 @@ The TV makes its own id and key the first time. Both are random; the first to co
   lists, above). A TV
   nobody used for 200 days is forgotten.
 - A key goes in the first message of a line, never in an address, which logs keep. A pairing code is after the `#`.
-- What a phone asks is checked piece by piece in the relay, and again on the TV (`readAsked`): it can type, open a title, use the
-  player's controls, start a sign-in and say that something changed. Nothing else.
+- What a phone asks is checked piece by piece in the relay, and again on the TV (`readAsked`): it can type, press the remote's keys,
+  open a title, use the player's controls, pick who watches, ask for videos and play or keep one, start a sign-in and say that
+  something changed. Nothing else, and a part that is not known, such as a PIN, is not passed on.
 - Limits: 16,000 characters a message, 20 a second (60 at once), 12 phones a TV, five wrong codes, 60 typed codes a minute for
   everybody together.
 - The TV holds a line only while Secretary is on show and a phone was paired, or a code is on screen.
@@ -154,6 +196,9 @@ pnpm --filter @secretary/phone dev       # the app, on http://localhost:5182
 cd packages/launcher && PHONE_URL=http://localhost:5182 NUVIO_URL=http://localhost:5183 NUVIO_KEY=demo pnpm exec vite --port 5179
 ```
 
+YouTube needs a browser for the TV page that does not hold it to CORS, as a TV does not (Chrome with `--disable-web-security` and a
+`--user-data-dir` of its own), and `NEST_YOUTUBE_PLAYER_URL` for a video to play.
+
 `http://localhost:5183/tv-login?code=last` approves the newest sign-in, the TV's too. In the browser CH- (keyCode 428) opens the
 TV's search with the code. The workbench has the TV's screens and the app: "Settings · phones", "Search · phone here" and
 "Phone app" (`docs/design.md`).
@@ -176,7 +221,15 @@ was refused (409); an earlier version was put back.
 while its card was open there, a new name, off and on the TV, deleted and brought back, a child's profile without any. On Nuvio
 Cloud, on the same profile and put back afterwards: one line was added to its two addons, which stayed as they were, the list
 opened through the addon, and its folder followed a new name and new kinds.
-**Not checked yet:** my lists on a real TV and in Nuvio's own apps, installing and sharing on a real phone, a real phone with a
+**The remote, who's watching and YouTube**, 2026-12-28, the same way: each key, an arrow and OK held, Back and Home, also out of a
+video; a profile with a PIN (a wrong one, then the right one), a child's and back; a search on the real YouTube, a video kept for
+later, one played, another in its place by a shared link, one over a film's page; a TV that is off; and with the child on, every
+question about YouTube refused by the TV itself.
+On a Chromecast HD the same day, with a stand-in phone through the live relay: every key, OK held for a card's menu, Back and Home;
+two switches between profiles; YouTube's rows, a search, a shared link, a video kept and taken off, one played, paused, moved to 5:00
+and replaced by another; a key after it (speed: `docs/performance.md`, "The phone's line").
+**Not checked yet:** the remote, who's watching and YouTube from a real phone and on a Samsung TV, a PIN asked for by a phone on a real
+TV, my lists on a real TV and in Nuvio's own apps, installing and sharing on a real phone, a real phone with a
 Samsung TV, playing from the phone on a Samsung
 TV, YouTube's and Simkl's codes, and the
 MDBList key.

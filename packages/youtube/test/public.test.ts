@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { channelPage, channelsOf, moreOfChannel, readLink, relatedVideos, resolveLink, searchChannels, searchVideos, secondsOf, videosOf, YoutubeError } from "../src/index.ts";
+import { channelPage, channelsOf, moreOfChannel, readLink, relatedVideos, resolveLink, searchChannels, searchVideos, secondsOf, videoById, videosOf, YoutubeError } from "../src/index.ts";
 
 // Answers in the shape YouTube gives them (2026-12-24), with made-up videos.
 const UC = "UCaaaaaaaaaaaaaaaaaaaaaa";
@@ -155,4 +155,16 @@ test("no connection is a YoutubeError; the caller's own stop is not", async () =
   const asked = searchVideos("x", { fetch: hang, signal: stop.signal });
   stop.abort();
   await assert.rejects(asked, (e: Error) => e.name === "AbortError");
+});
+
+test("a video of a link has its title and channel, and one that is gone is none", async () => {
+  const asked: string[] = [];
+  const says = (status: number, body: unknown = {}) => (async (url: string) => (asked.push(url), new Response(JSON.stringify(body), { status }))) as unknown as typeof fetch;
+  const id = "abcdefghij1";
+  assert.deepEqual(await videoById(id, { fetch: says(200, { title: "Low tide", author_name: "Example" }) }), { id, title: "Low tide", channel: "Example", thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` });
+  assert.ok(asked[0].startsWith("https://www.youtube.com/oembed?") && asked[0].endsWith(encodeURIComponent(`v=${id}`)));
+  for (const status of [400, 401, 404]) assert.equal(await videoById(id, { fetch: says(status) }), null);
+  assert.equal(await videoById("../x", { fetch: says(200) }), null);
+  await assert.rejects(videoById(id, { fetch: says(503) }), YoutubeError);
+  await assert.rejects(videoById(id, { fetch: (() => Promise.reject(new TypeError("offline"))) as unknown as typeof fetch }), YoutubeError);
 });

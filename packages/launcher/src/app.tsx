@@ -407,6 +407,8 @@ export function App() {
   );
   /** The account just signed in: "Who's watching?" opens on it. */
   const [signedInto, setSignedInto] = useState<string | undefined>();
+  /** Picked on a phone, and has a PIN: it is typed here. */
+  const [askPin, setAskPin] = useState<{ account: string; index: number } | null>(null);
   // The catalog browsed inside Secretary (catalog-host.tsx): what it opened on.
   const [catalog, setCatalog] = useState<CatalogEntry | null>(null);
   /** The catalog screen the search was opened from, to go back to with Back; null: the home. */
@@ -1241,6 +1243,7 @@ export function App() {
 
   const picked = (account: string, p: Profile) => {
     setSignedInto(undefined);
+    setAskPin(null);
     // Set first: the card looks, lists and settings follow it (onOwner above).
     accounts.select(account, p.index);
     setMe({ name: p.name, color: p.color });
@@ -1599,7 +1602,48 @@ export function App() {
       phoneNow.current.browse({ type: t.type, open: { type: t.type, title, autoPlay: play, episode }, turn: ++phoneTurn.current });
       return null;
     },
+    people: () =>
+      accounts.all().filter((a) => a.client.session.signedIn()).flatMap((a) =>
+        a.profiles.map((p) => ({
+          id: ownerMark(`${a.id}:${p.index}`), name: p.name, color: p.color, locked: !!p.locked, on: currentOwner() === `${a.id}:${p.index}`,
+          ...(p.avatarUrl ? { img: p.avatarUrl } : p.avatarId && { avatar: p.avatarId }),
+        }))),
+    async pick(id) {
+      const a = accounts.all().find((x) => x.client.session.signedIn() && x.profiles.some((p) => ownerMark(`${x.id}:${p.index}`) === id));
+      if (!a) return "gone";
+      // Read again first: a PIN may have been set on it since.
+      const list = await listProfiles(a.client).catch(() => a.profiles);
+      accounts.keepProfiles(a.id, list);
+      const p = list.find((x) => ownerMark(`${a.id}:${x.index}`) === id);
+      if (!p) return "gone";
+      if (currentOwner() === `${a.id}:${p.index}` && view !== "profiles") return null;
+      phoneNow.current.host.home();
+      setCatalog(null);
+      if (!p.locked) return picked(a.id, p), null;
+      setAskPin({ account: a.id, index: p.index });
+      setView("profiles");
+      return "pin";
+    },
+    home: () => goHomeNow.current(),
+    videos: async (text) => {
+      const m = await import("./phone-youtube.ts");
+      return text ? m.youtubeFind(text) : m.youtubeRows(youtubeFeed.rows);
+    },
+    async video(id, act) {
+      if (view === "profiles" || view === "signin" || waiting) return "nobody";
+      const v = await (await import("./phone-youtube.ts")).videoNamed(id);
+      if (!v) return "gone";
+      if (act === "play") {
+        if (view !== "youtube") phoneNow.current.host.home();
+        phoneNow.current.watch(v);
+      } else {
+        youtubeNow().lib.setLater(v, act === "later");
+        readYoutube();
+      }
+      return null;
+    },
     signedIn(account) {
+      setAskPin(null);
       setSignedInto(account);
       setCatalog(null);
       setView("profiles");
@@ -1613,14 +1657,19 @@ export function App() {
     say: (text) => flash(text, 4000),
   };
   const phoneTurn = useRef(0);
-  const phoneNow = useRef({ host: phoneHost, browse });
-  phoneNow.current = { host: phoneHost, browse };
+  const phoneNow = useRef<{ host: PhoneHost; browse: typeof browse; watch: (v: Video) => void }>(null!);
+  phoneNow.current = { host: phoneHost, browse, watch: (v) => watchYoutube(v) };
   useEffect(
     () =>
       startPhone({
         who: () => phoneNow.current.host.who(),
         search: (text) => phoneNow.current.host.search(text),
         open: (t, play, episode) => phoneNow.current.host.open(t, play, episode),
+        people: () => phoneNow.current.host.people(),
+        pick: (id) => phoneNow.current.host.pick(id),
+        home: () => phoneNow.current.host.home(),
+        videos: (text) => phoneNow.current.host.videos(text),
+        video: (id, act) => phoneNow.current.host.video(id, act),
         signedIn: (account) => phoneNow.current.host.signedIn(account),
         changed: () => phoneNow.current.host.changed(),
         say: (text) => phoneNow.current.host.say(text),
@@ -3124,7 +3173,9 @@ export function App() {
         />
       ) : view === "profiles" ? (
         <Profiles
+          key={askPin ? `${askPin.account}:${askPin.index}` : ""}
           start={signedInto}
+          asked={askPin ?? undefined}
           must={askWho() || kidsLocked()}
           locked={kidsLocked()}
           onPicked={picked}
@@ -3133,7 +3184,7 @@ export function App() {
             flash("Signed out of Nuvio");
             if (!accounts.all().length) setView("home");
           }}
-          onClose={() => setView("home")}
+          onClose={() => (setAskPin(null), setView("home"))}
         />
       ) : view === "catalog" && catalog ? (
         <CatalogHost entry={catalog} host={embeddedHost} />

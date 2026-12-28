@@ -78,6 +78,42 @@ export type Linking =
   | { service: Service; phase: "done" }
   | { service: Service; phase: "failed"; why: string };
 
+/** Somebody who can watch on the TV. `id` is `ownerMark` of the profile; a PIN is typed on the TV. */
+export interface Person {
+  id: string;
+  name: string;
+  color?: string;
+  img?: string;
+  /** Nuvio's own picture, by its number in its catalog. */
+  avatar?: string;
+  locked: boolean;
+  on: boolean;
+}
+
+/** A video as the TV's YouTube has it. */
+export interface VideoInfo {
+  id: string;
+  title: string;
+  /** The channel. */
+  by: string;
+  sec?: number;
+  live?: boolean;
+  /** As YouTube words it. */
+  when?: string;
+  /** Watched so far, 0 to 1. */
+  part?: number;
+  later?: boolean;
+}
+export interface VideoRow {
+  /** "going", "new", "later", "history", "found", or something else with a label of its own. */
+  key: string;
+  label: string;
+  videos: VideoInfo[];
+}
+
+/** What a TV understands beyond the first version of this: an older one says nothing, and the phone leaves it out. */
+export type Can = "keys" | "people" | "youtube";
+
 export interface TvState {
   /** Who is watching; null for nobody. `mark` is `ownerMark` of the profile. */
   who: { name: string; color?: string; img?: string; kids: boolean; mark: string } | null;
@@ -86,9 +122,12 @@ export interface TvState {
   linking: Linking | null;
   /** What the TV can be linked to from here, and whether it is. */
   services: Partial<Record<Service, boolean>>;
+  can: Can[];
+  /** Everyone signed in on the TV; empty where nobody may be picked from a phone. */
+  people: Person[];
 }
 
-export type TvMessage = { say: "state"; state: TvState } | { say: "done"; n: number; ok: boolean; why?: string };
+export type TvMessage = { say: "state"; state: TvState } | { say: "done"; n: number; ok: boolean; why?: string; rows?: VideoRow[] };
 
 // --- The phone asks -------------------------------------------------------------------------------------------------
 
@@ -103,6 +142,10 @@ export interface TitleRef {
 
 export type PlayerAct = { act: "toggle" | "next" | "stop" } | { act: "seek"; to: number } | { act: "audio" | "subs"; id: string };
 
+/** The remote's keys. `hold`: pressed long, as for a menu. */
+export const KEYS = ["up", "down", "left", "right", "ok", "back", "home"] as const;
+export type RemoteKey = (typeof KEYS)[number];
+
 export type PhoneMessage =
   /** The whole text each time; `rev` grows, so one that arrives late is left out. */
   | { do: "type"; field: number; text: string; rev: number }
@@ -112,6 +155,11 @@ export type PhoneMessage =
   | ({ do: "player" } & PlayerAct)
   | { do: "link"; service: Service }
   | { do: "unlink" }
+  | { do: "key"; key: RemoteKey; hold?: true }
+  | { do: "profile"; id: string }
+  /** The rows of the TV's YouTube, or what a search there finds. The answer has them. */
+  | { do: "videos"; text?: string }
+  | { do: "video"; id: string; act: "play" | "later" | "notLater" }
   /** The phone changed the profile's lists or marks on Nuvio: a TV with the same profile reads them again. */
   | { do: "changed"; mark: string; watched?: { type: Kind; id: string; on: boolean; /** The film or the show itself, not some episodes of it. */ whole?: boolean; episodes?: { season: number; episode: number }[] } };
 export type Asked = PhoneMessage & { n: number };
@@ -128,6 +176,7 @@ const https = (v: unknown): string | undefined => (typeof v === "string" && v.le
 export const isTitleId = (v: unknown): v is string => typeof v === "string" && /^(tt\d{5,12}|kitsu:\d{1,9})$/.test(v);
 const isKind = (v: unknown): v is Kind => v === "movie" || v === "series" || v === "anime";
 const isService = (v: unknown): v is Service => v === "nuvio" || v === "youtube" || v === "simkl";
+export const isVideoId = (v: unknown): v is string => typeof v === "string" && /^[\w-]{11}$/.test(v);
 const episodeOf = (v: unknown) => (isObj(v) && whole(v.season) && whole(v.episode) ? { season: v.season, episode: v.episode } : null);
 
 /** What a phone asked, or null when it is not something a phone may ask. Built anew from the parts that were checked. */
@@ -174,6 +223,19 @@ function readMessage(m: Obj): PhoneMessage | null {
       return isService(m.service) ? { do: "link", service: m.service } : null;
     case "unlink":
       return { do: "unlink" };
+    case "key": {
+      const key = KEYS.find((k) => k === m.key);
+      return key ? { do: "key", key, ...(m.hold === true && { hold: true as const }) } : null;
+    }
+    case "profile":
+      return typeof m.id === "string" && /^[a-z0-9]{1,8}$/.test(m.id) ? { do: "profile", id: m.id } : null;
+    case "videos": {
+      if (m.text === undefined) return { do: "videos" };
+      const t = text(m.text, 120)?.trim();
+      return t ? { do: "videos", text: t } : null;
+    }
+    case "video":
+      return isVideoId(m.id) && (m.act === "play" || m.act === "later" || m.act === "notLater") ? { do: "video", id: m.id, act: m.act } : null;
     case "changed": {
       const mark = text(m.mark, 20);
       if (!mark) return null;
@@ -190,13 +252,41 @@ function readMessage(m: Obj): PhoneMessage | null {
   }
 }
 
+const videoOf = (v: unknown): VideoInfo | null => {
+  if (!isObj(v) || !isVideoId(v.id)) return null;
+  const [title, by, when] = [text(v.title, 200), text(v.by, 100), text(v.when, 60)];
+  return title === null ? null : {
+    id: v.id, title, by: by ?? "", ...(typeof v.sec === "number" && v.sec > 0 && { sec: v.sec }), ...(v.live === true && { live: true }), ...(when && { when }),
+    ...(typeof v.part === "number" && v.part > 0 && { part: Math.min(1, v.part) }), ...(v.later === true && { later: true }),
+  };
+};
+const rowOf = (v: unknown): VideoRow | null => (isObj(v) && Array.isArray(v.videos) ? { key: text(v.key, 40) ?? "", label: text(v.label, 120) ?? "", videos: v.videos.map(videoOf).filter((x): x is VideoInfo => x !== null) } : null);
+const personOf = (v: unknown): Person | null => {
+  if (!isObj(v) || typeof v.id !== "string" || typeof v.name !== "string") return null;
+  const [img, avatar, color] = [https(v.img), text(v.avatar, 80), text(v.color, 30)];
+  return { id: v.id, name: v.name, ...(color && { color }), ...(img && { img }), ...(avatar && { avatar }), locked: v.locked === true, on: v.on === true };
+};
+const listOf = <T>(v: unknown, read: (x: unknown) => T | null): T[] => (Array.isArray(v) ? v.map(read).filter((x): x is T => x !== null) : []);
+const canOf = (v: unknown): Can | null => (v === "keys" || v === "people" || v === "youtube" ? v : null);
+
+/** Rows cut to what one message holds: from the longest rows first, and never below three videos before a row goes. */
+export function fitRows(rows: readonly VideoRow[], max = MESSAGE_MAX - 1500): VideoRow[] {
+  let out = rows.map((r) => ({ ...r, videos: [...r.videos] }));
+  while (out.length && JSON.stringify(out).length > max) {
+    const long = out.reduce((a, b) => (b.videos.length > a.videos.length ? b : a));
+    if (long.videos.length > 3) long.videos.pop();
+    else out = out.slice(0, -1);
+  }
+  return out;
+}
+
 /** What the TV said. It is drawn, never run: only its shape matters here. */
 export function readTold(raw: unknown): TvMessage | null {
   if (!isObj(raw)) return null;
-  if (raw.say === "done") return whole(raw.n, Number.MAX_SAFE_INTEGER) ? { say: "done", n: raw.n, ok: raw.ok === true, ...(typeof raw.why === "string" && { why: raw.why }) } : null;
+  if (raw.say === "done") return whole(raw.n, Number.MAX_SAFE_INTEGER) ? { say: "done", n: raw.n, ok: raw.ok === true, ...(typeof raw.why === "string" && { why: raw.why }), ...(Array.isArray(raw.rows) && { rows: listOf(raw.rows, rowOf) }) } : null;
   if (raw.say !== "state" || !isObj(raw.state)) return null;
   const s = raw.state as Partial<TvState>;
-  return { say: "state", state: { who: s.who ?? null, field: s.field ?? null, playing: s.playing ?? null, linking: s.linking ?? null, services: isObj(s.services) ? s.services : {} } };
+  return { say: "state", state: { who: s.who ?? null, field: s.field ?? null, playing: s.playing ?? null, linking: s.linking ?? null, services: isObj(s.services) ? s.services : {}, can: listOf(s.can, canOf), people: listOf(s.people, personOf) } };
 }
 
 // --- The relay itself -----------------------------------------------------------------------------------------------

@@ -20,7 +20,8 @@ test("anything else is words to search for", () => {
 });
 
 test("a video is known as one, and a name that only looks like a site is not", () => {
-  assert.equal(readShared({ text: "https://youtu.be/dQw4w9WgXcQ" })?.is, "youtube");
+  for (const link of ["https://youtu.be/dQw4w9WgXcQ?si=abc", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3", "https://m.youtube.com/shorts/dQw4w9WgXcQ"]) assert.deepEqual(readShared({ text: link }), { is: "youtube", id: "dQw4w9WgXcQ" });
+  assert.deepEqual(readShared({ text: "https://www.youtube.com/@example" }), { is: "youtube" });
   assert.equal(readShared({ url: "https://notimdb.com/title/tt0133093/" }), null);
   assert.equal(readShared({ url: "https://imdb.com.example.com/title/tt0133093/" }), null);
 });

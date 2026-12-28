@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { whyNot } from "../actions.tsx";
 import { Icon } from "../icons.tsx";
 import { ask, current, pick, picked, type Tv, tvs } from "../remote.ts";
+import { Pad, Watching, WhoIsWatching } from "./pad.tsx";
 import { PairHelp } from "./pair.tsx";
 import type { PlayerAct, Playing } from "../../relay/protocol.ts";
 import { useStore } from "../store.ts";
-import { Avatar, Button, Empty, Line, Picture, say, Sheet, Spinner, useLight } from "../ui.tsx";
+import { Button, Empty, Line, Picture, say, Segmented, Sheet, Spinner, useLight } from "../ui.tsx";
 
 export const clock = (sec: number): string => {
   const s = Math.max(0, Math.floor(sec));
@@ -178,17 +179,21 @@ export function Typing({ tv }: { tv: Tv }) {
 export function TvScreen() {
   const list = useStore(tvs);
   useStore(picked);
+  /** While something plays: its controls, or the remote for the rest of the screen. */
+  const [part, setPart] = useState<"playing" | "remote">("playing");
   const tv = current();
   if (!tv) {
     return (
       <div class="page-pad">
         <h1>{tr("Connect a TV")}</h1>
-        <p>{tr("Then this phone types on it, opens titles there and controls what plays.")}</p>
+        <p>{tr("Then this phone is its keyboard and its remote.")}</p>
         <PairHelp />
       </div>
     );
   }
   const st = tv.state;
+  const keys = st?.can.includes("keys") ?? false;
+  const player = !!st?.playing && (part === "playing" || !keys);
   return (
     <div class="page-pad tv">
       {list.length > 1 && (
@@ -203,18 +208,12 @@ export function TvScreen() {
         </>
       ) : !st ? <Spinner /> : (
         <>
-          {st.playing ? <Player tv={tv} p={st.playing} /> : (
-            <header class="tv-who">
-              {st.who && <Avatar name={st.who.name} color={st.who.color} img={st.who.img} size={52} />}
-              <span>
-                <h1>{tv.name}</h1>
-                <p>{st.who ? tr("{name} is watching", { name: st.who.name }) : tr("Nobody is picked there yet")}</p>
-              </span>
-            </header>
-          )}
+          {st.playing && keys && <Segmented label={tr("On {tv}", { tv: tv.name })} items={[{ id: "playing", label: tr("Playing") }, { id: "remote", label: tr("Remote") }]} value={part} onPick={setPart} />}
+          {player ? <Player tv={tv} p={st.playing!} /> : <Watching tv={tv} />}
           {/* With no field open, typing opens the search there: not over a film. */}
           {(st.field || !st.playing) && <Typing key={tv.id} tv={tv} />}
-          {!st.playing && <p class="quiet">{tr("Nothing is playing. Pick a title on Home and play it there.")}</p>}
+          {keys ? !player && <Pad tv={tv} /> : !st.playing && <p class="quiet">{tr("Nothing is playing. Pick a title on Home and play it there.")}</p>}
+          <WhoIsWatching tv={tv} />
         </>
       )}
     </div>

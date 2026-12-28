@@ -1207,6 +1207,24 @@ loads once a phone was paired, and 0.5 are French texts. `main` was 0.1 KB under
 
 - The same here: the last two rows, one after the other, do not differ. A letter took 70 to 90 ms.
 
+**The remote, who's watching and YouTube for the phone** (2026-12-28): 283.4 KB of JS gzip for Tizen without keys, with the
+Continue watching card and without the home server's parts, so `budget.json` went from 282 to 285 KB. The part that loads with a phone grew from 2.8 to 3.2 KB, and
+what answers about YouTube loads at the first question.
+
+On a Chromecast HD, within ten minutes, the same profile and the 22-key walk; in the last row the keys came from a phone over the
+internet, one every 250 ms, along the same cards:
+
+| Home | Walks |
+| --- | --- |
+| The version before, with the Continue watching card | 17, 33, 5 · 17, 33, 11 · 17, 33, 13 |
+| With the remote, no phone open | 17, 17, 3 · 17, 33, 6 · 17, 33, 8 |
+| The keys sent by a phone | 17, 33, 7 · 17, 17, 4 · 17, 33, 5 |
+
+- **A key from the phone** is answered in 75 to 235 ms, pressed one by one, and in 142 to 183 ms (median) in the walk; none was lost.
+- **Another profile** is there in 0.4 s, a search on YouTube in 0.8 s.
+- **A video** plays 9 s after it was asked for, with YouTube not open before. The TV's own keys need the same 9.3 s. One in the
+  place of another took 12 s.
+
 ## The Continue watching card (2026-12-28, Chromecast HD)
 
 `cdp.mjs walk 250` and `dumpsys gfxinfo`, the same profile and walks, before and after installing. Before is the version of

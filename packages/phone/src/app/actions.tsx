@@ -27,6 +27,8 @@ export function whyNot(why?: string): string {
   if (why === "child") return tr("Not on a child's profile");
   if (why === "nobody") return tr("Nobody is watching on the TV: pick a profile there first");
   if (why === "away") return tr("The TV does not answer. Is Secretary open on it?");
+  if (why === "gone") return tr("It is no longer there");
+  if (why === "old") return tr("Secretary on the TV has to be updated first");
   if (why === "nothing") return tr("Nothing is playing");
   return tr("The TV could not do that");
 }
