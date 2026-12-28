@@ -2,7 +2,7 @@
 // Accounts does, and the phone gets it. The sign-in itself comes to the TV from the service and never passes the phone.
 import { startQrLogin, waitForQrLogin } from "@secretary/nuvio";
 import type { Linking, Service } from "@secretary/phone/src/relay/protocol.ts";
-import { accounts, cloudEnabled } from "./cloud.ts";
+import { accounts } from "./cloud.ts";
 import { simklLink } from "./accounts-settings.tsx";
 import { tvName } from "./phone.ts";
 import { youtubeLink } from "./youtube-account.tsx";
@@ -30,7 +30,7 @@ function set(next: Linking | null): void {
 
 export function linkServices(): Partial<Record<Service, boolean>> {
   const simkl = simklLink();
-  return { ...(cloudEnabled && { nuvio: false }), youtube: youtubeLink.signedIn(), ...(simkl && { simkl: simkl.signedIn() }) };
+  return { nuvio: false, youtube: youtubeLink.signedIn(), ...(simkl && { simkl: simkl.signedIn() }) };
 }
 
 export function stopLink(): void {
@@ -66,7 +66,6 @@ export function startLink(service: Service, onAccount: (id: string) => void): st
 
 /** The phone approves the TV with its own session, as nuvio.tv does; the TV gets one of its own from Nuvio. */
 function nuvio(onAccount: (id: string) => void): string | null {
-  if (!cloudEnabled) return "failed";
   const stop = new AbortController();
   end = () => stop.abort();
   const service = "nuvio" as const;

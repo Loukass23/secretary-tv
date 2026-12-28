@@ -105,7 +105,7 @@ export async function homeGrant(now = Date.now()): Promise<HomeGrant | null> {
   try {
     const t = await token();
     if (!t) return null;
-    // A personal token's expiry is unknown: an hour, after which the app falls back to the server.
+    // A personal token's expiry is unknown: an hour.
     const exp = oauth && store.load()?.access === t ? store.load()!.exp : now + 60 * 60_000;
     const fx = effective(lightFx());
     const restore = lights.heldStatus()?.filter((d) => d.kind === "light");
@@ -200,7 +200,7 @@ const SCENE_NAMES: Record<"cinema" | "warm" | "off" | "music", RegExp> = {
   warm: /warm|evening|relax|cos[yi]/i,
   off: / off |good ?night|bed/i,
 };
-/** The levels used when no scene fits: what the server's own scenes set. */
+/** The levels used when no scene fits. */
 const SCENE_LEVEL = { cinema: 15, warm: 70, off: 0, music: 50 } as const;
 
 const CINEMA_KEY = "nest.cinemaShow";
@@ -329,6 +329,9 @@ export async function rippleBeforeLaunch(limitMs = 3_000): Promise<void> {
   await Promise.race([lights.playRipple("launch").catch((e) => console.warn("[nest] launch ripple", e)), sleep(limitMs)]);
 }
 
+/** What anything about the lights says on a TV without SmartThings. */
+export const NO_LIGHTS = "Lights need SmartThings on this TV.";
+
 /**
  * Ask Nest's lights from the TV. Cinema is a show (the lights come on one after the other, then settle to one dim
  * glow), music is the sound system plus a warm room; either falls back to the movie scene picked in Lights (or a scene
@@ -336,7 +339,7 @@ export async function rippleBeforeLaunch(limitMs = 3_000): Promise<void> {
  * never touch it.
  */
 export async function runLights(cmd: LightsCommand, devices: readonly StDevice[], scenes: readonly StScene[]): Promise<void> {
-  if (!homeConfigured()) throw new NestError("Lights need SmartThings on this TV, or Secretary Server.");
+  if (!homeConfigured()) throw new NestError(NO_LIGHTS);
   // A lights command defines the room now, so a ripple it cut short has nothing left to restore to, nor a mood colour.
   const run = lights.takeOver();
   if ("scene" in cmd) {

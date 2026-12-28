@@ -112,7 +112,7 @@ function key() {
 
 function build() {
   // Voice is not in the Android version, so its key does not travel in the package.
-  const env = { ...process.env, SECRETARY_TV_TARGET: "android", SECRETARY_TV_SERVER_URL: process.env.SECRETARY_TV_SERVER_URL ?? "", NEST_GROQ_API_KEY: "" };
+  const env = { ...process.env, SECRETARY_TV_TARGET: "android", NEST_GROQ_API_KEY: "" };
   run("pnpm", ["exec", "vite", "build", ...(readable ? ["--minify", "false"] : [])], { env, shell: WIN });
   if (!readable) run(process.execPath, [join(KIT, "scripts/check-budget.mjs"), "dist-android"]);
 }

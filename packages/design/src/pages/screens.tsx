@@ -370,8 +370,8 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
         moving={moving?.key ?? null}
         open={2}
         status=""
-        links={[{ icon: "sync" }, { icon: "server", off: true }]}
-        menuInfo={["Nuvio · synced as Robin", "Server offline · apps still work"]}
+        links={["sync"]}
+        menuInfo={["Nuvio · synced as Robin"]}
         me={{ name: "Robin", color: "#5b52e6" }}
         mood={mood}
         moodStrip={stripOpen ? { moods, active: mood } : null}

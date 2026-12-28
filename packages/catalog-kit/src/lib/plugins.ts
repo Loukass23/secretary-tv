@@ -115,7 +115,7 @@ async function trial(manifest: string) {
 /** Stream URL to what AVPlay opens: plugin torrents are resolved on the debrid service here, once per link. */
 export const playable = createPlayable(debrids);
 
-/** True when searching should go to plugins or installed addons rather than the server's single addon. */
+/** True when a plugin repository or an installed addon can be asked for streams. */
 export const pluginsActive = () => {
   const s = pluginStore.get();
   return (s.enabled && s.repos.some((r) => r.enabled)) || addonStore.active().some((a) => hasResource(a.manifest!, "stream"));

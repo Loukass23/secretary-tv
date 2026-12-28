@@ -25,8 +25,7 @@ bar) and Universal/Bixby Search—that were evaluated and rejected in favor of o
 2. **Vendor Lock-In & Portability**:
    - Wiring Continue Playing and Search into `tizen.application.ApplicationControl` and Samsung's proprietary preview
      schema locks the experience to Samsung Tizen.
-   - Keeping Continue Playing (`GET/PUT /resume`) and Unified Search (`GET /search?q=`) inside `@secretary/server` and
-     `@secretary/catalog-kit`'s in-app overlay means the exact same UI works on Samsung Tizen, LG webOS, Android TV, or
+   - Keeping Continue watching and search inside Secretary means the exact same UI works on Samsung Tizen, LG webOS, Android TV, or
      any standard web browser with zero vendor-specific APIs.
 3. **Zero App-Switching Latency**:
    - Launching a separate Tizen widget via `tizen.application.launch()` takes 2–3 seconds of cold boot.
@@ -163,8 +162,8 @@ in two modes (below). `src/nest-nav.ts` moves focus between them and is unit tes
 
 | Area | Where | OK does |
 | --- | --- | --- |
-| Profile | top left; under the name, an icon for Nuvio sync and one for the server (an alert dot when it is offline), or a line when something needs doing | opens the profile menu: what the TV is connected to in words, then Switch profile (or Sign in to Nuvio), TV settings, Theme, Spoken replies; Back closes it |
-| Watch together, Search, Lights, Picture, Sound, Settings, Bell | top right, left of the clock, no fill until focused | the party; search; the mood strip under it, one icon per mood and "more" for the Mood panel, the button showing the active mood's icon (the next scene without SmartThings on the TV); the TV's picture mode (a screen icon: bright for Dynamic, a moon for Eco), read on the TV itself; the sound system; Settings; the first open reminder in its card (the badge counts them). Watch together shows only in a build with `PARTY_URL` set (`config.ts` `WATCH_TOGETHER`) |
+| Profile | top left; under the name, an icon for Nuvio sync, or a line when something needs doing | opens the profile menu: what the TV is connected to in words, then Switch profile (or Sign in to Nuvio), TV settings, Theme, Spoken replies; Back closes it |
+| Watch together, Search, Lights, Picture, Sound, Settings, Bell | top right, left of the clock, no fill until focused | the party; search; the mood strip under it, one icon per mood and "more" for the Mood panel, the button showing the active mood's icon (without SmartThings on the TV, a notice says it needs it); the TV's picture mode (a screen icon: bright for Dynamic, a moon for Eco), read on the TV itself; the sound system; Settings; the first open reminder in its card (the badge counts them). Watch together shows only in a build with `PARTY_URL` set (`config.ts` `WATCH_TOGETHER`) |
 
 
 | Assistant (first card) | the greeting, the open reminders and the last exchange | the **full conversation** (`src/conversation.tsx`, `ConversationOverlay`): the stage dims (`opacity` only, no runtime blur) and a multi-turn conversation thread opens with user bubbles on the right, Secretary's replies on the left, **inline recommended poster cards** directly under each watch reply (navigable and playable with the remote), a bottom status + `VoiceWave` dock, remote-clickable suggestion and follow-up chips, and Voice / Type / Full chat / Close controls. Opening it starts listening; Back returns to the screen underneath |
@@ -183,8 +182,8 @@ in two modes (below). `src/nest-nav.ts` moves focus between them and is unit tes
 | My List, genre rows | not cards of their own: rows under the picks inside each opened media card (`src/mylist.ts`, `src/discover.ts`) | The rows are drawn like the picks row: same tiles, and the focused title's caption (name, line, three lines of synopsis in a fixed panel with room of its own) under them (a line of synopsis). Down from the picks in an opened Cinema, Shows or Anime card goes to its My List (that kind's titles from the Nuvio library, cached per profile), then its genre rows , the stack sliding up by transform; OK on a title opens its page inside Secretary; Down from the last row reaches the end bar (Back to top; Recommend me: the assistant's picks as a row on the card, `src/recommend.ts`; See all: the catalog home for that kind). With something in progress the first row is Continue watching: large landscape thumbs with the title's logo (Fanart.tv), a thick progress bar, and the episode ("S1 · E5 · its name", a generic "Episode 5" left out) with the time left under it (bigger tiles for Shows and Anime than for films); the picks follow as a row of their own. Posters in the opened rows are 280×420. Up from the picks folds the card |
 | YouTube | three wide thumbnails: the new videos of the channels the profile follows, else the first row of the viewer's own feed once signed in (Settings › Accounts › YouTube: their home feed, or their subscriptions), else what is popular (`NEST_YOUTUBE_API_KEY`); without either a one-line card. See `docs/youtube.md` | opens the card: the feed's rows; OK plays the video in Secretary, and "Open YouTube" opens its YouTube screens. A video that cannot play there opens in the TV's YouTube app (a view app-control with the PAYLOAD `v=<id>`, measured on the TV, else a plain launch; `NEST_YOUTUBE_APP_ID` if the TV's app id differs) |
 | Nuvio collections | one card per collection of the profile, drawn as a media card: its folders' covers in the card style picked for it (a 3×2 grid by default, two stills when most covers are landscape), each folder's name on its cover (`src/collections.ts`, pulled with the Nuvio session, cached per profile) | opens the card in place, as Cinema does (see "Collection cards"). Cards are `nuvio:<id>`, so they can be styled, moved and removed like the others |
-| Home | the lights, the room's lux, then Cinema / Warm / Off | runs that scene (SmartThings from the TV, else through the server) |
-| Reminders | up to three cards and "+ Add reminder"; under each, where it came from only when the reminders came from more than one place (or not from the TV) | marks it done or open again; adds one with the TV keyboard. Left and Right at the card's edges go on to the cards beside it (the bell lands inside it) |
+| Home | the lights, the room's lux, then the Mood panel's four moods | sets that mood (SmartThings from the TV) |
+| Reminders | up to three cards and "+ Add reminder", kept on this TV | marks it done or open again; adds one with the TV keyboard. Left and Right at the card's edges go on to the cards beside it (the bell lands inside it) |
 | Add to home | the last card, listing what was removed | puts that element back on the home screen; there is no such card while nothing is removed |
 
 ### The TV's apps
@@ -216,7 +215,7 @@ and the assistant, and back lands on the card that was left (`nest-nav.ts`, `Lay
 with nothing in progress it opens the card, as OK does. On a title of an opened card it plays that title.
 
 List cards (Recent, Reminders, Add to home, YouTube without videos) are one panel as tall as the others, their lines on it; more lines
-than fit scroll. The Home card shows only with SmartThings on the TV or the server set up.
+than fit scroll. The Home card shows only with SmartThings on the TV.
 
 OK goes inside the card, on its first item. A long OK on
 a card (`useOkHold`, 600 ms) opens its menu: on a media card the style menu with "Remove from home" as its last line, on
@@ -311,8 +310,8 @@ breadcrumb with a count ("Cinema › My List  12 films") and a hint on the right
 room of its own. The row under the focused one is drawn dimmed, its label and the top of its tiles showing under the
 caption, so Down has something to go to.
 
-On a title in progress the menu also holds "Remove from Continue watching": it takes the title off Continue watching on this TV,
-in the Nuvio profile (every episode's progress row) and on the home server (`forgetProgress` in catalog-kit's `resume.ts`).
+On a title in progress the menu also holds "Remove from Continue watching": it takes the title off Continue watching on this TV
+and in the Nuvio profile (every episode's progress row; `forgetProgress` in catalog-kit's `resume.ts`).
 
 The same long OK works wherever Continue watching shows:
 
@@ -394,7 +393,7 @@ Trending titles come from the catalogs straight from the TV once a day (`localSt
 
 Focus starts on the first card. CH- or Search opens search from anywhere, CH+ jumps to the Search button, the microphone
 key asks Nest by voice (see "Room microphone"), Green cycles the theme (automatic, Daylight, Night), Blue mutes spoken
-replies, and Back twice leaves. Without a server, everything but the phone companion still works (see "Ask Nest on the TV").
+replies, and Back twice leaves. None of it needs a server (see "Ask Nest on the TV").
 
 ## Ask Nest, weather and Daylight
 
@@ -418,8 +417,8 @@ out of scope, and so are its small grey text, large soft shadows and all-white s
   trending or popular for anime).
 - "light theme", "dark mode" and "auto theme" are answered on the TV, and so is a light, a scene or the vacuum by name
   (SmartThings from the TV).
-- **Glow**: the focused tile gets a halo in its artwork's colour. Artwork hosts send no CORS headers, so Nest reads the
-  colour through `GET /art?u=` (metahub, Kitsu, TMDB and fanart.tv only). Without a server the glow uses the app's tint.
+- **Glow**: the focused tile gets a halo in its artwork's colour. The colour is read straight
+  from the artwork's host; where it cannot be read, the glow is the kind's own tint (`KIND_TINT`).
   The halo is a blurred canvas drawn once per colour, moved and faded with transform and opacity.
 - **Daylight** (`drawBackdrop(tint, "day")` and the `sg-day` class): pale glass on a lavender and pink wash. Automatic
   by default (07:00–18:59), Green or a theme prompt changes it, and the choice is kept in `localStorage["nest.theme"]`.
@@ -429,7 +428,7 @@ out of scope, and so are its small grey text, large soft shadows and all-white s
 The answers live in `packages/assistant` (`route()`), and Nest runs them directly on the TV (`src/brain.ts`), keeping the
 last 8 turns in memory with no server call:
 
-- **Reminders** added through the assistant are kept on the TV (`localStorage["nest.reminders"]`, source "local", shown as
+- **Reminders** added through the assistant are kept on the TV (`localStorage["nest.reminders"]`, shown as
   "Added on the TV"). Due phrases ("in 20 minutes", "tomorrow at 8", "at 18:00", "tonight") resolve to a timestamp and
   show a 6 s toast (plus a Recent entry) when due, waiting until playback ends if AVPlay is open.
 - **Lights** go to SmartThings from the TV (`runLights()` in `src/home-control.ts`): the movie scene picked in Lights or
@@ -468,7 +467,7 @@ last 8 turns in memory with no server call:
 `.env.tizen` (a city is geocoded once). Both are kept in `localStorage["nest.place"]`; when SmartThings is down the last
 home still serves. The forecast (now, the next 6 hours, today and 3 days) is refreshed every 30 min and kept in
 `localStorage["nest.weather"]`, so the weather card has it from the first frame after a restart (not when older than
-3 h). The server's `GET /weather` is only asked when the TV knows no place. Icons are one-colour line glyphs drawn as CSS
+3 h). Without a place there is no weather. Icons are one-colour line glyphs drawn as CSS
 masks, so they take the theme's ink.
 
 ## Room microphone
@@ -533,7 +532,7 @@ node ../tv-kit/scripts/cdp.mjs <port> eval "navigator.mediaDevices.getUserMedia(
 ```
 
 A list with the speakerphone's name means Nest can use it. A rejection (NotAllowedError, NotFoundError or no
-`mediaDevices`) means that TV keeps the microphone to itself: use the Desk button instead.
+`mediaDevices`) means that TV keeps the microphone to itself: type to the assistant instead.
 
 ## Kids mode
 

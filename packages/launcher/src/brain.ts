@@ -24,7 +24,7 @@ export interface KeyValue {
   setItem(k: string, v: string): void;
 }
 
-/** Reminders kept on this TV (source "local"), with due timestamps so they toast when due. */
+/** Reminders kept on this TV, with due timestamps so they toast when due. */
 export function localReminders(store: KeyValue) {
   const load = (): Reminder[] => {
     try {
@@ -49,7 +49,6 @@ export function localReminders(store: KeyValue) {
         id: `local-${now.toString(36)}`,
         text,
         completed: false,
-        source: "local",
         ...(due ? { due } : {}),
         ...(typeof dueAt === "number" && Number.isFinite(dueAt) ? { dueAt } : {}),
       };
@@ -80,7 +79,6 @@ export function localReminders(store: KeyValue) {
       }
       return soonest;
     },
-    owns: (id: string) => id.startsWith("local-"),
   };
 }
 

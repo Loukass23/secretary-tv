@@ -69,7 +69,7 @@ interface Props {
   ask: AskView;
   menu: readonly string[] | null;
   menuInfo?: readonly string[];
-  links?: readonly { icon: IconName; off?: boolean }[];
+  links?: readonly IconName[];
   glow?: string;
   columns: readonly RowColumn[];
   open: number;
@@ -95,14 +95,11 @@ interface Props {
   movingApp?: string | null;
 }
 
-function Links({ links }: { links: readonly { icon: IconName; off?: boolean }[] }) {
+function Links({ links }: { links: readonly IconName[] }) {
   return (
     <span class="nest-links">
-      {links.map((l) => (
-        <span key={l.icon} class="nest-link">
-          <Icon name={l.icon} />
-          {l.off && <b class="nest-link-off" />}
-        </span>
+      {links.map((icon) => (
+        <Icon key={icon} name={icon} />
       ))}
     </span>
   );

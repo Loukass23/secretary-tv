@@ -1,7 +1,7 @@
 # Simkl
 
 Secretary can keep a Simkl account in step with what is watched on the TV. Simkl is a **tracker** beside the sync
-backend: Nuvio Cloud (or the home server) still holds Continue watching. Simkl is told what plays and what was
+backend: Nuvio Cloud still holds Continue watching. Simkl is told what plays and what was
 watched, and its history comes back as watched marks.
 
 ## Setting it up
