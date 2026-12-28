@@ -242,15 +242,21 @@ the saved keys of removed cards are kept so a card put back finds its place.
 
 One card for everything left halfway (`src/continue-card.ts`): films, shows and anime of the profile, the titles of the
 device's other apps (Android, while Settings › Home screen has them) and Secretary's YouTube videos, the last watched
-first, sixteen at most. **Play** on the card goes on with the first one. A long OK on a title opens the menu it has elsewhere.
+first. **Play** on the card goes on with the first one. A long OK on a title opens the menu it has elsewhere.
 
+- **Tabs** above the opened card, where YouTube has its own: All, Movies, Shows, YouTube (`tabbed`), sixteen titles at most in
+  each. OK on the card still lands on the first title; Up goes to the tabs, Left and Right change the tab at once, Down or OK
+  goes into it, a second Up or Back closes the card. A tab with nothing in it is not there, and one kind alone has no tabs. An
+  anime is a show, or a movie when it is a film. Closed, the card is back on All.
 - One title alone fills the card, as a poster, until the viewer picks a style.
 - It can be styled, moved and taken off like the others; its key is `continue`. An order saved before it existed leaves it
   in its place after the Assistant. The family manager and the phone app list it too.
 - While it is on the home, the **folded** Cinema, Shows, Anime and YouTube cards show other titles, and what is in progress
   only where nothing else fills them. Opened, they keep their own Continue watching row. Taken off, they are as before.
 - With the YouTube card taken off, no video is on it. A child's home has no such card.
-- It comes and goes with what is in progress. The remote stays on the card it was on (`sameCard`).
+- It comes and goes with what is in progress. The remote stays on the card it was on, and in an opened
+  card on the title it was on: what was just watched moves to the front of its row, and the remote with it (`follow`).
+- A video's title is on the line under its picture, never over it: most thumbnails have words of their own.
 
 ### Opening a media card
 

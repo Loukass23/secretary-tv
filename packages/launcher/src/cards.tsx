@@ -70,6 +70,8 @@ export interface MediaItem {
   plain?: string;
   /** `still` has the title's logo painted in (a Fanart.tv thumb). */
   stillHasLogo?: boolean;
+  /** `still` may have words of its own (a video's thumbnail): no name is drawn over it, the line under it says it. */
+  ownWords?: boolean;
   /** Its name is drawn on the art on every tile (a collection's folder: its cover may be only a picture). */
   named?: boolean;
 }
@@ -147,6 +149,8 @@ export type RowColumn = { key: string; label: string; run: (i: number) => void }
       episodes?: boolean;
       /** What the assistant understood and did, shown beside the label while the card holds its suggestions. */
       note?: { prompt: string; reply: string };
+      /** Tabs above the opened card, under the header (Up from its first row): what `items` holds. Left and Right pick. */
+      tabs?: { names: string[]; at: number; pick(i: number): void };
       /** Rows under the first once the card is opened (Down): the picks, My List, the genres, the assistant's picks. */
       more?: MoreRow[];
       /** The title behind tile `i` of the opened card's first row, for its long-OK menu; `own` when it is no title. */
@@ -225,7 +229,7 @@ export function columnShape(c: RowColumn, expanded = false): { w: number } & Col
     case "media": {
       if (expanded) {
         const rows = expandedRows(c);
-        return { w: EXPANDED_W, count: rows.reduce((s, n) => s + n, 0), across: rows[0], rows, ...(c.recommend ? {} : { ends: endButtons(c) }) };
+        return { w: EXPANDED_W, count: rows.reduce((s, n) => s + n, 0), across: rows[0], rows, ...(c.recommend ? {} : { ends: endButtons(c) }), ...(c.tabs ? { above: true } : {}) };
       }
       const s = collapsedShape(c.style);
       return { w: s.w, count: Math.min(smallItems(c).length, s.count), across: s.across };
@@ -256,7 +260,7 @@ export function rowLayout(cols: readonly RowColumn[], expanded = -1): { x: numbe
     const s = columnShape(c, k === expanded);
     x.push(at);
     w.push(s.w);
-    nav.push({ count: s.count, across: s.across, ...(s.rows ? { rows: s.rows } : {}), ...(s.hold ? { hold: true } : {}), ...(s.ends ? { ends: s.ends } : {}) });
+    nav.push({ count: s.count, across: s.across, ...(s.rows ? { rows: s.rows } : {}), ...(s.hold ? { hold: true } : {}), ...(s.ends ? { ends: s.ends } : {}), ...(s.above ? { above: true } : {}) });
     at += s.w + GAP;
   });
   return { x, w, nav, width: Math.max(0, at - GAP) };

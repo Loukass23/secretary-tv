@@ -19,12 +19,13 @@ export const rowItems = (c: MediaColumn, r: number): MediaItem[] => (r === 0 ? c
 
 /**
  * Where the remote is in an opened card: the row and the title in it. On the end bar the card stays on its last row
- * with no title focused (`x` is -1).
+ * with no title focused (`x` is -1), and on the tabs on its first row, the same way.
  */
 export function onRow(c: MediaColumn, flat: number): { r: number; x: number; end: boolean } {
   const rows = expandedRows(c);
   if (atEnd(flat)) return { r: rows.length - 1, x: -1, end: true };
-  const { r, x } = rowAt(rows, Math.max(0, flat));
+  if (flat < 0) return { r: 0, x: -1, end: false };
+  const { r, x } = rowAt(rows, flat);
   return { r, x: Math.min(x, rows[r] - 1), end: false };
 }
 
@@ -34,11 +35,10 @@ export function focusedItem(c: MediaColumn, flat: number): MediaItem | undefined
   return x < 0 ? undefined : rowItems(c, r)[x];
 }
 
+const rowName = (c: MediaColumn, r: number): string => (r === 0 ? (c.heading ?? c.label) : rowsOf(c)[r - 1].label);
+
 /** What the header calls the row the remote is on: the first row's own name, else the row's label. No count. */
-export function rowTitle(c: MediaColumn, flat: number): string {
-  const { r } = onRow(c, flat);
-  return r === 0 ? (c.heading ?? c.label) : rowsOf(c)[r - 1].label;
-}
+export const rowTitle = (c: MediaColumn, flat: number): string => rowName(c, onRow(c, flat).r);
 
 /** The title behind item `i` of an opened media card, for its long-OK menu. */
 export function targetAt(c: MediaColumn, i: number): TileTarget | null {
@@ -72,6 +72,23 @@ export function tileKeys(items: readonly Pick<MediaItem, "title" | "poster">[]):
     }
     return `${k}#${i}`;
   });
+}
+
+/**
+ * Where the remote is once an opened card's titles are `now` instead of `was`: on the same title. What was just watched
+ * moves to the front of its row, or from another row to Continue watching, and its old place holds something else. A title
+ * that left its row for any other reason (taken off, watched whole) leaves the remote at its place in that row.
+ */
+export function sameTitle(was: MediaColumn, now: MediaColumn, flat: number): number {
+  const { r, x } = onRow(was, flat);
+  const it = rowItems(was, r)[x];
+  if (!it) return flat;
+  // Every title of the card in one line: its place there is where the remote counts it.
+  const all = expandedRows(now).flatMap((_, k) => rowItems(now, k).map((t, i) => ({ t, i, own: rowName(now, k) === rowName(was, r) })));
+  const same = (a?: { t: MediaItem }) => a && tileKey(a.t) === tileKey(it);
+  const here = all.reduce((last, a, i) => (a.own && a.i <= x ? i : last), flat);
+  const at = same(all[here]) ? here : all.findIndex((a) => same(a) && (a.own || (a.t.resume && !it.resume)));
+  return at < 0 ? here : at;
 }
 
 /** The caption's line under a title's name: its line, rating ("★ 7.4", catalog-kit ratingLabel) and its ranking, when known. */

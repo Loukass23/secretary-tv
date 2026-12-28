@@ -52,7 +52,7 @@ export function homeRows({ history, news, later, like, feed }: { history: readon
  * What the folded card shows: two videos left halfway at most, so there is always something new when there is any. With
  * the Continue watching card on the home (`elsewhere`), those come only where there is nothing else.
  */
-export function foldedVideos(rows: readonly CardRow[], count: number, elsewhere = false): CardVideo[] {
+export function foldedVideos(rows: readonly CardRow[], count: number, elsewhere?: boolean): CardVideo[] {
   const all = rows.flatMap((r) => r.videos);
   const going = all.filter((v) => v.progress !== undefined);
   const rest = all.filter((v) => v.progress === undefined);
@@ -60,9 +60,9 @@ export function foldedVideos(rows: readonly CardRow[], count: number, elsewhere 
   return [...going.slice(0, lead), ...rest, ...going.slice(lead)].slice(0, count);
 }
 
-export const halfwayVideo = (s: Seen): CardVideo => ({ video: s.video, progress: s.pos / s.dur, left: s.dur - s.pos });
+const halfwayVideo = (s: Seen): CardVideo => ({ video: s.video, progress: s.pos / s.dur, left: s.dur - s.pos });
 
-export const videoItem = ({ video: v, progress, left }: CardVideo): MediaItem => ({
+const videoItem = ({ video: v, progress, left }: CardVideo): MediaItem => ({
   poster: v.thumb,
   still: v.thumb,
   title: v.title,
@@ -70,11 +70,14 @@ export const videoItem = ({ video: v, progress, left }: CardVideo): MediaItem =>
   ...(progress === undefined ? {} : { resume: true, progress, episode: v.channel, left: timeLeft(0, left ?? 0) }),
 });
 
+/** A video on the Continue watching card, among films and shows: its title is where theirs have the episode, under the picture. */
+export const halfwayVideoItem = (s: Seen): MediaItem => ({ ...videoItem(halfwayVideo(s)), episode: s.video.title, ownWords: true });
+
 /**
  * A media card of wide thumbnails, or with no video to show one way into Secretary's YouTube. Opened, its videos are rows
  * of landscape tiles: OK plays one there, a long OK opens its menu (`lines`), and the end bar goes to the YouTube home.
  */
-export function youtubeCard(rows: readonly CardRow[], act: { watch(v?: Video): void; lines(v: Video): readonly OwnLine[] }, elsewhere = false): RowColumn {
+export function youtubeCard(rows: readonly CardRow[], act: { watch(v?: Video): void; lines(v: Video): readonly OwnLine[] }, elsewhere?: boolean): RowColumn {
   const home = () => act.watch();
   const [first, ...rest] = rows;
   if (!first) return { kind: "list", key: "youtube", label: "YouTube", items: [{ title: "YouTube", sub: "Search and channels" }], run: home };

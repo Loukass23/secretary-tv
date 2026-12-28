@@ -11,7 +11,7 @@
 //   chat      the full-screen assistant, opened with OK on the Assistant card (the first card); Back leaves it
 //   row       the content cards (Assistant, At a glance, Recent, Cinema, Shows, Anime, Home, Reminders, Apps). Left and
 //             Right move from card to card;
-//             OK goes inside one (`inside`), where an app card offers its Launch button (i = -1) before its items.
+//             OK goes inside one (`inside`), on its items; an opened card may have tabs above them (i = -1).
 //             Inside a card that does not open across the screen (Reminders, Apps, Home), Left at its left edge and
 //             Right at its right edge go on to the card beside it, so focus never sits trapped in one (the bell lands
 //             inside Reminders)
@@ -25,15 +25,16 @@ export interface Focus {
   i: number;
   /** The card, for the row. */
   col?: number;
-  /** Inside the card (on its Launch button or items) rather than on the card as a whole. */
+  /** Inside the card (on its items or its tabs) rather than on the card as a whole. */
   inside?: boolean;
 }
 
-/** A card of the row: how many items it has, laid out `across` to a line, and whether it has a Launch button. */
+/** A card of the row: how many items it has, laid out `across` to a line. */
 export interface Column {
   count: number;
   across: number;
-  launch?: boolean;
+  /** An opened card has tabs above its first row: Up goes to them. */
+  above?: boolean;
   /**
    * An opened card of several rows (Cinema, Shows, Anime: the picks and Open, then My List and the genres): how many
    * items each row has, in order. `i` then counts across all of them; Up and Down move between rows.
@@ -86,8 +87,8 @@ export const HEADER_ALL: readonly number[] = Array.from({ length: HEADER_LENGTH 
 /** The header's items with Watch together left out while it is off (config.ts WATCH_TOGETHER). */
 export const headerItems = (party: boolean, picture = true): readonly number[] =>
   HEADER_ALL.filter((i) => (party || i !== HEADER_PARTY) && (picture || i !== HEADER_PICTURE));
-/** The Launch button's index inside an app card. */
-export const LAUNCH = -1;
+/** On the tabs above an opened card's rows. Which tab is the card's own (app.tsx): Left and Right change it there. */
+export const ABOVE = -1;
 /** The bar under an opened media card's last row, left to right: Recommend me (beside the orb), See all, Back to top. */
 export const END_TOP = -3;
 export const END_RECOMMEND = -4;
@@ -97,7 +98,7 @@ export const atEnd = (i: number) => (END_BUTTONS as readonly number[]).includes(
 
 const header = (i: number): Focus => ({ area: "header", i });
 const card = (col: number): Focus => ({ area: "row", col, i: 0 });
-const has = (c: Column | undefined) => Boolean(c && (c.count > 0 || c.launch));
+const has = (c: Column | undefined) => Boolean(c && c.count > 0);
 
 /** The first card with something in it, from `from` towards `dir`; -1 when none. */
 function columnFrom(cols: readonly Column[], from: number, dir: 1 | -1): number {
@@ -116,11 +117,11 @@ function rowStart(len: Layout): Focus | null {
 /** What is under the cards: the shelf, else the assistant, else nothing. */
 const under = (len: Layout): Focus | null => (len.shelf ? { area: "shelf", i: 0 } : len.ask > 0 ? { area: "ask", i: 0 } : null);
 
-/** OK on a card: inside it, on its Launch button when it has one, else on its first item. */
+/** OK on a card: inside it, on its first item. */
 export function enter(at: Focus, len: Layout): Focus {
   const col = len.cols[at.col ?? 0];
   if (at.area !== "row" || at.inside || !col) return at;
-  return { area: "row", col: at.col, i: col.launch ? LAUNCH : 0, inside: true };
+  return { area: "row", col: at.col, i: 0, inside: true };
 }
 
 /** Back inside a card: the card again. */
@@ -191,7 +192,7 @@ export function step(at: Focus, key: string, len: Layout): Focus {
         if (key === "Down") return under(len) ?? at;
         return at;
       }
-      // Inside: the Launch button, then the items as a stack or a grid; Down from the last line goes under the cards.
+      // Inside: the items as a stack or a grid; Down from the last line goes under the cards.
       const toAsk: Focus = (!col.hold && under(len)) || at;
       // A card that stays its own size: past its side edges, the card beside it (as a whole). Opened cards keep the sides.
       const beside = (dir: 1 | -1): Focus => {
@@ -199,14 +200,8 @@ export function step(at: Focus, key: string, len: Layout): Focus {
         const n = columnFrom(len.cols, c + dir, dir);
         return n < 0 ? at : card(n);
       };
-      if (i === LAUNCH) {
-        if (key === "Down") return col.count > 0 ? { ...at, i: 0 } : toAsk;
-        if (key === "Up") return card(c);
-        if (key === "Left") return beside(-1);
-        if (key === "Right") return beside(1);
-        return at;
-      }
       if (col.rows) {
+        if (i === ABOVE) return key === "Down" ? { ...at, i: 0 } : key === "Up" ? card(c) : at;
         // The end bar: its buttons side by side; Up goes back to the start of the last row, Down stays.
         if (atEnd(i)) {
           const ends: readonly number[] = col.ends ?? END_BUTTONS;
@@ -219,7 +214,7 @@ export function step(at: Focus, key: string, len: Layout): Focus {
         const { r, x, start } = rowAt(col.rows, i);
         const len = col.rows[r];
         if (key === "Down") return r + 1 < col.rows.length ? { ...at, i: start + len + Math.min(x, col.rows[r + 1] - 1) } : { ...at, i: (col.ends ?? END_BUTTONS)[0] ?? i };
-        if (key === "Up") return r > 0 ? { ...at, i: start - col.rows[r - 1] + Math.min(x, col.rows[r - 1] - 1) } : col.launch ? { ...at, i: LAUNCH } : card(c);
+        if (key === "Up") return r > 0 ? { ...at, i: start - col.rows[r - 1] + Math.min(x, col.rows[r - 1] - 1) } : col.above ? { ...at, i: ABOVE } : card(c);
         if (key === "Right") return x < len - 1 ? { ...at, i: i + 1 } : at;
         if (key === "Left") return x > 0 ? { ...at, i: i - 1 } : at;
         return at;
@@ -228,7 +223,7 @@ export function step(at: Focus, key: string, len: Layout): Focus {
       const x = i % a;
       // From a full line onto a shorter last one: its last item.
       if (key === "Down") return Math.floor(i / a) < Math.floor((col.count - 1) / a) ? { ...at, i: Math.min(i + a, col.count - 1) } : toAsk;
-      if (key === "Up") return i - a >= 0 ? { ...at, i: i - a } : col.launch ? { ...at, i: LAUNCH } : card(c);
+      if (key === "Up") return i - a >= 0 ? { ...at, i: i - a } : card(c);
       if (key === "Right") return x < a - 1 && i + 1 < col.count ? { ...at, i: i + 1 } : beside(1);
       if (key === "Left") return x > 0 ? { ...at, i: i - 1 } : beside(-1);
       return at;
@@ -265,9 +260,9 @@ export function clamp(at: Focus, len: Layout): Focus {
       const col = len.cols[c];
       if (has(col)) {
         if (!at.inside) return at.i === 0 ? at : card(c);
-        if (at.i === LAUNCH) return col!.launch ? at : col!.count > 0 ? { ...at, i: 0 } : card(c);
+        if (at.i === ABOVE) return col!.above ? at : { ...at, i: 0 };
         if (at.i < col!.count) return at;
-        return col!.count > 0 ? { ...at, i: col!.count - 1 } : col!.launch ? { ...at, i: LAUNCH } : card(c);
+        return { ...at, i: col!.count - 1 };
       }
       // The card emptied: the nearest one with something in it, right first.
       const n = columnFrom(len.cols, c, 1);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Video } from "@secretary/youtube";
-import { cardRows, foldedVideos } from "../src/youtube/card-rows.ts";
+import { cardRows, foldedVideos, halfwayVideoItem } from "../src/youtube/card-rows.ts";
 import { isSeen, resumeAt, type Seen } from "../src/youtube/library.ts";
 
 const video = (id: string): Video => ({ id, title: `Video ${id}`, channel: "Example", thumb: "https://example.com/t.jpg" });
@@ -38,4 +38,9 @@ test("folded, two left halfway at most when there is something new", () => {
   // With the Continue watching card on the home, only where there is nothing else.
   const elsewhere = (news: Video[]) => foldedVideos(cardRows({ history: going, news, later: [], feed: [] }), 3, true).map((v) => v.video.id);
   assert.deepEqual(elsewhere(list("n1", "n2")), ["n1", "n2", "g1"]);
+});
+
+test("on the Continue watching card a video has its title under the picture, and the channel with the caption", () => {
+  const it = halfwayVideoItem(seen("half", 300));
+  assert.deepEqual([it.title, it.episode, it.sub, it.ownWords, it.resume, it.progress, it.left], ["Video half", "Video half", "Example", true, true, 0.5, "5 min left"]);
 });

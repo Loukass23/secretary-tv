@@ -3,7 +3,7 @@
 // edge. App.tsx renders the shared bottom AssistantDock and ConversationOverlay across screens.
 import { useRef } from "preact/hooks";
 import { centreScroll, isAndroid } from "@secretary/tv-kit";
-import { Glow, Header, type HeaderButton, Icon, type IconName, Menu, MENU, menuHeight, type MenuLine, Scroller, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
+import { Glow, Header, type HeaderButton, Icon, type IconName, Menu, MENU, menuHeight, type MenuLine, Scroller, Tabs, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, LAYOUT_LABEL, LAYOUTS, type StyleMenu } from "./card-style.ts";
 import { CARD_H, columnShape, expands, isNear, itemBox, LABEL_H, RowCard, type RowColumn, rowLayout } from "./cards.tsx";
 import { WATCH_TOGETHER } from "./config.ts";
@@ -12,7 +12,7 @@ import { MoodStrip, type MoodStripView } from "./mood-strip.tsx";
 import { moodIcon } from "./moods.ts";
 import { AllApps, Shelf, shelfMenuAt } from "./shelf.tsx";
 import type { ShelfItem } from "./shelf.ts";
-import { type Focus, HEADER_BELL, HEADER_PROFILE, headerItems } from "./nest-nav.ts";
+import { ABOVE, type Focus, HEADER_BELL, HEADER_PROFILE, headerItems } from "./nest-nav.ts";
 
 const PAD = 80;
 // On Android the picture mode is the TV's the device is plugged into, reached only through SmartThings.
@@ -48,6 +48,8 @@ function pictureIcon(mode: string | undefined): IconName {
 const ROW = { x: PAD, y: 236, h: LABEL_H + CARD_H + 240 };
 /** What the row's cards are centred in: the screen between its insets. */
 const VIEW_W = 1920 - 2 * PAD;
+/** An opened card's tabs, where YouTube has its own (youtube/tabs.tsx). */
+const TABS_Y = 142;
 /** The profile's menu, under the person. */
 const PROFILE_MENU = { x: PAD, y: 150 };
 
@@ -147,6 +149,8 @@ export const shownStyle = (m: StyleMenu | null | undefined, key: string, saved: 
 
 export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, columns, open, status, me, styleMenu, removeMenu, tileMenu, moving, pictureMode, soundOn, mood = null, moodStrip, shelf = NO_SHELF, apps = null, marks = true, appMenu = null, movingApp = null }: Props) {
   const openCol = focus?.area === "row" && focus.inside && expands(columns[focus.col ?? 0]) ? (focus.col ?? 0) : -1;
+  const opened = columns[openCol];
+  const tabs = opened?.kind === "media" ? opened.tabs : undefined;
   const layout = rowLayout(columns, openCol);
   const lastCol = useRef(0);
   if (focus?.area === "row") lastCol.current = focus.col ?? 0;
@@ -203,6 +207,12 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
           ))}
         </Scroller>
       </div>
+
+      {tabs && (
+        <div class="nest-open-in">
+          <Tabs x={PAD} y={TABS_Y} w={VIEW_W} items={tabs.names} picked={tabs.at} focusIndex={focus?.i === ABOVE ? tabs.at : -1} />
+        </div>
+      )}
 
       {shelf.length > 0 && <Shelf items={shelf} at={focus?.area === "shelf" ? focus.i : -1} gone={openCol >= 0 || focus?.area === "apps" || focus?.area === "ask" || ask.full || ask.wave !== "idle"} moving={movingApp} />}
       {apps && focus?.area === "apps" && <AllApps items={apps} at={focus.i} />}

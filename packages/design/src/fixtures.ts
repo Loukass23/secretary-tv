@@ -16,6 +16,7 @@ import type { RecState } from "@secretary/launcher/src/recommend.ts";
 import { appIcon } from "@secretary/launcher/src/app-icons.ts";
 import { allApps, type ShelfItem, shelfItems, type TvInput } from "@secretary/launcher/src/shelf.ts";
 import { episodeLabel } from "@secretary/launcher/src/card-rows.ts";
+import { type ContinueTab, type Halfway, tabbed } from "@secretary/launcher/src/continue-card.ts";
 import { tr } from "@secretary/tv-kit";
 import { YOUTUBE_APP_ID } from "@secretary/launcher/src/config.ts";
 import type { AskView } from "@secretary/launcher/src/home.tsx";
@@ -157,13 +158,19 @@ export interface HomeActs {
   leave?(name: string): void;
   /** Videos left halfway, for the Continue watching card. */
   videos?: readonly MediaItem[];
+  /** OK on a title of that card, and the names played so far, the last one first: they lead its row, as on the TV. */
+  play?(name: string): void;
+  played?: readonly string[];
+  /** The tab the opened card is on, and changing it. */
+  tab?: ContinueTab;
+  pickTab?(t: ContinueTab): void;
   /** No Continue watching card: a child's home, or the card taken off. */
   apart?: boolean;
 }
 
 /** Today's styles unless the workbench's own menu changed them (`styles`). `turn` is the covers' turn (card-covers.ts):
  *  the folded cards show other titles on each, none twice. */
-export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, turn = 0, { youtube, gone = [], leave = noop, videos = [], apart = false }: HomeActs = {}): RowColumn[] {
+export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, turn = 0, { youtube, gone = [], leave = noop, videos = [], play = noop, played = [], tab = "all", pickTab = noop, apart = false }: HomeActs = {}): RowColumn[] {
   const onCovers = new Set<string>();
   const covers = (all: MediaItem[], style: CardStyle) =>
     coverPicks(all, collapsedShape(style).count, turn, onCovers, (it) => ({ id: it.title, name: it.title }));
@@ -213,8 +220,17 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
   const cinema = media(art, 0, 10, 2, () => "2019", "today's popular films");
   const shows = withEpisodes(media(art, 2, 8, 3, (k) => (k < 3 ? "" : "2022"), "today's popular shows"), 3);
   // Films, shows and videos in turn, as they were last watched (launcher continue-card.ts).
-  const started = [cinema, shows].map((l) => l.filter((it) => it.resume && !gone.includes(it.title)));
-  const halfway = apart ? [] : Array.from({ length: 6 }, (_, k) => [...started.map((l) => l[k]), videos[k]]).flat().filter((it): it is MediaItem => !!it);
+  const left = [
+    { of: cinema.filter((it) => it.resume), as: { own: { type: "movie" } } },
+    { of: shows.filter((it) => it.resume), as: { own: { type: "series" } } },
+    { of: videos, as: { video: {} } },
+  ].map(({ of, as }) => of.filter((it) => !gone.includes(it.title)).map((it) => ({ it, ...as }) as unknown as Halfway & { it: MediaItem }));
+  const everything = apart ? [] : Array.from({ length: 6 }, (_, k) => left.flatMap((l) => l[k] ?? [])).flat();
+  const turnOf = ({ it }: { it: MediaItem }) => (played.includes(it.title) ? played.indexOf(it.title) : played.length);
+  everything.sort((a, b) => turnOf(a) - turnOf(b));
+  const { tabs, at, list } = tabbed(everything, tab);
+  const itemOf = (h: Halfway) => (h as (typeof everything)[number]).it;
+  const halfway = list.map(itemOf);
   return [
     {
       kind: "assistant",
@@ -233,10 +249,12 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
           label: tr("Continue watching"),
           heading: "",
           items: halfway,
-          style: styles.continue ?? (halfway.length === 1 ? { layout: "poster" } : styleFor(styles, "continue")),
+          small: everything.map(itemOf),
+          tabs: tabs.length ? { names: tabs.map((t) => ({ all: tr("All [titles]"), movies: tr("Movies"), shows: tr("Shows"), youtube: "YouTube" })[t]), at, pick: (i: number) => tabs[i] && pickTab(tabs[i]) } : undefined,
+          style: styles.continue ?? { layout: everything.length > 1 ? "stills" : "poster" },
           wide: true,
           episodes: true,
-          run: noop,
+          run: (i: number) => void (halfway[i] && play(halfway[i].title)),
           own: (i: number) => (halfway[i] ? { name: halfway[i].title, row: "continue/continue", lines: () => [{ id: "leave", label: `⊘ ${tr("Remove from Continue watching")}`, run: () => leave(halfway[i].title) }] } : null),
         }]
       : []),

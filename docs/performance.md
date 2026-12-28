@@ -1206,3 +1206,23 @@ loads once a phone was paired, and 0.5 are French texts. `main` was 0.1 KB under
 | The same, the phone gone | 17, 33, 1 · 17, 33, 0 · 17, 33, 0 |
 
 - The same here: the last two rows, one after the other, do not differ. A letter took 70 to 90 ms.
+
+## The Continue watching card (2026-12-28, Chromecast HD)
+
+`cdp.mjs walk 250` and `dumpsys gfxinfo`, the same profile and walks, before and after installing. Before is the version of
+25 December (0.2.0), so later work on YouTube and the phone's branch is in the second column too, not this card alone. The row
+is one card longer after. The first run of each walk is the one that draws the cards for the first time.
+
+| Walk | | before | with the card |
+| --- | --- | --- | --- |
+| The first four cards (`Right` x3, `Left` x3, twice) | page frames over 50 ms | 6, 1, 1 | 1, 0, 0 |
+| | janky | 17, 11, 13 | 21, 17, 16 |
+| Along the row (`Right` x10, `Left` x10) | page frames over 50 ms | 37, 2, 4 | 22, 1, 1 |
+| | janky | 35, 42, 25 | 31, 23, 20 |
+| The opened card, three of its four titles videos | page frames over 50 ms | | 2, 1, 1 |
+| | janky | | 16, 22, 24 |
+| The opened Anime card, to compare | page frames over 50 ms | | 1, 2, 0 |
+| | janky | | 29, 21, 22 |
+
+The median is 17 ms everywhere. YouTube's player is made while the remote rests on a video of the card: the longest frame was
+400 ms, in the first walk only. `cdp.mjs` then finds two pages and talks to the first, the player's: pick the one at `file:`.

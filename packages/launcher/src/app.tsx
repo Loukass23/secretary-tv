@@ -46,7 +46,7 @@ import {
   waveState,
   type Weather,
 } from "./assistant.ts";
-import { allHalfway, CONTINUE_KEY, type Halfway, sameCard } from "./continue-card.ts";
+import { allHalfway, CONTINUE_KEY, type ContinueTab, follow, type Halfway, tabbed } from "./continue-card.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
 import { accounts, askWho, cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
 import { GEMINI_KEY, GROQ_KEY, HIDE, PHONE_URL, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
@@ -85,7 +85,7 @@ import { type Feed as YoutubeFeed, loadFeed, refreshFeed, watchPayload, type Vid
 import { onYoutubeAccount, youtubeAuth, youtubeSources } from "./youtube-account.tsx";
 import type { Place as YoutubePlace } from "./youtube/app.tsx";
 import { YoutubeHost } from "./youtube/host.tsx";
-import { cardRows, halfwayVideo, videoItem, youtubeCard } from "./youtube/card-rows.ts";
+import { cardRows, halfwayVideoItem, youtubeCard } from "./youtube/card-rows.ts";
 import { youtubeNow } from "./youtube/keep.ts";
 import type { Seen } from "./youtube/library.ts";
 import { videoMenu } from "./youtube/menu.ts";
@@ -119,6 +119,7 @@ import {
   HEADER_SETTINGS,
   HEADER_SOUND,
   type Layout,
+  ABOVE,
   END_ALL,
   END_RECOMMEND,
   END_TOP,
@@ -406,6 +407,8 @@ export function App() {
   // the channels it follows, and Watch later.
   const [youtubeOwn, setYoutubeOwn] = useState<{ history: Seen[]; news: Video[]; videos: Video[]; later: Video[] }>(NO_VIDEOS);
   const youtubeRows = useMemo(() => cardRows({ ...youtubeOwn, feed: youtubeFeed.rows }), [youtubeOwn, youtubeFeed]);
+  /** What the opened Continue watching card shows (continue-card.ts). */
+  const [continueTab, setContinueTab] = useState<ContinueTab>("all");
   /** What Secretary's YouTube opened on, and whether a video has the screen. */
   const [youtubeOpen, setYoutubeOpen] = useState<YoutubePlace | undefined>();
   const [youtubeOn, setYoutubeOn] = useState(false);
@@ -1899,7 +1902,7 @@ export function App() {
     /** A title left halfway, as its tile shows it: the profile's own, another app's or a video. */
     const halfwayItem = ({ own: e, other: o, video }: Halfway): MediaItem =>
       video
-        ? videoItem(halfwayVideo(video))
+        ? halfwayVideoItem(video)
         : o
           ? {
               poster: o.picture ?? "",
@@ -1929,13 +1932,14 @@ export function App() {
               e.type,
               e.title,
             );
+    const openIn = (o: OtherTitle) => void openOther(o).catch(() => act.current.flash(`Couldn't open ${o.app}`));
     /** What OK and a long OK do on a row of them; its look is kept under `row`. */
     const halfwayActs = (list: readonly Halfway[], row: string) => ({
       run: (i: number) => {
         const h = list[i];
         if (h?.own) act.current.resume(h.own);
         else if (h?.video) act.current.watchYoutube(h.video.video);
-        else if (h?.other) void openOther(h.other).catch(() => act.current.flash(`Couldn't open ${h.other.app}`));
+        else if (h) openIn(h.other);
       },
       target: (i: number): TileTarget | null => {
         const own = list[i]?.own;
@@ -1943,45 +1947,55 @@ export function App() {
       },
       own: (i: number): TileOwn | null => {
         const h = list[i];
-        if (h?.video) return { name: h.video.video.title, row, lines: () => act.current.videoLines(h.video.video) };
-        const o = h?.other;
-        if (!o) return null;
+        if (!h || h.own) return null;
+        const { video: v, other: o } = h;
         return {
-          name: o.title,
+          name: v ? v.video.title : o.title,
           row,
-          lines: () => [
-            { id: "open", label: `▶ ${tr("Open in {app}", { app: o.app })}`, run: () => void openOther(o).catch(() => act.current.flash(`Couldn't open ${o.app}`)) },
-            { id: "leave", label: `⊘ ${tr("Remove from Continue watching")}`, run: () => act.current.leaveOther(o) },
-          ],
+          lines: () =>
+            v
+              ? act.current.videoLines(v.video)
+              : [
+                  { id: "open", label: `▶ ${tr("Open in {app}", { app: o.app })}`, run: () => openIn(o) },
+                  { id: "leave", label: `⊘ ${tr("Remove from Continue watching")}`, run: () => act.current.leaveOther(o) },
+                ],
         };
       },
     });
     // Everything left halfway on one card, right after the assistant; none on a child's home, nor while there is nothing.
     // The YouTube card taken off takes its videos off this one too. With this card there, the folded ones show other titles.
     const allOwn = MEDIA.flatMap((m) => oneEach(onlyKind(m.kind, continueItems, animeIds), (e) => e.title));
-    const halfway =
+    const everything =
       kids || hidden.includes(CONTINUE_KEY)
         ? []
         : allHalfway(allOwn, prefs.otherApps ? others : [], hidden.includes("youtube") ? [] : youtubeOwn.history);
+    const { tabs, at, list: halfway } = tabbed(everything, continueTab);
     if (halfway.length) {
       const items = halfway.map(halfwayItem);
+      const name = tr("Continue watching");
+      const row = `${CONTINUE_KEY}/continue`;
       for (const { own } of halfway) if (own) artWanted.push({ kind: own.type, title: own.title });
       push(
         {
           kind: "media",
           key: CONTINUE_KEY,
-          name: tr("Continue watching"),
+          name,
           unit: "titles",
-          label: tr("Continue watching"),
+          label: name,
           // The card's name says it: its one row has none of its own.
           heading: "",
           items,
-          // One title alone fills the card, where two stills would leave half of it empty.
-          style: shownStyle(styleMenu, CONTINUE_KEY, cardStyles[CONTINUE_KEY] ?? (items.length === 1 ? { layout: "poster" } : styleFor(cardStyles, CONTINUE_KEY))),
-          shape: rowLooks[`${CONTINUE_KEY}/continue`],
+          // Folded, all of it, whatever tab is open.
+          small: at ? everything.slice(0, MEDIA_MAX).map(halfwayItem) : undefined,
+          tabs: tabs.length
+            ? { names: tabs.map((t) => ({ all: tr("All [titles]"), movies: tr("Movies"), shows: tr("Shows"), youtube: "YouTube" })[t]), at, pick: (i) => tabs[i] && setContinueTab(tabs[i]) }
+            : undefined,
+          // Two stills until the viewer picks a style; one title alone fills the card, where they would leave half of it empty.
+          style: shownStyle(styleMenu, CONTINUE_KEY, cardStyles[CONTINUE_KEY] ?? { layout: everything.length > 1 ? "stills" : "poster" }),
+          shape: rowLooks[row],
           wide: true,
           episodes: true,
-          ...halfwayActs(halfway, `${CONTINUE_KEY}/continue`),
+          ...halfwayActs(halfway, row),
         },
         halfway.map((h, i) => ({ src: items[i].poster, type: h.own?.type ?? h.other?.kind ?? "movie" })),
       );
@@ -2070,8 +2084,7 @@ export function App() {
       const hitsOf = (from: string) => rows.find((r) => r.from === from)?.hits.map(coverOf) ?? [];
       const goingCovers = mixed.map((g, k): Cover => ({ t: g.own ? g.own.title : { id: g.other.key, name: g.other.title }, it: () => goingItems[k] })).filter((_, k) => goingItems[k].poster);
       // What is in progress leaves the covers to the Continue watching card, and comes back where nothing else fills them.
-      const [lately, last] = halfway.length ? [[], goingCovers] : [goingCovers, []];
-      const chosen = coverPicks(mine ? hitsOf("asked") : alternate(lately, hitsOf("list")), collapsedShape(style).count, coverTurn, onCovers, (c) => c.t, [...hitsOf("day").slice(0, ART_PER_CARD), ...last]);
+      const chosen = coverPicks(mine ? hitsOf("asked") : alternate(everything.length ? [] : goingCovers, hitsOf("list")), collapsedShape(style).count, coverTurn, onCovers, (c) => c.t, [...hitsOf("day").slice(0, ART_PER_CARD), ...goingCovers]);
       for (const t of [...going, ...chosen.flatMap((c) => c.hit ?? []), ...(lead ? rows[0].hits.slice(0, ART_PER_CARD) : [])]) artWanted.push({ kind: t.type, title: t.title });
       // Everything the card already shows, so the assistant's picks bring something new.
       const shownIds = new Set([...going.map((e) => e.title.id), ...rows.flatMap((r) => r.hits.map((h) => h.title.id))]);
@@ -2102,7 +2115,7 @@ export function App() {
         [...items, ...more.flatMap((r) => r.items)].map((it) => ({ src: it.poster, type: m.kind })),
       );
     }
-    push(youtubeCard(youtubeRows, { watch: (v) => act.current.watchYoutube(v), lines: (v) => act.current.videoLines(v) }, halfway.length > 0));
+    push(youtubeCard(youtubeRows, { watch: (v) => act.current.watchYoutube(v), lines: (v) => act.current.videoLines(v) }, everything.length > 0));
     // Each Nuvio collection is a card like Cinema's (collections.ts): folded, its folders' covers in the style picked for
     // it; opened, the folders as the first row (OK opens that folder's page) and each folder's titles as a row under it.
     // The end bar's "Open collection" opens the folder page at the first folder.
@@ -2211,7 +2224,7 @@ export function App() {
   );
   const { columns, art, artWanted, halfway } = useMemo(buildRow, [
     // What the viewer changes in the catalog and in Settings (watched ticks, moods, artwork) is read again on return.
-    view, marks, today, kids, hidden, me?.name, reminders, weather, recent, found, continueItems, others, animeIds, myList, trending, dismissed, arts,
+    view, marks, today, kids, hidden, me?.name, reminders, weather, recent, found, continueItems, others, continueTab, animeIds, myList, trending, dismissed, arts,
     appItems, appsCard, rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, youtubeOwn, collectionCards, folderTitles, devices, scenes, prefs, order,
   ]);
   // Back from the catalog is a new visit to the home: the covers move on.
@@ -2235,16 +2248,15 @@ export function App() {
     };
   }, [artKey]);
   const colAt = focus.area === "row" ? (focus.col ?? 0) : -1;
-  // A card that comes or goes leaves the remote on the card it was on (continue-card.ts sameCard).
-  const cardKeys = useRef<readonly string[]>([]);
+  // Cards that come or go, and titles that change places, leave the remote on what it was on (continue-card.ts).
+  const cardsWere = useRef<readonly RowColumn[]>([]);
   useLayoutEffect(() => {
-    const [was, now] = [cardKeys.current, columns.map((c) => c.key)];
-    cardKeys.current = now;
-    const key = was[lastHomeCol.current];
-    lastHomeCol.current = sameCard(was, now, lastHomeCol.current);
-    // Its last title was taken off and the card with it: the remote is on the next card, not inside it.
-    if (focus.area === "row" && focus.inside && key !== undefined && !now.includes(key)) setFocus({ area: "row", col: Math.min(lastHomeCol.current, now.length - 1), i: 0 });
-    else if (focus.area === "row" && lastHomeCol.current !== (focus.col ?? 0)) setFocus({ ...focus, col: lastHomeCol.current });
+    const was = cardsWere.current;
+    cardsWere.current = columns;
+    const at: Focus = focus.area === "row" ? focus : { area: "row", col: lastHomeCol.current, i: 0 };
+    const to = follow(was, columns, at);
+    lastHomeCol.current = to.col ?? 0;
+    if (to !== at && at === focus) setFocus(to);
   }, [columns]);
   const homeColIdx = Math.min(lastHomeCol.current, Math.max(0, columns.length - 1));
   mediaFocused.current = columns[colAt]?.kind === "media";
@@ -2401,8 +2413,13 @@ export function App() {
   ];
   // A media card is open while the remote is inside it: its row of titles takes the width.
   const openCol = focus.area === "row" && focus.inside && expands(columns[focus.col ?? 0]) ? (focus.col ?? 0) : -1;
+  // Closed, the Continue watching card goes back to all of it.
+  const continueOpen = columns[openCol]?.key === CONTINUE_KEY;
+  useEffect(() => {
+    if (!continueOpen) setContinueTab("all");
+  }, [continueOpen]);
   const dockCount = kids ? 0 : dockItemCount(tailored.dockChips.length);
-  const navKey = `${openCol}:${dockCount}:${rowLayout(columns, openCol).nav.map((c) => `${c.count}/${c.across}`).join()}`;
+  const navKey = `${openCol}:${dockCount}:${rowLayout(columns, openCol).nav.map((c) => `${c.count}/${c.across}/${c.above}`).join()}`;
   const layout: Layout = useMemo(
     () => ({
       ask: dockCount,
@@ -2821,7 +2838,7 @@ export function App() {
       }
       const col = columns[focus.col ?? 0];
       // The bar under an opened media card's last row: back to its first title, the assistant's picks, or the catalog.
-      if (col?.kind === "media" && i === END_TOP) return setFocus({ ...focus, i: 0 });
+      if (col?.kind === "media" && (i === END_TOP || i === ABOVE)) return setFocus({ ...focus, i: 0 });
       if (col?.kind === "media" && i === END_RECOMMEND) return col.recs?.status === "loading" ? undefined : col.recommend?.();
       if (col?.kind === "media" && i === END_ALL) return col.seeAll?.();
       // A row under the picks (My List, a genre): its own item.
@@ -3104,6 +3121,8 @@ export function App() {
       if (focus.area === "ask" && key === "Up") {
         recording.current?.cancel();
       }
+      const on = columns[focus.col ?? 0];
+      if (focus.inside && focus.i === ABOVE && on?.kind === "media" && on.tabs && (key === "Left" || key === "Right")) return on.tabs.pick(on.tabs.at + (key === "Left" ? -1 : 1));
       const to = step(focus, key, { ...layout, col: homeColIdx });
       // Back onto the shelf where the remote last was on it.
       const next = to.area === "shelf" && focus.area !== "shelf" ? { ...to, i: Math.min(lastShelf.current, shelf.length - 1) } : to;
@@ -3147,9 +3166,9 @@ export function App() {
   };
 
   /** Its card is open: a video from it is likely next, and YouTube's player takes seconds to make. */
-  const onYoutubeCard = view === "home" && !kids && columns[openCol]?.key === "youtube";
-  const onVideo = view === "home" && columns[openCol]?.key === CONTINUE_KEY && !!halfway[focus.i]?.video;
-  const youtubeAhead = (onYoutubeCard || onVideo) && YOUTUBE_PLAYER_URL !== "";
+  const opened = view === "home" && !kids && columns[openCol]?.key;
+  const onYoutubeCard = opened === "youtube";
+  const youtubeAhead = (onYoutubeCard || (opened === CONTINUE_KEY && !!halfway[focus.i]?.video)) && YOUTUBE_PLAYER_URL !== "";
   youtubeCardOpen.current = onYoutubeCard;
   useEffect(() => {
     if (!onYoutubeCard) readYoutube();

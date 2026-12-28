@@ -67,3 +67,8 @@ test("the logo is drawn once: painted on a 16:9 thumb, else over the textless ar
   // A catalog backdrop (no Fanart.tv thumb) gets the logo over it.
   assert.deepEqual(stillArt({ ...it, still: "bg.jpg", stillHasLogo: false }, 600, 338), { src: "bg.jpg", logo: "logo.png", painted: false });
 });
+
+test("nothing is drawn over a thumbnail that may have words of its own, whatever the tile's shape", async () => {
+  const { stillArt } = await import("../src/card-covers.ts");
+  for (const [w, h] of [[436, 259], [600, 338], [560, 420], [420, 420]]) assert.deepEqual(stillArt({ poster: "t.jpg", still: "t.jpg", ownWords: true }, w, h), { src: "t.jpg", painted: true });
+});

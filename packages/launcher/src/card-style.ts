@@ -13,9 +13,8 @@ export interface CardStyle {
 
 export const LAYOUT_LABEL: Record<CardLayout, string> = { poster: "Poster", stills: "Stills", grid: "Grid", row: "Row", thumbs: "Thumbnails" };
 
-/** Today's look: two stills for Continue watching and Shows, one poster for Cinema, a grid for Anime. */
+/** Today's look: one poster for Cinema, two stills for Shows, a grid for Anime. */
 export const DEFAULT_STYLES: Record<string, CardStyle> = {
-  continue: { layout: "stills" },
   cinema: { layout: "poster" },
   shows: { layout: "stills" },
   anime: { layout: "grid" },
