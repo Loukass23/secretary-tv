@@ -23,13 +23,14 @@ const meta = (type: "movie" | "series", i: number) => ({
     videos: [1, 2, 3].flatMap((season) => EPISODES.map((title, k) => ({ id: `${id(2, i)}:${season}:${k + 1}`, season, episode: k + 1, title, overview: about, thumbnail: art(i + k + season, "wide"), released: new Date(Date.UTC(2024 + season, 1, 3 + k * 7)).toISOString() }))),
   }),
 });
-const catalogs = [["movie", "evening", "Films du soir"], ["movie", "sea", "Au bord de la mer"], ["series", "short", "Séries courtes"], ["series", "north", "Du nord"]].map(([type, cat, name]) => ({ type, id: cat, name, extra: [{ name: "skip" }], showInHome: cat !== "sea" && cat !== "north" }));
+const catalogs = [["movie", "evening", "Films du soir"], ["movie", "sea", "Au bord de la mer"], ["series", "short", "Séries courtes"], ["series", "north", "Du nord"], ["movie", "heist", "Braquages"], ["movie", "sixties", "Années 60"], ["movie", "family", "En famille"], ["series", "crime", "Enquêtes"], ["series", "space", "Dans l'espace"], ["movie", "festival", "Primés en festival"]].map(([type, cat, name]) => ({ type, id: cat, name, extra: [{ name: "skip" }], showInHome: cat === "evening" || cat === "short" }));
 const manifest = (kids: boolean) => ({ id: "org.secretary.edge", version: "1.0.0", name: "Example lists", resources: ["catalog", { name: "meta", types: ["movie", "series"], idPrefixes: ["tt"] }], types: ["movie", "series"], catalogs: kids ? [{ ...catalogs[0], id: "kids", name: "Petits films", showInHome: false }, { type: "movie", id: "find", name: "Films", extra: [{ name: "search", isRequired: true }] }] : catalogs });
 
 const source = (type: string, catalogId: string, title: string) => ({ provider: "addon", addonId: "org.secretary.edge", type, catalogId, title });
 const folder = (n: number, title: string, tileShape: string, sources: unknown[]) => ({ id: `f${n}`, title, tileShape, coverImageUrl: art(n, tileShape === "POSTER" ? "poster" : "wide"), heroBackdropUrl: art(n, "wide"), catalogSources: sources });
 const collections = [
   { id: "sectv:demo", title: "Univers", pinToTop: true, folders: ["Le phare", "Les îles", "Hiver", "La gare"].map((t, n) => folder(n + 3, t, "LANDSCAPE", [source("movie", "sea", "Films"), source("series", "north", "Séries")])) },
+  { id: "5f1c", title: "Soirées", viewMode: "TABBED_GRID", folders: ["Avec les amis", "Sous la couette", "Dimanche soir"].map((t, n) => folder(n + 13, t, "LANDSCAPE", [{ provider: "tmdb", tmdbSourceType: "LIST", tmdbId: 1, mediaType: "MOVIE", title: "TMDB" }, source("movie", ["heist", "family", "sixties"][n], ["Braquages", "En famille", "Années 60"][n])])) },
   { id: "sectv:years", title: "Décennies", folders: ["1990", "2000", "2010", "2020"].map((t, n) => folder(n + 8, t, "SQUARE", [source("movie", "evening", "Films")])) },
 ];
 const at = (i: number) => Date.now() - i * 3_600_000;

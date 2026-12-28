@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HOME_CARDS } from "@secretary/nuvio";
-import { canRemove, ELEMENTS, HIDDEN_KEY, labelOf, loadHidden, removed } from "../src/home-cards.ts";
+import { canRemove, ELEMENTS, HIDDEN_KEY, labelOf, loadHidden, removed } from "../src/lib/home/cards.ts";
 
 const memory = (init?: string) => {
   const data = new Map<string, string>(init === undefined ? [] : [[HIDDEN_KEY, init]]);

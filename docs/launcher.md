@@ -234,7 +234,7 @@ the open transition. The Settings row comes with the Settings work of wave 3; th
 Both long-OK menus have a **Move** line (before "Remove from home"). OK on it lifts the card (a small scale on its own
 layer) and the others step back; Left and Right swap it with its neighbour, and the row slides by transform as when a
 card opens. OK keeps the order, Back puts the old one back. The Assistant stays first and Add to home last. The order is
-saved for each profile under `nest.cardOrder` (`src/card-order.ts`): cards it does not know keep their default place, and
+saved for each profile under `nest.cardOrder` (catalog-kit `lib/home/order.ts`, which the phone app uses too): cards it does not know keep their default place, and
 the saved keys of removed cards are kept so a card put back finds its place.
 
 ### Opening a media card

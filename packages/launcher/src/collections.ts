@@ -1,7 +1,7 @@
 // The profile's Nuvio collections as home cards (docs/nuvio-cloud.md, phase 8; docs/launcher.md "Collection cards"):
 // one card per collection. Folded, it shows its folders' covers in the card style the viewer picked, as a media card
 // does; OK opens it in place, the folders as the first row and each folder's titles as a row under it, and the end
-// bar's "Open collection" opens the folder page in the catalog. Read only, as in the apps: editing stays on nuvio.tv.
+// bar's "Open collection" opens the folder page in the catalog. Read only: they are changed on nuvio.tv and in the phone app.
 // Pure apart from the store it is handed, so it is unit tested.
 import type { CollectionFolder, CollectionSource, NuvioCollection, TileShape } from "@secretary/nuvio";
 import type { CatalogKind } from "./apps.ts";

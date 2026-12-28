@@ -219,21 +219,121 @@ export function Line({ icon, title, sub, value, on, danger, onClick, disabled }:
   return onClick ? <button type="button" class={`line${danger ? " is-danger" : ""}`} disabled={disabled} onClick={onClick}>{body}</button> : <div class="line">{body}</div>;
 }
 
-const note = createStore<{ text: string; n: number } | null>(null);
+export interface Way {
+  label: string;
+  run: () => void;
+}
+/** On or off, with what it is about beside it. */
+export function Toggle({ icon, title, sub, on, onChange }: { icon?: IconName; title: string; sub?: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" class="line" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+      {icon && <Icon name={icon} size={22} />}
+      <span class="line-text">
+        <b>{title}</b>
+        {sub && <small>{sub}</small>}
+      </span>
+      <i class="switch" />
+    </button>
+  );
+}
+
+/** The height of a row, which is what a finger has to pass to change places. */
+const ROW = 68;
+const EDGE = 96;
+
+export interface DragRow {
+  key: string;
+  /** For the ear: what is moved. */
+  name: string;
+  node: ComponentChildren;
+}
+
+/** Rows put in order by their handle: dragged, or with the arrow keys. */
+export function DragList({ label, rows, onOrder }: { label: string; rows: readonly DragRow[]; onOrder: (keys: string[]) => void }) {
+  const [drag, setDrag] = useState<{ key: string; from: number; to: number; dy: number } | null>(null);
+  const [told, setTold] = useState("");
+  const list = useRef<HTMLUListElement>(null);
+  const hand = useRef({ y: 0, now: 0, top: 0, frame: 0 });
+  const put = (from: number, to: number) => {
+    if (to === from || to < 0 || to >= rows.length) return;
+    const keys = rows.map((r) => r.key);
+    keys.splice(to, 0, ...keys.splice(from, 1));
+    setTold(tr("{name}: place {n} of {all}", { name: rows[from].name, n: to + 1, all: rows.length }));
+    onOrder(keys);
+  };
+  useEffect(() => () => cancelAnimationFrame(hand.current.frame), []);
+  const begin = (e: PointerEvent, key: string, from: number) => {
+    if (e.button !== 0) return;
+    const page = list.current?.closest<HTMLElement>(".screen");
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    navigator.vibrate?.(8);
+    hand.current = { y: e.clientY, now: e.clientY, top: page?.scrollTop ?? 0, frame: 0 };
+    setDrag({ key, from, to: from, dy: 0 });
+    // The page moves on when the finger rests near its end.
+    const follow = () => {
+      const h = hand.current;
+      if (page) {
+        const past = h.now < EDGE ? h.now - EDGE : h.now > innerHeight - EDGE * 1.4 ? h.now - innerHeight + EDGE * 1.4 : 0;
+        if (past) page.scrollTop += past / 9;
+      }
+      const dy = h.now - h.y + (page?.scrollTop ?? 0) - h.top;
+      setDrag((d) => d && (d.dy === dy ? d : { ...d, dy, to: Math.max(0, Math.min(rows.length - 1, d.from + Math.round(dy / ROW))) }));
+      h.frame = requestAnimationFrame(follow);
+    };
+    hand.current.frame = requestAnimationFrame(follow);
+  };
+  const end = (keep: boolean) => {
+    cancelAnimationFrame(hand.current.frame);
+    if (drag && keep) put(drag.from, drag.to);
+    setDrag(null);
+  };
+  const shift = (i: number) => {
+    if (!drag) return undefined;
+    if (i === drag.from) return `translateY(${drag.dy}px)`;
+    return i > drag.from && i <= drag.to ? `translateY(${-ROW}px)` : i < drag.from && i >= drag.to ? `translateY(${ROW}px)` : undefined;
+  };
+  return (
+    <>
+      <ul ref={list} class={`group drag${drag ? " is-dragging" : ""}`} aria-label={label}>
+        {rows.map((r, i) => (
+          <li key={r.key} class={drag?.key === r.key ? "is-held" : ""} style={{ transform: shift(i) }}>
+            {r.node}
+            <button
+              type="button" class="grip" aria-label={tr("Move {name}", { name: r.name })}
+              onPointerDown={(e) => begin(e, r.key, i)} onPointerMove={(e) => void (hand.current.now = e.clientY)} onPointerUp={() => end(true)} onPointerCancel={() => end(false)}
+              onKeyDown={(e) => { const by = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0; if (by) (e.preventDefault(), put(i, i + by)); }}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              <Icon name="grip" size={22} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <span class="sr" role="status">{told}</span>
+    </>
+  );
+}
+
+const note = createStore<{ text: string; n: number; way?: Way } | null>(null);
 let count = 0;
-/** A short word at the bottom, gone after a moment. */
-export const say = (text: string): void => note.set({ text, n: ++count });
+/** A short word at the bottom, gone after a moment; `way`: what can be done about it, for a little longer. */
+export const say = (text: string, way?: Way): void => note.set({ text, n: ++count, way });
 
 export function Toast() {
   const t = useStore(note);
   useEffect(() => {
     if (!t) return;
-    const h = setTimeout(() => note.set(null), 2800);
+    const h = setTimeout(() => note.set(null), t.way ? 7000 : 2800);
     return () => clearTimeout(h);
   }, [t]);
   return (
     <div class="toast-place" role="status" aria-live="polite">
-      {t && <p class="toast" key={t.n}>{t.text}</p>}
+      {t && (
+        <p class="toast" key={t.n}>
+          {t.text}
+          {t.way && <button type="button" onClick={() => (note.set(null), t.way!.run())}>{t.way.label}</button>}
+        </p>
+      )}
     </div>
   );
 }

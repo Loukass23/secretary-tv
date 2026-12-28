@@ -50,7 +50,7 @@ import { localBrain, localReminders, NestError } from "./brain.ts";
 import { accounts, askWho, cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
 import { GEMINI_KEY, GROQ_KEY, HIDE, PHONE_URL, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
-import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "./card-order.ts";
+import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "@secretary/catalog-kit/src/lib/home/order.ts";
 import { type CardStyle, collapsedShape, loadCardStyles, openStyleMenu, saveCardStyles, styleable, type StyleMenu, stepStyleMenu, styleFor } from "./card-style.ts";
 import { COVER_EVERY_MS, COVER_TURN_KEY, coverPicks, oneEach } from "./card-covers.ts";
 import { CatalogHost, type CatalogEntry } from "./catalog-host.tsx";
@@ -92,11 +92,12 @@ import { youtubeTab } from "./youtube/settings.tsx";
 import { applyLook, loadSettings, onSettings, saveHome } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
 import { loadRowLooks, ROW_SHAPE_LABEL, type RowShape, rowShape, saveRowLooks, stepShape } from "./row-look.ts";
-import { canRemove, labelOf, removed } from "./home-cards.ts";
+import { canRemove, labelOf, removed } from "@secretary/catalog-kit/src/lib/home/cards.ts";
 import { KidsGate } from "./kids-gate.tsx";
 import { isHome, onHomeButton, tellKids } from "./home-button.ts";
 import { keepKidsLock, kidsLocked, kidsMode, profileMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
-import { type Choice, hiddenCards, kidsCard, loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "./home-prefs.ts";
+import { type Choice, hiddenCards, kidsCard } from "@secretary/catalog-kit/src/lib/home/choice.ts";
+import { loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "./home-prefs.ts";
 import { expandedRows, expands, type MediaItem, type MoreRow, ownAt, type OwnLine, type RowColumn, rowLayout, type TileTarget, targetAt } from "./cards.tsx";
 import { episodeLabel, timeLeft } from "./card-rows.ts";
 import { appIcon } from "./app-icons.ts";
@@ -477,7 +478,7 @@ export function App() {
   const [styleMenu, setStyleMenu] = useState<StyleMenu | null>(null);
   /** The cards the viewer took off the home row (a long OK, "Remove from home") or put back with the last card. */
   const [choice, setChoice] = useState<Choice>(() => loadChoice(ownStore));
-  /** Those that are off, by that choice or the family manager's (home-prefs.ts). */
+  /** Those that are off, by that choice or the family manager's (catalog-kit lib/home/choice.ts). */
   const [managed, setManaged] = useState<Choice>(() => loadManaged(ownStore));
   /** A child's profile, or one whose settings are not known yet (catalog-kit lib/profilemode.ts). */
   const [mode, setMode] = useState(profileMode);
@@ -500,7 +501,7 @@ export function App() {
   const [holdSince, setHoldSince] = useState<number | null>(null);
   /** The remove menu on a card without a style menu: that card's key. */
   const [removeMenu, setRemoveMenu] = useState<CardMenu | null>(null);
-  // The card order the viewer set (card-order.ts), and the card being moved with the order it had, so Back can undo.
+  // The card order the viewer set (catalog-kit lib/home/order.ts), and the card being moved with the order it had, so Back can undo.
   const [order, setOrder] = useState<string[]>(() => loadOrder(ownStore));
   const [moving, setMoving] = useState<{ key: string; orig: string[] } | null>(null);
   const movingNow = useRef(false);
@@ -2144,7 +2145,7 @@ export function App() {
       items: gone.map((e) => ({ title: e.label, sub: "Put it back" })),
       run: (i) => gone[i] && act.current.restoreCard(gone[i].key),
     });
-    // The viewer's order (card-order.ts): the Assistant stays first and "Add to home" last; the art follows its column.
+    // The viewer's order (catalog-kit lib/home/order.ts): the Assistant stays first and "Add to home" last; the art follows its column.
     {
       const was = columns.map((c, i) => ({ key: c.key, c, a: art[i] }));
       applyOrder(was, order).forEach((w, n) => {

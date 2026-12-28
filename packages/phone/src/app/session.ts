@@ -4,6 +4,7 @@ import { shareCloud } from "@secretary/catalog-kit/src/lib/profile-sync.ts";
 import { forgetUser, setOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { createAccounts, nuvioConfig, type Profile, type Session } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit/src/storage.ts";
+import { clearAttic } from "./attic.ts";
 
 declare const __NUVIO_URL__: string;
 declare const __NUVIO_KEY__: string;
@@ -48,6 +49,7 @@ export function use(account: string, profile: number): void {
 export async function leave(account: string): Promise<void> {
   await Promise.race([accounts.remove(account), new Promise((r) => setTimeout(r, 3000))]);
   forgetUser(account);
+  await clearAttic(account).catch(() => {});
   location.replace("/#/");
   location.reload();
 }

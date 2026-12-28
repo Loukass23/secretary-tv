@@ -432,7 +432,7 @@ export function longRow(art: Art, styles: Record<string, CardStyle> = {}, turn =
   return [...row.slice(0, at), ...more.slice(1), ...row.slice(at), { key: "add", label: "Add to home", run: noop, kind: "list", items: gone }];
 }
 
-/** A child's home: the weather, Cinema, Shows and the children's collection, and nothing else (launcher home-prefs.ts kidsCard). */
+/** A child's home: the weather, Cinema, Shows and the children's collection, and nothing else (catalog-kit lib/home/choice.ts kidsCard). */
 export function childRow(art: Art, styles: Record<string, CardStyle> = {}, turn = 0, acts: HomeActs = {}): RowColumn[] {
   return nestColumns(art, styles, turn, acts)
     .filter((c) => ["weather", "cinema", "shows", "nuvio:example"].includes(c.key))

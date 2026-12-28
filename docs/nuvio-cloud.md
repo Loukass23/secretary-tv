@@ -71,16 +71,17 @@ What the TV keeps belongs to the profile that is watching (`catalog-kit/src/lib/
 ## Home settings
 Which cards the home shows is kept in Nuvio's settings store (`sync_pull_profile_settings_blob`,
 `sync_push_profile_settings_blob`): one JSON object for each profile and platform name, replaced whole at each write. So
-there are two, with one writer each (`packages/nuvio/src/settings.ts`), beside the Nuvio apps' own (next section):
+there are two, each with its own writer (`packages/nuvio/src/settings.ts`), beside the Nuvio apps' own (next section):
 
 | Platform | Written by | Holds |
 |---|---|---|
 | `secretary` | the family manager (`docs/manager.md`) | `kids`, `cards` (on or off), `auto` (the cards that came with a set), `lang` (`fr` or `en`, for Secretary's own texts) |
-| `secretary-tv` | the TV | `cards`, `order`, `styles`, `rowLooks` and `apps` (the shelf's order) as the viewer left them |
+| `secretary-tv` | the TV; `cards` and `order` the phone app too | `cards`, `order`, `styles`, `rowLooks` and `apps` (the shelf's order) as the viewer left them |
 
-- A card is shown as the viewer chose, else as the manager did, else it is shown (`launcher/src/home-prefs.ts`).
+- A card is shown as the viewer chose, else as the manager did, else it is shown (catalog-kit `lib/home/choice.ts`).
 - Both are read at start, on every wake and on a switch. A change on the TV goes up 1.5 s after the last one; offline it
-  waits, marked in `nest.homeUnsent`. Between two TVs, the last to change wins.
+  waits, marked in `nest.homeUnsent`. Between two TVs, the last to change wins. The phone app writes with the guarded call and
+  changes only what was changed on it (`docs/phone.md`).
 - The first time, what the TV already had becomes the profile's.
 - `kids` turns on kids mode (`docs/launcher.md`). A profile whose settings were never read on this TV waits for them.
 - A server without the store changes nothing: the TV keeps its own, and no profile is a child's.
@@ -293,13 +294,13 @@ approved the QR code on their phone. Every write went to profile 3 ("Frenchie"),
     the whole query.
 
 ## Collections (phase 8)
-- Nuvio collections are folders of catalogs built in the nuvio.tv editor, one JSON blob per profile. The TV only
-  reads them. Editing stays on nuvio.tv.
+- Nuvio collections are folders of catalogs, one JSON blob per profile. The TV only reads them. They are changed in the
+  nuvio.tv editor and in the phone app (`docs/phone.md`, "Collections").
 - `@secretary/nuvio` (`collections.ts`):
   - `sync_pull_collections {p_profile_id}` → `[{profile_id, collections_json, updated_at}]`. No row means the profile
     has no collections.
   - `sync_push_collections {p_profile_id, p_collections_json}` replaces the whole blob. `pushCollections` takes the
-    complete list (a pull's `raw`, edited), never a partial one. The TV does not call it today.
+    complete list (a pull's `raw`, edited), never a partial one. The phone app calls it, the TV does not.
   - `collectionsArray` accepts the rows, `{collections}`, the bare array, and any of them as a JSON string. A reply
     that cannot be read (cut, malformed) is `null`, and the cached copy stays.
   - Parsing is lenient. Unknown fields are ignored. A folder without a usable source is skipped, and so is a

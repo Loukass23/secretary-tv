@@ -4,14 +4,18 @@ import { TitleActions } from "./actions.tsx";
 import { Icon, type IconName } from "./icons.tsx";
 import { go, goTab, type Page, place, type Tab, TABS } from "./nav.ts";
 import { Home } from "./screens/home.tsx";
-import { FolderPage, RowPage } from "./screens/lists.tsx";
+import { AddToCollection, CollectionPage, CollectionsPage, FillPage, FolderActions } from "./screens/collections.tsx";
+import { FolderPage, RowPage, SavedPage } from "./screens/lists.tsx";
 import { Accounts, Me } from "./screens/me.tsx";
 import { Pair } from "./screens/pair.tsx";
 import { Profiles } from "./screens/profiles.tsx";
 import { Search } from "./screens/search.tsx";
+import { SharePage } from "./screens/share.tsx";
 import { SignIn } from "./screens/signin.tsx";
 import { TitlePage } from "./screens/title.tsx";
 import { MiniPlayer, TvScreen } from "./screens/tv.tsx";
+import { TvHomePage } from "./screens/tvhome.tsx";
+import { NewVersion } from "./install.tsx";
 import { accounts, owner } from "./session.ts";
 import { useStore } from "./store.ts";
 import { Backdrop, Toast } from "./ui.tsx";
@@ -29,6 +33,12 @@ function PageView({ page, onAdd }: { page: Page; onAdd: () => void }) {
     case "folder": return <FolderPage collection={page.collection} folder={page.folder} />;
     case "row": return <RowPage kind={page.kind} id={page.id} />;
     case "accounts": return <Accounts />;
+    case "saved": return <SavedPage />;
+    case "tvhome": return <TvHomePage />;
+    case "collections": return <CollectionsPage />;
+    case "collection": return <CollectionPage id={page.id} />;
+    case "fill": return <FillPage id={page.id} />;
+    case "share": return <SharePage />;
     case "profiles": return <Profiles onAdd={onAdd} />;
     case "pair": return <Pair tv={page.tv} code={page.code} />;
   }
@@ -61,6 +71,7 @@ export function App() {
         <Screens tab={tab} covered={page !== null} />
         {page && <main class="screen page" key={JSON.stringify(page)}><PageView page={page} onAdd={() => setSigning(true)} /></main>}
         <div class="dock">
+          <NewVersion />
           {!(tab === "tv" && !page) && <MiniPlayer onOpen={() => goTab("tv")} />}
           <nav aria-label={tr("Pages")}>
             {TABS.map((t) => (
@@ -72,6 +83,8 @@ export function App() {
           </nav>
         </div>
         <TitleActions />
+        <FolderActions />
+        <AddToCollection />
       </>
     );
   }

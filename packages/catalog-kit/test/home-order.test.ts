@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyOrder, canMove, keepOrder, loadOrder, moveKey, ORDER_KEY, saveOrder } from "../src/card-order.ts";
+import { applyOrder, canMove, keepOrder, loadOrder, moveKey, ORDER_KEY, saveOrder } from "../src/lib/home/order.ts";
 
 const row = ["assistant", "weather", "calendar", "cinema", "home", "add"].map((key) => ({ key }));
 const keys = (r: readonly { key: string }[]) => r.map((c) => c.key);

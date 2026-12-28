@@ -14,6 +14,8 @@ export interface About {
   going?: UnifiedResumeEntry;
 }
 export const about = createStore<About | null>(null);
+/** A folder of a collection, held: its sheet is in screens/collections.tsx. */
+export const aboutFolder = createStore<{ collection: string; folder: string } | null>(null);
 
 /** Why a TV did not do it, in words. */
 export function whyNot(why?: string): string {

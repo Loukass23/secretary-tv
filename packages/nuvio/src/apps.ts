@@ -1,5 +1,5 @@
-import { type NuvioClient, NuvioError } from "./http.ts";
-import { pullEntry, pushSettings } from "./settings.ts";
+import type { NuvioClient } from "./http.ts";
+import { pullEntry, pushSettingsGuarded } from "./settings.ts";
 
 // The settings of the Nuvio apps themselves: their TV and phone apps keep one entry each in the settings store
 // (docs/nuvio-cloud.md, "The Nuvio apps' settings"). Only the settings below are ever read out of an entry or changed in
@@ -178,12 +178,6 @@ export async function pushApps(c: NuvioClient, profile: number, from: AppsState,
       if (path in to[app]) o[last] = to[app][path];
       else delete o[last];
     }
-    try {
-      await c.rpc("sync_push_profile_settings_blob_guarded", { p_profile_id: profile, p_platform: app, p_settings_json: next, p_expected_updated_at: entry.updatedAt });
-    } catch (e) {
-      // An older server has no such call: it was read a moment ago, so the plain one is nearly as good.
-      if (!(e instanceof NuvioError) || (e.code !== "PGRST202" && e.status !== 404)) throw e;
-      await pushSettings(c, profile, app, next);
-    }
+    if (!(await pushSettingsGuarded(c, profile, app, next, entry.updatedAt))) throw new Error("the settings changed meanwhile");
   }
 }

@@ -4,8 +4,8 @@ import type { CollectionFolder, NuvioCollection } from "@secretary/nuvio";
 import { tr, trn } from "@secretary/tv-kit/src/i18n.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { about, onTv } from "./actions.tsx";
-import { type CatalogType, details, kindOf, type Pager, type RowDef, tickedIds, type Title, titlesAt, type UnifiedResumeEntry } from "./data.ts";
+import { about, aboutFolder, onTv } from "./actions.tsx";
+import { type CatalogType, details, kindOf, mayEdit, type Pager, type RowDef, tickedIds, type Title, titlesAt, type UnifiedResumeEntry } from "./data.ts";
 import { Icon } from "./icons.tsx";
 import { go, openTitle } from "./nav.ts";
 import { backdropOf, Button, Picture, posterOf, Spinner, usePress } from "./ui.tsx";
@@ -56,8 +56,9 @@ export function GoingTile({ entry }: { entry: UnifiedResumeEntry }) {
 
 const SHAPE = { POSTER: "is-poster", LANDSCAPE: "is-wide", SQUARE: "is-square" } as const;
 export function FolderTile({ collection, folder }: { collection: NuvioCollection; folder: CollectionFolder }) {
+  const press = usePress(() => go(`#/c/${encodeURIComponent(collection.id)}/${encodeURIComponent(folder.id)}`), mayEdit() ? () => aboutFolder.set({ collection: collection.id, folder: folder.id }) : undefined);
   return (
-    <button type="button" class={`folder ${SHAPE[folder.tileShape]}`} onClick={() => go(`#/c/${encodeURIComponent(collection.id)}/${encodeURIComponent(folder.id)}`)}>
+    <button type="button" class={`folder ${SHAPE[folder.tileShape]}`} {...press}>
       <span class="folder-art">
         {folder.coverImageUrl ? <Picture src={folder.coverImageUrl} name={folder.title} /> : <span class="noart">{folder.coverEmoji && <i>{folder.coverEmoji}</i>}{folder.title}</span>}
       </span>

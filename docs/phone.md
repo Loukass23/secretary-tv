@@ -16,11 +16,55 @@ of its own, without the home server or the family manager.
 
 - **Sign-in** is Nuvio's: its own page takes the password and approves the phone, as it does for a TV. The app never sees it.
 - The catalog code is the TV's (`catalog-kit/src/lib`), without what finds streams: nothing plays on the phone.
-- It **changes** My List, watched marks, Continue watching (taking a title off) and the MDBList key. The lists of addons, plugins
-  and collections are only read.
+- It **changes** My List, watched marks, Continue watching (taking a title off), the MDBList key, the collections and the cards of
+  the TV's home (below). The lists of addons and plugins are only read.
 - **MDBList** answers a web page, but refuses the question a browser asks before it sends a change. Those few changes go through
   the Worker (`mdblist.ts`), with the key in a header. The history is not read here: a mark made on MDBList alone has no tick.
 - Another profile starts the page anew, so nothing of the last one can stay.
+
+## The TV's home
+
+Me › TV home has the cards of the TV's home in their order: dragged by the handle (or moved with the arrow keys on it), and
+switched on and off. The phone's own Home follows it.
+
+- The rules are the TV's (`catalog-kit/src/lib/home`): which cards there are, their order, and that the viewer's choice comes
+  before the family manager's.
+- It is kept where the TV keeps it, in the profile's `secretary-tv` settings (`docs/nuvio-cloud.md`, "Home settings"). Only
+  `cards` and `order` are touched, on the entry as it is at that moment; if a TV wrote in between, it is read again and the
+  same change made to that (`src/app/home-store.ts`).
+- A TV that is on reads it again when the phone says something changed (`changed`), any other at its next wake.
+
+## Collections
+
+Me › Collections, and a long press on a folder: names, order, pictures, folders added and taken away, new collections.
+
+- **The family manager's** (a `sectv:` id, or filled by nothing but the family's own addons) are shown, moved and hidden only:
+  the manager writes them again. "Make my own copy" makes one with an `own:` id, which it never touches, in the original's place
+  on the
+  TV's home, and hides the original there. Nuvio's own apps go on showing both.
+- **A folder** is copied from another collection, or made of one list of one of the profile's addons. Its picture is the artwork
+  of a title in it, 16:9, with the name written on it. It names the addon by its id: an address may hold a key.
+- **Adding folders:** a tap puts one in and another takes it out, saved like everything else here. What is in the collection already is
+  ticked. Nothing on a page has to be confirmed at its bottom: what plays on the TV covers that.
+- **Saving** (`src/app/collection-store.ts`): Nuvio replaces the whole list at each write. So changes are made to the list as it was
+  stored, with what this app does not understand carried along (`collections.ts`), and go out together 1.2 s after the last one,
+  or when the page is left. Before that the list is read again: a collection changed elsewhere meanwhile stays as it is there, and
+  the page says so. A list the apps would not read whole (`COLLECTION_CAPS`) is not written.
+- **Undo** follows each removal. The five versions before the last changes are kept on the phone, in the browser's file storage
+  (`attic.ts`) and not beside the sign-in, and go with the account when it signs out.
+- **A child's profile** has none of this: the manager arranges it.
+
+## Installing
+
+- Where the browser offers it (Chrome and its kin) Home has a card with an Install button until it is put away; Me keeps one.
+- **On an iPhone** the steps are in words and come before the sign-in: an installed app there shares nothing with Safari.
+- The icon's shortcuts are Search, the TV and My List. The manifest is in English and French (`app.fr.webmanifest`); the page
+  names the one in its language.
+- **Sharing to it** (Android): the service worker takes what is shared and keeps it until the page has read it
+  (`src/app/share.ts`), so it is
+  sent to no server. A link of IMDb or TMDB opens the title, other text is searched for. YouTube links are not opened yet.
+- **A newer version:** an app that stays open looks every half hour, and when it comes back, whether the page names another
+  script, and then offers to start again.
 
 ## Pairing
 
@@ -83,9 +127,18 @@ TV's search with the code. The workbench has the TV's screens and the app: "Sett
 
 Checked this way on 2026-12-25: pairing by letters, typing, opening and playing a title and one chosen episode, pause, seeking,
 subtitles, next, stop, the Nuvio sign-in, My List and marks reaching the TV, a child's profile refusing a title, and a phone removed
-on the TV. Published the same day: a made-up TV and phone paired and talked through the live relay (75 ms there and back), and a wrong
-key, a used code and a removed phone were refused. On a Chromecast HD, with a stand-in phone on a computer: pairing by letters, typing,
+on the TV. Published the same day: a made-up TV and phone paired and talked through the live relay (75 ms there and back), and a
+wrong
+key, a used code and a removed phone were refused. On a Chromecast HD, with a stand-in phone on a computer: pairing by letters,
+typing,
 results, opening a title page, and removing the phone in Settings (speed: `docs/performance.md`, "The phone's line").
 On 2026-12-28 the same on a TU50CU7025, and a real phone works with the Chromecast HD.
-**Not checked yet:** a real phone with a Samsung TV, playing from the phone on a Samsung TV, YouTube's and Simkl's codes, and the
+On 2026-12-28, on the make-believe Nuvio with the TV app in a browser: a new order of the cards reached it at once, and a
+renamed collection; copying, making, deleting, Undo and earlier versions; a child's profile with none of it; as built, a shared
+link and the word of a newer version.
+On Nuvio Cloud the same day, on a profile made for it and put back afterwards: a collection made, renamed and pinned came back as
+it was sent; one changed elsewhere meanwhile stayed as it was there; the cards and their order were kept; a write that came late
+was refused (409); an earlier version was put back.
+**Not checked yet:** installing and sharing on a real phone, a real phone with a Samsung TV, playing from the phone on a Samsung
+TV, YouTube's and Simkl's codes, and the
 MDBList key.

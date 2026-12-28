@@ -1,13 +1,17 @@
 // Keeps the app's own files, so that it opens at once and without a network. Nothing else is kept: what comes from
 // Nuvio, the catalogs or the TV never passes through here.
 const CACHE = "secretary-1";
+/** What another app shared, until the page has read it (src/app/share.ts). */
+const SHARED = "secretary-share";
+/** Earlier versions of the collections (src/app/attic.ts). */
+const ATTIC = "secretary-attic";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) =>
   e.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+      .then((names) => Promise.all(names.filter((n) => ![CACHE, SHARED, ATTIC].includes(n)).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()),
   ),
 );
@@ -30,8 +34,17 @@ async function tidy(html) {
   }
 }
 
+/** Shared from another app: kept here for the page, so that it is sent to nobody. */
+async function takeShare(req) {
+  const form = await req.formData();
+  const said = Object.fromEntries(["title", "text", "url"].map((k) => [k, String(form.get(k) ?? "").slice(0, 2000)]));
+  await (await caches.open(SHARED)).put("/shared", Response.json(said));
+  return Response.redirect("/#/share", 303);
+}
+
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === "POST" && url.origin === location.origin && url.pathname === "/share") return e.respondWith(takeShare(e.request));
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/tv/") || url.pathname.startsWith("/mdblist/")) return;
   if (e.request.mode === "navigate") {
     // The newest page when there is a network, the kept one when there is none.

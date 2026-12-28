@@ -31,6 +31,8 @@ export function applyLanguage(): void {
   const lang = c === "auto" ? (accountLang() ?? phoneLang()) : c;
   setLanguage(lang, lang === "fr" ? FR : undefined);
   document.documentElement.lang = lang;
+  // The names under the icon and of its shortcuts.
+  document.querySelector<HTMLLinkElement>("link[rel=manifest]")?.setAttribute("href", lang === "fr" ? "/app.fr.webmanifest" : "/app.webmanifest");
 }
 
 export function pickLanguage(c: LanguageChoice): void {

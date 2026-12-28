@@ -7,11 +7,14 @@ import { type Hit, search, tickedIds } from "../data.ts";
 import { Icon } from "../icons.tsx";
 import { goTab } from "../nav.ts";
 import { ask, current, tvs } from "../remote.ts";
-import { useStore } from "../store.ts";
+import { createStore, useStore } from "../store.ts";
 import { Poster } from "../tiles.tsx";
 import { Button, Line, say, Spinner } from "../ui.tsx";
 
 const RECENT = recentSearches("phone.searches");
+/** Words from elsewhere, for the field to start with. */
+const wanted = createStore("");
+export const searchFor = (words: string): void => wanted.set(words);
 const NONE: LiveSearchState<Hit> = { query: "", results: [], answered: "", searching: false, failed: false };
 
 export function Search({ on }: { on: boolean }) {
@@ -24,6 +27,8 @@ export function Search({ on }: { on: boolean }) {
   const tv = current();
   useEffect(() => () => live.dispose(), []);
   useEffect(() => live.set(text), [text]);
+  const from = useStore(wanted);
+  useEffect(() => void (from && (setText(from), wanted.set(""))), [from]);
   useEffect(() => void (on && !text && input.current?.focus({ preventScroll: true })), [on]);
   const q = text.trim();
   const remember = (t = q) => setRecent((r) => RECENT.add(r, t));

@@ -9,21 +9,16 @@ import type { Linking, Service } from "../../relay/protocol.ts";
 import { back, go, goTab } from "../nav.ts";
 import { ask, current, forgetTv, picked, type Tv, tvs } from "../remote.ts";
 import { accounts, cloud, leave, me, profileNow } from "../session.ts";
-import { createStore, useStore } from "../store.ts";
+import { InstallLine } from "../install.tsx";
+import { useStore } from "../store.ts";
 import { Avatar, Button, Field, Line, say, Segmented, Sheet } from "../ui.tsx";
 import { PairHelp } from "./pair.tsx";
 import { images } from "./profiles.tsx";
-
-/** Chrome's own offer to install, kept until it is asked for here. */
-export const install = createStore<{ prompt(): Promise<void> } | null>(null);
-const installed = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-const isApple = () => /iPhone|iPad/.test(navigator.userAgent);
 
 export function Me() {
   useStore(version);
   const pictures = useStore(images);
   const list = useStore(tvs);
-  const offer = useStore(install);
   const [language, setLanguage] = useState<LanguageChoice>(languageChoice);
   const [forgetting, setForgetting] = useState<Tv | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -40,6 +35,12 @@ export function Me() {
         <Line icon="person" title={tr("Switch profile")} onClick={() => go("#/profiles")} />
         {!kids && <Line icon="link" title={tr("Accounts")} sub={tr("Nuvio on a TV, MDBList, YouTube, Simkl")} onClick={() => go("#/accounts")} />}
       </div>
+      {!kids && (
+        <div class="group">
+          <Line icon="tv" title={tr("TV home")} sub={tr("Move and hide its cards")} onClick={() => go("#/tvhome")} />
+          <Line icon="layers" title={tr("Collections")} sub={tr("Change them, or make your own")} onClick={() => go("#/collections")} />
+        </div>
+      )}
       <h2>{tr("TVs")}</h2>
       <div class="group">
         {list.map((t) => <Line key={t.id} icon="tv" title={t.name} sub={t.here ? tr("Secretary is open") : tr("Not open")} onClick={() => setForgetting(t)} />)}
@@ -47,12 +48,7 @@ export function Me() {
       </div>
       <h2>{tr("Language")}</h2>
       <Segmented<LanguageChoice> label={tr("Language")} value={language} onPick={(l) => (pickLanguage(l), setLanguage(l))} items={[{ id: "auto", label: tr("Automatic") }, { id: "fr", label: "Français" }, { id: "en", label: "English" }]} />
-      {!installed() && (offer || isApple()) && (
-        <>
-          <h2>{tr("On the home screen")}</h2>
-          {offer ? <Button icon="plus" onClick={() => void offer.prompt().finally(() => install.set(null))}>{tr("Install Secretary")}</Button> : <p>{tr("In Safari, tap Share, then “Add to Home Screen”.")}</p>}
-        </>
-      )}
+      <InstallLine />
       {!kids && <div class="group"><Line icon="out" danger title={tr("Sign out of this account")} onClick={() => setLeaving(true)} /></div>}
       <p class="quiet credits">{tr("Titles and pictures: TMDB and TheTVDB. Secretary uses the TMDB API but is not endorsed or certified by TMDB.")}</p>
       {how && (
