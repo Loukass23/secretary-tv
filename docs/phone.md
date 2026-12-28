@@ -262,7 +262,11 @@ question about YouTube refused by the TV itself.
 On a Chromecast HD the same day, with a stand-in phone through the live relay: every key, OK held for a card's menu, Back and Home;
 two switches between profiles; YouTube's rows, a search, a shared link, a video kept and taken off, one played, paused, moved to 5:00
 and replaced by another; a key after it (speed: `docs/performance.md`, "The phone's line").
-**Not checked yet:** the remote, who's watching and YouTube on a Samsung TV, a PIN asked for by a phone on a real
+**Notifications**, 2026-12-28, as built, on the make-believe Nuvio with the relay on the same computer and a browser signed up with its
+real push service: turned on, one sent at once, the daily alarm with the app closed and the words of two shows' episodes, a tap that
+opens the show, turned off and signed out (the record and the sign-up are gone), and a sign-up the browser had dropped, made again by
+the app. `wrangler dev` forgets its alarms when it restarts, as it does at each change of the code: sign up again after one.
+**Not checked yet:** notifications on a real phone and on an iPhone, the remote, who's watching and YouTube on a Samsung TV, a PIN asked for by a phone on a real
 TV, my lists on a real TV and in Nuvio's own apps, installing and sharing on a real phone, a real phone with a
 Samsung TV, playing from the phone on a Samsung
 TV, YouTube's and Simkl's codes, and the
