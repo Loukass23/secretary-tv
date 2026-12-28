@@ -144,9 +144,11 @@ interface PickerRow {
 
 const readRows = (): PickerRow[] => accounts.all().map((a) => ({ id: a.id, profiles: a.profiles, ended: !a.client.session.signedIn() }));
 
-export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut, onClose }: {
+export function Profiles({ start, asked, must, locked, onPicked, onSignIn, onSignedOut, onClose }: {
   /** The account to start on: the one just signed in. */
   start?: string;
+  /** Picked on a phone: as if the remote had pressed OK on it, so its PIN is asked for at once. */
+  asked?: { account: string; index: number };
   /** Asked at start: Back does not leave without a choice. */
   must?: boolean;
   /** A child watched last: no Sign out and no Add account until someone else is picked. */
@@ -228,6 +230,14 @@ export function Profiles({ start, must, locked, onPicked, onSignIn, onSignedOut,
       setNote("The TV keyboard isn't available here");
     }
   };
+  useEffect(() => {
+    const row = rows.findIndex((r) => r.id === asked?.account && !r.ended);
+    const col = rows[row]?.profiles.findIndex((p) => p.index === asked?.index) ?? -1;
+    if (col < 0) return;
+    moved.current = true;
+    setAt({ row, col });
+    pick(rows[row], rows[row].profiles[col]);
+  }, []);
   const leave = (r: PickerRow) => {
     if (leaving !== r.id) {
       setLeaving(r.id);

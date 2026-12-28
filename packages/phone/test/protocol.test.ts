@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLOSE, isKey, ownerMark, pairUrl, randomKey, readAsked, readPair, readShort, readTold, showShort } from "../src/relay/protocol.ts";
+import { CLOSE, fitRows, isKey, MESSAGE_MAX, ownerMark, pairUrl, randomKey, readAsked, readPair, readShort, readTold, showShort } from "../src/relay/protocol.ts";
 import { openLine, type SocketLike } from "../src/relay/socket.ts";
 
 test("what the QR code holds comes back out of it", () => {
@@ -39,8 +39,38 @@ test("what a phone asks is built anew from checked parts", () => {
   for (const good of [{ do: "player", act: "toggle", n: 1 }, { do: "player", act: "seek", to: 12.5, n: 1 }, { do: "player", act: "subs", id: "fr", n: 1 }, { do: "enter", field: 3, n: 1 }, { do: "unlink", n: 1 }, { do: "changed", mark: "abc", n: 1 }]) assert.deepEqual(readAsked(good), good);
 });
 
+test("a phone presses the keys of a remote, picks somebody the TV named, and asks for videos", () => {
+  for (const good of [
+    { do: "key", key: "up", n: 1 }, { do: "key", key: "ok", hold: true, n: 1 }, { do: "key", key: "home", n: 1 }, { do: "profile", id: ownerMark("user:3"), n: 1 }, { do: "videos", n: 1 }, { do: "videos", text: "low tide", n: 1 },
+    { do: "video", id: "dQw4w9WgXcQ", act: "play", n: 1 }, { do: "video", id: "dQw4w9WgXcQ", act: "later", n: 1 },
+  ]) assert.deepEqual(readAsked(good), good);
+  for (const bad of [
+    { do: "key", key: "power", n: 1 }, { do: "key", key: "constructor", n: 1 }, { do: "key", n: 1 }, { do: "profile", id: "user:1", n: 1 }, { do: "profile", id: "", n: 1 }, { do: "videos", text: "  ", n: 1 }, { do: "videos", text: "x".repeat(121), n: 1 },
+    { do: "video", id: "../../x", act: "play", n: 1 }, { do: "video", id: "dQw4w9WgXcQ", act: "buy", n: 1 },
+  ]) assert.equal(readAsked(bad), null, JSON.stringify(bad));
+  assert.deepEqual(readAsked({ do: "profile", id: "abc", pin: "1234", n: 1 }), { do: "profile", id: "abc", n: 1 }, "a PIN never goes through");
+});
+
+test("what a TV says of its people and its videos is cut down to what is drawn", () => {
+  const told = readTold({ say: "state", state: { can: ["keys", "fly"], people: [{ id: "a", name: "Ada", img: "javascript:x", locked: 1, on: true, pin: "1234" }, { name: "x" }] } });
+  assert.deepEqual(told?.say === "state" && [told.state.can, told.state.people], [["keys"], [{ id: "a", name: "Ada", locked: false, on: true }]]);
+  const done = readTold({ say: "done", n: 1, ok: true, rows: [{ key: "new", label: "New", videos: [{ id: "dQw4w9WgXcQ", title: "One", by: "Example", part: 7, url: "x" }, { id: "x", title: "two" }] }, null] });
+  assert.deepEqual(done?.say === "done" && done.rows, [{ key: "new", label: "New", videos: [{ id: "dQw4w9WgXcQ", title: "One", by: "Example", part: 1 }] }]);
+});
+
+test("rows of videos are cut to fit one message, and none is emptied for another", () => {
+  const video = (i: number) => ({ id: `abcdefgh${String(i).padStart(3, "0")}`, title: "A title of some length ".repeat(4), by: "A channel" });
+  const row = (key: string, n: number) => ({ key, label: key, videos: Array.from({ length: n }, (_, i) => video(i)) });
+  const cut = fitRows([row("going", 4), row("new", 60), row("later", 40), row("history", 40)]);
+  assert.ok(JSON.stringify(cut).length < MESSAGE_MAX - 1000);
+  assert.deepEqual(cut.map((r) => r.key), ["going", "new", "later", "history"]);
+  assert.equal(cut[0].videos.length, 4);
+  assert.deepEqual(fitRows([row("new", 2)]), [row("new", 2)]);
+  assert.ok(JSON.stringify(fitRows(Array.from({ length: 80 }, (_, i) => row(`${i}`, 5)))).length < MESSAGE_MAX);
+});
+
 test("a TV's state is whole even when parts are missing", () => {
-  assert.deepEqual(readTold({ say: "state", state: { field: { id: 1, label: "Search", text: "" } } }), { say: "state", state: { who: null, field: { id: 1, label: "Search", text: "" }, playing: null, linking: null, services: {} } });
+  assert.deepEqual(readTold({ say: "state", state: { field: { id: 1, label: "Search", text: "" } } }), { say: "state", state: { who: null, field: { id: 1, label: "Search", text: "" }, playing: null, linking: null, services: {}, can: [], people: [] } });
   assert.deepEqual(readTold({ say: "done", n: 2, ok: false, why: "child" }), { say: "done", n: 2, ok: false, why: "child" });
   for (const bad of [null, {}, { say: "state" }, { say: "done" }, { say: "other" }]) assert.equal(readTold(bad), null);
 });

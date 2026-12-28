@@ -3,7 +3,7 @@
 // Secretary is the app on show.
 import { androidInfo, isAndroid, readJson, writeJson } from "@secretary/tv-kit";
 import { kidsLocked, kidsMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
-import type { TitleRef, TvState } from "@secretary/phone/src/relay/protocol.ts";
+import type { Person, TitleRef, TvState, VideoRow } from "@secretary/phone/src/relay/protocol.ts";
 import { useEffect, useState } from "preact/hooks";
 import { PHONE_URL } from "./config.ts";
 
@@ -26,6 +26,14 @@ export interface PhoneHost {
   who(): TvState["who"];
   search(text: string): string | null;
   open(title: TitleRef, play: boolean, episode?: { season: number; episode: number }): Promise<string | null>;
+  /** Everyone who can watch here, and one of them picked: at once, or once the PIN is typed on the TV ("pin"). */
+  people(): Person[];
+  pick(id: string): Promise<string | null>;
+  /** The Home button. */
+  home(): void;
+  /** YouTube's rows, or what a search there finds. */
+  videos(text?: string): Promise<VideoRow[]>;
+  video(id: string, act: "play" | "later" | "notLater"): Promise<string | null>;
   /** Another account signed in, by the phone. */
   signedIn(account: string): void;
   /** The profile's lists or marks changed on Nuvio. */

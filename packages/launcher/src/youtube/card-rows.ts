@@ -18,6 +18,8 @@ export interface CardVideo {
   left?: number;
 }
 export interface CardRow {
+  /** "going", "new", "later", or "feed:0" and on. */
+  key: string;
   label: string;
   videos: CardVideo[];
 }
@@ -27,10 +29,10 @@ export function cardRows({ history, news, later, feed }: { history: readonly See
   const take = <T,>(list: readonly T[], video: (t: T) => Video): T[] => list.filter((t) => !used.has(video(t).id) && used.add(video(t).id)).slice(0, ROW_MAX);
   const plain = (list: readonly Video[]) => take(list, (v) => v).map((video) => ({ video }));
   return [
-    { label: tr("Continue watching"), videos: take(history.filter(isGoing), (s) => s.video).map((s) => ({ video: s.video, progress: s.pos / s.dur, left: s.dur - s.pos })) },
-    { label: tr("New from your channels"), videos: plain(news) },
-    { label: tr("Watch later"), videos: plain(later) },
-    ...feed.map((r) => ({ label: tr(r.label), videos: plain(r.videos) })),
+    { key: "going", label: tr("Continue watching"), videos: take(history.filter(isGoing), (s) => s.video).map((s) => ({ video: s.video, progress: s.pos / s.dur, left: s.dur - s.pos })) },
+    { key: "new", label: tr("New from your channels"), videos: plain(news) },
+    { key: "later", label: tr("Watch later"), videos: plain(later) },
+    ...feed.map((r, i) => ({ key: `feed:${i}`, label: tr(r.label), videos: plain(r.videos) })),
   ].filter((r) => r.videos.length);
 }
 

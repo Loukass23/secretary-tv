@@ -260,6 +260,20 @@ export async function relatedVideos(id: string, o: Ask = {}, more?: string): Pro
   return { ...p, items: p.items.filter((v) => v.id !== id) };
 }
 
+/** Title and channel of one video, from YouTube's public page for embedding it. Null when nobody may see it, or it is gone. */
+export async function videoById(id: string, { signal, fetch: f = fetch }: Ask = {}): Promise<Video | null> {
+  if (!isVideoId(id)) return null;
+  const res = await f(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: signal ?? AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null);
+  if (!res) throw new YoutubeError("oembed", 0);
+  if (!res.ok) {
+    if (res.status >= 500 || res.status === 429) throw new YoutubeError("oembed", res.status);
+    return null;
+  }
+  const d = (await res.json().catch(() => null)) as { title?: unknown; author_name?: unknown } | null;
+  if (typeof d?.title !== "string" || !d.title) return null;
+  return { id, title: d.title, channel: typeof d.author_name === "string" ? d.author_name : "", thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` };
+}
+
 export type Link = { channelId: string } | { videoId: string };
 
 const HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"]);

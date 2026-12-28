@@ -272,6 +272,7 @@ button.line:active { background: var(--sg-fill); }
 
 /* --- The TV --- */
 .tv-who { display: flex; align-items: center; gap: 14px; }
+.tv-who h1 { font-size: 25px; }
 .tv-who p { color: var(--sg-ink-dim); }
 .typing { display: grid; gap: 8px; }
 .typing label { font-weight: 600; font-size: 14px; }
@@ -297,6 +298,37 @@ button.line:active { background: var(--sg-fill); }
 .tracks button { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 14px; border-radius: var(--sg-r-chip); background: var(--sg-fill); box-shadow: inset 0 0 0 1px var(--sg-line); font-size: 15px; font-weight: 600; min-width: 0; }
 .tracks span { min-width: 0; display: grid; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tracks small { font-weight: 400; }
+
+.tv-who .btn { flex: none; min-height: 44px; }
+
+/* --- The remote: four ways and OK, found by the thumb without looking --- */
+.remote { justify-items: center; gap: 16px !important; }
+.remote, .remote * { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.remote button { touch-action: none; }
+.dpad { position: relative; width: min(76vw, 40dvh, 320px); aspect-ratio: 1; border-radius: 50%; background: var(--sg-fill); box-shadow: inset 0 0 0 1px var(--sg-line); overflow: hidden; }
+.dpad button { position: absolute; inset: 0; display: grid; padding: 9%; color: rgba(244, 244, 246, 0.82); outline-offset: -4px; }
+.dpad button:is(:active, :focus-visible) { background: var(--sg-raised); color: var(--sg-ink); }
+.dpad .is-up { clip-path: polygon(0 0, 100% 0, 50% 50%); place-content: start center; }
+.dpad .is-right { clip-path: polygon(100% 0, 100% 100%, 50% 50%); place-content: center end; }
+.dpad .is-down { clip-path: polygon(0 100%, 100% 100%, 50% 50%); place-content: end center; }
+.dpad .is-left { clip-path: polygon(0 0, 0 100%, 50% 50%); place-content: center start; }
+.dpad .is-ok { inset: 29%; padding: 0; place-content: center; border-radius: 50%; background: #3a2c25; box-shadow: 0 0 0 6px #14100d; font: 600 22px/1 var(--sg-font-display); color: var(--sg-ink); }
+.dpad .is-ok:is(:active, :focus-visible) { background: var(--sg-accent); color: var(--sg-accent-ink); }
+.remote-more { width: 100%; max-width: 360px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.remote-more .btn { min-height: 56px; border-radius: 28px; }
+.remote-more .btn:active { background: rgba(255, 255, 255, 0.26); }
+
+/* --- YouTube --- */
+.time { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 7px; background: rgb(11 8 7 / 0.82); font: 600 12px/1.4 var(--sg-font-display); font-variant-numeric: tabular-nums; }
+.time.is-live { background: var(--sg-accent); color: var(--sg-accent-ink); }
+.going-art:has(.bar) .time { bottom: 20px; }
+.ep-art .time { right: 6px; bottom: 6px; font-size: 11px; padding: 1px 6px; }
+.going.is-video > b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
+.going.is-video { align-content: start; -webkit-touch-callout: none; }
+.ep.is-video .ep-text b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ep.is-video .ep-art { width: 148px; }
+.found { display: grid; padding: 8px 12px; }
+.search + .segs + .quiet { padding-top: 12px; }
 
 /* --- Me, profiles, signing in --- */
 .me > header { display: flex; align-items: center; gap: 18px; }
@@ -326,6 +358,8 @@ button.line:active { background: var(--sg-fill); }
 .sheet-in > header { display: flex; align-items: center; gap: 14px; padding: 0 4px 12px 14px; }
 .sheet-in > header > span:not(.thumb) { flex: 1; min-width: 0; }
 .sheet-in .thumb { width: 44px; height: 62px; }
+.sheet-in .thumb.is-wide { width: 104px; height: 59px; }
+.sheet-in .thumb.is-wide + span h2 { font-size: 17px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .sheet-in > :is(p, .btn, .stack) { margin: 0 14px 14px; }
 .sheet-in .line { border-radius: 16px; }
 .toast-place { position: fixed; z-index: 9; inset: auto 0 calc(var(--dock) + 84px); display: grid; justify-items: center; pointer-events: none; padding: 0 24px; }

@@ -4,7 +4,7 @@ import { currentOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import { readJson, writeJson } from "@secretary/tv-kit/src/storage.ts";
 import { type Line, openLine } from "../relay/socket.ts";
-import { type Asked, isKey, ownerMark, type PhoneMessage, readTold, type TitleRef, type TvState } from "../relay/protocol.ts";
+import { type Asked, isKey, ownerMark, type PhoneMessage, readTold, type TitleRef, type TvState, type VideoRow } from "../relay/protocol.ts";
 import { type CatalogType, changed, type Title } from "./data.ts";
 import { createStore } from "./store.ts";
 import { say } from "./ui.tsx";
@@ -14,6 +14,8 @@ export interface Paired {
   phone: string;
   key: string;
   name: string;
+  /** It had YouTube for this phone: older versions of Secretary have none. */
+  youtube?: boolean;
 }
 export interface Tv {
   id: string;
@@ -82,9 +84,15 @@ function connect(p: Paired): void {
           return update(p.tv, { name, here: tv.here === true, ...(tv.here === true ? {} : { state: null }) });
         }
         const told = readTold(m.m);
-        if (told?.say === "state") update(p.tv, { state: told.state, at: Date.now(), here: true });
+        if (told?.say === "state") {
+          if (told.state.can.includes("youtube") && !p.youtube) {
+            p.youtube = true;
+            writeJson(KEPT, load().map((x) => (x.tv === p.tv ? { ...x, youtube: true } : x)));
+          }
+          update(p.tv, { state: told.state, at: Date.now(), here: true });
+        }
         if (told?.say === "done") {
-          waiting.get(told.n)?.({ ok: told.ok, why: told.why });
+          waiting.get(told.n)?.({ ok: told.ok, why: told.why, rows: told.rows });
           waiting.delete(told.n);
         }
       },
@@ -112,17 +120,32 @@ function tellAll(m: PhoneMessage): void {
 export interface Answer {
   ok: boolean;
   why?: string;
+  /** Asked for videos. */
+  rows?: VideoRow[];
 }
 
+/** Waits a moment for a TV to answer: the app may only just have been opened. */
+export const onceHere = (ms = 5000): Promise<void> =>
+  new Promise((done) => {
+    const ready = () => tvs.get().some((t) => t.here && t.state);
+    if (!tvs.get().length || ready()) return done();
+    const end = () => (clearTimeout(timer), off(), done());
+    const off = tvs.subscribe(() => ready() && end());
+    const timer = setTimeout(end, ms);
+  });
+
+/** Whether a TV of this phone has YouTube for it, also while that TV is off. */
+export const hasYoutube = (): boolean => load().some((p) => p.youtube);
+
 /** Asks something of a TV; the answer says whether it did it. */
-export function ask(tv: string, m: PhoneMessage): Promise<Answer> {
+export function ask(tv: string, m: PhoneMessage, ms = 8000): Promise<Answer> {
   const mine = ++n;
   if (!lines.get(tv)?.send({ m: { ...m, n: mine } satisfies Asked })) return Promise.resolve({ ok: false, why: "away" });
   return new Promise((resolve) => {
     waiting.set(mine, resolve);
     setTimeout(() => {
       if (waiting.delete(mine)) resolve({ ok: false, why: "away" });
-    }, 8000);
+    }, ms);
   });
 }
 

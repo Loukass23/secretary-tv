@@ -131,6 +131,14 @@ function Screens({ lib, header, news, videos, feed, open, onApp, onWatching, fla
   const [stack, setStack] = useState<{ key: number; place: Over }[]>(() => (open && !isTab(open.on) ? [{ key: 0, place: open as Over }] : []));
   const now = useRef({ tab, stack });
   now.current = { tab, stack };
+  // Asked for something else while it is open, by a phone: over what is there, or in place of the video that plays.
+  const asked = useRef(open);
+  useEffect(() => {
+    if (!open || open === asked.current) return;
+    asked.current = open;
+    if (isTab(open.on)) into(open.on);
+    else go(open as Over);
+  }, [open]);
   /** The tab the remote is on, or null while it is in the part itself. */
   const [onTabs, setOnTabs] = useState<Tab | null>(null);
   const ph = usePanelHeader(header, -1);

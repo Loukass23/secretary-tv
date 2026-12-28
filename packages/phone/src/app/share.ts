@@ -1,5 +1,6 @@
 // What another app shared with this one (docs/phone.md, "Installing"): the service worker keeps it for a moment, so it never
 // leaves the phone. A page of IMDb or TMDB is a title; anything else is words to search for.
+import { isVideoId } from "../relay/protocol.ts";
 import type { CatalogType } from "./data.ts";
 
 export interface Shared {
@@ -10,12 +11,18 @@ export interface Shared {
 export type Meant =
   | { is: "imdb"; id: string }
   | { is: "tmdb"; type: CatalogType; id: string; words: string }
-  | { is: "youtube"; url: string }
+  /** `id` when it is one video, and not a channel or a list. */
+  | { is: "youtube"; id?: string }
   | { is: "words"; words: string }
   | null;
 
 const LINK = /https?:\/\/[^\s<>"]+/gi;
 const YOUTUBE = /(?:^|\.)(?:youtube\.com|youtu\.be)$/;
+const videoOf = (u: URL): string | undefined => {
+  const [first, second] = u.pathname.split("/").filter(Boolean);
+  const id = u.hostname.toLowerCase().endsWith("youtu.be") ? first : first === "watch" ? u.searchParams.get("v") : /^(?:shorts|live|embed)$/.test(first ?? "") ? second : null;
+  return isVideoId(id) ? id : undefined;
+};
 /** Pages whose address has the title's name in it. */
 const NAMED = /^\/(?:[a-z]{2}\/)?(?:film|movies|shows|movie|show|tv)\/(?:\d+-)?([a-z0-9-]{2,80})/i;
 
@@ -39,7 +46,7 @@ export function readShared({ title = "", text = "", url = "" }: Shared): Meant {
     if (imdb) return { is: "imdb", id: imdb[1] };
     const tmdb = /(?:^|\.)themoviedb\.org$/.test(host) && /\/(movie|tv)\/(\d{1,9})(?:-([^/]+))?/.exec(u.pathname);
     if (tmdb) return { is: "tmdb", type: tmdb[1] === "movie" ? "movie" : "series", id: `tmdb:${tmdb[1]}:${tmdb[2]}`, words: tmdb[3] ? unslug(tmdb[3]) : said };
-    if (YOUTUBE.test(host)) return { is: "youtube", url: u.href };
+    if (YOUTUBE.test(host)) return { is: "youtube", ...(videoOf(u) && { id: videoOf(u) }) };
   }
   if (said) return { is: "words", words: said };
   const slug = links.map((u) => NAMED.exec(u.pathname)?.[1]).find(Boolean);

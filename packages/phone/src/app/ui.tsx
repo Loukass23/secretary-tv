@@ -172,7 +172,7 @@ export function Field({ label, onValue, hint, ...input }: { label: string; value
 // --- What comes over the page ----------------------------------------------------------------------------------------
 
 /** A sheet from the bottom: a native dialog, so focus stays inside and the phone's Back closes it. */
-export function Sheet({ title, sub, art, onClose, children }: { title: string; sub?: string; art?: string; onClose: () => void; children: ComponentChildren }) {
+export function Sheet({ title, sub, art, wide, onClose, children }: { title: string; sub?: string; art?: string; /** The picture is a still, not a poster. */ wide?: boolean; onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [leaving, setLeaving] = useState(false);
@@ -191,7 +191,7 @@ export function Sheet({ title, sub, art, onClose, children }: { title: string; s
     <dialog ref={ref} class={`sheet${leaving ? " is-leaving" : ""}`} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => e.target === ref.current && close()}>
       <div class="sheet-in">
         <header>
-          {art && <span class="thumb"><Picture src={art} name="" eager /></span>}
+          {art && <span class={`thumb${wide ? " is-wide" : ""}`}><Picture src={art} name="" eager /></span>}
           <span>
             <h2 id={id}>{title}</h2>
             {sub && <small>{sub}</small>}
