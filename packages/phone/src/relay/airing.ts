@@ -59,3 +59,50 @@ export function noteOf(news: readonly News[], lang: NoteLang): { title: string; 
     body: names.join(", ") + (more ? (fr ? ` et ${more} de plus` : ` and ${more} more`) : ""),
   };
 }
+
+// --- Once a day --------------------------------------------------------------------------------------------------------
+
+/** What was told of a show: everything up to an episode, or for a show only just added, up to a time. */
+export interface Mark {
+  since: number;
+  last?: readonly [season: number, episode: number];
+}
+const OLD_MS = 14 * 86_400_000;
+const after = (e: Pick<Episode, "season" | "episode">, [season, episode]: readonly [number, number]) => e.season > season || (e.season === season && e.episode > episode);
+
+/**
+ * The episodes that came out since the last look, and the mark for the next one. By number and not by date alone: catalogs
+ * add an episode after its day, or move it, and it is told of once all the same. What is older than two weeks is no news.
+ */
+export function freshOnes(list: readonly Episode[], mark: Mark, now: number): { news: Episode[]; mark: Mark } {
+  const aired = list.filter((e) => e.at <= now);
+  const last = mark.last ?? topOf(aired.filter((e) => e.at <= mark.since)) ?? [0, 0];
+  const news = aired.filter((e) => after(e, last) && e.at > now - OLD_MS);
+  return { news, mark: { since: mark.since, last: topOf(aired.filter((e) => after(e, last))) ?? last } };
+}
+const topOf = (list: readonly Episode[]): readonly [number, number] | undefined =>
+  list.length ? list.reduce<readonly [number, number]>((top, e) => (after(e, top) ? [e.season, e.episode] : top), [0, 0]) : undefined;
+
+const clocks = new Map<string, Intl.DateTimeFormat>();
+/** A clock of a time zone; throws for one there is none of. */
+function clockOf(zone: string): Intl.DateTimeFormat {
+  let c = clocks.get(zone);
+  if (!c) clocks.set(zone, (c = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })));
+  return c;
+}
+export function isZone(zone: unknown): zone is string {
+  if (typeof zone !== "string" || zone.length > 60) return false;
+  try {
+    return Boolean(clockOf(zone));
+  } catch {
+    return false;
+  }
+}
+
+const QUARTER = 15 * 60_000;
+/** The next time that it is `hour` o'clock there, also when the clocks change; an hour that a night skips is a day later. */
+export function nextAt(hour: number, zone: string, now: number): number {
+  const want = `${String(hour).padStart(2, "0")}:00`;
+  for (let t = (Math.floor(now / QUARTER) + 1) * QUARTER, i = 0; i < 200; i++, t += QUARTER) if (clockOf(zone).format(t) === want) return t;
+  return now + 86_400_000;
+}

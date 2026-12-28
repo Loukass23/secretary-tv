@@ -5,6 +5,7 @@ import { forgetUser, setOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { createAccounts, nuvioConfig, type Profile, type Session } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit/src/storage.ts";
 import { clearAttic } from "./attic.ts";
+import { dropBells } from "./bells.ts";
 
 declare const __NUVIO_URL__: string;
 declare const __NUVIO_KEY__: string;
@@ -47,6 +48,8 @@ export function use(account: string, profile: number): void {
 }
 
 export async function leave(account: string): Promise<void> {
+  // First, while the network is there anyway: a phone nobody is signed in on hears of nobody's shows.
+  await Promise.race([dropBells((b) => b.owner.startsWith(`${account}:`)).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
   await Promise.race([accounts.remove(account), new Promise((r) => setTimeout(r, 3000))]);
   forgetUser(account);
   await clearAttic(account).catch(() => {});

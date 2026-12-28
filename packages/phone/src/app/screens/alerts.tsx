@@ -4,7 +4,7 @@ import { currentLang, localeTag, tr, trn } from "@secretary/tv-kit/src/i18n.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { comingOne, type Episode, newOnes, noteOf } from "../../relay/airing.ts";
 import { onTv } from "../actions.tsx";
-import { alerts, type Dated, setAlerts, shows, way, withDates } from "../alerts-store.ts";
+import { alerts, type Dated, learnNames, setAlerts, shows, tryOut, turnOff, turnOn, way, withDates } from "../alerts-store.ts";
 import { version, watchedEpisodes } from "../data.ts";
 import { Icon } from "../icons.tsx";
 import { isApple, Steps } from "../install.tsx";
@@ -116,6 +116,8 @@ export function AlertsPage() {
       live = false;
     };
   }, [which]);
+  // What the notification calls them: Nuvio knows a show in progress by its number alone.
+  useEffect(() => void (a.on && dated && learnNames(dated)), [a.on, dated]);
   const now = Date.now();
   const rows = useMemo(() => {
     const next = (d: Dated) => comingOne(d.episodes, now)?.at ?? Infinity;
@@ -128,13 +130,19 @@ export function AlertsPage() {
     .sort((x, y) => y.episodes[y.episodes.length - 1].at - x.episodes[x.episodes.length - 1].at);
 
   const turn = async (on: boolean) => {
-    if (!on) return setAlerts({ on });
+    if (!on) return void turnOff();
     setBusy(true);
     const said = await Notification.requestPermission().catch(() => "default");
-    setBusy(false);
     look();
-    if (said === "granted") setAlerts({ on: true });
+    if (said === "granted") await turnOn().catch(() => say(tr("Secretary's site does not answer. Try again in a moment.")));
     else if (said === "default") say(tr("Your phone was not asked. Try again."));
+    setBusy(false);
+  };
+  const send = async () => {
+    setBusy(true);
+    const did = await tryOut().catch(() => "no");
+    setBusy(false);
+    say(did === "ok" ? tr("On its way") : did === "busy" ? tr("One moment: the last one was only just sent") : tr("Nothing could be sent. Try again in a moment."));
   };
 
   if (w === "child") return <><Bar title={tr("Notifications")} /><NotHere /></>;
@@ -157,7 +165,7 @@ export function AlertsPage() {
             ) : w === "blocked" ? <Blocked /> : (
               <Button primary icon="bell" busy={busy} onClick={() => void turn(true)}>{tr("Turn on")}</Button>
             )}
-            <p class="quiet">{tr("Secretary's site keeps the shows' numbers, the hour and where to reach this phone. Not your name, nor what you watched.")}</p>
+            <p class="quiet">{tr("Secretary's site keeps the shows' numbers, the hour, your time zone and language, and where to reach this phone. Not your name, nor what you watched.")}</p>
           </>
         )}
         {on && (
@@ -165,7 +173,7 @@ export function AlertsPage() {
             <div class="group">
               <Toggle icon="bell" title={tr("New episodes")} on onChange={() => void turn(false)} />
               <Hour hour={a.hour} />
-              <Line icon="phone" title={tr("Send one now")} sub={tr("To see that it arrives")} onClick={() => say(tr("On its way"))} />
+              <Line icon="phone" title={tr("Send one now")} sub={tr("To see that it arrives")} disabled={busy} onClick={() => void send()} />
             </div>
             {out.length > 0 && (
               <section class="row is-flush">

@@ -83,8 +83,8 @@ own in `.env.tizen`, whose comments say where to get each:
   SponsorBlock's viewers skipped ([docs/youtube.md](docs/youtube.md)).
 - **Lights** that follow the film and the poster in focus ([docs/smartthings.md](docs/smartthings.md)).
 
-**On the phone**, an app to install from its web page: the same catalog, My List and Continue watching, and the TV's keyboard,
-remote and YouTube. It pairs with a code on the TV ([docs/phone.md](docs/phone.md)).
+**On the phone**, an app to install from its web page: the same catalog, My List and Continue watching, the TV's keyboard,
+remote and YouTube, and word of new episodes. It pairs with a code on the TV ([docs/phone.md](docs/phone.md)).
 
 Debrid services: [TorBox](https://torbox.app) and [Premiumize](https://www.premiumize.me), tried in the order you choose.
 Checking a TorBox source adds it to the account, so those are checked ahead only when you turn that on. Real-Debrid,

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { comingOne, episodesOf, newOnes, noteOf } from "../src/relay/airing.ts";
+import { comingOne, episodesOf, freshOnes, isZone, newOnes, nextAt, noteOf } from "../src/relay/airing.ts";
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 11, 28, 18);
@@ -32,4 +32,24 @@ test("a notification says which episodes, or which shows", () => {
   const many = ["A", "B", "C", "D", "E", "F"].map((name) => ({ name, episodes: [ep(1, 1)] }));
   assert.deepEqual(noteOf(many, "en"), { title: "New episodes of 6 shows", body: "A, B, C, D and 2 more" });
   assert.deepEqual(noteOf(many.slice(0, 2), "fr"), { title: "Nouveaux épisodes de 2 séries", body: "A, B" });
+});
+
+test("the hour is the phone's own, through a change of the clocks", () => {
+  const paris = (iso: string, hour: number) => new Date(nextAt(hour, "Europe/Paris", Date.parse(iso))).toISOString();
+  assert.equal(paris("2026-12-28T12:00:00Z", 19), "2026-12-28T18:00:00.000Z");
+  assert.equal(paris("2026-12-28T18:00:00Z", 19), "2026-12-29T18:00:00.000Z", "not twice in one evening");
+  assert.equal(paris("2027-03-27T20:00:00Z", 19), "2027-03-28T17:00:00.000Z", "summer time began that night");
+  assert.equal(paris("2027-03-28T00:10:00Z", 2), "2027-03-29T00:00:00.000Z", "an hour the night skipped");
+  assert.equal(new Date(nextAt(7, "Asia/Kolkata", Date.parse("2026-12-28T12:00:00Z"))).toISOString(), "2026-12-29T01:30:00.000Z");
+  assert.deepEqual([isZone("Europe/Paris"), isZone("Nowhere/Here"), isZone(5)], [true, false, false]);
+});
+
+test("a show just added is told of from then on, and one watched for years only its newest", () => {
+  const list = episodesOf([{ season: 1, episode: 1, released: on(-400) }, { season: 2, episode: 1, released: on(-3) }, { season: 2, episode: 2, released: on(-0.2) }, { season: 2, episode: 3, released: on(6) }]);
+  const first = freshOnes(list, { since: now - DAY }, now);
+  assert.deepEqual([first.news.map((e) => e.episode), first.mark.last], [[2], [2, 2]]);
+  assert.deepEqual(freshOnes(list, first.mark, now + DAY).news, []);
+  assert.deepEqual(freshOnes(list, first.mark, now + 7 * DAY).news.map((e) => e.episode), [3]);
+  assert.deepEqual(freshOnes(list, first.mark, now + 40 * DAY).news, [], "too old to be news, and the mark goes on");
+  assert.deepEqual(freshOnes([], { since: now }, now), { news: [], mark: { since: now, last: [0, 0] } });
 });

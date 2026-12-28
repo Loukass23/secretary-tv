@@ -32,6 +32,10 @@ export interface Env {
   LINKS: Objects;
   CODES: Objects;
   SHELVES: Objects;
+  BELLS: Objects;
+  SIGNER: Objects;
+  /** Only while trying things out on one computer: where the make-believe air dates are. */
+  TRIAL?: string;
   ASSETS: { fetch(req: Request): Promise<Response> };
 }
 
