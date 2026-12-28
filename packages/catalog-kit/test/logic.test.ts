@@ -31,7 +31,7 @@ import {
   togglePinSaga,
 } from "../src/lib/sagas.ts";
 import { tryInOrder } from "../src/lib/autopick.ts";
-import { createStreamClient, parseStreamInfo } from "../src/lib/streams.ts";
+import { parseStreamInfo } from "../src/lib/streams.ts";
 import { fetchMeta, groupAnimeMetas, setMetaKeys, stripSeasonSuffix, toTitle } from "../src/lib/cinemeta.ts";
 import {
   ACCENT_THEMES,
@@ -129,8 +129,12 @@ test("resume: badgeForResume and toContinueTitle format cross-category items", (
   assert.equal(card.progressPct, 30);
 });
 
-test("resume: syncAllResume merges cross-category server items with local storage", async () => {
-  const store = new Map<string, string>();
+test("resume: with no profile to ask, syncAllResume is what this TV has, every kind together", async () => {
+  const saved = (id: string, updated: number) => [{ title: { id, name: id, year: "", rating: "" }, posSec: 600, durSec: 7200, updated }];
+  const store = new Map([
+    ["sectv.movie.resume.v2", JSON.stringify(saved("tt1", 100))],
+    ["sectv.anime.resume.v2", JSON.stringify(saved("tt2", 200))],
+  ]);
   (globalThis as { localStorage?: Storage }).localStorage = {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => void store.set(k, v),
@@ -139,39 +143,7 @@ test("resume: syncAllResume merges cross-category server items with local storag
     key: () => null,
     length: 0,
   };
-  const fakeFetch = (async (input: RequestInfo | URL) => {
-    const u = String(input);
-    if (u.endsWith("/resume")) {
-      return new Response(
-        JSON.stringify({
-          items: [
-            {
-              type: "movie",
-              title: { id: "tt1", name: "Movie 1", year: "2024", rating: "8.0" },
-              posSec: 600,
-              durSec: 7200,
-              updated: 100,
-            },
-            {
-              type: "anime",
-              title: { id: "tt2", name: "Anime 1", year: "2023", rating: "8.9" },
-              episode: { id: "tt2:1:4", season: 1, episode: 4, name: "Ep 4" },
-              posSec: 400,
-              durSec: 1400,
-              updated: 200,
-            },
-          ],
-        }),
-      );
-    }
-    return new Response("{}", { status: 200 });
-  }) as unknown as typeof fetch;
-
-  const all = await syncAllResume("http://s", fakeFetch);
-  assert.deepEqual(
-    all.map((e) => `${e.type}:${e.title.id}`),
-    ["anime:tt2", "movie:tt1"],
-  );
+  assert.deepEqual((await syncAllResume()).map((e) => `${e.type}:${e.title.id}`), ["anime:tt2", "movie:tt1"]);
 });
 
 test("autopick: returns the first source that starts and skips failures", async () => {
@@ -194,32 +166,6 @@ test("autopick: gives up after max and stops when cancelled", async () => {
   assert.equal(calls, 2);
   assert.equal(await tryInOrder([1, 2], fail, { max: 2, cancelled: () => true }), null);
   assert.equal(calls, 2);
-});
-
-test("streams: one request per title inside the TTL, retried after a failure, supports overrideType", async () => {
-  let calls = 0;
-  let t = 0;
-  let ok = false;
-  const seenUrls: string[] = [];
-  const f = (async (input: RequestInfo | URL) => {
-    calls++;
-    seenUrls.push(String(input));
-    return ok
-      ? new Response(JSON.stringify({ streams: [{ name: "n", title: "t", url: "u" }] }))
-      : new Response("no", { status: 500 });
-  }) as unknown as typeof fetch;
-  const c = createStreamClient("http://s", "movie", f, () => t);
-  await assert.rejects(c.get("tt1"));
-  ok = true;
-  const [a, b] = await Promise.all([c.get("tt1"), c.get("tt1")]);
-  assert.equal(a[0].url, "u");
-  assert.equal(a, b);
-  assert.equal(calls, 2);
-  t = 5 * 60_000;
-  await c.get("tt1");
-  assert.equal(calls, 3);
-  await c.get("tt2:1:1", { season: 1, episode: 1 }, "series");
-  assert.ok(seenUrls.at(-1)?.includes("/stream/series/tt2%3A1%3A1.json"));
 });
 
 test("cinemeta: catalog items use imdb_id; entries without a tt id are dropped", () => {

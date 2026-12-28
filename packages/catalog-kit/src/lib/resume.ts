@@ -314,10 +314,8 @@ const slim = (t: Title): Title => ({
 });
 const slimEpisode = (v: Video) => ({ id: v.id, season: v.season, episode: v.episode, name: v.name });
 
-let serverBase = "";
-
 /**
- * Where watch progress syncs when it is not the home server: Nuvio Cloud (lib/cloud.ts). One title per entry here;
+ * Where watch progress syncs: Nuvio Cloud (lib/cloud.ts). One title per entry here;
  * the remote maps to and from its own rows.
  */
 export interface ResumeRemote {
@@ -437,11 +435,7 @@ export function mergeWithCloud(
   return mergeResume(local.filter((e) => (e.updated ?? 0) > lastSync), cloudList);
 }
 
-export function setResumeServer(url: string): void {
-  serverBase = url.replace(/\/$/, "");
-}
-
-/** Merges local and server resume lists by title name/id, keeping the newer `updated` timestamp. */
+/** Merges two resume lists by title name/id, keeping the newer `updated` timestamp. */
 export function mergeResume(local: readonly ResumeEntry[], remote: readonly ResumeEntry[]): ResumeEntry[] {
   const byKey = new Map<string, ResumeEntry>();
   for (const e of [...remote, ...local]) {
@@ -453,78 +447,14 @@ export function mergeResume(local: readonly ResumeEntry[], remote: readonly Resu
   return [...byKey.values()].sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0)).slice(0, KEEP);
 }
 
-export async function pushResume(
-  type: CatalogType,
-  list: readonly ResumeEntry[],
-  base = serverBase,
-  f: typeof fetch = fetch,
-): Promise<void> {
-  if (!base) return;
-  try {
-    await f(`${base}/resume/${type}`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(list),
-    });
-  } catch {
-    // Offline or server unreachable; localStorage still holds the state.
-  }
-}
-
-export async function syncResume(
-  type: CatalogType,
-  base = serverBase,
-  f: typeof fetch = fetch,
-): Promise<ResumeEntry[]> {
-  const local = loadResume(type);
-  if (!base) return local;
-  try {
-    const res = await f(`${base}/resume/${type}`);
-    if (!res.ok) return local;
-    const { items = [] } = (await res.json()) as { items?: ResumeEntry[] };
-    const merged = mergeResume(local, items);
-    writeJson(keyFor(type), merged);
-    if (local.length > 0 && JSON.stringify(merged) !== JSON.stringify(items)) {
-      void pushResume(type, merged, base, f);
-    }
-    return merged;
-  } catch {
-    return local;
-  }
-}
-
 /**
- * Syncs watch progress across all categories (movie, series, anime) with `/resume` on the server,
- * persists each category locally, and returns the unified cross-category list sorted by `updated`.
+ * Brings in the trackers' watched marks, then the progress of every kind from and to the profile. Each kind is kept on
+ * this TV; the answer is all of it together, newest first. Signed out, or with no network, it is what the TV has.
  */
-export async function syncAllResume(
-  base = serverBase,
-  f: typeof fetch = fetch,
-): Promise<UnifiedResumeEntry[]> {
+export async function syncAllResume(): Promise<UnifiedResumeEntry[]> {
   const still = sameOwner();
   await pullTrackers();
-  if (!still()) return loadAllResume();
-  if (remote) return syncWithRemote(remote);
-  if (!base) return loadAllResume();
-  try {
-    const res = await f(`${base}/resume`);
-    if (!res.ok) return loadAllResume();
-    const { items = [] } = (await res.json()) as { items?: UnifiedResumeEntry[] };
-    for (const type of ALL_TYPES) {
-      const remoteOfType = items
-        .filter((e) => e?.type === type)
-        .map(({ type: _t, ...rest }) => rest);
-      const local = loadResume(type);
-      const merged = mergeResume(local, remoteOfType);
-      writeJson(keyFor(type), merged);
-      if (local.length > 0 && JSON.stringify(merged) !== JSON.stringify(remoteOfType)) {
-        void pushResume(type, merged, base, f);
-      }
-    }
-    return loadAllResume();
-  } catch {
-    return loadAllResume();
-  }
+  return remote && still() ? syncWithRemote(remote) : loadAllResume();
 }
 
 /** Keeps the dates that matter: of what is in progress, where they are newer. */
@@ -570,30 +500,6 @@ async function syncWithRemote(r: ResumeRemote): Promise<UnifiedResumeEntry[]> {
   }
   if ((await r.push(pending)) && still()) writeJson(LAST_SYNC, startedAt);
   return loadAllResume();
-}
-
-export interface HandoffResult {
-  title: Title;
-  autoPlay: boolean;
-}
-
-export async function consumeHandoff(
-  type: CatalogType,
-  base = serverBase,
-  f: typeof fetch = fetch,
-): Promise<HandoffResult | null> {
-  if (!base) return null;
-  try {
-    const res = await f(`${base}/handoff/${type}`);
-    if (!res.ok) return null;
-    const { title = null, autoPlay = false } = (await res.json()) as {
-      title?: Title | null;
-      autoPlay?: boolean;
-    };
-    return title?.id ? { title, autoPlay: Boolean(autoPlay) } : null;
-  } catch {
-    return null;
-  }
 }
 
 /** What was last played to its end, until it plays again: the player saves on through the credits. */
@@ -646,13 +552,9 @@ export function saveProgress(
     const marks = loadMarks();
     if ((episode ? marks.episode(title.id, episode) : marks.film(title.id)) === null) noteDates({ [dateKey(entry)]: entry.updated - 1 });
   }
-  const nextList = upsert(list, entry, drop);
-  writeJson(keyFor(type), nextList);
+  writeJson(keyFor(type), upsert(list, entry, drop));
   if (finished) for (const t of trackers) void t.finished(type, slim(title), episode).catch(() => {});
-  if (!remote) {
-    void pushResume(type, nextList);
-    return finished;
-  }
+  if (!remote) return finished;
   // The next episode first, so the title never drops out of Continue Watching on other devices.
   const r = remote;
   void (async () => {
@@ -665,14 +567,13 @@ export function saveProgress(
 /** The list without a title's entries (every episode of it is one entry per title). Pure, so it is unit tested. */
 export const withoutTitle = (list: readonly ResumeEntry[], id: string): ResumeEntry[] => list.filter((e) => e.title.id !== id);
 
-/** Takes a title off Continue Watching on this device (the catalog's own stores, and the server's when one is set). */
+/** Takes a title off Continue Watching on this device. */
 export function removeResume(id: string): void {
   for (const type of ALL_TYPES) {
     const list = loadResume(type);
     const next = withoutTitle(list, id);
     if (next.length === list.length) continue;
     writeJson(keyFor(type), next);
-    void pushResume(type, next);
   }
 }
 

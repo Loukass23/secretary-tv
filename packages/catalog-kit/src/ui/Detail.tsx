@@ -185,7 +185,7 @@ function SourceDetails({
   scroll: number;
 }) {
   const p = parseStreamInfo(stream);
-  const provider = providers.find((x) => x.id === stream.provider)?.name ?? stream.provider ?? "The server's addon";
+  const provider = providers.find((x) => x.id === stream.provider)?.name ?? stream.provider;
   const facts: [string, string | undefined][] = [
     ["Provider", provider],
     ["Quality", p.badges.join(" · ")],
@@ -736,7 +736,7 @@ export function Detail({
     play(pending.episode, pending.from, listed[d.go], listed);
   }, [pending, active, listed, found, pluginStatus, tick]);
 
-  // The top source is warmed on the server, and optionally prepared on the TV, while the viewer reads.
+  // The top source's link is resolved, and optionally prepared, while the viewer reads.
   useEffect(() => {
     if (!active || !ready) return;
     const top = ready[bestIdx];

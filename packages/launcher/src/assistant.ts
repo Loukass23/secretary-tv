@@ -1,5 +1,4 @@
 // Ask Nest on the TV: types, wave status, greeting and theme/ripple helpers (docs/launcher.md).
-import type { Weather } from "@secretary/assistant";
 import type { WaveState } from "@secretary/tv-kit/src/glass/index.ts";
 import type { SearchResult } from "./apps.ts";
 
@@ -29,19 +28,6 @@ export class VoiceError extends Error {
 }
 
 export type { Weather } from "@secretary/assistant";
-
-/** The server's forecast, when the TV knows no place of its own (weather.ts); null without one. */
-export const fetchWeather = async (serverUrl: string, f: typeof fetch = fetch): Promise<Weather | null> => {
-  try {
-    const res = await f(`${serverUrl}/weather`);
-    return res.ok ? ((await res.json()) as Weather) : null;
-  } catch {
-    return null;
-  }
-};
-
-/** Artwork through the server, which adds the CORS header the canvas needs to read its colour. */
-export const artProxy = (serverUrl: string, src: string) => `${serverUrl}/art?u=${encodeURIComponent(src)}`;
 
 export interface WaveInputs {
   /** The microphone or TV keyboard is open for a prompt. */

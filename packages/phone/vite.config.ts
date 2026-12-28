@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import preact from "@preact/preset-vite";
 
 // The app carries nobody's keys: what the catalog code would read from a TV's build is empty here (docs/phone.md).
-const EMPTY = ["NUVIO_URL", "NUVIO_KEY", "SYNC_BACKEND", "TMDB_API_KEY", "TVDB_API_KEY", "TRAKT_CLIENT_ID", "SIMKL_CLIENT_ID", "SIMKL_CLIENT_SECRET", "FANART_API_KEY"];
+const EMPTY = ["NUVIO_URL", "NUVIO_KEY", "TMDB_API_KEY", "TVDB_API_KEY", "TRAKT_CLIENT_ID", "SIMKL_CLIENT_ID", "SIMKL_CLIENT_SECRET", "FANART_API_KEY"];
 
 // `pnpm dev` serves the app alone and passes the relay's calls to `pnpm relay` (wrangler dev, port 8788).
 const relay = { target: "http://localhost:8788", ws: true, changeOrigin: false };

@@ -330,7 +330,7 @@ export function ComponentsPage({ mode, theme, backdrop, art, group, focusAll }: 
         title: "Menu (OK moves its line)",
         specs: [
           { name: "with a title", w: MENU.w, h: menuHeight(4), render: (b, f) => <Menu x={b.x} y={b.y} title="Glass Mountain" lines={MENU_LINES} at={f ? line % 4 : -1} /> },
-          { name: "with what is connected over it", w: MENU.w, h: menuHeight(3, false, 2), render: (b, f) => <Menu x={b.x} y={b.y} info={["Nuvio · synced as Robin", "Server offline · apps still work"]} lines={MENU_LINES.slice(0, 3)} at={f ? line % 3 : -1} /> },
+          { name: "with what is connected over it", w: MENU.w, h: menuHeight(3, false, 1), render: (b, f) => <Menu x={b.x} y={b.y} info={["Nuvio · synced as Robin"]} lines={MENU_LINES.slice(0, 3)} at={f ? line % 3 : -1} /> },
         ],
       },
       {

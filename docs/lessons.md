@@ -22,8 +22,7 @@ Android TV has its own list in `android.md`. Each item cost a debugging session.
 - `sdb dlog` prints nothing on a retail TV. Read the console over the inspector port instead (`tizen.mjs debug`, then
   `cdp.mjs <port> logs`).
 - The boot watchdog logs script errors and shows them on screen if the splash is still up after 30 s.
-- Package ids and addresses in the example env files are placeholders. `BASE_URL` (server) and `SECRETARY_TV_SERVER_URL` (apps) must
-  be the computer's real address on the TV's subnet, or the apps boot, show catalogs, and then fail every stream with no clear error.
+- Package ids and addresses in the example env files are placeholders.
 
 ## Input
 

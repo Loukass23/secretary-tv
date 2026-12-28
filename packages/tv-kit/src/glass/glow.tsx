@@ -26,7 +26,7 @@ const colours = new Map<string, Promise<string | null>>();
 
 /**
  * The lively average colour of an image as "r,g,b", or null when it cannot be read. The image must
- * be same-origin or CORS-enabled (Nest loads artwork through the server's /art for this).
+ * be same-origin or CORS-enabled (the artwork hosts allow it).
  */
 export function artColour(src: string): Promise<string | null> {
   let hit = colours.get(src);

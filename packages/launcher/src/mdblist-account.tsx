@@ -8,7 +8,7 @@ import { profileMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
 import { type ResumeTracker, syncAllResume } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { serviceKey } from "@secretary/nuvio";
 import { currentLang, tr } from "@secretary/tv-kit";
-import { cloud, cloudEnabled } from "./cloud.ts";
+import { cloud } from "./cloud.ts";
 
 const SEND = "sectv.mdblist.send";
 const sending = () => readMine<boolean>(SEND) !== false;
@@ -31,7 +31,7 @@ export const mdblistNow = (): ResumeTracker[] => (kept && kept.owner === current
 export async function connectMdblist(): Promise<boolean> {
   const owner = currentOwner();
   const had = kept !== null;
-  if (!owner || !cloudEnabled || !cloud.session.signedIn() || profileMode() !== "open") {
+  if (!owner || !cloud.session.signedIn() || profileMode() !== "open") {
     dropMdblist();
     return had;
   }
@@ -69,7 +69,7 @@ function Preview({ state }: { state: State }) {
 }
 
 export function mdblistRows(changed: () => void, since: (at: number) => string): HostSettingRow[] {
-  if (!cloudEnabled || profileMode() !== "open") return [];
+  if (profileMode() !== "open") return [];
   const state = mdblistState();
   const about: HostSettingRow = {
     key: "mdblist",

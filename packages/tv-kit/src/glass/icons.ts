@@ -22,7 +22,6 @@ export const ICON_PATHS = {
   apps: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
   input: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M12 8v5.5M9.5 11l2.5 2.5 2.5-2.5M8 20.5h8"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
-  server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>',
   // --- the TV's picture mode (the header's picture button): a screen on its stand, bright, dimmed, or plain ---
   picture: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/>',
   "picture-bright": '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/><circle cx="12" cy="10.2" r="2"/><path d="M12 6.6v.4M12 13.4v.4M8.4 10.2h.4M15.2 10.2h.4"/>',
