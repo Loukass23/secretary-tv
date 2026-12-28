@@ -1207,6 +1207,10 @@ loads once a phone was paired, and 0.5 are French texts. `main` was 0.1 KB under
 
 - The same here: the last two rows, one after the other, do not differ. A letter took 70 to 90 ms.
 
+**The remote, who's watching and YouTube for the phone** (2026-12-28): 285.3 KB of JS gzip for Tizen without keys, with the
+Continue watching card, so `budget.json` went from 284 to 286 KB. The part that loads with a phone grew from 2.8 to 3.2 KB, and
+what answers about YouTube loads at the first question. Not measured on a TV yet.
+
 ## The Continue watching card (2026-12-28, Chromecast HD)
 
 `cdp.mjs walk 250` and `dumpsys gfxinfo`, the same profile and walks, before and after installing. Before is the version of

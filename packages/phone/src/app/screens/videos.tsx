@@ -30,13 +30,13 @@ async function read(tv: Tv): Promise<string | null> {
 }
 
 /** The TV that has YouTube for this phone now, or why there is none. */
-function useTv(): { tv: Tv | null; why: "none" | "off" | "child" | null } {
+function useTv(): { tv: Tv | null; why: "none" | "off" | "child" | "old" | null } {
   useStore(tvs);
   useStore(picked);
   const tv = current();
   if (!tv) return { tv, why: "none" };
   if (!tv.here || !tv.state) return { tv, why: "off" };
-  return { tv, why: tv.state.can.includes("youtube") ? null : "child" };
+  return { tv, why: tv.state.can.includes("youtube") ? null : tv.state.who?.kids ? "child" : "old" };
 }
 
 const Time = ({ v }: { v: VideoInfo }) => (v.live ? <em class="time is-live">{tr("Live")}</em> : v.sec ? <em class="time">{clock(v.sec)}</em> : null);
@@ -97,6 +97,7 @@ export function Videos({ on, text }: { on: boolean; text: string }) {
   if (why === "none") return <Empty title={tr("YouTube comes from the TV")}><p>{tr("Connect a TV first, on the TV tab.")}</p></Empty>;
   if (why === "off") return <Empty title={tr("YouTube comes from the TV")}><p>{tr("Open Secretary on {tv}: this page follows by itself.", { tv: tv!.name })}</p></Empty>;
   if (why === "child") return <Empty title={tr("Not on a child's profile")}><p>{tr("Someone else has to be watching on {tv}.", { tv: tv!.name })}</p></Empty>;
+  if (why === "old") return <Empty title={tr("Secretary on the TV has to be updated first")}><p>{tr("On {tv}: Settings, then Updates.", { tv: tv!.name })}</p></Empty>;
   const q = text.trim();
   if (q) {
     return (
@@ -136,7 +137,7 @@ export function VideoActions() {
   };
   return (
     <Sheet title={v.title} sub={facts(v)} art={thumb(v.id)} wide onClose={close}>
-      <Line icon="play" title={v.part ? tr("Resume on {tv}", { tv: tv?.name ?? "TV" }) : tr("Play on {tv}", { tv: tv?.name ?? "TV" })} sub={why ? (why === "child" ? tr("Not on a child's profile") : tr("Secretary is not open there")) : undefined} disabled={!!why} onClick={() => void run("play")} />
+      <Line icon="play" title={v.part ? tr("Resume on {tv}", { tv: tv?.name ?? "TV" }) : tr("Play on {tv}", { tv: tv?.name ?? "TV" })} sub={why ? (why === "child" || why === "old" ? whyNot(why) : tr("Secretary is not open there")) : undefined} disabled={!!why} onClick={() => void run("play")} />
       <Line icon={v.later ? "check" : "clock"} title={v.later ? tr("Remove from Watch later") : tr("Watch later")} disabled={!!why} onClick={() => void run(v.later ? "notLater" : "later")} />
     </Sheet>
   );

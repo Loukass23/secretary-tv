@@ -2,7 +2,8 @@
 
 Secretary has YouTube screens of its own: a home, the channels followed, search and a player, with no Google account needed. The YouTube
 card on the home screen shows what was left halfway, the new videos of the channels the profile follows and Watch later, then a
-Google sign-in's own feed or what is popular. OK plays a video inside Secretary.
+Google sign-in's own feed or what is popular. OK plays a video inside Secretary. The phone app shows the same rows, searches and
+plays through the TV (`docs/phone.md`, "YouTube").
 
 The client is `packages/youtube` (sign-in, Data API, InnerTube). The card's data, cache and fallbacks are in
 `packages/launcher/src/youtube.ts`. The Settings lines are in `packages/launcher/src/youtube-account.tsx`.
@@ -216,10 +217,11 @@ for an hour (`nest.youtube.feed`). A sign-in or sign-out reads it again at once.
 | --- | --- | --- |
 | Search for videos or channels, a channel's page or its picture alone, the videos beside a video | `searchVideos`, `recentVideos`, `searchChannels`, `channelPage`, `channelFace`, `relatedVideos` | InnerTube with the phone site's client (`MWEB`): the same videos as the desktop site's in a third of the size |
 | The channel or video behind a link, an @name or an id | `resolveLink` (`readLink` asks nobody) | InnerTube |
+| Title and channel of the video behind a link | `videoById` | YouTube's public page for embedding (oEmbed), which is official |
 | New videos of the channels followed | `createUploads` | each channel's public feed, without Shorts and live streams, once an hour at most, six at a time, five videos of each |
 | The parts of a video that sell something | `createSponsors` | SponsorBlock |
 
-All of it is unofficial but the feeds. The parsers look for the items anywhere in an answer, and read the desktop site's newer
+All of it is unofficial but the feeds and that page. The parsers look for the items anywhere in an answer, and read the desktop site's newer
 ones too, which YouTube is moving its lists to. A failure is a `YoutubeError`; a channel whose feed does not answer keeps the
 videos it had.
 

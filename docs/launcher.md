@@ -142,7 +142,8 @@ text is kept: the next search opened without a query of its own opens on it (Cle
   button leaves the search and does what it does on the home screen. Back leaves (from the header it first comes
   down to the keyboard). The microphone key still opens the TV's own keyboard, which can dictate.
 - **Phone**: with the phone app (`PHONE_URL`, `docs/phone.md`) the panel shows the code that pairs a phone, and which phone types
-  here once one is open. Done on the phone goes on to the results. A child's search shows no code.
+  here once one is open. Done on the phone goes on to the results. A child's search shows no code. The phone is a remote too, and
+  can pick who watches (`docs/phone.md`, "The remote").
 
 ## Glass components
 

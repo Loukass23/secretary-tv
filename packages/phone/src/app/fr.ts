@@ -353,6 +353,7 @@ export const FR: Texts = {
   "{n} title": "{n} titre",
   "{n} titles": "{n} titres",
   "It is no longer there": "Ce n'est plus disponible",
+  "On {tv}: Settings, then Updates.": "Sur {tv} : Réglages, puis Mises à jour.",
   "Secretary on the TV has to be updated first": "Secretary doit d'abord être mis à jour sur la TV",
   Remote: "Télécommande",
   Playing: "En lecture",
