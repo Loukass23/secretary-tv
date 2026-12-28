@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { aboutFolder } from "../actions.tsx";
 import type { CollectionStore, Version } from "../collection-store.ts";
 import { add, addFolders, cleanTitle, copyFolder, type Edit, find, folderFrom, foldersOf, isManaged, newCollection, newId, orderFolders, pictureOf, pin, type Raw, rawId, rawSources, remove, removeFolder, rename, renameFolder } from "../collections.ts";
-import { cardOf, edits, everyList, homeCards, type List, makeOwn, mayEdit, pageSources, pictureFor, sourcesOf, tvHome, version } from "../data.ts";
+import { cardOf, edits, everyList, homeCards, type List, makeOwn, mayEdit, pageSources, pictureFor, sourcesOf, tvHome, version, versions } from "../data.ts";
 import { setCard } from "../home-store.ts";
 import { Icon } from "../icons.tsx";
 import { back, go } from "../nav.ts";
@@ -88,6 +88,7 @@ function CollectionLine({ c, on }: { c: Raw; on: boolean }) {
 export function CollectionsPage() {
   const list = useStore(edits.shown);
   useStore(version);
+  const before = useStore(versions.value);
   const [naming, setNaming] = useState(false);
   const [past, setPast] = useState(false);
   if (!mayEdit()) return <><Bar title={tr("Collections")} /><NotHere /></>;
@@ -113,7 +114,7 @@ export function CollectionsPage() {
             {theirs.length > 0 && <section><h2>{tr("From the family manager")}</h2>{lines(theirs)}</section>}
             <div class="group">
               <Line icon="tv" title={tr("Order on the TV")} sub={tr("Move and hide the cards of its home")} onClick={() => go("#/tvhome")} />
-              {edits.versions().length > 0 && <Line icon="undo" title={tr("Earlier versions")} sub={tr("The last five, kept on this phone")} onClick={() => setPast(true)} />}
+              {before.length > 0 && <Line icon="undo" title={tr("Earlier versions")} sub={tr("The last five, kept on this phone")} onClick={() => setPast(true)} />}
             </div>
           </>
         )}

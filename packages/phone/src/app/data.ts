@@ -18,6 +18,7 @@ import { episodeKey, forgetProgress, isTitleWatched, markEpisodesWatched, markTi
 import type { CatalogType, Title, Video } from "@secretary/catalog-kit/src/lib/types.ts";
 import { deleteWatched, listCounts, listProfiles, MANAGER_SETTINGS, type NuvioCollection, progressKey, deleteProgress, pullAddons, pullCollections, pullEntry, pullSettings, pushCollections, pushSettingsGuarded, pushWatched, serviceKeys, sharesPrimary, toHome, TV_SETTINGS } from "@secretary/nuvio";
 import { currentLang } from "@secretary/tv-kit/src/i18n.ts";
+import { attic } from "./attic.ts";
 import { createCollectionStore, type Version } from "./collection-store.ts";
 import { add, copyOf, find, type ListRef, parsed, type Raw } from "./collections.ts";
 import { choiceOf, createHomeStore, type HomeRow, homeRows, setCard, setOrder } from "./home-store.ts";
@@ -49,7 +50,6 @@ setCollectionsRemote({
 
 // --- The TV's home and the collections, as they are changed here -----------------------------------------------------
 
-const VERSIONS = "phone.collections.before";
 const HOME = "phone.tvHome";
 const readOwn = <T>(key: string): T | null => {
   try {
@@ -58,13 +58,15 @@ const readOwn = <T>(key: string): T | null => {
     return null;
   }
 };
+/** The collections as they were before the last changes. */
+export const versions = attic<Version[]>(`${owner}/versions`, []);
 /** A child's profile is arranged by the family manager alone. */
 export const mayEdit = (): boolean => profileMode() === "open";
 
 export const edits = createCollectionStore({
   pull: () => pullCollections(cloud, profileNow()).then((c) => c?.raw ?? null),
   push: (list) => pushCollections(cloud, profileNow(), list),
-  versions: { get: () => readOwn<Version[]>(VERSIONS) ?? [], set: (v) => own.setItem(VERSIONS, JSON.stringify(v)) },
+  versions,
   onShown: (list) => (keepNuvioCollections(parsed(list)), bump()),
   onSaved: () => changed.list(),
 });

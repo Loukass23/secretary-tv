@@ -22,8 +22,6 @@ interface Change {
 
 export const WAIT_MS = 1200;
 export const VERSIONS = 5;
-/** What five versions of a large profile may take of the phone's storage, in characters. */
-const VERSIONS_SIZE = 1_500_000;
 
 export interface CollectionStoreDeps {
   /** The list on Nuvio now; null when it cannot be read. */
@@ -58,9 +56,7 @@ export function createCollectionStore({ pull, push, versions, onShown, onSaved, 
     saving.set(why);
   };
   const remember = (what: string, list: RawList) => {
-    const all = [{ at: now(), what, list }, ...versions.get()].slice(0, VERSIONS);
-    while (all.length > 1 && JSON.stringify(all).length > VERSIONS_SIZE) all.pop();
-    versions.set(all);
+    versions.set([{ at: now(), what, list }, ...versions.get()].slice(0, VERSIONS));
   };
 
   async function write(): Promise<void> {

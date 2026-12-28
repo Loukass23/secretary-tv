@@ -3,13 +3,15 @@
 const CACHE = "secretary-1";
 /** What another app shared, until the page has read it (src/app/share.ts). */
 const SHARED = "secretary-share";
+/** Earlier versions of the collections (src/app/attic.ts). */
+const ATTIC = "secretary-attic";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) =>
   e.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((n) => n !== CACHE && n !== SHARED).map((n) => caches.delete(n))))
+      .then((names) => Promise.all(names.filter((n) => ![CACHE, SHARED, ATTIC].includes(n)).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()),
   ),
 );
