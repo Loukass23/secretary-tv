@@ -5,13 +5,11 @@ import { readJson, writeJson } from "@secretary/tv-kit";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Profiles, SignIn } from "./account.tsx";
 import {
-  addReminder,
   appDetails,
   type AppEntry,
   appsOnCard,
   backdropUrl,
   type CatalogKind,
-  fetchReminders,
   launchApp,
   listApps,
   onBeforeLaunch,
@@ -22,18 +20,13 @@ import {
   ownId,
   posterUrl,
   type Reminder,
-  type Scene,
   type SearchResult,
   type SlimTitle,
-  setScene,
-  toggleReminder,
   type UnifiedResumeEntry,
   visibleApps,
 } from "./apps.ts";
 import {
-  artProxy,
   type AssistantTurn,
-  fetchWeather,
   THEME_PREFS,
   type ThemePref,
   themeFor,
@@ -48,7 +41,7 @@ import {
 } from "./assistant.ts";
 import { allHalfway, CONTINUE_KEY, type ContinueTab, follow, type Halfway, tabbed } from "./continue-card.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
-import { accounts, askWho, cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
+import { accounts, askWho, cloud, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
 import { GEMINI_KEY, GROQ_KEY, HIDE, PHONE_URL, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "@secretary/catalog-kit/src/lib/home/order.ts";
@@ -147,13 +140,14 @@ import {
 
   syncMood,
   rippleBeforeLaunch,
+  NO_LIGHTS,
   runLights,
   toggleSound,
   togglePictureMode,
 } from "./home-control.ts";
 import { saveHomeGrant } from "@secretary/catalog-kit/src/lib/home.ts";
 import { nuvioLibrary, nuvioRemote, shareCloud } from "@secretary/catalog-kit/src/lib/profile-sync.ts";
-import { continueWatching, findNext, settled as settledGoing } from "@secretary/catalog-kit/src/lib/going.ts";
+import { continueWatching, findNext } from "@secretary/catalog-kit/src/lib/going.ts";
 import { inLibrary, type LibraryEntry, loadLibrary, setLibraryRemote, syncLibrary, toggleLibrary } from "@secretary/catalog-kit/src/lib/library.ts";
 import { currentOwner, onOwner, sameOwner, storeFor } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { animeImdbIds, foldAnime, knownAnime, noteAnime, onlyKind } from "@secretary/catalog-kit/src/lib/animeguard.ts";
@@ -278,34 +272,6 @@ type RecentCard =
   | { kind: "answer"; key: string; at: number; action: string; prompt: string; reply: string }
   | { kind: "alert"; key: string; at: number; text: string };
 
-const SOURCE_LABEL: Record<Reminder["source"], [string, string]> = {
-  companion: ["From Secretary Desk", "#e0792a"],
-  gemini: ["From the assistant", "#ffb52e"],
-  local: ["Added on the TV", "#3ccf6e"],
-};
-/**
- * The line under a reminder: when it is due, else where it came from, but only when that tells the viewer something
- * (not every reminder being "Added on the TV" when they all were).
- */
-const reminderLine = (r: Reminder, all: readonly Reminder[]): string | undefined => {
-  if (r.completed) return undefined;
-  const mixed = all.some((o) => o.source !== r.source);
-  return mixed || r.source !== "local" ? (SOURCE_LABEL[r.source] ?? SOURCE_LABEL.local)[0] : undefined;
-};
-const SCENES: readonly [Scene, string][] = [
-  ["cinema", "🎬 Cinema lights"],
-  ["warm", "🕯 Warm lights"],
-  ["off", "🌙 Lights off"],
-  ["music", "🎵 Music mode"],
-];
-/** The Home card's buttons: the same scenes (toasts keep the emoji), as line icons and short names. */
-const CARD_ACTION: Record<Scene, { icon: IconName; label: string }> = {
-  cinema: { icon: "cinema", label: "Cinema" },
-  warm: { icon: "warm", label: "Warm" },
-  off: { icon: "power", label: "Off" },
-  music: { icon: "music", label: "Music" },
-};
-
 /** localStorage, or memory when the TV refuses it: the TV's reminders then last until Nest restarts. */
 const memory = new Map<string, string>();
 const storage = {
@@ -369,7 +335,6 @@ interface RowActions {
   newReminder(): unknown;
   restoreCard(key: string): void;
   askRecommend(key: string, kind: CatalogKind, shown: ReadonlySet<string>): void;
-  runScene(id: Scene, label: string): void;
   applyMood(m: Mood): Promise<void>;
   /** Secretary's own YouTube, on a video or on its home. */
   watchYoutube(video?: Video): void;
@@ -387,13 +352,12 @@ export function App() {
   const [apps, setApps] = useState<AppEntry[]>([]);
   // What is marked, saved and finished goes to the profile from the first press, whether the catalog ever opened or not.
   useMemo(() => {
-    if (!cloudEnabled) return;
     shareCloud(cloud);
     setResumeRemote(nuvioRemote("movie"));
     setLibraryRemote(nuvioLibrary());
   }, []);
   /** Continue watching, as this TV last knew it, then as the profile has it (catalog-kit going.ts). */
-  const [continueItems, setContinueItems] = useState<UnifiedResumeEntry[]>(() => (cloudEnabled ? continueWatching() : []));
+  const [continueItems, setContinueItems] = useState<UnifiedResumeEntry[]>(() => continueWatching());
   // The home cards' artwork (catalog-kit titleArt: Fanart.tv thumbs and logos), by `kind:id`; the cache's art until then.
   const [arts, setArts] = useState<Record<string, TitleArt>>({});
   // The profile's My List, with MDBList's watchlist (catalog-kit library.ts); the last pull shows at once.
@@ -435,14 +399,11 @@ export function App() {
   );
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
-  const [serverReminders, setReminders] = useState<Reminder[]>([]);
-  const [localItems, setLocalItems] = useState<Reminder[]>(() => localRem.list());
-  const reminders = useMemo(() => remindersShown(prefs, orderReminders([...serverReminders, ...localItems])), [serverReminders, localItems, prefs.reminders]);
-  const [summary, setSummary] = useState<string | undefined>();
-  const [serverOnline, setServerOnline] = useState(false);
+  const [kept, setKept] = useState<Reminder[]>(() => localRem.list());
+  const reminders = useMemo(() => remindersShown(prefs, orderReminders(kept)), [kept, prefs.reminders]);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"home" | "search" | "signin" | "profiles" | "party" | "profile" | "lights" | "catalog" | "youtube">(() =>
-    !cloudEnabled || cloud.session.signedIn() ? "home" : accounts.all().length ? "profiles" : signInSkipped() ? "home" : "signin",
+    cloud.session.signedIn() ? "home" : accounts.all().length ? "profiles" : signInSkipped() ? "home" : "signin",
   );
   /** The account just signed in: "Who's watching?" opens on it. */
   const [signedInto, setSignedInto] = useState<string | undefined>();
@@ -617,7 +578,6 @@ export function App() {
   useEffect(() => settled(devices), [devices]);
   const lux = useMemo(() => roomLux(devices), [devices]);
   const theme = useMemo(() => themeFor(themePref, new Date().getHours(), lux), [themePref, time, lux]);
-  const scene = useRef(0);
   const lastBack = useRef(0);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
   /** What the TV's own assistant reads when it answers: the latest devices, scenes, forecast and focused title. */
@@ -794,33 +754,19 @@ export function App() {
     setView("search");
   };
 
-  const applyReminders = (state: { items: Reminder[]; aiSummary?: string }) => {
-    setReminders(orderReminders(state.items));
-    if (state.aiSummary !== undefined) setSummary(state.aiSummary);
-  };
-
-  /** Types a new reminder with the TV keyboard and saves it on the server, or on the TV without one. */
+  /** Types a new reminder with the TV keyboard and keeps it on this TV. */
   const newReminder = () => {
     const opened = getTvInputBridge().open("", {
       label: "New reminder",
       onCommit: (val) => {
         const text = val.trim();
         if (!text) return;
-        if (!SERVER_URL) {
-          const parsed = parseReminder(`remind me to ${text}`);
-          setLocalItems(parsed ? localRem.add(parsed.text, parsed.due, Date.now(), parsed.dueAt) : localRem.add(text));
-          return flash("Reminder added");
-        }
-        addReminder(SERVER_URL, text).then(
-          (s) => {
-            applyReminders(s);
-            flash("Reminder added");
-          },
-          () => flash("Couldn't add the reminder"),
-        );
+        const parsed = parseReminder(`remind me to ${text}`);
+        setKept(parsed ? localRem.add(parsed.text, parsed.due, Date.now(), parsed.dueAt) : localRem.add(text));
+        flash("Reminder added");
       },
     });
-    if (!opened) flash("The TV keyboard isn't available; add reminders from Secretary Desk");
+    if (!opened) flash("No TV keyboard here");
   };
 
   const pickTheme = (pref: ThemePref) => {
@@ -855,7 +801,7 @@ export function App() {
         flash(turn.reply);
       }
     }
-    if (turn.action === "reminder_added") setLocalItems(localRem.list());
+    if (turn.action === "reminder_added") setKept(localRem.list());
   };
 
   /** What an answer is about: films it recommends open the Cinema card (or Shows, Anime), the weather opens its card, and so on. */
@@ -1044,7 +990,7 @@ export function App() {
     });
     if (!opened) {
       setListening(false);
-      flash(SERVER_URL ? `No TV keyboard here: ask from your phone at ${SERVER_URL}/companion` : "No TV keyboard here");
+      flash("No TV keyboard here");
     } else if (VOICE_KEYS.listen) {
       flash("🎤 Listening");
     }
@@ -1074,21 +1020,6 @@ export function App() {
         pollHomeSoon();
       },
       (e) => flash(e instanceof NestError ? e.message : "Couldn't reach the sound system"),
-    );
-  };
-
-  const nextScene = () => {
-    const [id, label] = SCENES[scene.current];
-    scene.current = (scene.current + 1) % SCENES.length;
-    if (!SERVER_URL) {
-      return void runLights({ scene: id }, devices, scenes).then(
-        () => flash(label),
-        (e) => flash(e instanceof NestError ? e.message : "Couldn't reach the lights"),
-      );
-    }
-    setScene(SERVER_URL, id).then(
-      () => flash(label),
-      () => flash("Couldn't reach the lights"),
     );
   };
 
@@ -1171,7 +1102,7 @@ export function App() {
   const refreshYoutube = async () => {
     if (profileMode() !== "open") return setYoutubeOwn(NO_VIDEOS);
     const { owner, lib, uploads } = youtubeNow();
-    if (cloudEnabled && cloud.session.signedIn()) await lib.sync(cloud, cloud.session.profile()).catch(() => undefined);
+    if (cloud.session.signedIn()) await lib.sync(cloud, cloud.session.profile()).catch(() => undefined);
     if (currentOwner() === owner) await readFeeds();
   };
   const moreFeeds = useRef<ReturnType<typeof setTimeout>>();
@@ -1211,10 +1142,10 @@ export function App() {
   }, []);
 
   const refreshCloud = async () => {
-    if (!cloudEnabled || !cloud.session.signedIn()) {
+    if (!cloud.session.signedIn()) {
       setCollectionCards([]);
       setMyList([]);
-      return cloudEnabled ? setContinueItems([]) : undefined;
+      return setContinueItems([]);
     }
     // The collections and My List come on their own: a failed pull keeps what is shown.
     const owner = collectionOwner();
@@ -1260,27 +1191,9 @@ export function App() {
     if (still() && (await findNext().catch(() => false))) show();
   };
 
-  const refreshServer = async () => {
-    if (cloudEnabled) void refreshCloud();
-    if (!SERVER_URL) return;
-    try {
-      const res = await fetch(`${SERVER_URL}/resume`);
-      if (!res.ok) throw new Error(String(res.status));
-      const { items = [] } = (await res.json()) as { items?: UnifiedResumeEntry[] };
-      if (!cloudEnabled) setContinueItems(settledGoing(items));
-      setServerOnline(true);
-    } catch {
-      setServerOnline(false);
-      return;
-    }
-    fetchReminders(SERVER_URL).then(applyReminders, () => {
-      // the rest of the server answered; reminders stay as they were
-    });
-  };
-
   /** The profile on this TV, for the avatar; a fresh account shows as "Main". */
   const refreshMe = async () => {
-    if (!cloudEnabled || !cloud.session.signedIn()) return setMe(null);
+    if (!cloud.session.signedIn()) return setMe(null);
     const still = sameOwner();
     try {
       const [list, images] = await Promise.all([listProfiles(cloud), avatarCatalog(cloud)]);
@@ -1306,8 +1219,8 @@ export function App() {
         // A child's session ended: nobody watches, which is no reason to open the home to everyone.
         if (!owner && kidsLocked() && accounts.all().length) setView("profiles");
         lastSearch = "";
-        if (cloudEnabled) shareCloud(cloud);
-        setContinueItems(cloudEnabled && owner ? continueWatching() : []);
+        shareCloud(cloud);
+        setContinueItems(owner ? continueWatching() : []);
         setMe(null);
         setMyList(owner ? loadLibrary() : []);
         setCollectionCards(loadCards(ownStore, owner));
@@ -1343,14 +1256,14 @@ export function App() {
     void refreshApps();
     void refreshInputs();
     void refreshOthers();
-    void refreshServer();
+    void refreshCloud();
     // The remote changes the picture mode without Secretary knowing: the TV is read again when Secretary comes back to
     // the screen or gets the window back (the TV's own menu took it), and with the clock.
     const readPicture = () => setTvPicture(readTvPicture());
     const onWake = () => {
       if (document.visibilityState === "hidden") return;
       setTime(clock());
-      void refreshServer();
+      void refreshCloud();
       // An app installed or taken off meanwhile.
       void refreshApps();
       void refreshInputs();
@@ -1403,7 +1316,7 @@ export function App() {
       if (document.documentElement.classList.contains("avplay")) return;
       const fired = localRem.fireDue();
       if (!fired.length) return;
-      setLocalItems(localRem.list());
+      setKept(localRem.list());
       const line = `⏰ Reminder: ${fired.map((r) => r.text).join(" · ")}`;
       flash(line, REMINDER_TOAST_MS);
       const at = Date.now();
@@ -1420,17 +1333,16 @@ export function App() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onWake);
     };
-  }, [localItems, prefs.reminders, view]);
+  }, [kept, prefs.reminders, view]);
 
-  // Weather straight from the TV (the SmartThings home, else the build's place); the server's only as a last resort.
+  // Weather straight from the TV (the SmartThings home, else the build's place).
   useEffect(() => {
     const get = async () => {
-      const w =
-        (await refreshWeather({
-          store: storage,
-          locations: homeConfigured() ? () => home.locations() : undefined,
-          env: WEATHER_ENV,
-        }).catch(() => null)) ?? (SERVER_URL ? await fetchWeather(SERVER_URL) : null);
+      const w = await refreshWeather({
+        store: storage,
+        locations: homeConfigured() ? () => home.locations() : undefined,
+        env: WEATHER_ENV,
+      }).catch(() => null);
       if (w) setWeather(w);
     };
     void get();
@@ -2165,18 +2077,16 @@ export function App() {
         [...c.folders.map((f) => (f.cover ? { src: f.cover, type: f.kind } : undefined)), ...rowsHere.flatMap((r) => r.titles.map((t) => ({ src: posterUrl(t), type: t.kind })))],
       );
     }
-    // Nothing to switch without SmartThings or the server: no card.
-    if (homeConfigured() || SERVER_URL) push({
+    // Nothing to switch without SmartThings: no card.
+    if (homeConfigured()) push({
       kind: "home",
       key: "home",
       label: "Home",
       title: lights.total ? lightsOnLabel(lights) : "Lights",
-      sub: lux !== null ? `${Math.round(lux)} lux in the room` : homeConfigured() ? `${lights.total} lights` : "Through Secretary Server",
-      // With SmartThings on the TV, the card's buttons are the Mood panel's four moods (moods.ts); through the server,
-      // its scenes as before.
-      actions: homeConfigured() ? mainMoods(scenes).map((m) => ({ icon: m.icon, label: m.label })) : SCENES.map(([id]) => CARD_ACTION[id]),
+      sub: lux !== null ? `${Math.round(lux)} lux in the room` : `${lights.total} lights`,
+      // The Mood panel's four moods (moods.ts).
+      actions: mainMoods(scenes).map((m) => ({ icon: m.icon, label: m.label })),
       run: (i) => {
-        if (!homeConfigured()) return act.current.runScene(SCENES[i][0], SCENES[i][1]);
         const m = mainMoods(scenes)[i];
         act.current.applyMood(m).then(
           () => act.current.flash(`${m.label} is on`),
@@ -2189,10 +2099,7 @@ export function App() {
       kind: "list",
       key: "reminders",
       label: "Reminders",
-      items: shownReminders.map((r) => {
-        const [, color] = SOURCE_LABEL[r.source] ?? SOURCE_LABEL.local;
-        return { title: r.text, sub: reminderLine(r, reminders), meta: r.completed ? "✓" : r.due ? `⏰ ${r.due}` : undefined, color: r.completed ? "#6d6c68" : color, done: r.completed };
-      }),
+      items: shownReminders.map((r) => ({ title: r.text, meta: r.completed ? "✓" : r.due ? `⏰ ${r.due}` : undefined, color: r.completed ? "#6d6c68" : "#3ccf6e", done: r.completed })),
       add: "+ Add reminder",
       run: (i) => (i < shownReminders.length ? act.current.toggleReminderAt(shownReminders[i]) : act.current.newReminder()),
     });
@@ -2338,18 +2245,11 @@ export function App() {
         if (!focusedArt && shown) void glowImage(shown.accent.join(",")).then((src) => live && setGlow(src));
       };
       if (!focusedArt) return apply(null);
-      // The art is read straight from its host first (it allows it); the home server's /art is the way when a host does not.
-      const direct = focusedArt.src;
-      const via = SERVER_URL ? artProxy(SERVER_URL, direct) : null;
-      void artColour(direct)
-        .then((rgb) => rgb ?? (via ? artColour(via) : null))
+      // The art is read straight from its host; where the host refuses, the kind's own tint.
+      void artColour(focusedArt.src)
         .then((rgb) => glowImage(rgb ?? KIND_TINT[focusedArt.type]))
         .then((src) => live && setGlow(src));
-      if (fxNow.mood || fxNow.sync) {
-        void artPalette(direct)
-          .then((p) => p ?? (via ? artPalette(via) : null))
-          .then(apply);
-      }
+      if (fxNow.mood || fxNow.sync) void artPalette(focusedArt.src).then(apply);
     }, 250);
     return () => {
       live = false;
@@ -2411,7 +2311,7 @@ export function App() {
   // The strip's moods: the four and the routines shown, as the viewer set them (read while it is open).
   const stripMoods = useMemo(() => (stripOpen ? allMoods(scenes) : []), [stripOpen, scenes]);
   const menuItems = [
-    cloudEnabled ? (me ? "Switch profile" : accounts.all().length ? "Who's watching?" : "Sign in to Nuvio") : "Profiles",
+    me ? "Switch profile" : accounts.all().length ? "Who's watching?" : "Sign in to Nuvio",
     "TV settings",
     THEME_LABEL[themePref],
     ...(VOICE_KEYS.speak ? [speakReplies ? "🔊 Spoken replies: on" : "🔇 Spoken replies: off"] : []),
@@ -2526,7 +2426,7 @@ export function App() {
     if (!turn) return;
     if (turn.action === "watch" || turn.action === "weather" || turn.action === "resume") return showTurn(turn, true);
     if ((turn.action === "title_info" || turn.action === "mylist_updated") && turn.results?.[0]) return openHit(turn.results[0]);
-    if (turn.action === "domotics_updated") return homeConfigured() ? void setView("lights") : nextScene();
+    if (turn.action === "domotics_updated") return homeConfigured() ? void setView("lights") : flash(NO_LIGHTS);
     if (turn.action === "reminder_added") return focusReminders(reminders.findIndex((r) => !r.completed && turn.reply.includes(r.text)));
     void send(turn.prompt);
   };
@@ -2558,10 +2458,7 @@ export function App() {
     setGoto({ key, inside: false });
   }
 
-  function toggleReminderAt(r: Reminder) {
-    if (localRem.owns(r.id)) setLocalItems(localRem.toggle(r.id));
-    else if (SERVER_URL) toggleReminder(SERVER_URL, r.id).then(applyReminders, () => flash("Couldn't update the reminder"));
-  }
+  const toggleReminderAt = (r: Reminder) => setKept(localRem.toggle(r.id));
 
   moodBy.current = (key) => {
     const m = mainMoods(scenes).find((x) => x.key === key);
@@ -2590,23 +2487,6 @@ export function App() {
       );
     }
     return Promise.all(jobs).then(() => pollHomeSoon());
-  }
-
-  /** A scene from the Home card: SmartThings from the TV, else through the server. */
-  function runScene(id: Scene, label: string) {
-    if (!SERVER_URL || homeConfigured()) {
-      return void runLights({ scene: id }, devices, scenes).then(
-        () => {
-          flash(label);
-          pollHomeSoon();
-        },
-        (e) => flash(e instanceof NestError ? e.message : "Couldn't reach the lights"),
-      );
-    }
-    setScene(SERVER_URL, id).then(
-      () => flash(label),
-      () => flash("Couldn't reach the lights"),
-    );
   }
 
   /** OK on the lights button: the mood strip, focus on the active mood (or the first). */
@@ -2640,7 +2520,7 @@ export function App() {
   const runMenu = (i: number) => {
     if (i === 0) {
       closeMenu();
-      return void setView(cloudEnabled && !accounts.all().length ? "signin" : "profiles");
+      return void setView(accounts.all().length ? "profiles" : "signin");
     }
     if (i === 1) {
       closeMenu();
@@ -2659,7 +2539,7 @@ export function App() {
     if (i === HEADER_PROFILE) return void setView("profile");
     if (i === HEADER_PARTY) return void setView("party");
     if (i === HEADER_SEARCH) return openSearch();
-    if (i === HEADER_LIGHTS) return homeConfigured() ? openStrip() : nextScene();
+    if (i === HEADER_LIGHTS) return homeConfigured() ? openStrip() : flash(NO_LIGHTS);
     if (i === HEADER_PICTURE) return togglePicture();
     if (i === HEADER_SOUND) return toggleSoundButton();
     // The catalog's settings (playback, sources, appearance, collections), the Hub's Settings tab.
@@ -2978,7 +2858,7 @@ export function App() {
     }
   };
 
-  const waiting = view === "home" && cloudEnabled && mode === "unknown";
+  const waiting = view === "home" && mode === "unknown";
   useKeys(view === "home" && !chatOpen && !waiting, (key) => {
     // The menu on an app, as the tile menu under it.
     if (appMenu) {
@@ -3142,7 +3022,7 @@ export function App() {
 
   // Under the name, only what needs doing (an error, signing in); what the TV is connected to is a pair of icons,
   // and the words for it open with the profile menu.
-  const status = error ?? (cloudEnabled && !me ? "Not signed in to Nuvio" : "");
+  const status = error ?? (me ? "" : "Not signed in to Nuvio");
 
   // The device's screensaver shows this profile's titles (saver.ts); a child's, only the children's collection.
   useEffect(
@@ -3163,7 +3043,6 @@ export function App() {
     newReminder,
     restoreCard,
     askRecommend,
-    runScene,
     applyMood,
     watchYoutube,
     videoLines,
@@ -3195,14 +3074,8 @@ export function App() {
       pressHeader(i);
     },
   };
-  const links: { icon: IconName; off?: boolean }[] = [
-    ...(cloudEnabled && me ? [{ icon: "sync" as const }] : []),
-    ...(SERVER_URL ? [{ icon: "server" as const, off: !serverOnline }] : []),
-  ];
-  const menuInfo = [
-    cloudEnabled ? (me ? `Nuvio · synced as ${me.name}` : "Nuvio · not signed in") : "Nuvio sync off",
-    SERVER_URL ? (serverOnline ? "Server online · CH- to search" : "Server offline · apps still work") : "No server configured",
-  ];
+  const links: IconName[] = me ? ["sync"] : [];
+  const menuInfo = [me ? `Nuvio · synced as ${me.name}` : "Nuvio · not signed in"];
 
   const wave = waveState({ listening, asking, answered });
   const liveStatus = statusForInteraction({
@@ -3221,7 +3094,7 @@ export function App() {
     wave,
     status: liveStatus,
     prompt: listening ? undefined : lastAnswer?.prompt,
-    reply: lastAnswer?.reply ?? summary ?? "",
+    reply: lastAnswer?.reply ?? "",
     turnId: lastAnswer?.id ?? 0,
     focused: inHomeDock,
     full: inHomeChat,
@@ -3386,7 +3259,7 @@ export function App() {
         <AssistantDock
           wave={wave}
           status={liveStatus}
-          reply={lastAnswer?.reply ?? summary ?? ""}
+          reply={lastAnswer?.reply ?? ""}
           tailored={tailored}
           focused={dockFocused}
           focusIndex={activeDockIndex}

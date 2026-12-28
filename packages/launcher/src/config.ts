@@ -4,7 +4,6 @@ import { MOOD_SETTLE_MS, MOOD_STEP_MS, moodMs } from "@secretary/smartthings";
 declare const __SERVER_URL__: string | undefined;
 declare const __NUVIO_URL__: string | undefined;
 declare const __NUVIO_KEY__: string | undefined;
-declare const __SYNC_BACKEND__: string | undefined;
 declare const __PARTY_URL__: string | undefined;
 declare const __PHONE_URL__: string | undefined;
 declare const __ST_CLIENT_ID__: string | undefined;
@@ -34,8 +33,6 @@ export const PHONE_URL = typeof __PHONE_URL__ !== "undefined" && /^https:\/\/|^h
  * in `.env.tizen` turns it back on.
  */
 export const WATCH_TOGETHER = PARTY_URL !== "";
-/** "nuvio" (accounts and sync on Nuvio Cloud) or "secretary" (the home server only, for dev and tests). */
-export const SYNC_BACKEND = typeof __SYNC_BACKEND__ !== "undefined" && __SYNC_BACKEND__ === "secretary" ? "secretary" : "nuvio";
 
 /**
  * SmartThings straight from Nest (docs/smartthings.md). The OAuth app's client id and secret, for refreshing the token

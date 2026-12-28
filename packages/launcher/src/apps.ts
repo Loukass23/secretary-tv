@@ -227,52 +227,19 @@ export const backdropUrl = (entry: Pick<UnifiedResumeEntry, "type" | "title">) =
   entry.title.background ??
   (entry.type === "anime" ? posterUrl(entry.title) : `https://images.metahub.space/background/medium/${entry.title.id}/img`);
 
-/** A reminder as `@secretary/server` stores it (GET /reminders). */
+/** A reminder kept on this TV (`localReminders`, brain.ts). */
 export interface Reminder {
   id: string;
   text: string;
   due?: string;
-  /** Epoch ms when the reminder is due on this TV, and when its toast fired (`localReminders`). */
+  /** Epoch ms when it is due, and when its toast fired. */
   dueAt?: number;
   firedAt?: number;
   completed: boolean;
-  source: "companion" | "gemini" | "local";
 }
 
-export interface ReminderState {
-  items: Reminder[];
-  aiSummary?: string;
-}
-
-/** Open reminders first, done ones after; each group keeps the server's order. */
+/** Open reminders first, done ones after; each group keeps its order. */
 export const orderReminders = (items: readonly Reminder[]): Reminder[] => [
   ...items.filter((r) => !r.completed),
   ...items.filter((r) => r.completed),
 ];
-
-async function call<T>(f: typeof fetch, url: string, init?: RequestInit): Promise<T> {
-  const res = await f(url, init);
-  if (!res.ok) throw new Error(`${init?.method ?? "GET"} ${url} ${res.status}`);
-  return (await res.json()) as T;
-}
-
-const post = (body: unknown): RequestInit => ({
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify(body),
-});
-
-export const fetchReminders = (serverUrl: string, f: typeof fetch = fetch) =>
-  call<ReminderState>(f, `${serverUrl}/reminders`);
-
-export const toggleReminder = (serverUrl: string, id: string, f: typeof fetch = fetch) =>
-  call<ReminderState>(f, `${serverUrl}/reminders/${encodeURIComponent(id)}/toggle`, { method: "POST" });
-
-export const addReminder = (serverUrl: string, text: string, f: typeof fetch = fetch) =>
-  call<ReminderState>(f, `${serverUrl}/reminders`, post({ text, source: "local" }));
-
-export type Scene = "cinema" | "warm" | "off" | "music";
-
-/** Through the server, which has no sound system: music mode is its warm scene. */
-export const setScene = (serverUrl: string, scene: Scene, f: typeof fetch = fetch) =>
-  call<unknown>(f, `${serverUrl}/domotics/command`, post({ scene: scene === "music" ? "warm" : scene }));

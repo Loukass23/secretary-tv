@@ -10,7 +10,7 @@ import {
 import { contentApp, normalizeCode, partyErrorText } from "@secretary/party/src/client.ts";
 import { targetPos, type Timeline } from "@secretary/party/src/protocol.ts";
 import { setPartyRoom } from "./lib/presence.ts";
-import { cloud, cloudEnabled, nuvioCollections, nuvioLibrary, nuvioRemote, partyApi, shareCloud, startListSync } from "./lib/cloud.ts";
+import { cloud, nuvioCollections, nuvioLibrary, nuvioRemote, partyApi, shareCloud, startListSync } from "./lib/cloud.ts";
 import { playbackLights, playerRoom, runMovieScene } from "./lib/home.ts";
 import { createPartySession, LEAVE_TEXT, type PartySession, releaseOf, type SocketLike, streamFor } from "./lib/party.ts";
 import { inLibrary, loadLibrary, setLibraryRemote, syncLibrary, toggleLibrary } from "./lib/library.ts";
@@ -38,7 +38,6 @@ import {
   isTitleWatched,
   tickedIds,
   toggleTitleWatched,
-  setResumeServer,
   syncAllResume,
   setResumeRemote,
   toContinueTitle,
@@ -172,13 +171,10 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   const lists = useRef<{ sync(): Promise<void>; stop(): void } | null>(null);
   useEffect(() => () => lists.current?.stop(), []);
   const streams = useMemo(() => {
-    setResumeServer(serverUrl);
-    if (cloudEnabled) {
-      setResumeRemote(nuvioRemote(type));
-      setLibraryRemote(nuvioLibrary());
-      setCollectionsRemote(nuvioCollections());
-      lists.current = startListSync(pluginStore, addonStore);
-    }
+    setResumeRemote(nuvioRemote(type));
+    setLibraryRemote(nuvioLibrary());
+    setCollectionsRemote(nuvioCollections());
+    lists.current = startListSync(pluginStore, addonStore);
     const server = createStreamClient(serverUrl.replace(/\/$/, ""), streamType(type));
     void pluginStore.refresh();
     void addonStore.refresh();
@@ -223,7 +219,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   partyNow.current = party;
   const viewNow = useRef(view);
   viewNow.current = view;
-  const partyEnabled = !kids && cloudEnabled && partyApi.configured && cloud.session.signedIn();
+  const partyEnabled = !kids && partyApi.configured && cloud.session.signedIn();
   // Collections from the Nuvio profile (lib/nuviocollections.ts), and the folder open over the home, kept while a
   // title of it is open so Back returns to the same place.
   const [nuvioCols, setNuvioCols] = useState(() => loadNuvioCollections());
@@ -283,11 +279,9 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
         setResume(continueWatching());
         return findNext();
       }).then((more) => more && setResume(continueWatching()));
-      if (cloudEnabled) {
-        void syncLibrary().then(() => setWatchedRev((n) => n + 1));
-        void lists.current?.sync();
-        void syncNuvioCollections().then(setNuvioCols);
-      }
+      void syncLibrary().then(() => setWatchedRev((n) => n + 1));
+      void lists.current?.sync();
+      void syncNuvioCollections().then(setNuvioCols);
     };
     wake();
     document.addEventListener("visibilitychange", wake);
@@ -623,15 +617,15 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
   };
 
   const triggerCinemaAutoDim = () => {
-    // The side lights go off (Nest's grant); without one, the movie scene or the server's cinema preset dims as before.
-    if (settings.domotics.cinemaAutoDim) void playbackLights.start().then((took) => took || runMovieScene("movie", serverUrl));
+    // The side lights go off (Nest's grant); without them, the movie scene.
+    if (settings.domotics.cinemaAutoDim) void playbackLights.start().then((took) => took || runMovieScene("movie"));
   };
 
   // Leaving the player brings the room back (Nest's restore scene); moving on to the next episode stays in it.
   const wasPlaying = useRef(false);
   useEffect(() => {
     const playing = view.name === "player";
-    if (wasPlaying.current && !playing && settings.domotics.cinemaAutoDim) void playbackLights.stop().then((took) => took || runMovieScene("restore", serverUrl));
+    if (wasPlaying.current && !playing && settings.domotics.cinemaAutoDim) void playbackLights.stop().then((took) => took || runMovieScene("restore"));
     wasPlaying.current = playing;
   }, [view.name]);
 
@@ -849,7 +843,7 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
           party={view.together ? party ?? undefined : undefined}
           audioLangs={settings.playback.audioLangs}
           subLangs={settings.playback.subLangs.length ? settings.playback.subLangs : settings.playback.audioLangs}
-          room={playerRoom(settings.domotics.cinemaAutoDim, serverUrl)}
+          room={playerRoom(settings.domotics.cinemaAutoDim)}
           onPrefetchNext={(next, playing) =>
             // Sources, and the link of the one Next will play (the same release when there is one), so moving on only
             // has to open and prepare. Warming resolves the link, so only for a source checking adds nothing to an

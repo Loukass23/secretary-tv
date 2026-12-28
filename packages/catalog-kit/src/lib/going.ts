@@ -68,9 +68,6 @@ function pass(all: readonly UnifiedResumeEntry[], now = Date.now()): { list: Uni
 /** Continue watching as this TV knows it now. */
 export const continueWatching = (ids?: ReadonlySet<string>): UnifiedResumeEntry[] => pass(loadAllResume(ids, Infinity)).list;
 
-/** The same for a list that is not kept here (the home server's). */
-export const settled = (list: readonly UnifiedResumeEntry[]): UnifiedResumeEntry[] => pass(list).list;
-
 const asking = new Set<string>();
 
 /** Looks up the episodes that follow those that are over; true when Continue watching has more to show for it. */

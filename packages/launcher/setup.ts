@@ -5,10 +5,9 @@
  */
 export const SETUP: Record<string, string> = {
   __SERVER_URL__: "SECRETARY_TV_SERVER_URL",
-  // Empty: the public Nuvio Cloud. SYNC_BACKEND=secretary keeps the home server as the only backend (dev and tests).
+  // Empty: the public Nuvio Cloud.
   __NUVIO_URL__: "NUVIO_URL",
   __NUVIO_KEY__: "NUVIO_KEY",
-  __SYNC_BACKEND__: "SYNC_BACKEND",
   // Watch together (docs/watch-party.md): the room service's origin. Empty hides the feature.
   __PARTY_URL__: "PARTY_URL",
   // The phone app that types here, opens titles and controls what plays (docs/phone.md): its address. Empty hides it.

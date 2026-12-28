@@ -41,8 +41,8 @@ The server goes second so that its texts and light code are not translated or ge
 - Design in the workbench first (`pnpm design`), and you approve it before any TV. Ask before each TV install.
 - A child's profile gets nothing new on screen.
 - New texts use `tr()` with French in `tv-kit/src/texts/fr.ts`.
-- Code only some screens need is loaded on demand (`budget.json`: 284 KB gzipped).
-  Session 1 raised that from 282 KB, with the Samsung build at 282.5 KB: session 2 has to win some back.
+- Code only some screens need is loaded on demand (`budget.json`: 282 KB gzipped).
+  Session 1 raised that to 284 KB, with the Samsung build at 282.5 KB; session 2 brought the build to 281 KB and the limit back.
 - No sources named, no keys in code or builds.
 
 ## Sessions
@@ -66,6 +66,7 @@ The server goes second so that its texts and light code are not translated or ge
 - Follow `docs/server-retirement.md`: rows 3 to 9, 11, 12 and 15, then row 10 (resume sync), then 13 and 16.
 - **Gate:** before row 10, check that a fresh TV signed in to Nuvio fills Continue watching. Before row 13, compare on a TV what plays with and without the server. If either fails, stop there and report.
 - `packages/server` itself is deleted only after you confirm.
+- **Done, 28 December:** rows 3 to 12 and 15 (row 10 after its check, on an Android TV emulator). Rows 13 and 16 wait for theirs.
 
 ### 3 and 4. French everywhere
 - **3:** `home.tsx`, `cards.tsx`, the card labels and notices in `app.tsx`, `home-cards.ts`, weather and calendar cards, `search.tsx`, `shelf.tsx`, `profile.tsx`, `mood*.tsx`, `moods.ts`, accounts and SmartThings settings.
