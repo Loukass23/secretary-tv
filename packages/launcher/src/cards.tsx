@@ -213,8 +213,11 @@ const firstH = (c: MediaColumn) => {
 /** What the folded card shows. */
 const smallItems = (c: MediaColumn): MediaItem[] => c.small ?? c.items;
 
-/** The end bar's buttons, left to right: Recommend me only on a card that can ask for picks. */
-export const endButtons = (c: MediaColumn): readonly number[] => (c.recommend ? END_BUTTONS : [END_ALL, END_TOP]);
+/**
+ * The end bar's buttons, left to right: Recommend me only on a card that can ask for picks, See all where there is more to
+ * see. A card with neither (Continue watching, one row) has no bar.
+ */
+export const endButtons = (c: MediaColumn): readonly number[] => (c.recommend ? END_BUTTONS : c.seeAll ? [END_ALL, END_TOP] : []);
 
 /** How wide a column is and how its items run for the remote; an expanded media card is one long row. */
 export function columnShape(c: RowColumn, expanded = false): { w: number } & Column {

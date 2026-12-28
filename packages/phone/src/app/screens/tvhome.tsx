@@ -11,6 +11,7 @@ import { Bar, SaveMark, SaveNote } from "./collections.tsx";
 
 /** The TV's own cards: their names here and what is on them. */
 const OWN: Record<string, { icon: IconName; name: () => string; sub?: () => string }> = {
+  continue: { icon: "play", name: () => tr("Continue watching"), sub: () => tr("Everything left halfway") },
   weather: { icon: "weather", name: () => tr("Weather") },
   calendar: { icon: "days", name: () => tr("Calendar") },
   recent: { icon: "clock", name: () => tr("Recent"), sub: () => tr("The assistant's last answers") },

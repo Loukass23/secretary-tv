@@ -58,7 +58,7 @@ export async function pushSettingsGuarded(c: NuvioClient, profile: number, platf
 }
 
 /** The cards of Secretary's home that can come off it, in row order. */
-export const HOME_CARDS = ["weather", "calendar", "recent", "cinema", "shows", "anime", "youtube", "home", "reminders", "apps"] as const;
+export const HOME_CARDS = ["continue", "weather", "calendar", "recent", "cinema", "shows", "anime", "youtube", "home", "reminders", "apps"] as const;
 export type HomeCard = (typeof HOME_CARDS)[number];
 export const isHomeCard = (k: unknown): k is HomeCard => (HOME_CARDS as readonly unknown[]).includes(k);
 

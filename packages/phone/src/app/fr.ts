@@ -45,6 +45,7 @@ export const FR: Texts = {
   Anime: "Anime",
   "Connect a TV": "Connecter une TV",
   "Continue watching": "Reprendre",
+  "Everything left halfway": "Tout ce qui est commencé",
   "My List": "Ma liste",
   "Play on the TV": "Lire sur la TV",
   "Nuvio does not answer": "Nuvio ne répond pas",

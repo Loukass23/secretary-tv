@@ -6,9 +6,9 @@ const cols = [{ key: "nuvio:a", label: "A" }, { key: "nuvio:b", label: "B" }];
 const keys = (r: { key: string }[]) => r.map((x) => x.key);
 
 test("the cards stand as on the TV: the collections after YouTube, then the viewer's order", () => {
-  assert.deepEqual(keys(homeRows(cols, null, {})), ["weather", "calendar", "recent", "cinema", "shows", "anime", "youtube", "nuvio:a", "nuvio:b", "home", "reminders", "apps"]);
+  assert.deepEqual(keys(homeRows(cols, null, {})), ["continue", "weather", "calendar", "recent", "cinema", "shows", "anime", "youtube", "nuvio:a", "nuvio:b", "home", "reminders", "apps"]);
   const moved = homeRows(cols, { order: ["nuvio:b", "cinema", "weather"], cards: { anime: true, "nuvio:a": false } }, { anime: false, shows: false });
-  assert.deepEqual(keys(moved), ["nuvio:b", "calendar", "recent", "cinema", "shows", "anime", "youtube", "nuvio:a", "weather", "home", "reminders", "apps"]);
+  assert.deepEqual(keys(moved), ["continue", "nuvio:b", "calendar", "recent", "cinema", "shows", "anime", "youtube", "nuvio:a", "weather", "home", "reminders", "apps"]);
   assert.deepEqual(moved.filter((c) => !c.on).map((c) => c.key), ["shows", "nuvio:a"]);
 });
 

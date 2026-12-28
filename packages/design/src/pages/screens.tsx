@@ -48,7 +48,8 @@ import type { Art } from "../art.ts";
 import type { PageProps } from "../app.tsx";
 import { SearchScreen } from "@secretary/launcher/src/search.tsx";
 import YoutubeApp, { type Place } from "@secretary/launcher/src/youtube/app.tsx";
-import { cardRows, youtubeCard } from "@secretary/launcher/src/youtube/card-rows.ts";
+import { cardRows, halfwayVideo, videoItem, youtubeCard } from "@secretary/launcher/src/youtube/card-rows.ts";
+import { isGoing } from "@secretary/launcher/src/youtube/library.ts";
 import { videoMenu } from "@secretary/launcher/src/youtube/menu.ts";
 import { youtubeTab } from "@secretary/launcher/src/youtube/settings.tsx";
 import { setPhoneState } from "@secretary/launcher/src/phone.ts";
@@ -173,8 +174,9 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
     const youtube = youtubeCard(cardRows({ history: lib.history(), news: youtubeVideos(art, 0, 12), later: lib.later(), feed: [{ label: "Popular on YouTube", videos: youtubeVideos(art, 12, 8) }] }), {
       watch: (v) => setSaid(v ? `Plays: ${v.title}` : "Secretary's YouTube"),
       lines: (v) => videoMenu(v, lib, { channel: (c) => setSaid(`Channel: ${c.name}`), app: () => setSaid("YouTube app") }),
-    });
-    const cards = row(art, shown, turn, { youtube, gone, leave: takeOff });
+    }, !child);
+    const videos = lib.history().filter(isGoing).map((s) => videoItem(halfwayVideo(s)));
+    const cards = row(art, shown, turn, { youtube, gone, leave: takeOff, videos: videos.filter((v) => !gone.includes(v.title)) });
     if (child || below) return cards;
     // Before "Add to home", which ends the row.
     const at = cards.at(-1)?.key === "add" ? cards.length - 1 : cards.length;

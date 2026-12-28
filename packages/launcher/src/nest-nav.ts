@@ -218,7 +218,7 @@ export function step(at: Focus, key: string, len: Layout): Focus {
         }
         const { r, x, start } = rowAt(col.rows, i);
         const len = col.rows[r];
-        if (key === "Down") return r + 1 < col.rows.length ? { ...at, i: start + len + Math.min(x, col.rows[r + 1] - 1) } : { ...at, i: (col.ends ?? END_BUTTONS)[0] };
+        if (key === "Down") return r + 1 < col.rows.length ? { ...at, i: start + len + Math.min(x, col.rows[r + 1] - 1) } : { ...at, i: (col.ends ?? END_BUTTONS)[0] ?? i };
         if (key === "Up") return r > 0 ? { ...at, i: start - col.rows[r - 1] + Math.min(x, col.rows[r - 1] - 1) } : col.launch ? { ...at, i: LAUNCH } : card(c);
         if (key === "Right") return x < len - 1 ? { ...at, i: i + 1 } : at;
         if (key === "Left") return x > 0 ? { ...at, i: i - 1 } : at;

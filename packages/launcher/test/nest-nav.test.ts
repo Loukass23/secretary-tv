@@ -264,3 +264,9 @@ test("All apps is a grid that keeps the arrows, down to a short last line", () =
   assert.deepEqual(clamp(at(7), { ...len, apps: 7 }), at(6));
   assert.deepEqual(clamp(at(7), { ...len, apps: 0 }), { area: "shelf", i: 3 });
 });
+
+test("an opened card with no end bar keeps the remote on its last row", () => {
+  const cols: Column[] = [{ count: 3, across: 3, rows: [3], ends: [] }];
+  const at = { area: "row", col: 0, i: 1, inside: true } as const;
+  assert.deepEqual(step(at, "Down", { ask: 1, cols, menu: 0 }), at);
+});

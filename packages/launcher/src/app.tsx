@@ -2,7 +2,7 @@ import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, useKeys, useOkHold
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
 import { avatarCatalog, avatarImage, listProfiles, type Profile, pullCollections } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Profiles, SignIn } from "./account.tsx";
 import {
   addReminder,
@@ -46,6 +46,7 @@ import {
   waveState,
   type Weather,
 } from "./assistant.ts";
+import { allHalfway, CONTINUE_KEY, type Halfway, sameCard } from "./continue-card.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
 import { accounts, askWho, cloud, cloudEnabled, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
 import { GEMINI_KEY, GROQ_KEY, HIDE, PHONE_URL, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
@@ -84,7 +85,7 @@ import { type Feed as YoutubeFeed, loadFeed, refreshFeed, watchPayload, type Vid
 import { onYoutubeAccount, youtubeAuth, youtubeSources } from "./youtube-account.tsx";
 import type { Place as YoutubePlace } from "./youtube/app.tsx";
 import { YoutubeHost } from "./youtube/host.tsx";
-import { cardRows, youtubeCard } from "./youtube/card-rows.ts";
+import { cardRows, halfwayVideo, videoItem, youtubeCard } from "./youtube/card-rows.ts";
 import { youtubeNow } from "./youtube/keep.ts";
 import type { Seen } from "./youtube/library.ts";
 import { videoMenu } from "./youtube/menu.ts";
@@ -98,7 +99,7 @@ import { isHome, onHomeButton, tellKids } from "./home-button.ts";
 import { keepKidsLock, kidsLocked, kidsMode, profileMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";
 import { type Choice, hiddenCards, kidsCard } from "@secretary/catalog-kit/src/lib/home/choice.ts";
 import { loadChoice, loadManaged, markUnsent, saveChoice, syncHome } from "./home-prefs.ts";
-import { expandedRows, expands, type MediaItem, type MoreRow, ownAt, type OwnLine, type RowColumn, rowLayout, type TileTarget, targetAt } from "./cards.tsx";
+import { expandedRows, expands, type MediaItem, type MoreRow, ownAt, type OwnLine, type RowColumn, rowLayout, type TileOwn, type TileTarget, targetAt } from "./cards.tsx";
 import { episodeLabel, timeLeft } from "./card-rows.ts";
 import { appIcon } from "./app-icons.ts";
 import { cachedTitleArt, type TitleArt, titleArt } from "@secretary/catalog-kit/src/lib/fanart.ts";
@@ -1888,6 +1889,103 @@ export function App() {
         setFocus({ area: "chat", i: 0 });
       },
     });
+    // On the folded card and Continue watching: the lookup's landscape thumb and logo (Fanart.tv, else the catalog's).
+    const styled = (it: MediaItem, kind: CatalogKind, t: SlimTitle): MediaItem => {
+      const a = artOf(kind, t);
+      // A Fanart.tv thumb has the title's logo painted in: the tile shows it whole, or the textless art under the
+      // logo when its shape would crop it (cards.tsx stillArt).
+      return { ...it, still: a.thumb, plain: a.plain, stillHasLogo: a.thumbHasLogo, logo: a.logo };
+    };
+    /** A title left halfway, as its tile shows it: the profile's own, another app's or a video. */
+    const halfwayItem = ({ own: e, other: o, video }: Halfway): MediaItem =>
+      video
+        ? videoItem(halfwayVideo(video))
+        : o
+          ? {
+              poster: o.picture ?? "",
+              still: o.picture,
+              title: o.title,
+              sub: [otherEpisode(o), o.app].filter(Boolean).join(" · "),
+              episode: otherEpisode(o) ?? o.app,
+              left: o.durMs > 0 && o.posMs > 0 ? timeLeft(o.posMs / 1000, o.durMs / 1000) : undefined,
+              resume: true,
+              progress: o.durMs > 0 ? o.posMs / o.durMs : undefined,
+              about: `In ${o.app}`,
+            }
+          : styled(
+              {
+                poster: posterUrl(e.title),
+                still: backdropUrl(e),
+                title: e.title.name,
+                // The row is named Continue watching already: a film's line is its year.
+                sub: episodeLabel(e.episode) ?? (e.title.year || undefined),
+                episode: episodeLabel(e.episode),
+                left: timeLeft(e.posSec, e.durSec),
+                resume: true,
+                progress: progressOf(e),
+                rating: e.title.rating || undefined,
+                about: e.title.description,
+              },
+              e.type,
+              e.title,
+            );
+    /** What OK and a long OK do on a row of them; its look is kept under `row`. */
+    const halfwayActs = (list: readonly Halfway[], row: string) => ({
+      run: (i: number) => {
+        const h = list[i];
+        if (h?.own) act.current.resume(h.own);
+        else if (h?.video) act.current.watchYoutube(h.video.video);
+        else if (h?.other) void openOther(h.other).catch(() => act.current.flash(`Couldn't open ${h.other.app}`));
+      },
+      target: (i: number): TileTarget | null => {
+        const own = list[i]?.own;
+        return own ? { type: own.type, title: own.title, resume: true, row } : null;
+      },
+      own: (i: number): TileOwn | null => {
+        const h = list[i];
+        if (h?.video) return { name: h.video.video.title, row, lines: () => act.current.videoLines(h.video.video) };
+        const o = h?.other;
+        if (!o) return null;
+        return {
+          name: o.title,
+          row,
+          lines: () => [
+            { id: "open", label: `▶ ${tr("Open in {app}", { app: o.app })}`, run: () => void openOther(o).catch(() => act.current.flash(`Couldn't open ${o.app}`)) },
+            { id: "leave", label: `⊘ ${tr("Remove from Continue watching")}`, run: () => act.current.leaveOther(o) },
+          ],
+        };
+      },
+    });
+    // Everything left halfway on one card, right after the assistant; none on a child's home, nor while there is nothing.
+    // The YouTube card taken off takes its videos off this one too. With this card there, the folded ones show other titles.
+    const allOwn = MEDIA.flatMap((m) => oneEach(onlyKind(m.kind, continueItems, animeIds), (e) => e.title));
+    const halfway =
+      kids || hidden.includes(CONTINUE_KEY)
+        ? []
+        : allHalfway(allOwn, prefs.otherApps ? others : [], hidden.includes("youtube") ? [] : youtubeOwn.history);
+    if (halfway.length) {
+      const items = halfway.map(halfwayItem);
+      for (const { own } of halfway) if (own) artWanted.push({ kind: own.type, title: own.title });
+      push(
+        {
+          kind: "media",
+          key: CONTINUE_KEY,
+          name: tr("Continue watching"),
+          unit: "titles",
+          label: tr("Continue watching"),
+          // The card's name says it: its one row has none of its own.
+          heading: "",
+          items,
+          // One title alone fills the card, where two stills would leave half of it empty.
+          style: shownStyle(styleMenu, CONTINUE_KEY, cardStyles[CONTINUE_KEY] ?? (items.length === 1 ? { layout: "poster" } : styleFor(cardStyles, CONTINUE_KEY))),
+          shape: rowLooks[`${CONTINUE_KEY}/continue`],
+          wide: true,
+          episodes: true,
+          ...halfwayActs(halfway, `${CONTINUE_KEY}/continue`),
+        },
+        halfway.map((h, i) => ({ src: items[i].poster, type: h.own?.type ?? h.other?.kind ?? "movie" })),
+      );
+    }
     push({
       kind: "weather",
       key: "weather",
@@ -1945,42 +2043,7 @@ export function App() {
         about: r.title.description,
         watched: ticked.has(r.title.id) || undefined,
       });
-      // On the folded card and Continue watching: the lookup's landscape thumb and logo (Fanart.tv, else the catalog's).
-      const styled = (it: MediaItem, kind: CatalogKind, t: SlimTitle): MediaItem => {
-        const a = artOf(kind, t);
-        // A Fanart.tv thumb has the title's logo painted in: the tile shows it whole, or the textless art under the
-        // logo when its shape would crop it (cards.tsx stillArt).
-        return { ...it, still: a.thumb, plain: a.plain, stillHasLogo: a.thumbHasLogo, logo: a.logo };
-      };
-      const goingItems: MediaItem[] = mixed.map(({ own: e, other: o }) =>
-        o ? {
-          poster: o.picture ?? "",
-          still: o.picture,
-          title: o.title,
-          sub: [otherEpisode(o), o.app].filter(Boolean).join(" · "),
-          episode: otherEpisode(o) ?? o.app,
-          left: o.durMs > 0 && o.posMs > 0 ? timeLeft(o.posMs / 1000, o.durMs / 1000) : undefined,
-          resume: true,
-          progress: o.durMs > 0 ? o.posMs / o.durMs : undefined,
-          about: `In ${o.app}`,
-        } : styled(
-          {
-            poster: posterUrl(e.title),
-            still: backdropUrl(e),
-            title: e.title.name,
-            // The row is named Continue watching already: a film's line is its year.
-            sub: episodeLabel(e.episode) ?? (e.title.year || undefined),
-            episode: episodeLabel(e.episode),
-            left: timeLeft(e.posSec, e.durSec),
-            resume: true,
-            progress: progressOf(e),
-            rating: e.title.rating || undefined,
-            about: e.title.description,
-          },
-          e.type,
-          e.title,
-        ),
-      );
+      const goingItems = mixed.map(halfwayItem);
       const drawn: MoreRow[] = rows.map((row, r) => {
         const first = r === 0 && !mixed.length;
         return {
@@ -2006,7 +2069,9 @@ export function App() {
       const coverOf = (h: SearchResult): Cover => ({ t: h.title, it: () => styled(tile(h), h.type, h.title), hit: h });
       const hitsOf = (from: string) => rows.find((r) => r.from === from)?.hits.map(coverOf) ?? [];
       const goingCovers = mixed.map((g, k): Cover => ({ t: g.own ? g.own.title : { id: g.other.key, name: g.other.title }, it: () => goingItems[k] })).filter((_, k) => goingItems[k].poster);
-      const chosen = coverPicks(mine ? hitsOf("asked") : alternate(goingCovers, hitsOf("list")), collapsedShape(style).count, coverTurn, onCovers, (c) => c.t, hitsOf("day").slice(0, ART_PER_CARD));
+      // What is in progress leaves the covers to the Continue watching card, and comes back where nothing else fills them.
+      const [lately, last] = halfway.length ? [[], goingCovers] : [goingCovers, []];
+      const chosen = coverPicks(mine ? hitsOf("asked") : alternate(lately, hitsOf("list")), collapsedShape(style).count, coverTurn, onCovers, (c) => c.t, [...hitsOf("day").slice(0, ART_PER_CARD), ...last]);
       for (const t of [...going, ...chosen.flatMap((c) => c.hit ?? []), ...(lead ? rows[0].hits.slice(0, ART_PER_CARD) : [])]) artWanted.push({ kind: t.type, title: t.title });
       // Everything the card already shows, so the assistant's picks bring something new.
       const shownIds = new Set([...going.map((e) => e.title.id), ...rows.flatMap((r) => r.hits.map((h) => h.title.id))]);
@@ -2028,38 +2093,16 @@ export function App() {
           episodes: m.kind !== "movie",
           more,
           note: mine ? { prompt: mine.prompt, reply: mine.reply } : undefined,
-          run: (i) => {
-            if (lead) return lead.run(i);
-            const g = mixed[i];
-            if (g?.own) act.current.resume(g.own);
-            else if (g?.other) void openOther(g.other).catch(() => act.current.flash(`Couldn't open ${g.other.app}`));
-          },
+          ...(lead ? { run: lead.run, target: lead.target } : halfwayActs(mixed, `${m.key}/continue`)),
           recommend: kids ? undefined : () => act.current.askRecommend(m.key, m.kind, shownIds),
           recs: rec?.state,
           seeAll: () => act.current.browse({ type: m.kind }),
-          target: (i) => {
-            if (lead) return lead.target?.(i) ?? null;
-            const own = mixed[i]?.own;
-            return own ? { type: own.type, title: own.title, resume: true, row: `${m.key}/continue` } : null;
-          },
-          own: (i) => {
-            const o = lead ? undefined : mixed[i]?.other;
-            if (!o) return null;
-            return {
-              name: o.title,
-              row: `${m.key}/continue`,
-              lines: () => [
-                { id: "open", label: `▶ ${tr("Open in {app}", { app: o.app })}`, run: () => void openOther(o).catch(() => act.current.flash(`Couldn't open ${o.app}`)) },
-                { id: "leave", label: `⊘ ${tr("Remove from Continue watching")}`, run: () => act.current.leaveOther(o) },
-              ],
-            };
-          },
         },
         // The opened card's art runs across all its rows, like focus.i does.
         [...items, ...more.flatMap((r) => r.items)].map((it) => ({ src: it.poster, type: m.kind })),
       );
     }
-    push(youtubeCard(youtubeRows, { watch: (v) => act.current.watchYoutube(v), lines: (v) => act.current.videoLines(v) }));
+    push(youtubeCard(youtubeRows, { watch: (v) => act.current.watchYoutube(v), lines: (v) => act.current.videoLines(v) }, halfway.length > 0));
     // Each Nuvio collection is a card like Cinema's (collections.ts): folded, its folders' covers in the style picked for
     // it; opened, the folders as the first row (OK opens that folder's page) and each folder's titles as a row under it.
     // The end bar's "Open collection" opens the folder page at the first folder.
@@ -2153,7 +2196,7 @@ export function App() {
         art[n] = w.a;
       });
     }
-    return { columns, art, artWanted };
+    return { columns, art, artWanted, halfway };
   };
   // The TV's apps, a card of the row or a shelf under it (Settings › Home screen); none on a child's home, or with them
   // taken off (the "apps" card key, as the manager's).
@@ -2166,10 +2209,10 @@ export function App() {
     () => (focus.area === "apps" ? allApps(ownApps, appOrder, prefs.hiddenApps, [{ id: SETTINGS_ID, name: "TV settings", ...apps.find((a) => a.id === SETTINGS_ID) }], appIcon) : null),
     [focus.area === "apps", ownApps, appOrder, prefs.hiddenApps, apps],
   );
-  const { columns, art, artWanted } = useMemo(buildRow, [
+  const { columns, art, artWanted, halfway } = useMemo(buildRow, [
     // What the viewer changes in the catalog and in Settings (watched ticks, moods, artwork) is read again on return.
     view, marks, today, kids, hidden, me?.name, reminders, weather, recent, found, continueItems, others, animeIds, myList, trending, dismissed, arts,
-    appItems, appsCard, rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, collectionCards, folderTitles, devices, scenes, prefs, order,
+    appItems, appsCard, rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, youtubeOwn, collectionCards, folderTitles, devices, scenes, prefs, order,
   ]);
   // Back from the catalog is a new visit to the home: the covers move on.
   const inCatalog = catalog !== null;
@@ -2192,6 +2235,17 @@ export function App() {
     };
   }, [artKey]);
   const colAt = focus.area === "row" ? (focus.col ?? 0) : -1;
+  // A card that comes or goes leaves the remote on the card it was on (continue-card.ts sameCard).
+  const cardKeys = useRef<readonly string[]>([]);
+  useLayoutEffect(() => {
+    const [was, now] = [cardKeys.current, columns.map((c) => c.key)];
+    cardKeys.current = now;
+    const key = was[lastHomeCol.current];
+    lastHomeCol.current = sameCard(was, now, lastHomeCol.current);
+    // Its last title was taken off and the card with it: the remote is on the next card, not inside it.
+    if (focus.area === "row" && focus.inside && key !== undefined && !now.includes(key)) setFocus({ area: "row", col: Math.min(lastHomeCol.current, now.length - 1), i: 0 });
+    else if (focus.area === "row" && lastHomeCol.current !== (focus.col ?? 0)) setFocus({ ...focus, col: lastHomeCol.current });
+  }, [columns]);
   const homeColIdx = Math.min(lastHomeCol.current, Math.max(0, columns.length - 1));
   mediaFocused.current = columns[colAt]?.kind === "media";
 
@@ -3094,7 +3148,8 @@ export function App() {
 
   /** Its card is open: a video from it is likely next, and YouTube's player takes seconds to make. */
   const onYoutubeCard = view === "home" && !kids && columns[openCol]?.key === "youtube";
-  const youtubeAhead = onYoutubeCard && YOUTUBE_PLAYER_URL !== "";
+  const onVideo = view === "home" && columns[openCol]?.key === CONTINUE_KEY && !!halfway[focus.i]?.video;
+  const youtubeAhead = (onYoutubeCard || onVideo) && YOUTUBE_PLAYER_URL !== "";
   youtubeCardOpen.current = onYoutubeCard;
   useEffect(() => {
     if (!onYoutubeCard) readYoutube();

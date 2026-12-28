@@ -35,4 +35,7 @@ test("folded, two left halfway at most when there is something new", () => {
   const folded = (news: Video[]) => foldedVideos(cardRows({ history: going, news, later: [], feed: [] }), 3).map((v) => v.video.id);
   assert.deepEqual(folded(list("n1", "n2")), ["g1", "g2", "n1"]);
   assert.deepEqual(folded([]), ["g1", "g2", "g3"]);
+  // With the Continue watching card on the home, only where there is nothing else.
+  const elsewhere = (news: Video[]) => foldedVideos(cardRows({ history: going, news, later: [], feed: [] }), 3, true).map((v) => v.video.id);
+  assert.deepEqual(elsewhere(list("n1", "n2")), ["n1", "n2", "g1"]);
 });
