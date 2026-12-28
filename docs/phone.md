@@ -134,6 +134,9 @@ On 2026-12-28 the same on a TU50CU7025, and a real phone works with the Chromeca
 On 2026-12-28, on the make-believe Nuvio with the TV app in a browser: a new order of the cards reached it at once, and a
 renamed collection; copying, making, deleting, Undo and earlier versions; a child's profile with none of it; as built, a shared
 link and the word of a newer version.
+On Nuvio Cloud the same day, on a profile made for it and put back afterwards: a collection made, renamed and pinned came back as
+it was sent; one changed elsewhere meanwhile stayed as it was there; the cards and their order were kept; a write that came late
+was refused (409); an earlier version was put back.
 **Not checked yet:** installing and sharing on a real phone, a real phone with a Samsung TV, playing from the phone on a Samsung
 TV, YouTube's and Simkl's codes, and the
 MDBList key.
