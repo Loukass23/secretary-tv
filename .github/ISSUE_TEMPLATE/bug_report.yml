@@ -1,5 +1,5 @@
 name: Bug report
-description: Something doesn't work on the TV, the server or the phone companion.
+description: Something doesn't work on the TV, the phone app or the family manager.
 labels: [bug]
 body:
   - type: markdown
@@ -17,7 +17,7 @@ body:
         - Secretary on a Samsung TV
         - Secretary on Android TV
         - Secretary Manager
-        - Secretary Desk / home server
+        - Phone app
         - Watch party
         - Other
     validations:

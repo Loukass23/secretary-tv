@@ -1,11 +1,9 @@
 # Retiring the home server
 
-The home server (`packages/server`, Secretary Server and Secretary Desk) is being retired: Secretary should work
-from the TV alone, with Nuvio Cloud, SmartThings and the assistant's own keys. This is the inventory of everything
-the TV asked the server for on 2026-11-25, by the server's routes (`packages/server/src/app.ts`).
-
-**Status, 28 December 2026:** the TV asks the server for nothing any more, and no build knows its address. What is left is the
-server itself (row 16): `packages/server`, its Docker image and its page in the docs.
+**Finished on 28 December 2026.** The home server (`packages/server`: Secretary Server and its phone page, Secretary Desk) is
+deleted, with its Docker image and its hosting page. Secretary works from the TV alone, with Nuvio Cloud, SmartThings and the
+assistant's own keys. This is the inventory of what the TV asked the server for on 2026-11-25 and what replaced it. The code
+is in the git history, up to the commit before its removal.
 
 Effort: **S** is up to half a day, **M** one to two days, **L** three days or more. Each estimate includes tests
 (`node --test`, fake responses) and the doc it touches, not a TV measurement.
@@ -27,13 +25,9 @@ Effort: **S** is up to half a day, **M** one to two days, **L** three days or mo
 | 11 | **"Server online" status** | `/resume` used as a health check | was `serverOnline` in `app.tsx` | **Done.** No server icon under the name, and no line about it in the profile menu. | done |
 | 12 | **Hand-off from the phone** | `POST /handoff`, `GET /handoff/<kind>` | was `consumeHandoff` in `catalog-kit/src/lib/resume.ts` | **Done.** Nothing called it. The phone app opens titles on the TV through its own relay (`docs/phone.md`). | done |
 | 13 | **Streams fallback** | `GET /stream/<type>/<id>.json`, `GET /resolve/<hash>`, `/manifest.json` | was `createStreamClient` in `catalog-kit/src/lib/streams.ts`, behind `createPluginStreamClient` | **Done.** The plugins and addons on the TV find the streams and debrid resolves them there (`packages/plugins`, `packages/core`). With nothing found, the search ends at once. Checked first on a Chromecast HD (see "Checks"). | done |
-| 14 | **Debrid cloud list** | `GET /cloud` | none on the TV (Desk only) | Goes with the server. | none |
+| 14 | **Debrid cloud list** | `GET /cloud` | none on the TV (Desk only) | **Done.** Gone with the server. | done |
 | 15 | **Secretary Desk** (phone companion) | `/companion`, `/remote`, `/health` | was the notice "ask from your phone at …/companion" (`app.tsx`) | **Done.** The TV no longer sends anyone there: "No TV keyboard here". The phone app (`docs/phone.md`) is what a phone is for now. | done |
-| 16 | **Build, deploy and hosting** | n/a | was `SECRETARY_TV_SERVER_URL`, `SERVER_URL` and the `serverUrl` prop of `CatalogHost` and `CatalogApp` | **The TV's side is done.** Left, once the owner says so: `packages/server` with its tests, the root `Dockerfile`, `docs/hosting.md`, its lines in `.env.example`, and the README's and `CLAUDE.md`'s words about it. | S |
-
-## Order
-
-Rows 1 to 13 and 15 are done, and so is the TV's side of row 16. Deleting the server closes the retirement; row 14 goes with it.
+| 16 | **Build, deploy and hosting** | n/a | was `SECRETARY_TV_SERVER_URL`, `SERVER_URL` and the `serverUrl` prop of `CatalogHost` and `CatalogApp`; `packages/server`, the root `Dockerfile`, `docs/hosting.md` | **Done.** The server's tests of shared code moved to `packages/core` (which file of a pack to play) and `packages/assistant` (prompts, weather, speech). | done |
 
 ## Checks
 

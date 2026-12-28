@@ -9,7 +9,7 @@ export const ST_API = "https://api.smartthings.com/v1";
  */
 export const ST_AUTHORIZE = "https://api.smartthings.com/oauth/authorize";
 
-/** What the TV (or the server) needs to call SmartThings. */
+/** What the TV needs to call SmartThings. */
 export const ST_SCOPES = [
   "r:devices:*",
   "x:devices:*",
@@ -30,7 +30,7 @@ export interface StClient {
   clientSecret: string;
 }
 
-/** Where tokens live: Nest's localStorage, or the server's state file. */
+/** Where tokens live: Nest's localStorage. */
 export interface TokenStore {
   load(): StTokens | null;
   save(tokens: StTokens): void;

@@ -300,8 +300,7 @@ There are two kinds of provider stream:
   (`core/src/debrid.ts`: TorBox, Premiumize), and kept as `debrid:<service>:<hash>`.
 
 A `debrid:` stream becomes a CDN link only when it is played or prepared ahead (`catalog-kit/src/lib/playable.ts`), so
-browsing never adds anything to a debrid account. The file is chosen with the same rules the server uses
-(`core/src/files.ts`).
+browsing never adds anything to a debrid account. The file is chosen by `core/src/files.ts`.
 
 The keys are entered in Settings › Sources and stored on the TV. A build can also take `TORBOX_API_KEY` and
 `PM_API_KEY` from the gitignored `.env` as defaults. Those keys are then inside your package, so never share one you

@@ -408,15 +408,6 @@ importers:
         specifier: workspace:*
         version: link:../nuvio
 
-  packages/server:
-    dependencies:
-      '@secretary/assistant':
-        specifier: workspace:*
-        version: link:../assistant
-      '@secretary/core':
-        specifier: workspace:*
-        version: link:../core
-
   packages/simkl: {}
 
   packages/smartthings: {}

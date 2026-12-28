@@ -121,10 +121,9 @@ Android TV has its own list in `android.md`. Each item cost a debugging session.
 
 ## Network
 
-- The packaged widget applies no CORS, and plain `http://` LAN hosts load, so the apps talk to the server and the public
-  catalog hosts directly.
-- A TorBox download link comes from `requestdl` and is served by TorBox with range support, so the server redirects to it
-  and never carries video itself.
+- The packaged widget applies no CORS, and plain `http://` LAN hosts load, so the app talks to the catalog hosts
+  directly.
+- A TorBox download link comes from `requestdl` and is served by TorBox with range support, so the player opens it as it is.
 - A source can be checked before AVPlay gets it with a `GET` and `Range: bytes=0-1023`, never a `HEAD`. The fetch
   follows redirects and shows where it ended (`res.redirected`, `res.url`). Cancel the body once the headers are in.
   Measured from the widget on the reference TV:
@@ -153,7 +152,7 @@ Android TV has its own list in `android.md`. Each item cost a debugging session.
 - TorBox lists a torrent's readme as file id 0. Never default to id 0.
 - The upstream `fileIdx` is the torrent's own index and TorBox ids can differ, so it is only used when it lands on a video.
 - A season pack plays the requested episode by name: `S01E02`, `s1e2`, `1x02` or `S1 - 02` (exactly that episode, not `E20` for `E2`).
-- Anime batches number episodes inconsistently: per season, or across seasons (`Season 3 / - 41`). The server scores candidates by
+- Anime batches number episodes inconsistently: per season, or across seasons (`Season 3 / - 41`). `core/src/files.ts` scores candidates by
   episode match and folder, judging movie, OVA and extras folders *below* the root folder, whose own name often lists
   "OVA+Movies". A bigger "Movie 03" must never beat the season folder's episode 03 (it did once, before scoring).
 
@@ -192,6 +191,5 @@ show that shares a name with an anime can be played in its place. Defences, in t
 - Python on Windows writes files in cp1252: a script that opens a file for writing and then fails to encode non-ASCII text
   leaves it empty. Use the editor tool for anything with non-ASCII text.
 - Node 22 has a global `WebSocket`, so the CDP scripts need no dependency.
-- Stopping a `pnpm --filter @secretary/server start` run does not stop its `node` child on Windows: the old server keeps
-  port 7000 and the old environment (a changed TorBox key is not picked up). Check the port's owner and stop that
-  process before starting again.
+- Stopping a `pnpm` run does not always stop its `node` child on Windows: the old one keeps its port and its old environment.
+  Check the port's owner and stop that process before starting again.

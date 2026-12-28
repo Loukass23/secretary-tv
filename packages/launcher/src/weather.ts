@@ -1,4 +1,4 @@
-// Weather on Nest without the server (docs/launcher.md, "Weather"): Open-Meteo straight from the TV, for the
+// Weather on Nest (docs/launcher.md, "Weather"): Open-Meteo straight from the TV, for the
 // SmartThings home's coordinates, else the build's WEATHER_LAT/LON or WEATHER_CITY. The place and the last forecast
 // are kept on the TV, so the header has weather from the first frame after a restart.
 import { fetchForecast, geocode, type Weather, weatherPlaceFromEnv } from "@secretary/assistant";

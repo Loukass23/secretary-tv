@@ -61,7 +61,7 @@ and the rules in .agents/rules exactly; they override anything you read in other
 PHASE 1 - ANALYSE (read-only: change no files, run only read-only commands, `pnpm test` and `pnpm typecheck`)
 
 1. Read README.md, CONTRIBUTING.md, CLAUDE.md, docs/launcher.md (the "Ask Nest", "Ask Nest on the TV" and
-   "Room microphone" sections), docs/server-retirement.md and docs/lessons.md.
+   "Room microphone" sections), docs/history/server-retirement.md and docs/lessons.md.
 2. Read all of packages/assistant (src and test), then launcher/src/brain.ts, assistant.ts, voice.ts, recommend.ts,
    home-control.ts, and the parts of launcher/src/app.tsx that handle `turn.action`.
 3. Run `pnpm test` and `pnpm typecheck` and report the result as a baseline.
@@ -98,7 +98,7 @@ Features to assess:
    one is due, kept on the TV (localStorage), tested with a fake clock.
 6. Routines: "goodnight" or "movie night" runs several effects (scene, reminder summary, tomorrow's weather) in one
    answer.
-7. Server retirement rows 4-5 (docs/server-retirement.md): the assistant answers only on the TV; remove the
+7. Server retirement rows 4-5 (docs/history/server-retirement.md): the assistant answers only on the TV; remove the
    server-first branch, the /ai/state poll and mergeTurns.
 8. An assistant eval set: a fixture file of 50+ prompts with the expected action, run by `pnpm test` offline, plus an
    opt-in script that sends the free-text ones to a real Gemini model and reports latency and reply length.

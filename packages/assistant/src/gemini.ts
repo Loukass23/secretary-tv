@@ -1,4 +1,4 @@
-// Gemini over its REST API with plain fetch: the server and Nest on the TV both call it (docs/launcher.md, "Ask Nest").
+// Gemini over its REST API with plain fetch, from the TV (docs/launcher.md, "Ask Nest").
 import { fromBase64, toBase64 } from "./base64.ts";
 
 // Fastest first: measured on 2026-10-31, a one-line reply took 0.4-0.6 s on the lite models, 16 s on 3.6-flash (it
@@ -11,12 +11,7 @@ export const GEMINI_FALLBACK_MODELS = [
   "gemini-3.8-flash",
 ] as const;
 
-/** Audio Gemini takes inline. Nest and Desk record WAV themselves, since Gemini does not list WebM. */
-export const VOICE_TYPES = ["audio/wav", "audio/x-wav", "audio/ogg", "audio/flac", "audio/mpeg", "audio/aac"];
-/** About 30 s of 16 kHz mono WAV; Nest stops recording at 15 s. */
-export const VOICE_MAX_BYTES = 1_000_000;
-
-/** Gemini models with speech output; GEMINI_TTS_MODEL puts another first. */
+/** Gemini models with speech output. */
 const GEMINI_TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
 
 const geminiUrl = (model: string, key: string) =>

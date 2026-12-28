@@ -1,6 +1,6 @@
 // Ask Nest's answers: a prompt goes to reminders, something to watch, the weather, the lights, then Gemini, then a canned
-// briefing. The effects come from the caller, so the server (its state store, SmartThings through it) and Nest on the
-// TV (local reminders, SmartThings straight from the TV) answer the same way.
+// briefing. The effects come from the caller (the TV: local reminders, SmartThings straight from the TV), so every answer
+// can be tried without one.
 import {
   buildGeminiContents,
   lastResultsTurn,

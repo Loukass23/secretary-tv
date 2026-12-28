@@ -19,7 +19,7 @@ Almost every session touches `launcher/src/app.tsx`, so they run **one after ano
 | # | Session | Size |
 | --- | --- | --- |
 | 1 | Continue watching card (on a Chromecast HD since 28 December, tabs included) | M |
-| 2 | Remove the old home server (done on the TV; `packages/server` is still there) | M |
+| 2 | Remove the old home server (done) | M |
 | 3 | French: home, weather, search, menus | M |
 | 4 | French: title pages, player, the rest; Automatic turned on | L |
 | 5 | French assistant | M |
@@ -63,10 +63,10 @@ The server goes second so that its texts and light code are not translated or ge
 - **Not tried yet:** a film left halfway, another app's title, the Play key, a Samsung TV.
 
 ### 2. Remove the old home server
-- Follow `docs/server-retirement.md`: rows 3 to 9, 11, 12 and 15, then row 10 (resume sync), then 13 and 16.
+- Follow `docs/history/server-retirement.md`: rows 3 to 9, 11, 12 and 15, then row 10 (resume sync), then 13 and 16.
 - **Gate:** before row 10, check that a fresh TV signed in to Nuvio fills Continue watching. Before row 13, compare on a TV what plays with and without the server. If either fails, stop there and report.
 - `packages/server` itself is deleted only after you confirm.
-- **Done, 28 December:** the TV asks the server for nothing any more (rows 3 to 13 and 15, and the TV's side of 16), each gate checked first: Continue watching on an Android TV emulator, playing on a Chromecast HD. The Samsung build went from 282.5 to 280.6 KB. Left: deleting `packages/server`, when you say so.
+- **Done, 28 December:** the TV asks the server for nothing any more (rows 3 to 13 and 15, and the TV's side of 16), each gate checked first: Continue watching on an Android TV emulator, playing on a Chromecast HD. The Samsung build went from 282.5 to 280.6 KB. `packages/server` was deleted the same day, at your word.
 
 ### 3 and 4. French everywhere
 - **3:** `home.tsx`, `cards.tsx`, the card labels and notices in `app.tsx`, `home-cards.ts`, weather and calendar cards, `search.tsx`, `shelf.tsx`, `profile.tsx`, `mood*.tsx`, `moods.ts`, accounts and SmartThings settings.
