@@ -4,6 +4,7 @@
 // SmartThings routines the viewer chose to show here (Settings › SmartThings). The viewer can change what each mood
 // does (Settings › SmartThings, the Mood lines), saved as `nest.moods` over the defaults below.
 import type { StScene } from "@secretary/smartthings";
+import { tr } from "@secretary/tv-kit";
 import type { IconName } from "@secretary/tv-kit/src/glass/icons.ts";
 import type { LightFx } from "./light-fx.ts";
 
@@ -33,6 +34,7 @@ export interface Mood {
   edited?: boolean;
 }
 
+/** As Secretary ships them, in English; `allMoods` gives them in the viewer's language. */
 export const MOODS: readonly Mood[] = [
   {
     key: "cinema",
@@ -63,7 +65,7 @@ export const MOODS: readonly Mood[] = [
   },
   {
     key: "off",
-    label: "Off",
+    label: "Off [lights]",
     icon: "lights-off",
     hint: "Every shared light off",
     lights: { scene: "off" },
@@ -80,10 +82,10 @@ export function routineMoods(scenes: readonly Pick<StScene, "id" | "name">[], sh
       key: `routine:${s.id}`,
       label: s.name,
       icon: "routine",
-      hint: "Your SmartThings routine",
+      hint: tr("Your SmartThings routine"),
       lights: { routine: s.id },
       fx: {},
-      does: [`Runs “${s.name}” in SmartThings`, "The light effects stay as they are"],
+      does: [tr("Runs “{name}” in SmartThings", { name: s.name }), tr("The light effects stay as they are")],
     }));
 }
 
@@ -165,15 +167,15 @@ const LIGHTS_WORDS: Record<MoodScene, string> = {
 /** What a mood does, one line each, from its settings: for a mood the viewer changed. */
 export function describeMood(m: Pick<Mood, "lights" | "fx" | "picture" | "sound">, routineName?: (id: string) => string | undefined): string[] {
   const lines: string[] = [];
-  if ("scene" in m.lights) lines.push(LIGHTS_WORDS[m.lights.scene]);
-  else if ("routine" in m.lights) lines.push(`Runs “${routineName?.(m.lights.routine) ?? "a routine"}” in SmartThings`);
+  if ("scene" in m.lights) lines.push(tr(LIGHTS_WORDS[m.lights.scene]));
+  else if ("routine" in m.lights) lines.push(tr("Runs “{name}” in SmartThings", { name: routineName?.(m.lights.routine) ?? tr("a routine") }));
   for (const k of FX_KEYS) {
     const v = m.fx[k];
-    if (v !== undefined) lines.push(FX_WORDS[k][v ? 0 : 1]);
+    if (v !== undefined) lines.push(tr(FX_WORDS[k][v ? 0 : 1]));
   }
-  if (m.picture) lines.push(`The picture goes to ${m.picture}`);
-  if (m.sound !== undefined) lines.push(m.sound ? "The sound system comes on" : "The sound system goes off");
-  return lines.length ? lines : ["Nothing changes: every part is left as it is"];
+  if (m.picture) lines.push(tr("The picture goes to {mode}", { mode: m.picture }));
+  if (m.sound !== undefined) lines.push(m.sound ? tr("The sound system comes on") : tr("The sound system goes off"));
+  return lines.length ? lines : [tr("Nothing changes: every part is left as it is")];
 }
 
 /** A mood with the viewer's changes over it. */
@@ -235,10 +237,10 @@ export function resetMood(key: string): Record<string, MoodEdit> {
   return rest;
 }
 
-/** Every mood the viewer has: the four, then the routines shown, with the saved changes. */
+/** Every mood the viewer has, in their language: the four, then the routines shown, with the saved changes. */
 export function allMoods(scenes: readonly Pick<StScene, "id" | "name">[]): Mood[] {
   const name = (id: string) => scenes.find((s) => s.id === id)?.name;
-  return mergeMoods([...MOODS, ...routineMoods(scenes, moodRoutines())], moodEdits(), name);
+  return mergeMoods([...MOODS.map((m) => ({ ...m, label: tr(m.label), hint: tr(m.hint), does: m.does.map((d) => tr(d)) })), ...routineMoods(scenes, moodRoutines())], moodEdits(), name);
 }
 
 /** The four moods (the Home card's buttons), with the saved changes. */

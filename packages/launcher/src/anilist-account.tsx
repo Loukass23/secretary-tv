@@ -7,7 +7,7 @@ import { anilistLastSync, anilistPullSoon, anilistSignIn, anilistSignOut } from 
 import { syncAllResume } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { currentOwner, kvNow, onOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { type AniListClient, authorizeUrl, createAniList, tokenFromText } from "@secretary/anilist";
-import { getTvInputBridge } from "@secretary/tv-kit";
+import { getTvInputBridge, tr } from "@secretary/tv-kit";
 import { PARTY_URL } from "./config.ts";
 import { phoneUrl, typeCode, watchPhone } from "./phone-keys.ts";
 import { QrCode } from "./qr.tsx";
@@ -27,10 +27,10 @@ export function anilist(): AniListClient | null {
 }
 
 type Step =
-  | { phase: "idle"; note?: string }
+  | { phase: "idle"; as?: string }
   | { phase: "pasting"; code: string; relay: string }
   | { phase: "checking" }
-  | { phase: "failed"; why: string };
+  | { phase: "failed"; why: "refused" | "no-relay" };
 
 let step: Step = { phase: "idle" };
 let stopWatch: (() => void) | null = null;
@@ -56,7 +56,7 @@ async function take(c: AniListClient, text: string, changed: () => void): Promis
   step = { phase: "checking" };
   changed();
   const name = await anilistSignIn(c, token);
-  finish(name ? { phase: "idle", note: `Connected as ${name}` } : { phase: "failed", why: "AniList refused that token. OK starts again." }, changed);
+  finish(name ? { phase: "idle", as: name } : { phase: "failed", why: "refused" }, changed);
 }
 
 function connect(c: AniListClient, relay: string, changed: () => void): void {
@@ -64,7 +64,7 @@ function connect(c: AniListClient, relay: string, changed: () => void): void {
   if (!relay) {
     // No paste box: the TV keyboard, for a token sent to the TV some other way.
     const opened = getTvInputBridge()?.open("", { onCommit: (v) => void take(c, v, changed) });
-    step = opened ? { phase: "idle" } : { phase: "failed", why: "Pasting the token needs the watch-party service (PARTY_URL)." };
+    step = opened ? { phase: "idle" } : { phase: "failed", why: "no-relay" };
     return changed();
   }
   const code = typeCode();
@@ -80,14 +80,14 @@ function Preview({ c, signedIn }: { c: AniListClient; signedIn: boolean }) {
         <div class="acc-two">
           <div class="acc-step">
             <QrCode text={authorizeUrl(c.clientId)} size={180} />
-            <small class="acc-kicker">1 · Sign in to AniList and copy the token it shows</small>
+            <small class="acc-kicker">1 · {tr("Sign in to AniList and copy the token it shows")}</small>
           </div>
           <div class="acc-step">
             <QrCode text={`${phoneUrl(step.relay, step.code)}?for=AniList+token`} size={180} />
-            <small class="acc-kicker">2 · Paste it here and send it to the TV</small>
+            <small class="acc-kicker">2 · {tr("Paste it here and send it to the TV")}</small>
           </div>
         </div>
-        <p class="lfx-about">Secretary checks the token with AniList and connects as soon as it arrives.</p>
+        <p class="lfx-about">{tr("Secretary checks the token with AniList and connects as soon as it arrives.")}</p>
       </div>
     );
   }
@@ -96,39 +96,40 @@ function Preview({ c, signedIn }: { c: AniListClient; signedIn: boolean }) {
       <b class="lfx-title">AniList</b>
       <p class="lfx-about">
         {signedIn
-          ? "Anime episodes you finish here move your AniList progress forward, and your lists come back as watched."
-          : "Connect an AniList account to keep your anime lists in step with what you watch here."}
+          ? tr("Anime episodes you finish here move your AniList progress forward, and your lists come back as watched.")
+          : tr("Connect an AniList account to keep your anime lists in step with what you watch here.")}
       </p>
-      {step.phase === "failed" && <small class="lfx-wait">{step.why}</small>}
-      {step.phase === "idle" && step.note && <small class="lfx-wait">{step.note}</small>}
+      {step.phase === "failed" && <small class="lfx-wait">{step.why === "refused" ? tr("AniList refused that token. OK starts again.") : tr("Pasting the token needs the watch-party service (PARTY_URL).")}</small>}
+      {step.phase === "idle" && step.as && <small class="lfx-wait">{tr("Connected as {name}", { name: step.as })}</small>}
       <div class="lfx-chips">
-        <span class={`lfx-chip${signedIn ? "" : " is-on"}`}>{step.phase === "checking" ? "Checking…" : "Not connected"}</span>
-        <span class={`lfx-chip${signedIn ? " is-on" : ""}`}>Connected</span>
+        <span class={`lfx-chip${signedIn ? "" : " is-on"}`}>{step.phase === "checking" ? tr("Checking…") : tr("Not connected")}</span>
+        <span class={`lfx-chip${signedIn ? " is-on" : ""}`}>{tr("Connected")}</span>
       </div>
     </div>
   );
 }
 
-const since = (at: number, now = Date.now()) => {
-  if (!at) return "Not synced yet";
+/** When a tracker was last read, as its line says it. */
+export const since = (at: number, now = Date.now()) => {
+  if (!at) return tr("Not synced yet");
   const min = Math.max(0, Math.round((now - at) / 60_000));
-  if (min < 1) return "Synced just now";
-  if (min < 60) return `Synced ${min} min ago`;
+  if (min < 1) return tr("Synced just now");
+  if (min < 60) return tr("Synced {n} min ago", { n: min });
   const h = Math.round(min / 60);
-  return h < 24 ? `Synced ${h} h ago` : `Synced ${Math.round(h / 24)} d ago`;
+  return h < 24 ? tr("Synced {n} h ago", { n: h }) : tr("Synced {n} d ago", { n: Math.round(h / 24) });
 };
 
 /** The AniList lines of Settings › Accounts. `relay`: where the phone pastes the token (the party Worker). */
 export function anilistRows(changed: () => void, relay: string = PARTY_URL): HostSettingRow[] {
   const c = anilist();
-  if (!c) return [{ key: "anilist", title: "AniList", sub: "This build has no AniList client id", value: "Unavailable" }];
+  if (!c) return [{ key: "anilist", title: "AniList", sub: tr("This build has no {service} client id", { service: "AniList" }), value: tr("Unavailable") }];
   const signedIn = c.signedIn();
   const rows: HostSettingRow[] = [
     {
       key: "anilist",
       title: "AniList",
-      sub: signedIn ? "Anime progress and lists" : "OK shows the QR codes to connect from your phone",
-      value: signedIn ? "Connected" : step.phase === "pasting" ? "Waiting for the token" : "Not connected",
+      sub: signedIn ? tr("Anime progress and lists") : tr("OK shows the QR codes to connect from your phone"),
+      value: signedIn ? tr("Connected") : step.phase === "pasting" ? tr("Waiting for the token") : tr("Not connected"),
       on: signedIn,
       preview: <Preview c={c} signedIn={signedIn} />,
       act: (key) => {
@@ -142,8 +143,8 @@ export function anilistRows(changed: () => void, relay: string = PARTY_URL): Hos
     rows.push(
       {
         key: "anilist:sync",
-        title: "Sync AniList now",
-        sub: "Brings your AniList lists back as watched",
+        title: tr("Sync AniList now"),
+        sub: tr("Brings your AniList lists back as watched"),
         value: since(anilistLastSync()),
         act: (key) => {
           if (key !== "Enter") return;
@@ -153,8 +154,8 @@ export function anilistRows(changed: () => void, relay: string = PARTY_URL): Hos
       },
       {
         key: "anilist:out",
-        title: "Disconnect AniList",
-        sub: "Stops updating AniList; your watched marks stay on this TV",
+        title: tr("Disconnect {service}", { service: "AniList" }),
+        sub: tr("Stops updating AniList; your watched marks stay on this TV"),
         value: "",
         act: (key) => {
           if (key === "Enter") anilistSignOut(c);

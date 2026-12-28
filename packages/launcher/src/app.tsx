@@ -1,4 +1,4 @@
-import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, useKeys, useOkHold } from "@secretary/tv-kit";
+import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, trn, useKeys, useLanguage, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
 import { avatarCatalog, avatarImage, listProfiles, type Profile, pullCollections } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
@@ -248,7 +248,7 @@ function loadablePosters(items: SearchResult[]): Promise<SearchResult[]> {
 
 /** The media cards, in row order: what fills each and how it is named (cards.tsx, card-style.ts). */
 // The card's label is its one-word name ("Shows"), whatever it holds. `list` names the day's list the picks are ranked
-// on, for their caption ("No. 3 in today's popular films").
+// on, for their caption ("No. 3 in today's popular films"). All in English: the row is built through `tr`.
 const MEDIA = [
   { key: "cinema", kind: "movie", name: "Cinema", unit: "films", pickBadge: "Top film", list: "today's popular films" },
   { key: "shows", kind: "series", name: "Shows", unit: "shows", pickBadge: "Top series", list: "today's popular shows" },
@@ -270,7 +270,7 @@ const unlessSame = <T,>(next: T) => (was: T): T => (JSON.stringify(was) === JSON
 /** A card in the Recent column: an answer from the assistant, or something the home reported. */
 type RecentCard =
   | { kind: "answer"; key: string; at: number; action: string; prompt: string; reply: string }
-  | { kind: "alert"; key: string; at: number; text: string };
+  | { kind: "alert"; key: string; at: number; text: string; name?: string };
 
 /** localStorage, or memory when the TV refuses it: the TV's reminders then last until Nest restarts. */
 const memory = new Map<string, string>();
@@ -345,6 +345,7 @@ interface RowActions {
 }
 
 export function App() {
+  const lang = useLanguage();
   const [backdrop, setBackdrop] = useState<Backdrop | null>(null);
   /** The light effects (Lights panel) and the focused poster's mood, which tints the background. */
   const [fx, setFx] = useState<LightFx>(lightFx);
@@ -370,7 +371,7 @@ export function App() {
   // Before it, the profile's own (youtube/keep.ts), which need no Google account: what was left halfway, the new videos of
   // the channels it follows, and Watch later.
   const [youtubeOwn, setYoutubeOwn] = useState<{ history: Seen[]; news: Video[]; videos: Video[]; later: Video[] }>(NO_VIDEOS);
-  const youtubeRows = useMemo(() => cardRows({ ...youtubeOwn, feed: youtubeFeed.rows }), [youtubeOwn, youtubeFeed]);
+  const youtubeRows = useMemo(() => cardRows({ ...youtubeOwn, feed: youtubeFeed.rows }), [youtubeOwn, youtubeFeed, lang]);
   /** What the opened Continue watching card shows (continue-card.ts). */
   const [continueTab, setContinueTab] = useState<ContinueTab>("all");
   /** What Secretary's YouTube opened on, and whether a video has the screen. */
@@ -460,6 +461,8 @@ export function App() {
   const [rowLooks, setRowLooks] = useState<Record<string, RowShape>>(() => loadRowLooks(ownStore));
   /** "Recommend me" on each media card's end bar, by card key: where the assistant's answer is, and how often it was asked. */
   const [recs, setRecs] = useState<Record<string, { state: RecState; n: number }>>({});
+  // The reason beside them is in the language they were asked for in.
+  useEffect(() => setRecs((r) => (Object.keys(r).length ? {} : r)), [lang]);
   /** The card whose picks just arrived, so focus can move onto them once the row is drawn. */
   const [recFocus, setRecFocus] = useState<string | null>(null);
   /** The menu on a title tile of an opened media card (a long OK), with what it acts on. */
@@ -549,7 +552,7 @@ export function App() {
   const [goto, setGoto] = useState<{ key: string; inside: boolean } | null>(null);
   const [weather, setWeather] = useState<Weather | null>(() => cachedWeather(storage));
   /** What the home reported lately (the phone came home, the vacuum finished), for the Recent row. */
-  const [alerts, setAlerts] = useState<{ text: string; at: number }[]>([]);
+  const [alerts, setAlerts] = useState<{ text: string; name?: string; at: number }[]>([]);
   const [themePref, setThemePref] = useState<ThemePref>(loadThemePref);
   const speakReplies = prefs.spokenReplies;
   /** The clip being recorded from the room microphone. */
@@ -702,7 +705,7 @@ export function App() {
       setAudioRoute(next);
       if (next.hasMic) keyboardOnly.current = false;
       if (next.bluetooth && !prevBluetooth.current) {
-        flash("🔵 Bluetooth speaker ready for Secretary");
+        flash(`🔵 ${tr("Bluetooth speaker ready for Secretary")}`);
         if (viewRef.current === "catalog" && catalogCtxRef.current?.screen === "player") {
           void ensureTvSoundForMedia(live.current.devices, live.current.scenes, true);
         }
@@ -765,10 +768,10 @@ export function App() {
         if (!text) return;
         const parsed = parseReminder(`remind me to ${text}`);
         setKept(parsed ? localRem.add(parsed.text, parsed.due, Date.now(), parsed.dueAt) : localRem.add(text));
-        flash("Reminder added");
+        flash(tr("Reminder added"));
       },
     });
-    if (!opened) flash("No TV keyboard here");
+    if (!opened) flash(tr("No TV keyboard here"));
   };
 
   const pickTheme = (pref: ThemePref) => {
@@ -843,8 +846,8 @@ export function App() {
     // "ripple test": the lights' ripple on request, from a fresh status, to try it (docs/smartthings.md).
     const rippleStyle = ripplePrompt(prompt);
     if (rippleStyle) {
-      flash(rippleStyle === "launch" ? "✨ Launch ripple" : "✨ Open ripple");
-      return void playRippleTest(rippleStyle).catch(() => flash("SmartThings didn't take that; try again"));
+      flash(`✨ ${rippleStyle === "launch" ? tr("Launch ripple") : tr("Open ripple")}`);
+      return void playRippleTest(rippleStyle).catch(() => flash(tr("SmartThings didn't take that; try again")));
     }
     // A light, "the lights", a scene or the vacuum by name: straight to SmartThings, unless it is a multi-step routine.
     const act = !parseRoutine(prompt) && (devices.length || scenes.length) ? homeAction(prompt, devices, scenes, independentLights()) : null;
@@ -859,14 +862,14 @@ export function App() {
             setTvPicture(readTvPicture() ?? mode);
             pollHomeSoon();
           },
-          () => flash("SmartThings didn't take that; try again"),
+          () => flash(tr("SmartThings didn't take that; try again")),
         );
       }
       const done =
         act.kind === "scene"
           ? home.runScene(act.scene.id)
           : Promise.all(act.targets.map((t) => home.command(t.device.id, t.commands)));
-      return void done.then(pollHomeSoon, () => flash("SmartThings didn't take that; try again"));
+      return void done.then(pollHomeSoon, () => flash(tr("SmartThings didn't take that; try again")));
     }
     stopPlayback();
     setPendingPrompt(prompt);
@@ -926,7 +929,7 @@ export function App() {
     recording.current = null;
     setListening(false);
     setHearing(false);
-    if (!clip) return rec.cancelled ? undefined : flash(`Couldn't hear anything on ${rec.name.match(/\(([^)]+)\)$/)?.[1] ?? "the microphone"}`);
+    if (!clip) return rec.cancelled ? undefined : flash(tr("Couldn't hear anything on {name}", { name: rec.name.match(/\(([^)]+)\)$/)?.[1] ?? tr("the microphone") }));
     setTranscribing(true);
     setAsking(true);
     let words = "";
@@ -935,9 +938,9 @@ export function App() {
     } catch (e) {
       const reason = e instanceof VoiceError ? e.reason : "failed";
       if (reason === "no-assistant") {
-        flash("No assistant connected: check the API key");
+        flash(tr("No assistant connected: check the API key"));
       } else {
-        flash(reason === "no-speech" ? "Couldn't hear anything" : "Couldn't reach the assistant");
+        flash(reason === "no-speech" ? tr("Couldn't hear anything") : tr("Couldn't reach the assistant"));
       }
     } finally {
       setTranscribing(false);
@@ -972,11 +975,11 @@ export function App() {
   };
 
   const toggleSpeech = () => {
-    if (!VOICE_KEYS.speak) return flash("Spoken replies need NEST_GEMINI_API_KEY in this build");
+    if (!VOICE_KEYS.speak) return flash(tr("Spoken replies need NEST_GEMINI_API_KEY in this build"));
     const next = !speakReplies;
     // A setting now (Settings › Home screen); saving also keeps the old nest.speak key in step.
     saveHome({ spokenReplies: next });
-    flash(next ? "🔊 Spoken replies on" : "🔇 Spoken replies off");
+    flash(next ? `🔊 ${tr("Spoken replies on")}` : `🔇 ${tr("Spoken replies off")}`);
   };
 
   /** The TV keyboard, whose microphone key dictates; OK sends the prompt. */
@@ -992,9 +995,9 @@ export function App() {
     });
     if (!opened) {
       setListening(false);
-      flash("No TV keyboard here");
+      flash(tr("No TV keyboard here"));
     } else if (VOICE_KEYS.listen) {
-      flash("🎤 Listening");
+      flash(`🎤 ${tr("Listening")}`);
     }
   };
 
@@ -1003,10 +1006,10 @@ export function App() {
     togglePictureMode(devices, scenes).then(
       (mode) => {
         setTvPicture(readTvPicture() ?? mode);
-        flash(`Picture mode: ${mode}`);
+        flash(tr("Picture mode: {mode}", { mode }));
         pollHomeSoon();
       },
-      (e) => flash(e instanceof NestError ? e.message : "Couldn't reach the TV's picture mode"),
+      (e) => flash(e instanceof NestError ? e.message : tr("Couldn't reach the TV's picture mode")),
     );
   };
 
@@ -1018,10 +1021,10 @@ export function App() {
         setSoundSet(on);
         clearTimeout(soundTimer.current);
         soundTimer.current = setTimeout(() => setSoundSet(null), 8000);
-        flash(on ? "🔊 Sound system on" : "🔇 Sound system off");
+        flash(on ? `🔊 ${tr("Sound system on")}` : `🔇 ${tr("Sound system off")}`);
         pollHomeSoon();
       },
-      (e) => flash(e instanceof NestError ? e.message : "Couldn't reach the sound system"),
+      (e) => flash(e instanceof NestError ? e.message : tr("Couldn't reach the sound system")),
     );
   };
 
@@ -1251,7 +1254,7 @@ export function App() {
     setView("home");
     setFocus({ area: "header", i: HEADER_PROFILE });
     void refreshMe();
-    flash(`Watching as ${p.name}`);
+    flash(tr("Watching as {name}", { name: p.name }));
   };
 
   useEffect(() => {
@@ -1320,7 +1323,7 @@ export function App() {
       const fired = localRem.fireDue();
       if (!fired.length) return;
       setKept(localRem.list());
-      const line = `⏰ Reminder: ${fired.map((r) => r.text).join(" · ")}`;
+      const line = `⏰ ${tr("Reminder: {what}", { what: fired.map((r) => r.text).join(" · ") })}`;
       flash(line, REMINDER_TOAST_MS);
       const at = Date.now();
       setAlerts((prev) => [...fired.map((r) => ({ text: `⏰ ${r.text}`, at })), ...prev].slice(0, MAX_RECENT));
@@ -1386,8 +1389,8 @@ export function App() {
       (next) => {
         if (lastDevices.current) {
           const news = alertsShown(prefsRef.current, homeAlerts(lastDevices.current, next));
-          for (const a of news) flash(a.text);
-          if (news.length) setAlerts((prev) => [...news.map((a) => ({ text: a.text, at: Date.now() })), ...prev].slice(0, MAX_RECENT));
+          for (const a of news) flash(tr(a.text, { name: a.name }));
+          if (news.length) setAlerts((prev) => [...news.map((a) => ({ text: a.text, name: a.name, at: Date.now() })), ...prev].slice(0, MAX_RECENT));
         }
         // The first status read of this run (Nest just opened): the ripple down the side lights.
         if (lastDevices.current === null) {
@@ -1410,7 +1413,7 @@ export function App() {
         console.warn("[nest] SmartThings devices", e);
         // The refresh token lapsed (29 days unused) or was revoked: say so once, not every 15 s.
         if ((e as { status?: number }).status === 401 || (e as { status?: number }).status === 400) {
-          if (!homeSignInNoted.current) flash("SmartThings needs signing in again (smartthings.mjs authorize)");
+          if (!homeSignInNoted.current) flash(tr("SmartThings needs signing in again (smartthings.mjs authorize)"));
           homeSignInNoted.current = true;
         }
       },
@@ -1462,7 +1465,7 @@ export function App() {
       prompt: t.prompt,
       reply: t.reply,
     })),
-    ...alerts.map((a) => ({ kind: "alert" as const, key: `a${a.at}:${a.text}`, at: a.at, text: a.text })),
+    ...alerts.map((a) => ({ kind: "alert" as const, key: `a${a.at}:${a.text}${a.name ?? ""}`, at: a.at, text: a.text, name: a.name })),
   ]
     .sort((a, b) => b.at - a.at)
     .slice(0, MAX_RECENT);
@@ -1494,7 +1497,7 @@ export function App() {
   }, []);
 
   // The row: one card per app, each laid out for what it holds (docs/launcher.md, "Home screen").
-  const failed = (name: string) => () => flash(`Couldn't open ${name}`);
+  const failed = (name: string) => () => flash(tr("Couldn't open {name}", { name }));
   // Resuming opens the title's page inside Secretary and plays it there.
   const playTitle = (type: CatalogKind, title: SlimTitle, autoPlay = true) => browse({ type, open: { type, title, autoPlay } });
   // Settings › Playback › Resume from Continue watching: play at once, or open the title's page first.
@@ -1541,7 +1544,7 @@ export function App() {
   };
   /** Shows the catalog inside Secretary, on its home or on what `entry` names. */
   const browse = (entry: CatalogEntry) => {
-    if (entry.hub && kidsMode()) return flash(NOT_FOR_KIDS);
+    if (entry.hub && kidsMode()) return flash(tr(NOT_FOR_KIDS));
     setExtAssistant(null);
     setCatalog(entry);
     setView("catalog");
@@ -1759,7 +1762,7 @@ export function App() {
     apps: appsOnCard(apps, [], OWN_PLACES).map((a) => ({
       id: a.id,
       name: a.name.replace(/^Secretary\s+/, ""),
-      note: a.id === YOUTUBE_APP_ID ? "Has its own card on the home screen too" : undefined,
+      note: a.id === YOUTUBE_APP_ID ? tr("Has its own card on the home screen too") : undefined,
     })),
     // Secretary's one header, which the catalog's title pages draw collapsed to the clock (catalog-kit host.ts).
     header: {
@@ -1850,7 +1853,7 @@ export function App() {
     push({
       kind: "assistant",
       key: "assistant",
-      label: "Assistant",
+      label: tr("Assistant"),
       greeting: brief.greeting,
       lines: brief.lines,
       run: () => {
@@ -1879,7 +1882,7 @@ export function App() {
               left: o.durMs > 0 && o.posMs > 0 ? timeLeft(o.posMs / 1000, o.durMs / 1000) : undefined,
               resume: true,
               progress: o.durMs > 0 ? o.posMs / o.durMs : undefined,
-              about: `In ${o.app}`,
+              about: tr("In {app}", { app: o.app }),
             }
           : styled(
               {
@@ -1898,7 +1901,7 @@ export function App() {
               e.type,
               e.title,
             );
-    const openIn = (o: OtherTitle) => void openOther(o).catch(() => act.current.flash(`Couldn't open ${o.app}`));
+    const openIn = (o: OtherTitle) => void openOther(o).catch(() => act.current.flash(tr("Couldn't open {name}", { name: o.app })));
     /** What OK and a long OK do on a row of them; its look is kept under `row`. */
     const halfwayActs = (list: readonly Halfway[], row: string) => ({
       run: (i: number) => {
@@ -1946,7 +1949,6 @@ export function App() {
           kind: "media",
           key: CONTINUE_KEY,
           name,
-          unit: "titles",
           label: name,
           // The card's name says it: its one row has none of its own.
           heading: "",
@@ -1969,21 +1971,21 @@ export function App() {
     push({
       kind: "weather",
       key: "weather",
-      label: "Weather",
+      label: tr("Weather"),
       weather,
       // OK opens the forecast across the screen (cards.tsx); inside it there is nothing more to do.
       run: () => undefined,
     });
-    push({ kind: "calendar", key: "calendar", label: "Calendar", date: today, run: () => act.current.focusReminders(0) });
+    push({ kind: "calendar", key: "calendar", label: tr("Calendar"), date: today, run: () => act.current.focusReminders(0) });
     if (recent.length) {
       const shown = recent.slice(0, 3);
       push({
         kind: "list",
         key: "recent",
-        label: "Recent",
+        label: tr("Recent"),
         items: shown.map((c) =>
           c.kind === "alert"
-            ? { title: c.text, sub: "Home" }
+            ? { title: c.name === undefined ? c.text : tr(c.text, { name: c.name }), sub: tr("Home [house]") }
             : { title: `“${c.prompt}”`, sub: c.reply },
         ),
         run: (i) => act.current.openRecent(shown[i]),
@@ -2027,13 +2029,13 @@ export function App() {
       const drawn: MoreRow[] = rows.map((row, r) => {
         const first = r === 0 && !mixed.length;
         return {
-          label: row.label,
+          label: tr(row.label),
           items: row.hits.map((h, k) => {
             const it = first && k < ART_PER_CARD ? styled(tile(h), h.type, h.title) : tile(h);
             if (row.from !== "day") return it;
             // The day's list ranks its titles.
             const place = day.findIndex((t) => t.title.id === h.title.id);
-            return { ...it, badge: first && k === 0 ? m.pickBadge : undefined, rank: place >= 0 ? `No. ${place + 1} in ${m.list}` : undefined };
+            return { ...it, badge: first && k === 0 && m.pickBadge ? tr(m.pickBadge) : undefined, rank: place >= 0 ? tr("No. {n} in {list}", { n: place + 1, list: tr(m.list) }) : undefined };
           }),
           shape: rowLooks[`${m.key}/${row.look}`],
           run: (i) => row.hits[i] && act.current.openHit(row.hits[i]),
@@ -2058,13 +2060,13 @@ export function App() {
         {
           kind: "media",
           key: m.key,
-          name: m.name,
+          name: tr(m.name),
           unit: m.unit,
-          label: m.name,
+          label: tr(m.name),
           items,
           small: chosen.map((c) => c.it()),
           style,
-          heading: lead ? lead.label : "Continue watching",
+          heading: lead ? lead.label : tr("Continue watching"),
           // Continue watching draws landscape stills unless the viewer picked another look for it.
           shape: lead ? lead.shape : rowLooks[`${m.key}/continue`],
           wide: !lead,
@@ -2111,16 +2113,15 @@ export function App() {
           kind: "media",
           key: c.key,
           name: c.title,
-          unit: "titles",
           label: c.title,
           items: folderItems,
           style: shownStyle(styleMenu, c.key, cardStyles[c.key] ?? collectionStyle(c.folders)),
-          heading: "Folders",
+          heading: tr("Folders"),
           shape: rowLooks[foldersRowKey(c)] ?? foldersShape(c.folders),
           more,
           run: openFolder,
           seeAll: () => openFolder(0),
-          allLabel: "Open collection",
+          allLabel: tr("Open collection"),
           endLine: collectionLine(c),
         },
         [...c.folders.map((f) => (f.cover ? { src: f.cover, type: f.kind } : undefined)), ...rowsHere.flatMap((r) => r.titles.map((t) => ({ src: posterUrl(t), type: t.kind })))],
@@ -2130,16 +2131,16 @@ export function App() {
     if (homeConfigured()) push({
       kind: "home",
       key: "home",
-      label: "Home",
-      title: lights.total ? lightsOnLabel(lights) : "Lights",
-      sub: lux !== null ? `${Math.round(lux)} lux in the room` : `${lights.total} lights`,
+      label: tr("Home [lights]"),
+      title: lights.total ? lightsOnLabel(lights) : tr("Lights"),
+      sub: lux !== null ? tr("{n} lux in the room", { n: Math.round(lux) }) : trn(lights.total, "{n} light", "{n} lights"),
       // The Mood panel's four moods (moods.ts).
       actions: mainMoods(scenes).map((m) => ({ icon: m.icon, label: m.label })),
       run: (i) => {
         const m = mainMoods(scenes)[i];
         act.current.applyMood(m).then(
-          () => act.current.flash(`${m.label} is on`),
-          (e) => act.current.flash(e instanceof NestError ? e.message : "Couldn't reach the lights"),
+          () => act.current.flash(tr("{mood} is on", { mood: m.label })),
+          (e) => act.current.flash(e instanceof NestError ? e.message : tr("Couldn't reach the lights")),
         );
       },
     });
@@ -2147,19 +2148,19 @@ export function App() {
     if (prefs.reminders) push({
       kind: "list",
       key: "reminders",
-      label: "Reminders",
+      label: tr("Reminders"),
       items: shownReminders.map((r) => ({ title: r.text, meta: r.completed ? "✓" : r.due ? `⏰ ${r.due}` : undefined, color: r.completed ? "#6d6c68" : "#3ccf6e", done: r.completed })),
-      add: "+ Add reminder",
+      add: `+ ${tr("Add reminder")}`,
       run: (i) => (i < shownReminders.length ? act.current.toggleReminderAt(shownReminders[i]) : act.current.newReminder()),
     });
-    if (appsCard) push({ kind: "apps", key: "apps", label: "Apps", items: appItems, run: (i) => act.current.runShelf(appItems[i]) });
+    if (appsCard) push({ kind: "apps", key: "apps", label: tr("Apps"), items: appItems, run: (i) => act.current.runShelf(appItems[i]) });
     // The last card puts back what was taken off the home row; with nothing taken off there is none.
     const gone = removed(hidden, [...collectionCards.map((c) => ({ key: c.key, label: c.title }))]);
     if (gone.length) push({
       kind: "list",
       key: "add",
-      label: "Add to home",
-      items: gone.map((e) => ({ title: e.label, sub: "Put it back" })),
+      label: tr("Add to home"),
+      items: gone.map((e) => ({ title: cardName(e.key), sub: tr("Put it back") })),
       run: (i) => gone[i] && act.current.restoreCard(gone[i].key),
     });
     // The viewer's order (catalog-kit lib/home/order.ts): the Assistant stays first and "Add to home" last; the art follows its column.
@@ -2176,17 +2177,17 @@ export function App() {
   // taken off (the "apps" card key, as the manager's).
   const shelfOn = !kids && !hidden.includes("apps");
   const ownApps = useMemo(() => appsOnCard(apps, [], OWN_PLACES), [apps]);
-  const appItems = useMemo(() => (shelfOn ? shelfItems(ownApps, appOrder, prefs.hiddenApps, inputs, appIcon) : NO_APPS), [shelfOn, ownApps, appOrder, prefs.hiddenApps, inputs]);
+  const appItems = useMemo(() => (shelfOn ? shelfItems(ownApps, appOrder, prefs.hiddenApps, inputs, appIcon) : NO_APPS), [shelfOn, ownApps, appOrder, prefs.hiddenApps, inputs, lang]);
   const appsCard = prefs.appsAs === "card" && appItems.length > 0;
   const shelf = appsCard ? NO_APPS : appItems;
   const everyApp = useMemo(
-    () => (focus.area === "apps" ? allApps(ownApps, appOrder, prefs.hiddenApps, [{ id: SETTINGS_ID, name: "TV settings", ...apps.find((a) => a.id === SETTINGS_ID) }], appIcon) : null),
-    [focus.area === "apps", ownApps, appOrder, prefs.hiddenApps, apps],
+    () => (focus.area === "apps" ? allApps(ownApps, appOrder, prefs.hiddenApps, [{ id: SETTINGS_ID, name: tr("TV settings"), ...apps.find((a) => a.id === SETTINGS_ID) }], appIcon) : null),
+    [focus.area === "apps", ownApps, appOrder, prefs.hiddenApps, apps, lang],
   );
   const { columns, art, artWanted, videosLeft } = useMemo(buildRow, [
     // What the viewer changes in the catalog and in Settings (watched ticks, moods, artwork) is read again on return.
     view, marks, today, kids, hidden, me?.name, reminders, weather, recent, found, continueItems, others, continueTab, animeIds, myList, trending, dismissed, arts,
-    appItems, appsCard, rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, youtubeOwn, collectionCards, folderTitles, devices, scenes, prefs, order,
+    appItems, appsCard, rowLooks, styleMenu, cardStyles, coverTurn, recs, discover, youtubeRows, youtubeOwn, collectionCards, folderTitles, devices, scenes, prefs, order, lang,
   ]);
   // Back from the catalog is a new visit to the home: the covers move on.
   const inCatalog = catalog !== null;
@@ -2358,12 +2359,12 @@ export function App() {
   const tailored = useMemo(() => tailorAssistant(pageContext, lastAnswer), [pageContext, lastAnswer]);
 
   // The strip's moods: the four and the routines shown, as the viewer set them (read while it is open).
-  const stripMoods = useMemo(() => (stripOpen ? allMoods(scenes) : []), [stripOpen, scenes]);
+  const stripMoods = useMemo(() => (stripOpen ? allMoods(scenes) : []), [stripOpen, scenes, lang]);
   const menuItems = [
-    me ? "Switch profile" : accounts.all().length ? "Who's watching?" : "Sign in to Nuvio",
-    "TV settings",
-    THEME_LABEL[themePref],
-    ...(VOICE_KEYS.speak ? [speakReplies ? "🔊 Spoken replies: on" : "🔇 Spoken replies: off"] : []),
+    me ? tr("Switch profile") : accounts.all().length ? tr("Who's watching?") : tr("Sign in to Nuvio"),
+    tr("TV settings"),
+    tr(THEME_LABEL[themePref]),
+    ...(VOICE_KEYS.speak ? [speakReplies ? `🔊 ${tr("Spoken replies: on")}` : `🔇 ${tr("Spoken replies: off")}`] : []),
   ];
   // A media card is open while the remote is inside it: its row of titles takes the width.
   const openCol = focus.area === "row" && focus.inside && expands(columns[focus.col ?? 0]) ? (focus.col ?? 0) : -1;
@@ -2475,7 +2476,7 @@ export function App() {
     if (!turn) return;
     if (turn.action === "watch" || turn.action === "weather" || turn.action === "resume") return showTurn(turn, true);
     if ((turn.action === "title_info" || turn.action === "mylist_updated") && turn.results?.[0]) return openHit(turn.results[0]);
-    if (turn.action === "domotics_updated") return homeConfigured() ? void setView("lights") : flash(NO_LIGHTS);
+    if (turn.action === "domotics_updated") return homeConfigured() ? void setView("lights") : flash(tr(NO_LIGHTS));
     if (turn.action === "reminder_added") return focusReminders(reminders.findIndex((r) => !r.completed && turn.reply.includes(r.text)));
     void send(turn.prompt);
   };
@@ -2484,6 +2485,11 @@ export function App() {
   function focusReminders(at = 0) {
     const col = columns.findIndex((c) => c.key === "reminders");
     if (col >= 0) setFocus({ area: "row", col, i: Math.max(0, Math.min(at, 2)), inside: true });
+  }
+
+  /** What a card of the home is called, there or taken off. */
+  function cardName(key: string) {
+    return collectionCards.find((c) => c.key === key)?.title ?? tr(labelOf(key));
   }
 
   function chooseCard(key: string, on: boolean) {
@@ -2497,13 +2503,13 @@ export function App() {
   function removeCard(key: string) {
     if (!canRemove(key)) return;
     chooseCard(key, false);
-    flash(`${columns.find((c) => c.key === key)?.label ?? labelOf(key)} removed · the last card adds it back`);
+    flash(tr("{name} removed · the last card adds it back", { name: cardName(key) }));
     setFocus({ area: "row", col: Math.min(focus.col ?? 0, Math.max(0, columns.length - 2)), i: 0 });
   }
 
   function restoreCard(key: string) {
     chooseCard(key, true);
-    flash(`${collectionCards.find((c) => c.key === key)?.title ?? labelOf(key)} is back on the home screen`);
+    flash(tr("{name} is back on the home screen", { name: cardName(key) }));
     setGoto({ key, inside: false });
   }
 
@@ -2511,7 +2517,7 @@ export function App() {
 
   moodBy.current = (key) => {
     const m = mainMoods(scenes).find((x) => x.key === key);
-    return m ? applyMood(m) : Promise.reject(new NestError(`No ${key} mood`));
+    return m ? applyMood(m) : Promise.reject(new NestError(tr("No {mood} mood", { mood: key })));
   };
   /**
    * A mood (moods.ts, with the viewer's changes): its effects, then together its lights (a show, a level or a routine,
@@ -2556,8 +2562,8 @@ export function App() {
     setFocus({ area: "header", i: HEADER_LIGHTS });
     flash(`${m.label}…`);
     applyMood(m).then(
-      () => flash(`${m.label} is on`),
-      (e) => flash(e instanceof NestError ? e.message : "Couldn't reach the lights"),
+      () => flash(tr("{mood} is on", { mood: m.label })),
+      (e) => flash(e instanceof NestError ? e.message : tr("Couldn't reach the lights")),
     );
   };
 
@@ -2573,7 +2579,7 @@ export function App() {
     }
     if (i === 1) {
       closeMenu();
-      return void openApp(SETTINGS_ID).catch(failed("the TV's settings"));
+      return void openApp(SETTINGS_ID).catch(failed(tr("the TV's settings")));
     }
     if (i === 2) return pickTheme(flipTheme(themePref, new Date().getHours(), lux));
     toggleSpeech();
@@ -2583,20 +2589,20 @@ export function App() {
   const pressHeader = (i: number) => {
     // From a child's home the only way on is another profile.
     if (kids && i === HEADER_PROFILE) return void setView("profiles");
-    if (kids && (i === HEADER_PARTY || i === HEADER_BELL)) return flash(NOT_FOR_KIDS);
+    if (kids && (i === HEADER_PARTY || i === HEADER_BELL)) return flash(tr(NOT_FOR_KIDS));
     // The avatar opens the Profile page (profile.tsx); the old menu's items are its left column.
     if (i === HEADER_PROFILE) return void setView("profile");
     if (i === HEADER_PARTY) return void setView("party");
     if (i === HEADER_SEARCH) return openSearch();
-    if (i === HEADER_LIGHTS) return homeConfigured() ? openStrip() : flash(NO_LIGHTS);
+    if (i === HEADER_LIGHTS) return homeConfigured() ? openStrip() : flash(tr(NO_LIGHTS));
     if (i === HEADER_PICTURE) return togglePicture();
     if (i === HEADER_SOUND) return toggleSoundButton();
     // The catalog's settings (playback, sources, appearance, collections), the Hub's Settings tab.
     if (i === HEADER_SETTINGS) return browse({ type: "movie", hub: { tab: "settings" } });
     if (i === HEADER_BELL) {
-      if (!prefs.reminders) return flash("Reminders are off · Settings › Home screen");
+      if (!prefs.reminders) return flash(tr("Reminders are off · Settings › Home screen"));
       const due = reminders.findIndex((r) => !r.completed);
-      if (due < 0) return flash("No open reminders");
+      if (due < 0) return flash(tr("No open reminders"));
       return focusReminders(due);
     }
   };
@@ -2727,27 +2733,27 @@ export function App() {
     if (id === "card" || id === "below") {
       saveHome({ appsAs: id === "card" ? "card" : "shelf" });
       setFocus({ area: "row", col: id === "card" ? homeColIdx : Math.max(0, homeColIdx - 1), i: 0 });
-      return flash(id === "card" ? "The apps are one card of the row · Settings › Home screen" : "The apps are below the cards · Settings › Home screen");
+      return flash(id === "card" ? tr("The apps are one card of the row · Settings › Home screen") : tr("The apps are below the cards · Settings › Home screen"));
     }
     const others = prefs.hiddenApps.filter((x) => x !== app.id);
     if (id === "hide") {
       saveHome({ hiddenApps: [...others, app.id] });
-      return flash(`${app.label} is hidden here · All apps still has it`);
+      return flash(tr("{app} is hidden here · All apps still has it", { app: app.label }));
     }
     // First on the home.
     saveHome({ hiddenApps: others });
     keepAppOrder([app.id, ...appIds().filter((x) => x !== app.id), ...appOrder.filter((x) => !ownApps.some((a) => a.id === x))]);
-    flash(`${app.label} is first of the apps`);
+    flash(tr("{app} is first of the apps", { app: app.label }));
   };
   const appPicked = view === "home" && !chatOpen && !appMenu && !movingApp && appAt?.kind === "app";
   const appHold = useOkHold(appPicked, () => runShelf(appAt), () => {
     if (!appAt) return;
     const lines = [
-      ...(inApps ? [{ id: "move", label: "Move" }] : [{ id: "first", label: "First of the apps" }]),
-      ...(appAt.hidden ? [] : [{ id: "hide", label: "Hide from the home" }]),
-      ...(isAndroid() ? [{ id: "details", label: "App details" }] : []),
-      ...(inApps ? [appsCard ? { id: "below", label: "Show the apps below the cards" } : { id: "card", label: "Show the apps as one card" }] : []),
-      ...(focus.area === "shelf" ? [{ id: "shelf-off", label: "Remove the shelf" }] : []),
+      ...(inApps ? [{ id: "move", label: tr("Move") }] : [{ id: "first", label: tr("First of the apps") }]),
+      ...(appAt.hidden ? [] : [{ id: "hide", label: tr("Hide from the home") }]),
+      ...(isAndroid() ? [{ id: "details", label: tr("App details") }] : []),
+      ...(inApps ? [appsCard ? { id: "below", label: tr("Show the apps below the cards") } : { id: "card", label: tr("Show the apps as one card") }] : []),
+      ...(focus.area === "shelf" ? [{ id: "shelf-off", label: tr("Remove the shelf") }] : []),
     ];
     setAppMenu({ menu: { name: appAt.label, lines, at: 0 }, app: appAt });
   }, undefined, setHoldSince);
@@ -2795,7 +2801,7 @@ export function App() {
     if (!focus.inside && !col.items[0]?.resume) return setFocus(enter(focus, layout));
     const t = targetAt(col, at);
     if (!t) return focus.inside ? activate() : col.run(0);
-    if (!focus.inside) flash(`Resuming ${t.title.name}`);
+    if (!focus.inside) flash(tr("Resuming {title}", { title: t.title.name }));
     playTitle(t.type, t.title);
   };
 
@@ -3048,7 +3054,7 @@ export function App() {
       const now = performance.now();
       if (now - lastBack.current < EXIT_WINDOW_MS) return void playFarewell().finally(() => exitApp());
       lastBack.current = now;
-      flash("Press Back again to leave Secretary");
+      flash(tr("Press Back again to leave Secretary"));
       return;
     }
     if (key === "Left" || key === "Right" || key === "Up" || key === "Down") {
@@ -3071,7 +3077,7 @@ export function App() {
 
   // Under the name, only what needs doing (an error, signing in); what the TV is connected to is a pair of icons,
   // and the words for it open with the profile menu.
-  const status = error ?? (me ? "" : "Not signed in to Nuvio");
+  const status = error ?? (me ? "" : tr("Not signed in to Nuvio"));
 
   // The device's screensaver shows this profile's titles (saver.ts); a child's, only the children's collection.
   useEffect(
@@ -3124,7 +3130,7 @@ export function App() {
     },
   };
   const links: IconName[] = me ? ["sync"] : [];
-  const menuInfo = [me ? `Nuvio · synced as ${me.name}` : "Nuvio · not signed in"];
+  const menuInfo = [me ? tr("Nuvio · synced as {name}", { name: me.name }) : tr("Nuvio · not signed in")];
 
   const wave = waveState({ listening, asking, answered });
   const liveStatus = statusForInteraction({
@@ -3181,7 +3187,7 @@ export function App() {
           onPicked={picked}
           onSignIn={() => setView("signin")}
           onSignedOut={() => {
-            flash("Signed out of Nuvio");
+            flash(tr("Signed out of Nuvio"));
             if (!accounts.all().length) setView("home");
           }}
           onClose={() => (setAskPin(null), setView("home"))}
@@ -3200,9 +3206,9 @@ export function App() {
             runMenu(i);
           }}
           accounts={[
-            { label: "Nuvio", value: me ? `Watching as ${me.name}` : "Not signed in", run: () => runMenu(0) },
-            { label: "Simkl", value: simkl()?.signedIn() ? "Connected" : "Not connected", run: () => browse({ type: "movie", hub: { tab: "settings", category: ACCOUNTS_TAB } }) },
-            { label: "SmartThings", value: homeConfigured() ? "Connected" : "Not set up", run: () => browse({ type: "movie", hub: { tab: "settings", category: SMARTTHINGS_TAB } }) },
+            { label: "Nuvio", value: me ? tr("Watching as {name}", { name: me.name }) : tr("Not signed in"), run: () => runMenu(0) },
+            { label: "Simkl", value: simkl()?.signedIn() ? tr("Connected") : tr("Not connected"), run: () => browse({ type: "movie", hub: { tab: "settings", category: ACCOUNTS_TAB } }) },
+            { label: "SmartThings", value: homeConfigured() ? tr("Connected") : tr("Not set up"), run: () => browse({ type: "movie", hub: { tab: "settings", category: SMARTTHINGS_TAB } }) },
           ]}
           recent={continueItems.slice(0, 12).map((e) => ({ poster: posterUrl(e.title), title: e.title.name, open: () => playTitle(e.type, e.title, false) }))}
           onJoinRoom={(code) =>
@@ -3211,7 +3217,7 @@ export function App() {
                 const { type: kind, titleId } = contentApp(room.contentId);
                 browse({ type: kind, open: { type: kind, title: { id: titleId, name: room.title, year: "", rating: "" }, autoPlay: false, room: room.code } });
               },
-              (e) => flash(partyErrorText(e)),
+              (e) => flash(tr(partyErrorText(e))),
             )
           }
           flash={flash}

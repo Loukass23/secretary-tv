@@ -2,6 +2,7 @@
 // "more" for the full Mood panel. One press on an icon sets that mood. The active mood carries the small bar, and the
 // line under the icons names the focused one. It is drawn on the page under the header, the icons as their own
 // surfaces beside one frosted panel (no glass inside glass), focus by the glass's own sheet (opacity).
+import { tr } from "@secretary/tv-kit";
 import { Glass, HEADER, headerButtonX, HEADER_BUTTON, Icon, IconButton, type IconName } from "@secretary/tv-kit/src/glass/index.ts";
 import { HEADER_ORDER } from "./home.tsx";
 import { HEADER_LIGHTS } from "./nest-nav.ts";
@@ -68,8 +69,8 @@ export function MoodStrip({ moods, active, at }: MoodStripView) {
         focused={at === moods.length}
       />
       <div class="nest-moodstrip-line" style={{ left: `${box.x + PAD + 8}px`, top: `${box.y + PAD + STRIP_ITEM.h + 12}px`, width: `${box.w - PAD * 2 - 16}px` }}>
-        <b>{focused ? focused.label : "Mood"}</b>
-        <small>{focused ? (focused.key === active ? "Active" : focused.hint) : "Every mood and what it does"}</small>
+        <b>{focused ? focused.label : tr("Mood")}</b>
+        <small>{focused ? (focused.key === active ? tr("Active") : focused.hint) : tr("Every mood and what it does")}</small>
       </div>
     </>
   );

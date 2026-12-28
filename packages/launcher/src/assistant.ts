@@ -1,5 +1,6 @@
 // Ask Nest on the TV: types, wave status, greeting and theme/ripple helpers (docs/launcher.md).
 import type { WaveState } from "@secretary/tv-kit/src/glass/index.ts";
+import { tr, trn } from "@secretary/tv-kit";
 import type { SearchResult } from "./apps.ts";
 
 export interface AssistantTurn {
@@ -61,12 +62,12 @@ export interface Briefing {
 
 export function briefing(now: Date, name: string | undefined, open: readonly { text: string; due?: string }[]): Briefing {
   const h = now.getHours();
-  const part = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+  const hello = h < 12 ? tr("Good morning") : h < 18 ? tr("Good afternoon") : tr("Good evening");
   const who = name?.trim();
   return {
-    greeting: `Good ${part}${who ? `, ${who}` : ""}`,
+    greeting: `${hello}${who ? `, ${who}` : ""}`,
     lines: [
-      open.length === 0 ? "No reminders" : `${open.length} reminder${open.length === 1 ? "" : "s"}`,
+      open.length === 0 ? tr("No reminders") : trn(open.length, "{n} reminder", "{n} reminders"),
       ...open.slice(0, 3).map((r) => (r.due ? `${r.text} · ${r.due}` : r.text)),
     ],
   };

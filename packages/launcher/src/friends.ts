@@ -6,13 +6,16 @@ import { onPresence, presence, setWatching } from "@secretary/catalog-kit/src/li
 import type { ResumeTracker } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { type FriendsAnswer, friendErrorText, PartyHttpError } from "@secretary/party/src/client.ts";
 import { onOwner, readMine as readJson, sameOwner, writeMine as writeJson } from "@secretary/catalog-kit/src/lib/owner.ts";
+import { tr } from "@secretary/tv-kit";
 import { cloud, partyApi } from "./cloud.ts";
 
 const ON = "nest.friends.on";
 const SEEN_INVITES = "nest.friends.seenInvites";
 const EVERY_MS = 2 * 60_000;
 
-export type FriendsState = { phase: "off" } | { phase: "loading" } | { phase: "ready"; data: FriendsAnswer } | { phase: "failed"; why: string; data?: FriendsAnswer };
+export type FriendsState = { phase: "off" } | { phase: "loading" } | { phase: "ready"; data: FriendsAnswer } | { phase: "failed"; /** In English: the page translates it. */ why: string; data?: FriendsAnswer };
+
+const NOT_THERE = "not set up on the party service yet";
 
 let state: FriendsState = { phase: readJson<boolean>(ON) ? "loading" : "off" };
 const listeners = new Set<() => void>();
@@ -69,11 +72,12 @@ export async function syncFriends(seen?: number): Promise<void> {
     const fresh = data.invites.filter((i) => i.at > shown);
     if (fresh.length) {
       shown = Math.max(...fresh.map((i) => i.at));
-      inviteToast?.(`${fresh[0].name} invites you to watch ${fresh[0].title || "together"} · Profile to join`);
+      const [{ name, title }] = fresh;
+      inviteToast?.(title ? tr("{name} invites you to watch {title} · Profile to join", { name, title }) : tr("{name} invites you to watch together · Profile to join", { name }));
     }
   } catch (e) {
     if (!still()) return;
-    const why = e instanceof PartyHttpError && e.status === 404 ? "not set up on the party service yet" : friendErrorText(e);
+    const why = e instanceof PartyHttpError && e.status === 404 ? NOT_THERE : friendErrorText(e);
     set({ phase: "failed", why, data: state.phase === "ready" ? state.data : state.phase === "failed" ? state.data : undefined });
   }
 }
@@ -100,9 +104,9 @@ export async function addFriend(code: string): Promise<string> {
   try {
     const f = await partyApi.addFriend(cloud.session.profile(), code);
     void syncFriends();
-    return `${f.name} is now your friend`;
+    return tr("{name} is now your friend", { name: f.name });
   } catch (e) {
-    return friendErrorText(e);
+    return tr(friendErrorText(e));
   }
 }
 
@@ -110,19 +114,19 @@ export async function removeFriend(code: string, name: string): Promise<string> 
   try {
     await partyApi.removeFriend(cloud.session.profile(), code);
     void syncFriends();
-    return `${name} is no longer a friend`;
+    return tr("{name} is no longer a friend", { name });
   } catch (e) {
-    return friendErrorText(e);
+    return tr(friendErrorText(e));
   }
 }
 
 export async function inviteFriend(code: string, name: string): Promise<string> {
   const p = presence();
-  if (!p.room) return "Start a party first: Watch together on a title's page";
+  if (!p.room) return tr("Start a party first: Watch together on a title's page");
   try {
     await partyApi.invite(cloud.session.profile(), code, p.room, p.watching?.title ?? "");
-    return `Invited ${name}`;
+    return tr("Invited {name}", { name });
   } catch (e) {
-    return friendErrorText(e);
+    return tr(friendErrorText(e));
   }
 }

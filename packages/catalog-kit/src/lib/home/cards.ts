@@ -4,7 +4,7 @@
 /** Where an older Secretary kept the removed cards; the choices are in launcher home-prefs.ts now. */
 export const HIDDEN_KEY = "nest.hiddenCards";
 
-/** The elements the viewer can remove and add back, in row order. */
+/** The elements the viewer can remove and add back, in row order; their names in English, for `tr`. */
 export const ELEMENTS = [
   { key: "continue", label: "Continue watching" },
   { key: "weather", label: "Weather" },
@@ -14,7 +14,7 @@ export const ELEMENTS = [
   { key: "shows", label: "Shows" },
   { key: "anime", label: "Anime" },
   { key: "youtube", label: "YouTube" },
-  { key: "home", label: "Home" },
+  { key: "home", label: "Home [lights]" },
   { key: "reminders", label: "Reminders" },
   { key: "apps", label: "Apps" },
 ] as const;

@@ -1,4 +1,4 @@
-import { askAndroid, isAndroid } from "@secretary/tv-kit";
+import { askAndroid, isAndroid, tr } from "@secretary/tv-kit";
 import { ANDROID_SETTINGS, KNOWN, PINS, YOUTUBE_APP_ID } from "./config.ts";
 import { returnFrom } from "./home-return.ts";
 
@@ -59,11 +59,11 @@ export const badgeFor = (entry: {
   title?: SlimTitle;
   posSec?: number;
 }) => {
-  const kind = entry.type === "movie" ? "Film" : entry.type === "series" ? "Show" : "Anime";
+  const kind = entry.type === "movie" ? tr("Film") : entry.type === "series" ? tr("Show") : tr("Anime");
   if (entry.episode) {
     const s = String(entry.episode.season).padStart(2, "0");
     const e = String(entry.episode.episode).padStart(2, "0");
-    if (entry.posSec === 0) return `Next · S${s}E${e}`;
+    if (entry.posSec === 0) return `${tr("Next")} · S${s}E${e}`;
     return `${kind} · S${s}E${e}`;
   }
   if (entry.title?.year) return `${kind} · ${entry.title.year}`;

@@ -5,6 +5,8 @@ import type { SearchResult } from "./apps.ts";
 import { titleKeys } from "./card-covers.ts";
 
 export const LIST_ROW = "My List";
+/** The rows' names, in English as the genres': app.tsx draws them, in the viewer's language. */
+const [ASKED_ROW, DAY_ROW] = ["For you", "Tonight's picks"];
 
 export interface TitleRow {
   /** Where the row's look is kept, after the card's key (row-look.ts). */
@@ -55,11 +57,11 @@ export function titleRows({ going, saved, day, asked, genres, more, seen, dismis
   const list = (): TitleRow => ({ look: LIST_ROW, label: LIST_ROW, from: "list", hits: take(saved, max * 2, kids ? pictured : (r) => fresh(r) && !!r.title.name) });
   if (kids) return [list()].filter((r) => r.hits.length);
   // Titles without a poster would be blank slots, so what was asked for keeps only those that have one, if any has.
-  const first: TitleRow | null = asked ? { look: "picks", label: "For you", from: "asked", hits: take(asked, max, asked.some((r) => r.title.poster) ? (r) => !!r.title.poster : () => true) } : null;
+  const first: TitleRow | null = asked ? { look: "picks", label: ASKED_ROW, from: "asked", hits: take(asked, max, asked.some((r) => r.title.poster) ? (r) => !!r.title.poster : () => true) } : null;
   return [
     ...(first ? [first] : []),
     list(),
-    ...(first ? [] : [{ look: "picks", label: "Tonight's picks", from: "day" as const, hits: take(day, max, (r) => fresh(r) && !dismissed.includes(r.title.id)) }]),
+    ...(first ? [] : [{ look: "picks", label: DAY_ROW, from: "day" as const, hits: take(day, max, (r) => fresh(r) && !dismissed.includes(r.title.id)) }]),
     ...genres.map((g) => ({ look: g.label, label: g.label, from: "genre" as const, hits: take(g.hits, max, pictured) })),
     ...(more ? [{ look: more.label, label: more.label, from: "more" as const, hits: take(more.hits, max, fresh) }] : []),
   ].filter((r) => r.hits.length);

@@ -1,7 +1,7 @@
 // The Mood panel (the header's lights button): a few activities, each one press that switches several things at once
 // (moods.ts, with the viewer's changes), as a list of their icons beside a preview of what the focused one will do, the
 // active one marked. Its last line opens Settings › SmartThings, where each mood, the effects, routines and lights are set up.
-import { useKeys } from "@secretary/tv-kit";
+import { tr, useKeys, useLanguage } from "@secretary/tv-kit";
 import { Kicker, PreviewList } from "@secretary/tv-kit/src/glass/index.ts";
 import type { StDevice, StScene } from "@secretary/smartthings";
 import { useMemo, useState } from "preact/hooks";
@@ -25,8 +25,8 @@ function MoodPreview({ mood, active }: { mood: Mood | null; active: boolean }) {
           <i class="lfx-screen" />
           <i class="lfx-lamp is-right" />
         </div>
-        <b class="lfx-title">SmartThings settings</b>
-        <p class="lfx-about">Each light effect and its switch, the routines to show here and which runs with a film, and every light by room.</p>
+        <b class="lfx-title">{tr("SmartThings settings")}</b>
+        <p class="lfx-about">{tr("Each light effect and its switch, the routines to show here and which runs with a film, and every light by room.")}</p>
       </div>
     );
   }
@@ -45,7 +45,7 @@ function MoodPreview({ mood, active }: { mood: Mood | null; active: boolean }) {
         ))}
       </ul>
       <div class="lfx-chips">
-        <span class={`lfx-chip${active ? " is-on" : ""}`}>{active ? "Active" : "OK sets it"}</span>
+        <span class={`lfx-chip${active ? " is-on" : ""}`}>{active ? tr("Active") : tr("OK sets it")}</span>
       </div>
     </div>
   );
@@ -72,8 +72,9 @@ export function MoodPanel({
   active?: boolean;
   onAssistant?(how: "voice" | "dock" | "chat"): void;
 }) {
+  const lang = useLanguage();
   // As the viewer set them in Settings › SmartThings (moods.ts allMoods).
-  const moods = useMemo(() => allMoods(scenes), [scenes]);
+  const moods = useMemo(() => allMoods(scenes), [scenes, lang]);
   const [at, setAt] = useState(0);
   const [active, setActive] = useState(activeMood);
   const [note, setNote] = useState<string | null>(null);
@@ -95,8 +96,8 @@ export function MoodPanel({
       setActive(m.key);
       setNote(`${m.label}…`);
       onMood(m).then(
-        () => setNote(`${m.label} is on`),
-        (e) => setNote(e instanceof Error && e.message ? e.message : `Couldn't set ${m.label}`),
+        () => setNote(tr("{mood} is on", { mood: m.label })),
+        (e) => setNote(e instanceof Error && e.message ? e.message : tr("Couldn't set {mood}", { mood: m.label })),
       );
       return;
     }
@@ -107,14 +108,10 @@ export function MoodPanel({
     <>
       {head.view}
       <div class="nest-lights-head" style={{ left: `${TITLE.x}px`, top: `${TITLE.y}px` }}>
-        <Kicker>Lights</Kicker>
+        <Kicker>{tr("Lights")}</Kicker>
         <h1>
-          Mood
-          {count.total > 0 && (
-            <small>
-              {count.on} of {count.total} on
-            </small>
-          )}
+          {tr("Mood")}
+          {count.total > 0 && <small>{tr("{n} of {all} on", { n: count.on, all: count.total })}</small>}
         </h1>
       </div>
       <div class="nest-lights-status" style={{ left: `${LIST.x + LIST.listW + 32}px`, top: `${TITLE.y + 64}px`, width: `${LIST.w - LIST.listW - 32}px` }}>
@@ -122,10 +119,10 @@ export function MoodPanel({
       </div>
       <PreviewList
         {...LIST}
-        kicker="Moods"
+        kicker={tr("Moods")}
         items={[
-          ...moods.map((m) => ({ key: m.key, title: m.label, sub: m.hint, meta: active === m.key ? "Active" : undefined, lit: active === m.key, icon: m.icon })),
-          { key: SETUP, title: "SmartThings settings", sub: "What each mood does, effects, routines and lights", icon: "settings" },
+          ...moods.map((m) => ({ key: m.key, title: m.label, sub: m.hint, meta: active === m.key ? tr("Active") : undefined, lit: active === m.key, icon: m.icon })),
+          { key: SETUP, title: tr("SmartThings settings"), sub: tr("What each mood does, effects, routines and lights"), icon: "settings" },
         ]}
         focusIndex={head.head == null ? i : -1}
         shown={i}

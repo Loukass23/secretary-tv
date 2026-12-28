@@ -74,14 +74,15 @@ test("devices are sorted into kinds, with their status", () => {
 
 test("alerts: arrivals, departures and the vacuum's round", () => {
   const with_ = (id: string, patch: Partial<StDevice>) => DEVICES.map((d) => (d.id === id ? { ...d, ...patch } : d));
+  const said = (was: StDevice[], now: StDevice[]) => homeAlerts(was, now).map((a) => [a.text, a.name]);
   assert.deepEqual(homeAlerts(DEVICES, DEVICES), []);
-  assert.deepEqual(homeAlerts(DEVICES, with_("dev-phone", { present: false })).map((a) => a.text), ["🚪 Alex's phone left"]);
+  assert.deepEqual(said(DEVICES, with_("dev-phone", { present: false })), [["🚪 {name} left", "Alex's phone"]]);
   const cleaning = with_("dev-vac", { vacuum: "cleaning" });
-  assert.deepEqual(homeAlerts(DEVICES, cleaning).map((a) => a.text), ["🧹 POWERbot started cleaning"]);
+  assert.deepEqual(said(DEVICES, cleaning), [["🧹 {name} started cleaning", "POWERbot"]]);
   const homing = with_("dev-vac", { vacuum: "homing" });
   assert.deepEqual(homeAlerts(cleaning, homing), []);
-  assert.deepEqual(homeAlerts(homing, DEVICES).map((a) => a.text), ["✅ POWERbot finished and is charging"]);
-  assert.deepEqual(homeAlerts(cleaning, with_("dev-vac", { vacuum: "alarm" })).map((a) => a.text), ["⚠️ POWERbot needs help"]);
+  assert.deepEqual(said(homing, DEVICES), [["✅ {name} finished and is charging", "POWERbot"]]);
+  assert.deepEqual(said(cleaning, with_("dev-vac", { vacuum: "alarm" })), [["⚠️ {name} needs help", "POWERbot"]]);
 });
 
 test("prompts that name a scene, a light, the lights or the vacuum", () => {

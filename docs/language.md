@@ -1,7 +1,9 @@
 # Secretary's language
 
-Secretary is in English and French. **In progress:** only the Settings screen, without the SmartThings and Accounts
-categories, the YouTube screens and the menu of a title (a long OK) have their French texts so far.
+Secretary is in English and French. **In progress:** the home with its cards, menus and notices, the weather, the search, the
+accounts and profiles, the moods, Settings and the YouTube screens have their French texts. The title pages, the player, Watch
+together and the catalog's own screens do not yet, nor does what the assistant says, understands and suggests
+(`docs/tv-improvements.md`, sessions 4 and 5).
 
 ## Which one
 
@@ -27,13 +29,26 @@ trn(found.length, "{n} result", "{n} results")
 - **Call `tr` while drawing**, never for a constant of a module: the language can change under it. A table keeps its English
   words, and the screen that draws them calls `tr(item.label)`. So do the ready groups of YouTube's channels (`channel-lists.ts`).
 - A component whose texts must change at once calls `useLanguage()`; a `useMemo` that holds texts has it in its list.
-- `"None [size]"` is the word "None" with a French of its own, for a word that needs two.
+- `"None [size]"` is the word "None" with a French of its own, for a word that needs two. A word that comes from a table or
+  from what is saved gets its use the same way: ``tr(`${w.label} [sky]`)`` is the forecast's "Clear", not the keyboard's.
 - Never compare a text with what is shown: compare the setting or the state behind it.
-- Dates and numbers take `localeTag()`.
+- What the TV keeps stays English, or is no text at all, so that it follows the language: the forecast's words, a row's look
+  (`<card>/My List`), a notice from the home (`"{name} left"` with its name), why a sign-in failed.
+- Dates, hours and numbers take `localeTag()`; a rating is "★ 7,4" in French.
+- What a field is for (`useTyping`, the TV keyboard's `label`) stays English: only the phone shows it, in its own words.
 
 The French goes in `tv-kit/src/texts/fr.ts`, a chunk read only when it is spoken. `launcher/test/french.test.ts` reads the
 code and fails when a text lacks its French, or a French text is used nowhere. When a screen's words come from a table, add
 the table to `fromTables` there.
+
+It also fails on **words that reach the viewer without `tr`**. `launcher/test/visible-text.ts` reads each file as the compiler
+does and tells words from keys, classes and the like by their look and their place. A table of a module may hold them, as long as
+they have their French. Two lists there hold the rest: `NO_WORDS`, what only looks like a text (the TV's own names, searches), and
+`GAPS`, the files that are still English with how many texts each has. No file is added to `GAPS`, and a number there only goes
+down: the test asks for the new one. It is empty once sessions 4 and 5 are done.
+
+The test cannot see that a table is drawn through `tr`. The workbench can: put Secretary in French there (Settings ›
+Appearance), and look at the screen (`docs/design.md`).
 
 `launcher/src/language.ts` reads the choice before the first frame, then at each change of the setting, the profile or what
 the manager says. If the texts cannot be read, the page keeps the language it has.

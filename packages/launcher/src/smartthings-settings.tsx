@@ -5,6 +5,7 @@
 // which runs on Play and after the film), then every light by room, switched from here.
 import type { HostSettingRow, HostSettingsTab } from "@secretary/catalog-kit/src/host.ts";
 import { groupByRoom, lightCommands, pictureTv, type StDevice, type StRoom, type StScene } from "@secretary/smartthings";
+import { tr } from "@secretary/tv-kit";
 import { EFFECTS, EffectPreview, ranAgo } from "./light-effects.tsx";
 import { lightCount } from "./light-count.ts";
 import { type LightFx, lightFx, setLightFx } from "./light-fx.ts";
@@ -40,7 +41,7 @@ export interface SmartThingsSetup {
   now?: () => number;
 }
 
-const PART_LABEL: Record<FilmPart, string> = { none: "Not with films", movie: "Runs on Play", restore: "Runs after the film" };
+const PART_LABEL = { movie: "Runs on Play", restore: "Runs after the film" } as const;
 const PARTS: readonly FilmPart[] = ["none", "movie", "restore"];
 
 const partOf = (picked: MovieScenes, id: string): FilmPart => (picked.movie === id ? "movie" : picked.restore === id ? "restore" : "none");
@@ -58,14 +59,16 @@ function RoutinePreview({ s, inMood, part, ran }: { s: StScene; inMood: boolean;
       </div>
       <b class="lfx-title">{s.name}</b>
       <ul class="mood-does">
-        <li>{inMood ? "Shown in Mood, after the four moods" : "Not shown in Mood"}</li>
-        <li>{part === "movie" ? "Runs when a film starts playing" : part === "restore" ? "Runs when the film is over" : "Not run with films"}</li>
+        <li>{inMood ? tr("Shown in Mood, after the four moods") : tr("Not shown in Mood")}</li>
+        <li>{part === "movie" ? tr("Runs when a film starts playing") : part === "restore" ? tr("Runs when the film is over") : tr("Not run with films")}</li>
         <li>{ran}</li>
       </ul>
-      <p class="lfx-about">OK shows or hides it in Mood. Left and Right choose its part with a film.</p>
+      <p class="lfx-about">{tr("OK shows or hides it in Mood. Left and Right choose its part with a film.")}</p>
     </div>
   );
 }
+
+const lit = (on: boolean) => (on ? tr("On [light]") : tr("Off [light]"));
 
 function LightPreview({ d, on, room }: { d: StDevice; on: boolean; room: string }) {
   return (
@@ -76,10 +79,10 @@ function LightPreview({ d, on, room }: { d: StDevice; on: boolean; room: string 
       <b class="lfx-title">{d.name}</b>
       <ul class="mood-does">
         <li>{room}</li>
-        <li>{on ? (d.dimmable && d.level !== undefined ? `On at ${d.level}%` : "On") : "Off"}</li>
-        <li>{d.local ? "Through the TV's hub" : "Through the SmartThings cloud"}</li>
+        <li>{on && d.dimmable && d.level !== undefined ? tr("On at {n}%", { n: d.level }) : lit(on)}</li>
+        <li>{d.local ? tr("Through the TV's hub") : tr("Through the SmartThings cloud")}</li>
       </ul>
-      <p class="lfx-about">OK switches it. Levels go by voice ("couch light to 30%").</p>
+      <p class="lfx-about">{tr("OK switches it. Levels go by voice (\"couch light to 30%\").")}</p>
     </div>
   );
 }
@@ -87,15 +90,15 @@ function LightPreview({ d, on, room }: { d: StDevice; on: boolean; room: string 
 /** The mood the editor lines show, chosen on its first line; kept while Secretary runs. */
 let editing = "cinema";
 
-const SCENE_LABEL = { cinema: "Cinema, dimmed", music: "Music show", warm: "Warm and bright", off: "Off" } as const;
+const SCENE_LABEL = { cinema: "Cinema, dimmed", music: "Music show", warm: "Warm and bright", off: "Off [lights]" } as const;
 
 function lightsLabel(l: MoodLights, name: (id: string) => string | undefined): string {
-  if ("scene" in l) return SCENE_LABEL[l.scene];
-  if ("routine" in l) return name(l.routine) ?? "A routine";
-  return "As they are";
+  if ("scene" in l) return tr(SCENE_LABEL[l.scene]);
+  if ("routine" in l) return name(l.routine) ?? tr("A routine");
+  return tr("As they are");
 }
 
-const switchLabel = (v: boolean | undefined) => (v === undefined ? "As it is" : v ? "On" : "Off");
+const switchLabel = (v: boolean | undefined) => (v === undefined ? tr("As it is") : v ? tr("On") : tr("Off"));
 
 function MoodEditPreview({ m }: { m: Mood }) {
   return (
@@ -112,7 +115,7 @@ function MoodEditPreview({ m }: { m: Mood }) {
           <li key={d}>{d}</li>
         ))}
       </ul>
-      <p class="lfx-about">{m.edited ? "Changed here. Left and Right change a line; the last line puts it back." : "As Secretary sets it. Left and Right change a line."}</p>
+      <p class="lfx-about">{m.edited ? tr("Changed here. Left and Right change a line; the last line puts it back.") : tr("As Secretary sets it. Left and Right change a line.")}</p>
     </div>
   );
 }
@@ -127,20 +130,21 @@ function moodRows(st: SmartThingsSetup): HostSettingRow[] {
   const preview = <MoodEditPreview m={m} />;
   const lights = lightsChoices(st.scenes);
   const pictures = pictureChoices(picturePair(), pictureTv(st.devices)?.pictureModes);
+  const part = (what: string) => tr("{mood}: {what}", { mood: m.label, what });
   const rows: HostSettingRow[] = [
     {
       key: "mood:pick",
-      title: "Mood to set up",
-      sub: "Left and Right pick the mood",
-      value: m.edited ? `${m.label} · Changed` : m.label,
+      title: tr("Mood to set up"),
+      sub: tr("Left and Right pick the mood"),
+      value: m.edited ? tr("{mood} · Changed", { mood: m.label }) : m.label,
       on: m.edited,
       preview,
       act: (key) => void (editing = cycle(moods, moods.indexOf(m), dir(key)).key),
     },
     {
       key: "mood:lights",
-      title: `${m.label}: lights`,
-      sub: "A lights command or a routine",
+      title: part(tr("lights")),
+      sub: tr("A lights command or a routine"),
       value: lightsLabel(m.lights, name),
       on: !("keep" in m.lights),
       preview,
@@ -151,8 +155,8 @@ function moodRows(st: SmartThingsSetup): HostSettingRow[] {
     const v = m.fx[e.key];
     rows.push({
       key: `mood:fx:${e.key}`,
-      title: `${m.label}: ${e.label}`,
-      sub: e.hint,
+      title: part(tr(e.label)),
+      sub: tr(e.hint),
       value: switchLabel(v),
       on: v === true,
       preview,
@@ -167,9 +171,9 @@ function moodRows(st: SmartThingsSetup): HostSettingRow[] {
   }
   rows.push({
     key: "mood:picture",
-    title: `${m.label}: picture mode`,
-    sub: "The TV's own picture mode",
-    value: m.picture ?? "As it is",
+    title: part(tr("picture mode")),
+    sub: tr("The TV's own picture mode"),
+    value: m.picture ?? tr("As it is"),
     on: m.picture !== undefined,
     preview,
     act: (key) => void editMood(m.key, { picture: cycle(pictures, pictures.indexOf(m.picture), dir(key)) ?? null }),
@@ -177,8 +181,8 @@ function moodRows(st: SmartThingsSetup): HostSettingRow[] {
   if (st.devices.some((d) => d.kind === "audio")) {
     rows.push({
       key: "mood:sound",
-      title: `${m.label}: sound system`,
-      sub: "On or off with the mood",
+      title: part(tr("sound system")),
+      sub: tr("On or off with the mood"),
       value: switchLabel(m.sound),
       on: m.sound === true,
       preview,
@@ -188,8 +192,8 @@ function moodRows(st: SmartThingsSetup): HostSettingRow[] {
   if (m.edited) {
     rows.push({
       key: "mood:reset",
-      title: `Put ${m.label} back`,
-      sub: "As Secretary sets it",
+      title: tr("Put {mood} back", { mood: m.label }),
+      sub: tr("As Secretary sets it"),
       value: "OK",
       preview,
       act: (key) => void (key === "Enter" && resetMood(m.key)),
@@ -206,9 +210,9 @@ export function smartThingsRows(st: SmartThingsSetup): HostSettingRow[] {
     const waits = e.key !== "enabled" && fx[e.key] && !fx.enabled;
     return {
       key: `fx:${e.key}`,
-      title: e.label,
-      sub: e.hint,
-      value: waits ? "On, waits for Light effects" : on ? "On" : "Off",
+      title: tr(e.label),
+      sub: tr(e.hint),
+      value: waits ? tr("On, waits for Light effects") : on ? tr("On") : tr("Off"),
       on,
       preview: <EffectPreview effect={e} fx={fx} />,
       act: () => void setLightFx({ [e.key]: !fx[e.key] }),
@@ -224,10 +228,10 @@ export function smartThingsRows(st: SmartThingsSetup): HostSettingRow[] {
     rows.push({
       key: `routine:${s.id}`,
       title: s.name,
-      sub: "A SmartThings routine",
-      value: [inMood ? "In Mood" : "", part === "none" ? "" : PART_LABEL[part]].filter(Boolean).join(" · ") || "Not shown",
+      sub: tr("A SmartThings routine"),
+      value: [inMood ? tr("In Mood") : "", part === "none" ? "" : tr(PART_LABEL[part])].filter(Boolean).join(" · ") || tr("Not shown"),
       on: inMood || part !== "none",
-      preview: <RoutinePreview s={s} inMood={inMood} part={part} ran={s.lastRun ? ranAgo(s.lastRun, now()) : "Not run yet"} />,
+      preview: <RoutinePreview s={s} inMood={inMood} part={part} ran={s.lastRun ? ranAgo(s.lastRun, now()) : tr("Not run yet")} />,
       act: (key) => {
         if (key === "Enter") return void toggleMoodRoutine(s.id);
         const step = PARTS[(PARTS.indexOf(part) + (key === "Right" ? 1 : PARTS.length - 1)) % PARTS.length];
@@ -237,14 +241,14 @@ export function smartThingsRows(st: SmartThingsSetup): HostSettingRow[] {
   }
   const lights = st.devices.filter((d) => d.kind === "light" || d.kind === "audio");
   for (const g of groupByRoom(lights, [...st.rooms])) {
-    const room = g.id === null ? "No room" : g.name;
+    const room = g.id === null ? tr("No room") : g.name;
     for (const d of g.devices) {
       const on = pending.get(d.id) ?? d.on === true;
       rows.push({
         key: `light:${d.id}`,
         title: d.name,
         sub: room,
-        value: `${room} · ${on ? "On" : "Off"}`,
+        value: `${room} · ${lit(on)}`,
         on,
         preview: <LightPreview d={d} on={on} room={room} />,
         act: (key) => {
@@ -271,7 +275,7 @@ export function smartThingsTab(st: SmartThingsSetup): HostSettingsTab {
   const c = lightCount(st.devices, Object.fromEntries(pending));
   return {
     name: SMARTTHINGS_TAB,
-    blurb: c.total ? `Light effects, routines and lights: ${c.on} of ${c.total} on now.` : "Light effects, routines and lights, once SmartThings is set up.",
+    blurb: c.total ? tr("Light effects, routines and lights: {n} of {all} on now.", { n: c.on, all: c.total }) : tr("Light effects, routines and lights, once SmartThings is set up."),
     rows: () => smartThingsRows(st),
   };
 }

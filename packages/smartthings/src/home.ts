@@ -5,7 +5,9 @@ import { lightCommands, pictureModeCommands, type StCommand, type StDevice, type
 
 export interface HomeAlert {
   deviceId: string;
+  /** In English, with a blank for the device's name: whoever shows it translates it. */
   text: string;
+  name: string;
 }
 
 const CLEANING = new Set(["cleaning", "point", "after"]);
@@ -14,17 +16,18 @@ const CLEANING = new Set(["cleaning", "point", "after"]);
 export function homeAlerts(prev: readonly StDevice[], next: readonly StDevice[]): HomeAlert[] {
   const before = new Map(prev.map((d) => [d.id, d]));
   const out: HomeAlert[] = [];
+  const say = (d: StDevice, text: string) => out.push({ deviceId: d.id, text, name: d.name });
   for (const d of next) {
     const was = before.get(d.id);
     if (!was) continue;
     if (d.kind === "phone" && was.present !== undefined && d.present !== undefined && was.present !== d.present) {
-      out.push({ deviceId: d.id, text: d.present ? `🏠 ${d.name} is home` : `🚪 ${d.name} left` });
+      say(d, d.present ? "🏠 {name} is home" : "🚪 {name} left");
     }
     if (d.kind === "vacuum" && was.vacuum && d.vacuum && was.vacuum !== d.vacuum) {
-      if (d.vacuum === "alarm") out.push({ deviceId: d.id, text: `⚠️ ${d.name} needs help` });
-      else if (CLEANING.has(d.vacuum) && !CLEANING.has(was.vacuum)) out.push({ deviceId: d.id, text: `🧹 ${d.name} started cleaning` });
+      if (d.vacuum === "alarm") say(d, "⚠️ {name} needs help");
+      else if (CLEANING.has(d.vacuum) && !CLEANING.has(was.vacuum)) say(d, "🧹 {name} started cleaning");
       else if (d.vacuum === "charging" && (CLEANING.has(was.vacuum) || was.vacuum === "homing")) {
-        out.push({ deviceId: d.id, text: `✅ ${d.name} finished and is charging` });
+        say(d, "✅ {name} finished and is charging");
       }
     }
   }
