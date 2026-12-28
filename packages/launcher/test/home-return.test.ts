@@ -83,6 +83,8 @@ test("inputs: only HDMI ones, in port order, by the name the TV has", () => {
 function onTv(tv: { front?: string; view?: boolean; shows?: boolean; asked?: number }) {
   const g = globalThis as Record<string, unknown>;
   const launched: unknown[] = [];
+  /** Questions to the TV's service that wait for their answer. */
+  let waiting = 0;
   // It refuses undefined for a callback, as the TV does.
   const strict = (f: unknown) => {
     if (typeof f !== "function" && f !== null) throw new TypeError("Cannot convert undefined to function.");
@@ -96,20 +98,23 @@ function onTv(tv: { front?: string; view?: boolean; shows?: boolean; asked?: num
     open() {}
     send() {
       tv.asked = (tv.asked ?? 0) + 1;
+      waiting++;
       this.responseText = JSON.stringify({ visible: tv.shows });
-      setImmediate(() => (tv.shows === undefined ? this.onerror() : this.onload()));
+      setImmediate(() => {
+        waiting--;
+        if (tv.shows === undefined) this.onerror();
+        else this.onload();
+      });
     }
   };
-  // The clock of the watch, faster than on the TV.
-  const clocks = new Set<unknown>();
+  // The clock of the watch, which only `rounds` moves on: with a real one, a busy computer mixes up what comes first.
+  const clocks = new Set<{ onmessage(): void }>();
   g.Worker = class {
     onmessage = () => {};
-    t = setInterval(() => this.onmessage(), ROUND);
     constructor() {
       clocks.add(this);
     }
     terminate() {
-      clearInterval(this.t);
       clocks.delete(this);
     }
   };
@@ -126,7 +131,14 @@ function onTv(tv: { front?: string; view?: boolean; shows?: boolean; asked?: num
   };
   return {
     launched,
-    rounds: (n: number) => new Promise((r) => setTimeout(r, n * ROUND + ROUND / 2)),
+    /** That many rounds of the clock, each over once the TV has answered all it was asked. */
+    async rounds(n: number) {
+      for (let i = 0; i < n; i++) {
+        for (const c of [...clocks]) c.onmessage();
+        do await new Promise((r) => setImmediate(r));
+        while (waiting);
+      }
+    },
     off() {
       returnFrom(null);
       for (const k of ["document", "XMLHttpRequest", "tizen", "webapis", "Worker"]) delete g[k];
@@ -134,7 +146,6 @@ function onTv(tv: { front?: string; view?: boolean; shows?: boolean; asked?: num
     },
   };
 }
-const ROUND = 40;
 const YOUTUBE = "9Ur5IzDKqV.TizenYouTube";
 const HUB = "com.samsung.tv.csfs";
 
