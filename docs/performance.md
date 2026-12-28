@@ -1285,3 +1285,21 @@ On a TU50CU7025 (Tizen 8), within ten minutes, the same profile (0.3.0 with its 
 **French for the title pages, the player and the catalog** (2026-12-28): 302.6 KB of JS gzip for Tizen without keys (Android 299.7, the
 one-file page of a release 297.4), so `budget.json` went from 294 to 305 KB. The French texts went from 18.2 to 27.8 KB, about half
 of the new ones being the app's own sagas; the rest grew by 1.2 KB.
+
+On a Chromecast HD, within fifteen minutes, the same show in English on the build before (a4d957c), then in French (66e1ede). The walk of
+the title page has 24 keys over episodes, seasons and buttons; the player's has 20, over its options and its pause menu:
+
+| Screen | Before | With the French texts |
+| --- | --- | --- |
+| Title page | 17, 17, 11 · 17, 17, 2 · 17, 17, 2 · 17, 17, 2 · 17, 17, 1 | 17, 50, 26 · 17, 17, 2 · 17, 17, 0 · 17, 17, 1 · 17, 17, 3 |
+| Player | 17, 17, 3 · 17, 17, 0 · 17, 17, 0 · 17, 17, 1 | 17, 17, 0 · 17, 17, 0 · 17, 17, 0 · 17, 17, 0 |
+
+The first walk of a title page loads the pictures of its seasons. The television was off for the first column and on for the second; the
+Chromecast draws either way.
+
+On a TU50CU7025 (Tizen 8), within ten minutes, the same show and walks, over 37b7751:
+
+| Screen | Before | With the French texts |
+| --- | --- | --- |
+| Title page | 17, 50, 19 · 17, 33, 4 · 17, 33, 5 · 17, 33, 4 · 17, 33, 2 | 17, 67, 27 · 17, 33, 3 · 17, 33, 6 · 17, 33, 4 · 17, 33, 3 |
+| Player | 17, 17, 3 · 17, 17, 0 · 17, 17, 0 · 17, 17, 0 | 17, 17, 4 · 17, 17, 0 · 17, 17, 1 · 17, 17, 0 |

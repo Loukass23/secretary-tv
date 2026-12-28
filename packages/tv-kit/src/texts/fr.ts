@@ -1066,7 +1066,7 @@ export const FR: Texts = {
   Verified: "Vérifiées",
   Audio: "Audio",
   "Auto-picked": "Choisie d'office",
-  "Your previous choice": "Votre choix précédent",
+  "Your previous choice": "Choix précédent",
   "ⓘ A message from the provider, not a film": "ⓘ Un message du fournisseur, pas un film",
   Notice: "Message",
   Cached: "En cache",
