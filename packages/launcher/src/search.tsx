@@ -3,7 +3,7 @@
 // compact keyboard in a glass panel on the right; the results fill the rest and follow the typing (live-search.ts:
 // throttled, stale answers dropped). Only the result rows around focus are rendered. Below the keys, a code lets the
 // phone app type into the field (keyboard.tsx).
-import { tr, useKeys } from "@secretary/tv-kit";
+import { tr, trn, useKeys } from "@secretary/tv-kit";
 import { Header, type HeaderButton, type HeaderPerson, InfoPanel, ListCard, POSTER, PosterTile, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
@@ -49,6 +49,7 @@ const EMPTY: LiveSearchState<SearchResult> = { query: "", results: [], answered:
 export function SearchScreen({ time, person, buttons, find, initialQuery = "", onQuery, onOpen, onHeader, onClose }: SearchScreenProps) {
   // Done on the phone: on to what was found.
   const toResults = useRef(() => {});
+  // In English: the phone has its own words for what a field is for (tv-kit typing.ts).
   const { text, setText, ime, tvKeyboard } = useTyping(initialQuery, "Search films, shows and anime", true, () => toResults.current());
   const [found, setFound] = useState<LiveSearchState<SearchResult>>(EMPTY);
   const [focus, setFocus] = useState<SearchFocus>(START);
@@ -151,7 +152,7 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
       <InfoPanel x={PAD} y={150} w={GRID.w} kicker={caption.kicker} title={caption.title} meta={caption.meta} lines={1} />
 
       {showRecent &&
-        [...recent, "Clear recent searches"].map((term, i) => (
+        [...recent, tr("Clear recent searches")].map((term, i) => (
           <ListCard
             key={`${i}:${term}`}
             x={PAD}
@@ -200,16 +201,17 @@ function captionFor(
 ): { kicker: string; title: string; meta?: string[] } {
   if (!q) {
     return showRecent
-      ? { kicker: "Recent searches", title: "Search films, shows and anime" }
-      : { kicker: "Search", title: "Search films, shows and anime", meta: [phone ? "Type on the keyboard, or on your phone" : "Type on the keyboard"] };
+      ? { kicker: tr("Recent searches"), title: tr("Search films, shows and anime") }
+      : { kicker: tr("Search"), title: tr("Search films, shows and anime"), meta: [phone ? tr("Type on the keyboard, or on your phone") : tr("Type on the keyboard")] };
   }
-  if (q.length < 2) return { kicker: "Search", title: "Keep typing…" };
+  if (q.length < 2) return { kicker: tr("Search"), title: tr("Keep typing…") };
   if (count > 0) {
-    const kicker = `${count} result${count === 1 ? "" : "s"}${found.searching ? " · updating" : ""}`;
-    if (focused) return { kicker, title: focused.title.name, meta: [KIND[focused.type], focused.title.year ?? "", ratingLabel(focused.title.rating)] };
-    return { kicker, title: `Results for “${found.answered}”` };
+    const said = trn(count, "{n} result", "{n} results");
+    const kicker = found.searching ? tr("{results} · updating", { results: said }) : said;
+    if (focused) return { kicker, title: focused.title.name, meta: [tr(KIND[focused.type]), focused.title.year ?? "", ratingLabel(focused.title.rating)] };
+    return { kicker, title: tr("Results for “{query}”", { query: found.answered }) };
   }
-  if (found.searching) return { kicker: "Searching…", title: `“${q}”` };
-  if (found.failed) return { kicker: "Search", title: "Search is not answering", meta: ["Check the TV's internet connection, then type again"] };
-  return { kicker: "No results", title: `Nothing found for “${q}”` };
+  if (found.searching) return { kicker: tr("Searching…"), title: tr("“{query}”", { query: q }) };
+  if (found.failed) return { kicker: tr("Search"), title: tr("Search is not answering"), meta: [tr("Check the TV's internet connection, then type again")] };
+  return { kicker: tr("No results"), title: tr("Nothing found for “{query}”", { query: q }) };
 }

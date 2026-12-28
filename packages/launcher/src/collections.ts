@@ -4,6 +4,7 @@
 // bar's "Open collection" opens the folder page in the catalog. Read only: they are changed on nuvio.tv and in the phone app.
 // Pure apart from the store it is handed, so it is unit tested.
 import type { CollectionFolder, CollectionSource, NuvioCollection, TileShape } from "@secretary/nuvio";
+import { trn } from "@secretary/tv-kit";
 import type { CatalogKind } from "./apps.ts";
 import type { RowShape } from "./row-look.ts";
 
@@ -140,8 +141,7 @@ export function folderRows(c: CollectionCard, titles: Readonly<Record<string, re
 
 /** What the end bar says beside "Open collection": the collection and how many folders it holds. */
 export function collectionLine(c: Pick<CollectionCard, "title" | "folders">): { title: string; sub: string } {
-  const n = c.folders.length;
-  return { title: c.title, sub: `${n} folder${n === 1 ? "" : "s"} · Open collection for every title` };
+  return { title: c.title, sub: trn(c.folders.length, "{n} folder · Open collection for every title", "{n} folders · Open collection for every title") };
 }
 
 // --- each folder's first titles, kept so an opened card shows them on its first frame ---

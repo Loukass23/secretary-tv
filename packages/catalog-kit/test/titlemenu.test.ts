@@ -42,7 +42,7 @@ test("a tile's menu leads with the title's page, without what needs that page", 
 test("the menu speaks French", () => {
   setLanguage("fr", FR);
   const lines = titleMenu({ ...base, series: true, tile: true, going: true, hasProgress: true, episode: "S2 · E4", season: { n: 2, watched: true } });
-  assert.deepEqual(lines.map((l) => l.label), ["ⓘ Voir la fiche", "▶ Reprendre S2 · E4", "⊘ Retirer de «\u00a0Reprendre\u00a0»", "✓ Marquer S2 · E4 vu", "☐ Marquer saison 2 non vue", "✓ Marquer la série vue", "＋ Ajouter à My List"]);
+  assert.deepEqual(lines.map((l) => l.label), ["ⓘ Voir la fiche", "▶ Reprendre S2 · E4", "⊘ Retirer de «\u00a0Reprendre\u00a0»", "✓ Marquer S2 · E4 vu", "☐ Marquer saison 2 non vue", "✓ Marquer la série vue", "＋ Ajouter à Ma liste"]);
   setLanguage("en");
 });
 

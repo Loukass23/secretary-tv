@@ -1,6 +1,7 @@
 // "Recommend me" on an opened card's end bar (cards.tsx EndBar): picks titles of the card's kind from the viewer's
 // watch history (Continue Watching) and My List before falling back to other genres, and gives a one-line reason.
 import { route, type SearchResult, type WatchIntent } from "@secretary/assistant";
+import { tr } from "@secretary/tv-kit";
 import type { CatalogKind } from "./apps.ts";
 
 /** What the end bar shows while the assistant is asked, and after. */
@@ -28,11 +29,13 @@ export interface TasteInput {
 export interface TasteChoice {
   /** Catalog genre name ("Sci-Fi", "Drama"), or "" for top titles of the kind. */
   genre: string;
-  /** One-line reason shown in EndBar (never "Picked for you", which is the row's own heading). */
+  /** One-line reason shown in EndBar, in the viewer's language (never "Picked for you", which is the row's own heading). */
   why: string;
 }
 
 const WORD: Record<CatalogKind, string> = { movie: "films", series: "shows", anime: "anime" };
+/** A genre as the reason says it; the catalogs and the prompts know its English name only. */
+const genreName = (g: string) => tr(`${g} [genre]`);
 /** Fallback genres when the viewer has no watch history yet, or after cycling past their top affinities. */
 const GENRES = ["", "Comedy", "Thriller", "Drama", "Sci-Fi", "Adventure", "Mystery"] as const;
 /** Picks on the row at most. */
@@ -97,10 +100,11 @@ export function tasteChoices(kind: CatalogKind, taste?: TasteInput): TasteChoice
       genre,
       why:
         info.from === "watching"
-          ? `Because you watched ${info.seed} · ${genre}`
-          : `From ${info.seed} on My List · ${genre}`,
+          ? tr("Because you watched {title} · {genre}", { title: info.seed, genre: genreName(genre) })
+          : tr("From {title} on My List · {genre}", { title: info.seed, genre: genreName(genre) }),
     }));
 
+  const what = tr(WORD[kind]);
   // Viewer has history/list items whose genres aren't known yet: lead with top picks naming their latest title.
   if (!ranked.length && (watching.length || saved.length)) {
     const lead = watching.find((s) => s.kind === kind) ?? saved.find((s) => s.kind === kind) ?? watching[0] ?? saved[0];
@@ -108,7 +112,7 @@ export function tasteChoices(kind: CatalogKind, taste?: TasteInput): TasteChoice
       const fromWatching = watching.includes(lead);
       ranked.push({
         genre: "",
-        why: fromWatching ? `More ${WORD[kind]} after ${lead.name}` : `More ${WORD[kind]} · ${lead.name} is on My List`,
+        why: fromWatching ? tr("More {what} after {title}", { what, title: lead.name }) : tr("More {what} · {title} is on My List", { what, title: lead.name }),
       });
     }
   }
@@ -118,7 +122,7 @@ export function tasteChoices(kind: CatalogKind, taste?: TasteInput): TasteChoice
     if (!used.has(g.toLowerCase())) {
       ranked.push({
         genre: g,
-        why: g ? `Popular ${g.toLowerCase()} ${WORD[kind]}` : `Tonight's top ${WORD[kind]}`,
+        why: g ? tr("Popular {genre} {what}", { genre: genreName(g).toLowerCase(), what }) : tr("Tonight's top {what}", { what }),
       });
     }
   }
@@ -181,15 +185,16 @@ export async function recommend(
  * reason (`why`) when picks arrived. Picks are named by their own row ("Picked for you"), never again here.
  */
 export function recLine(s: RecState | undefined, unit: string): { title: string; sub: string } {
-  if (!s) return { title: "Ask Assistant", sub: "" };
+  const what = tr(unit);
+  if (!s) return { title: tr("Ask Assistant"), sub: "" };
   switch (s.status) {
     case "loading":
-      return { title: "Asking the assistant…", sub: `Looking for ${unit} you might like` };
+      return { title: tr("Asking the assistant…"), sub: tr("Looking for {what} you might like", { what }) };
     case "ready":
-      return { title: "Ask Assistant", sub: s.why || `Recommend me again for other ${unit}` };
+      return { title: tr("Ask Assistant"), sub: s.why || tr("Recommend me again for other {what}", { what }) };
     case "empty":
-      return { title: "No new picks this time", sub: `Recommend me tries other ${unit}` };
+      return { title: tr("No new picks this time"), sub: tr("Recommend me tries other {what}", { what }) };
     case "error":
-      return { title: "Couldn't reach the assistant", sub: "Check the connection and try again" };
+      return { title: tr("Couldn't reach the assistant"), sub: tr("Check the connection and try again") };
   }
 }

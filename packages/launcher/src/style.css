@@ -622,6 +622,8 @@ html[data-sg-motion="reduced"] .nest-conv { animation: none; transition: none; }
 .nest-weather-detail > .nest-wd-side { position: absolute; top: 44px; right: 48px; }
 .nest-wd-hours, .nest-wd-days { display: flex; justify-content: space-between; margin: 14px 0 34px; }
 .nest-wd-hours > div, .nest-wd-days > div { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 120px; }
+/* "Aujourd'hui" does not touch the line beside it. */
+.nest-wd-days > div { min-width: 160px; }
 .nest-wd-hours small, .nest-wd-days small { font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
 .nest-wd-hours b, .nest-wd-days b { font-size: var(--sg-t-l); font-weight: 600; }
 .nest-wd-days b span { font-weight: 500; opacity: 0.55; }

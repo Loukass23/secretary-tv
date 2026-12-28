@@ -2,7 +2,7 @@
 // content cards, the Assistant first, then the weather, Calendar, Recent and one per app, running off the right
 // edge. App.tsx renders the shared bottom AssistantDock and ConversationOverlay across screens.
 import { useRef } from "preact/hooks";
-import { centreScroll, isAndroid } from "@secretary/tv-kit";
+import { centreScroll, isAndroid, tr } from "@secretary/tv-kit";
 import { Glow, Header, type HeaderButton, Icon, type IconName, Menu, MENU, menuHeight, type MenuLine, Scroller, Tabs, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, LAYOUT_LABEL, LAYOUTS, type StyleMenu } from "./card-style.ts";
 import { CARD_H, columnShape, expands, isNear, itemBox, LABEL_H, RowCard, type RowColumn, rowLayout } from "./cards.tsx";
@@ -106,11 +106,11 @@ function Links({ links }: { links: readonly IconName[] }) {
 }
 
 /** Move, then Remove from home: the last lines of every card's menu. */
-const CARD_LINES: readonly MenuLine[] = [
-  { id: "move", label: "Move" },
-  { id: "remove", label: "Remove from home" },
+const cardLines = (): MenuLine[] => [
+  { id: "move", label: tr("Move") },
+  { id: "remove", label: tr("Remove from home") },
 ];
-const styleLines = (m: StyleMenu): MenuLine[] => [...LAYOUTS.map((l) => ({ id: l, label: LAYOUT_LABEL[l], picked: l === m.style.layout })), ...CARD_LINES];
+const styleLines = (m: StyleMenu): MenuLine[] => [...LAYOUTS.map((l) => ({ id: l, label: tr(LAYOUT_LABEL[l]), picked: l === m.style.layout })), ...cardLines()];
 
 export interface CardMenu {
   key: string;
@@ -227,7 +227,7 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
         const mx = right <= last ? right : left >= PAD ? left : last;
         const k = columns[c];
         const name = k.kind === "media" ? k.name : k.label;
-        const m = styleMenu ? { title: `${name} · card style`, lines: styleLines(styleMenu), at: styleMenu.line } : { title: name, lines: CARD_LINES, at: removeMenu!.line };
+        const m = styleMenu ? { title: tr("{name} · card style", { name }), lines: styleLines(styleMenu), at: styleMenu.line } : { title: name, lines: cardLines(), at: removeMenu!.line };
         return <Menu x={mx} y={ROW.y + LABEL_H} {...m} />;
       })()}
       {moodStrip && <MoodStrip {...moodStrip} at={focus?.area === "moods" ? focus.i : -1} />}

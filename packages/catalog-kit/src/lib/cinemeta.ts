@@ -1,3 +1,4 @@
+import { currentLang } from "@secretary/tv-kit/src/i18n.ts";
 import { kidsMode } from "./profilemode.ts";
 import type { CatalogType, Title, Video } from "./types.ts";
 
@@ -161,10 +162,10 @@ export function ratingOf(v: unknown): string {
   return n > 0 && n <= 10 ? n.toFixed(1) : "";
 }
 
-/** The rating's label on a card or page: "★ 7.0" (not "IMDb": TMDB rates too). Empty when there is none. */
+/** The rating's label on a card or page: "★ 7.0", "★ 7,0" in French (not "IMDb": TMDB rates too). Empty when there is none. */
 export const ratingLabel = (v: unknown): string => {
   const r = ratingOf(v);
-  return r && `★ ${r}`;
+  return r && `★ ${currentLang() === "fr" ? r.replace(".", ",") : r}`;
 };
 
 /**

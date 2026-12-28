@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
+import { tr } from "../i18n.ts";
 import { Glass } from "./Glass.tsx";
 
 /** A tap never flashes the pill: it shows only once OK has been down this long. */
@@ -24,7 +25,7 @@ export function HoldPill({ since, holdMs = 600, x = 1400, y = 40, w = 440, h = 6
     const tick = () => {
       const p = Math.max(0, Math.min(1, (Date.now() - since) / holdMs));
       if (fill.current) fill.current.style.transform = `scaleX(${p})`;
-      if (label.current) label.current.textContent = p >= 1 ? "Release for options" : "Hold for options";
+      if (label.current) label.current.textContent = p >= 1 ? tr("Release for options") : tr("Hold for options");
       raf = requestAnimationFrame(tick);
     };
     const show = setTimeout(() => {
@@ -39,7 +40,7 @@ export function HoldPill({ since, holdMs = 600, x = 1400, y = 40, w = 440, h = 6
   return (
     <div ref={root} class="sg-holdpill-wrap">
       <Glass x={x} y={y} w={w} h={h} frost={false} class="sg-holdpill">
-        <span ref={label} class="sg-holdpill-text">Hold for options</span>
+        <span ref={label} class="sg-holdpill-text">{tr("Hold for options")}</span>
         <i class="sg-holdpill-track">
           <i ref={fill} class="sg-holdpill-fill" />
         </i>

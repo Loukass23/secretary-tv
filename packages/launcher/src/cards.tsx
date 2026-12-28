@@ -6,7 +6,7 @@
 // (card-style.ts). OK opens it in place into its rows (card-rows.ts) across the screen; the other cards fade out while it
 // is open. A collection's first row is its folders and each folder's titles are a row under it (collections.ts). The
 // weather card opens the same way, into its forecast.
-import { centreScroll, rowView } from "@secretary/tv-kit";
+import { centreScroll, localeTag, rowView, tr } from "@secretary/tv-kit";
 import {
   Button,
   Glass,
@@ -131,9 +131,9 @@ export interface TileOwn {
 export type RowColumn = { key: string; label: string; run: (i: number) => void } & (
   | {
       kind: "media";
-      /** "Cinema", and what its titles are ("films"), for the expanded card's label. */
       name: string;
-      unit: string;
+      /** What its titles are ("films"), for a card with Recommend me. */
+      unit?: string;
       /** The first row of the opened card. */
       items: MediaItem[];
       /** What the folded card shows, when it is more than the first row (Continue watching, then the picks). */
@@ -312,8 +312,11 @@ interface ColumnProps {
   behind?: boolean;
 }
 
-const dayName = (iso: string, k: number) =>
-  k === 0 ? "Today" : new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });
+/** A date in the page's language; on a card of its own it starts with a capital, which French does not write. */
+const inWords = (d: Date, how: Intl.DateTimeFormatOptions) => d.toLocaleDateString(localeTag(), how).replace(/^./, (c) => c.toUpperCase());
+const dayName = (iso: string, k: number) => (k === 0 ? tr("Today") : inWords(new Date(`${iso}T12:00:00`), { weekday: "long" }));
+/** The forecast keeps its words in English, so a saved one follows the language ("Clear" is also a key of the keyboard). */
+const sky = (w: Weather) => tr(`${w.label} [sky]`);
 
 /** The weather card: now, and today's high and low. OK opens the forecast (WeatherDetail). */
 function WeatherCard({ w, page, focused, out }: { w: Weather | null; page: [number, number]; focused: boolean; out: boolean }) {
@@ -328,19 +331,17 @@ function WeatherCard({ w, page, focused, out }: { w: Weather | null; page: [numb
               <b>{w.tempC}°</b>
             </div>
             <div class="nest-wc-say">
-              <b>{w.label}</b>
+              <b>{sky(w)}</b>
               {w.place && <small>{w.place}</small>}
               {today && (
-                <small>
-                  High {today.maxC}° · Low {today.minC}°
-                </small>
+                <small>{tr("High {max}° · Low {min}°", { max: today.maxC, min: today.minC })}</small>
               )}
             </div>
             {(w.hours?.length ?? 0) > 0 && (
               <div class="nest-wc-hours">
                 {w.hours!.slice(0, 4).map((h) => (
                   <div key={h.hour}>
-                    <small>{h.hour}h</small>
+                    <small>{tr("{n}h", { n: h.hour })}</small>
                     <Icon name={h.glyph} size={36} />
                     <b>{h.tempC}°</b>
                   </div>
@@ -349,7 +350,7 @@ function WeatherCard({ w, page, focused, out }: { w: Weather | null; page: [numb
             )}
           </>
         ) : (
-          <small class="nest-wc-none">No weather yet</small>
+          <small class="nest-wc-none">{tr("No weather yet")}</small>
         )}
       </Glass>
     </div>
@@ -369,22 +370,22 @@ function WeatherDetail({ w, page }: { w: Weather | null; page: [number, number] 
           <div class="nest-wd-now" style={{ width: `${WD.now}px` }}>
             {w.glyph && <Icon name={w.glyph} size={120} />}
             <b>{w.tempC}°</b>
-            <span>{w.label}</span>
+            <span>{sky(w)}</span>
             {w.place && <small>{w.place}</small>}
           </div>
           <div class="nest-wd-side" style={{ left: `${WD.now + WD.pad}px` }}>
-            <Kicker>Next hours</Kicker>
+            <Kicker>{tr("Next hours")}</Kicker>
             <div class="nest-wd-hours">
               {hours.map((h) => (
                 <div key={h.hour}>
-                  <small>{h.hour}h</small>
+                  <small>{tr("{n}h", { n: h.hour })}</small>
                   <Icon name={h.glyph} size={44} />
                   <b>{h.tempC}°</b>
                 </div>
               ))}
-              {!hours.length && <small>No hourly forecast</small>}
+              {!hours.length && <small>{tr("No hourly forecast")}</small>}
             </div>
-            <Kicker>Next days</Kicker>
+            <Kicker>{tr("Next days")}</Kicker>
             <div class="nest-wd-days">
               {days.map((d, k) => (
                 <div key={d.date}>
@@ -395,12 +396,12 @@ function WeatherDetail({ w, page }: { w: Weather | null; page: [number, number] 
                   </b>
                 </div>
               ))}
-              {!days.length && <small>No daily forecast</small>}
+              {!days.length && <small>{tr("No daily forecast")}</small>}
             </div>
           </div>
         </>
       ) : (
-        <small class="nest-wc-none">No weather yet</small>
+        <small class="nest-wc-none">{tr("No weather yet")}</small>
       )}
     </Glass>
   );
@@ -416,12 +417,13 @@ function CalendarCard({ date, page, focused }: { date: Date; page: [number, numb
   return (
     <Glass x={0} y={0} w={PANEL_W} h={CARD_H} page={page} focused={focused} class="nest-calendar-card">
       {/* The month is on the line under it: said twice, a long one wrapped and pushed the last week off the card. */}
-      <b>{date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric" })}</b>
-      <small>{date.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</small>
+      <b>{inWords(date, { weekday: "long", day: "numeric" })}</b>
+      <small>{inWords(date, { month: "long", year: "numeric" })}</small>
       <div class="nest-cal-grid">
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, k) => (
+        {/* 2024 began on a Monday. */}
+        {Array.from({ length: 7 }, (_, k) => (
           <i key={k} class="nest-cal-dow">
-            {d}
+            {inWords(new Date(2024, 0, k + 1), { weekday: "narrow" })}
           </i>
         ))}
         {cells.map((n, k) => (
@@ -462,7 +464,7 @@ function ListPanel({ items, add, page, at }: { items: ListItem[]; add?: string; 
 }
 
 /** The badge a media item shows: resuming says so (short on small tiles), others their own label. */
-const badgeOf = (it: MediaItem, small: boolean) => (it.resume ? (small ? "▶" : "▶ Resume") : it.badge);
+const badgeOf = (it: MediaItem, small: boolean) => (it.resume ? (small ? "▶" : `▶ ${tr("Resume")}`) : it.badge);
 
 /** A media card folded: the items its style shows, as today's posters, stills or grid. */
 function MediaSmall({ col, out }: { col: MediaColumn; out: boolean }) {
@@ -569,7 +571,7 @@ function ContinueTile({ x, box, it, focused }: { x: number; box: TileBox; it: Me
       <div class={`nest-cw-below${focused ? " is-focus" : ""}`} style={{ transform: `translate(${x}px,${h + 22}px)`, width: `${box.w}px` }}>
         <Progress at={it.progress ?? 0} size="l" />
         <span class="nest-cw-line">
-          <b>{it.episode ?? (it.resume ? "Resume" : it.sub)}</b>
+          <b>{it.episode ?? (it.resume ? tr("Resume") : it.sub)}</b>
           {it.left && <small>{it.left}</small>}
         </span>
       </div>
@@ -687,7 +689,7 @@ function MediaRow({ col, focus: flat }: { col: MediaColumn; focus: number }) {
 function EndBar({ col, top, focus }: { col: MediaColumn; top: number; focus: number }) {
   // A card with no picks to ask for (a collection) says what it is, and its See all leads.
   const asks = !!col.recommend;
-  const line = asks ? recLine(col.recs, col.unit) : (col.endLine ?? { title: col.name });
+  const line = asks ? recLine(col.recs, col.unit ?? "") : (col.endLine ?? { title: col.name });
   const loading = col.recs?.status === "loading";
   return (
     <div class={`nest-end${loading ? " is-loading" : ""}`} style={{ top: `${top}px` }}>
@@ -696,11 +698,11 @@ function EndBar({ col, top, focus }: { col: MediaColumn; top: number; focus: num
         <b>{line.title}</b>
         {line.sub && <small>{line.sub}</small>}
       </div>
-      {asks && <Button label={loading ? "Asking…" : "✦ Recommend me"} primary focused={focus === END_RECOMMEND} />}
+      {asks && <Button label={loading ? tr("Asking…") : `✦ ${tr("Recommend me")}`} primary focused={focus === END_RECOMMEND} />}
       {asks && <span class="nest-end-gap" />}
-      <Button label={col.allLabel ?? "See all"} primary={!asks} focused={focus === END_ALL} />
+      <Button label={col.allLabel ?? tr("See all")} primary={!asks} focused={focus === END_ALL} />
       <span class="nest-end-top">
-        <Button label="↑ Back to top" focused={focus === END_TOP} />
+        <Button label={`↑ ${tr("Back to top")}`} focused={focus === END_TOP} />
       </span>
     </div>
   );
@@ -708,7 +710,7 @@ function EndBar({ col, top, focus }: { col: MediaColumn; top: number; focus: num
 
 /** An opened card's header names where the remote is: the card and the row ("Cinema › My List"). */
 function OpenHeader({ col, flat }: { col: RowColumn; flat: number }) {
-  const where = col.kind === "media" ? rowTitle(col, flat) : col.kind === "weather" ? (col.weather?.place ?? "Forecast") : "";
+  const where = col.kind === "media" ? rowTitle(col, flat) : col.kind === "weather" ? (col.weather?.place ?? tr("Forecast")) : "";
   return (
     <>
       {col.kind === "media" ? col.name : col.label}

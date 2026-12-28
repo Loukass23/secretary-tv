@@ -1261,3 +1261,7 @@ YouTube card. Both builds within ten minutes, the same titles.
 
 The tabs cost the same with the player there as without it: 7.5 to 10 % janky frames against 7 to 7.5 % just before it was made.
 A video from the card is at its place within a second when the player is ready.
+
+**French for the home, weather, search and menus** (2026-12-28): 291.8 KB of JS gzip for Tizen without keys (Android 288.9, the one-file
+page of a release 286.7), from 283.2, so `budget.json` went from 285 to 294 KB. The French texts went from 10.4 to 18.2 KB, a chunk of
+their own that loads only where French is spoken (in the one-file page they are inside); the rest grew by 0.8 KB. Not measured on a TV.

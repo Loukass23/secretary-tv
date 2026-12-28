@@ -34,6 +34,7 @@ import {
   type TokenSource,
   tvSoundCommands,
 } from "@secretary/smartthings";
+import { tr } from "@secretary/tv-kit";
 import { NestError } from "./brain.ts";
 import { effective, lightFx } from "./light-fx.ts";
 import { currentPicture, parsePictureSet, type PictureSet, readTvPicture, setTvPicture } from "./picture-mode.ts";
@@ -164,12 +165,12 @@ export async function setPictureMode(mode: string, devices: readonly StDevice[],
     rememberPictureMode(mode);
     return mode;
   }
-  if (!homeConfigured()) throw new NestError("Picture mode needs SmartThings on this TV.");
+  if (!homeConfigured()) throw new NestError(tr("Picture mode needs SmartThings on this TV."));
   const tv = pictureTv(devices);
   const scene = pictureScene(mode, scenes);
   if (scene) await home.runScene(scene.id);
   else if (tv) await home.command(tv.id, pictureModeCommands(mode, tv.pictureCap));
-  else throw new NestError(`Make a SmartThings scene named “TV ${mode}” to switch the picture.`);
+  else throw new NestError(tr("Make a SmartThings scene named “TV {mode}” to switch the picture.", { mode }));
   rememberPictureMode(mode);
   return mode;
 }
@@ -329,7 +330,7 @@ export async function rippleBeforeLaunch(limitMs = 3_000): Promise<void> {
   await Promise.race([lights.playRipple("launch").catch((e) => console.warn("[nest] launch ripple", e)), sleep(limitMs)]);
 }
 
-/** What anything about the lights says on a TV without SmartThings. */
+/** What anything about the lights says on a TV without SmartThings, through `tr`. */
 export const NO_LIGHTS = "Lights need SmartThings on this TV.";
 
 /**
@@ -339,7 +340,7 @@ export const NO_LIGHTS = "Lights need SmartThings on this TV.";
  * never touch it.
  */
 export async function runLights(cmd: LightsCommand, devices: readonly StDevice[], scenes: readonly StScene[]): Promise<void> {
-  if (!homeConfigured()) throw new NestError(NO_LIGHTS);
+  if (!homeConfigured()) throw new NestError(tr(NO_LIGHTS));
   // A lights command defines the room now, so a ripple it cut short has nothing left to restore to, nor a mood colour.
   const run = lights.takeOver();
   if ("scene" in cmd) {
@@ -353,11 +354,11 @@ export async function runLights(cmd: LightsCommand, devices: readonly StDevice[]
     }
     const id = (cmd.scene === "cinema" ? movieScenes().movie : undefined) ?? scenes.find((s) => SCENE_NAMES[cmd.scene].test(s.name))?.id;
     if (id) return void (await home.runScene(id));
-    if (cmd.scene === "music") throw new NestError("Music mode needs a sound system or lights SmartThings can see.");
+    if (cmd.scene === "music") throw new NestError(tr("Music mode needs a sound system or lights SmartThings can see."));
   }
   const level = "level" in cmd ? cmd.level : SCENE_LEVEL[cmd.scene];
   const shared = sharedLights(devices, independentLights());
-  if (!shared.length) throw new NestError("I can't see any SmartThings lights yet.");
+  if (!shared.length) throw new NestError(tr("I can't see any SmartThings lights yet."));
   await Promise.all(shared.map((d) => home.command(d.id, lightCommands(level > 0, d.dimmable ? level : undefined))));
 }
 
@@ -407,9 +408,9 @@ export async function restoreAiSoundAfterMedia(scenes: readonly StScene[]): Prom
 
 /** The header's sound button: the sound system on if it is off, off if it is on. Returns the state it asked for. */
 export async function toggleSound(devices: readonly StDevice[], now?: boolean): Promise<boolean> {
-  if (!homeConfigured()) throw new NestError("The sound system needs SmartThings on this TV.");
+  if (!homeConfigured()) throw new NestError(tr("The sound system needs SmartThings on this TV."));
   const sound = devices.find((d) => d.kind === "audio");
-  if (!sound) throw new NestError("I can't see a sound system in SmartThings.");
+  if (!sound) throw new NestError(tr("I can't see a sound system in SmartThings."));
   const on = !(now ?? sound.on ?? false);
   await home.command(sound.id, lightCommands(on));
   lights.clearStatus();

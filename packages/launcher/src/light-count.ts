@@ -2,6 +2,7 @@
 // never disagree. Only SmartThings devices of kind "light" count: the panel also lists the sound system with them, but
 // it is not a light, and a TV or a sensor never counts.
 import type { StDevice } from "@secretary/smartthings";
+import { tr, trn } from "@secretary/tv-kit";
 
 export interface LightCount {
   on: number;
@@ -25,6 +26,5 @@ export function lightCount(devices: readonly Pick<StDevice, "id" | "kind" | "on"
 
 /** "1 light on", "3 lights on", "No lights on". */
 export function lightsOnLabel({ on }: LightCount): string {
-  if (on === 0) return "No lights on";
-  return `${on} light${on === 1 ? "" : "s"} on`;
+  return on === 0 ? tr("No lights on") : trn(on, "{n} light on", "{n} lights on");
 }

@@ -82,7 +82,7 @@ export const halfwayVideoItem = (s: Seen): MediaItem => ({ ...videoItem(halfwayV
 export function youtubeCard(rows: readonly CardRow[], act: { watch(v?: Video): void; lines(v: Video): readonly OwnLine[] }, elsewhere?: boolean): RowColumn {
   const home = () => act.watch();
   const [first, ...rest] = rows;
-  if (!first) return { kind: "list", key: "youtube", label: "YouTube", items: [{ title: "YouTube", sub: "Search and channels" }], run: home };
+  if (!first) return { kind: "list", key: "youtube", label: "YouTube", items: [{ title: "YouTube", sub: tr("Search and channels") }], run: home };
   const row = (r: CardRow) => ({
     items: r.videos.map(videoItem),
     shape: "landscape" as const,
@@ -96,7 +96,6 @@ export function youtubeCard(rows: readonly CardRow[], act: { watch(v?: Video): v
     kind: "media",
     key: "youtube",
     name: "YouTube",
-    unit: "videos",
     label: "YouTube",
     ...row(first),
     small: foldedVideos(rows, CARD_VIDEOS, elsewhere).map(videoItem),
@@ -104,6 +103,6 @@ export function youtubeCard(rows: readonly CardRow[], act: { watch(v?: Video): v
     heading: first.label,
     more: rest.map((r) => ({ label: r.label, ...row(r) })),
     seeAll: home,
-    allLabel: "Open YouTube",
+    allLabel: tr("Open YouTube"),
   };
 }

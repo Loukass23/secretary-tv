@@ -1,6 +1,7 @@
 // The TV's apps on the home, as one card of the row or a shelf under it (Settings › Home screen): the viewer's apps in
 // their order, then the TV's inputs, then All apps. Pure, so
 // it is unit tested; shelf.tsx draws it, app.tsx runs it.
+import { tr } from "@secretary/tv-kit";
 import type { AppEntry } from "./apps.ts";
 
 export const APP_ORDER_KEY = "nest.appOrder";
@@ -77,7 +78,7 @@ export function shelfItems(apps: readonly AppEntry[], order: readonly string[], 
   return [
     ...orderApps(apps.filter((a) => !hidden.includes(a.id)), order).slice(0, room).map((a) => ({ key: a.id, kind: "app" as const, id: a.id, label: name(a), banner: a.banner, icon: icon(a) })),
     ...inputs.slice(0, SHELF_SLOTS - 1 - room).map((i) => ({ key: i.id, kind: "input" as const, id: i.id, label: i.label })),
-    { key: "all", kind: "all" as const, id: "all", label: "All apps" },
+    { key: "all", kind: "all" as const, id: "all", label: tr("All apps") },
   ];
 }
 

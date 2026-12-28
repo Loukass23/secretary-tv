@@ -1,6 +1,7 @@
 // The app shelf under the home cards, and All apps (shelf.ts says what they hold). Flat tiles on one layer: a frosted
 // surface for each would be eight more layers for the TV to blend under every move of the cards.
 import { Component } from "preact";
+import { tr } from "@secretary/tv-kit";
 import { Glass, Icon, Scroller } from "@secretary/tv-kit/src/glass/index.ts";
 import { APPS_ACROSS, type ShelfItem } from "./shelf.ts";
 
@@ -68,7 +69,7 @@ export function AllApps({ items, at }: { items: readonly ShelfItem[]; at: number
   return (
     <Glass x={GRID.x} y={GRID.y} w={GRID.w} h={h} class="nest-allapps">
       <span class="nest-allapps-head">
-        All apps <em>{it?.hidden ? `${it.label} · not on the shelf` : it?.label}</em>
+        {tr("All apps")} <em>{it?.hidden ? tr("{name} · not on the shelf", { name: it.label }) : it?.label}</em>
       </span>
       <Scroller x={GRID.pad - 14} y={GRID.top - 14} w={GRID.w - 2 * GRID.pad + 28} h={h - GRID.top} axis="y" offset={first * LINE}>
         {items.map((a, i) => {

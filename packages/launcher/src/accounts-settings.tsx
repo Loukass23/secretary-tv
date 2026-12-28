@@ -7,7 +7,8 @@ import { anilistTracker } from "@secretary/catalog-kit/src/lib/anilist.ts";
 import { simklLastSync, simklPullSoon, simklSignOut, simklStartOver, simklTracker } from "@secretary/catalog-kit/src/lib/simkl.ts";
 import { createSimkl, type PinCode, type SimklClient, startPin, waitForPin } from "@secretary/simkl";
 import { currentOwner, kvNow, onOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
-import { anilist, anilistRows } from "./anilist-account.tsx";
+import { tr } from "@secretary/tv-kit";
+import { anilist, anilistRows, since } from "./anilist-account.tsx";
 import { askWho, setAskWho } from "./cloud.ts";
 import { presenceTracker } from "./friends.ts";
 import { dropMdblist, mdblistNow, mdblistRows, mdblistState } from "./mdblist-account.tsx";
@@ -40,7 +41,7 @@ export function startTrackers(): void {
   setResumeTrackers([presenceTracker, ...(s ? [simklTracker(s)] : []), ...(a ? [anilistTracker(a)] : []), ...mdblistNow()]);
 }
 
-type Pin = { phase: "idle" } | { phase: "asking" } | { phase: "waiting"; code: PinCode } | { phase: "failed"; why: string };
+type Pin = { phase: "idle" } | { phase: "asking" } | { phase: "waiting"; code: PinCode } | { phase: "failed"; why: "refused" | "silent" };
 
 let pin: Pin = { phase: "idle" };
 let stop: AbortController | null = null;
@@ -68,13 +69,13 @@ function connect(c: SimklClient): void {
       changed();
       const ok = await waitForPin(c, code, { signal });
       if (signal.aborted) return;
-      pin = ok ? { phase: "idle" } : { phase: "failed", why: "The code ran out or was refused. OK gives a new one." };
+      pin = ok ? { phase: "idle" } : { phase: "failed", why: "refused" };
       if (ok) simklStartOver();
       changed();
     },
     () => {
       if (signal.aborted) return;
-      pin = { phase: "failed", why: "Simkl did not answer. Check the connection and press OK again." };
+      pin = { phase: "failed", why: "silent" };
       changed();
     },
   );
@@ -101,14 +102,6 @@ export function simklLink(): AccountLink | null {
 }
 let drop = () => {};
 
-function since(at: number, now = Date.now()): string {
-  if (!at) return "Not synced yet";
-  const min = Math.max(0, Math.round((now - at) / 60_000));
-  if (min < 1) return "Synced just now";
-  if (min < 60) return `Synced ${min} min ago`;
-  const h = Math.round(min / 60);
-  return h < 24 ? `Synced ${h} h ago` : `Synced ${Math.round(h / 24)} d ago`;
-}
 
 function SimklPreview({ signedIn }: { signedIn: boolean }) {
   if (pin.phase === "waiting") {
@@ -118,13 +111,13 @@ function SimklPreview({ signedIn }: { signedIn: boolean }) {
         <div class="acc-pin">
           <QrCode text={pin.code.urlWithCode} size={200} />
           <div>
-            <small class="acc-kicker">On your phone, open</small>
+            <small class="acc-kicker">{tr("On your phone, open")}</small>
             <b class="acc-url">{url.replace(/^https?:\/\//, "")}</b>
-            <small class="acc-kicker">and enter</small>
+            <small class="acc-kicker">{tr("and enter")}</small>
             <b class="acc-code">{pin.code.userCode}</b>
           </div>
         </div>
-        <p class="lfx-about">Secretary checks every few seconds and connects as soon as you confirm.</p>
+        <p class="lfx-about">{tr("Secretary checks every few seconds and connects as soon as you confirm.")}</p>
       </div>
     );
   }
@@ -133,13 +126,13 @@ function SimklPreview({ signedIn }: { signedIn: boolean }) {
       <b class="lfx-title">Simkl</b>
       <p class="lfx-about">
         {signedIn
-          ? "What you watch here is scrobbled to Simkl, and what you watched elsewhere comes back as watched."
-          : "Connect a Simkl account to keep your watch history in step with your other devices and apps."}
+          ? tr("What you watch here is scrobbled to Simkl, and what you watched elsewhere comes back as watched.")
+          : tr("Connect a Simkl account to keep your watch history in step with your other devices and apps.")}
       </p>
-      {pin.phase === "failed" && <small class="lfx-wait">{pin.why}</small>}
+      {pin.phase === "failed" && <small class="lfx-wait">{pin.why === "refused" ? tr("The code ran out or was refused. OK gives a new one.") : tr("Simkl did not answer. Check the connection and press OK again.")}</small>}
       <div class="lfx-chips">
-        <span class={`lfx-chip${signedIn ? "" : " is-on"}`}>{pin.phase === "asking" ? "Asking…" : "Not connected"}</span>
-        <span class={`lfx-chip${signedIn ? " is-on" : ""}`}>Connected</span>
+        <span class={`lfx-chip${signedIn ? "" : " is-on"}`}>{pin.phase === "asking" ? tr("Asking…") : tr("Not connected")}</span>
+        <span class={`lfx-chip${signedIn ? " is-on" : ""}`}>{tr("Connected")}</span>
       </div>
     </div>
   );
@@ -147,15 +140,15 @@ function SimklPreview({ signedIn }: { signedIn: boolean }) {
 
 function rows(c: SimklClient | null): HostSettingRow[] {
   if (!c) {
-    return [{ key: "simkl", title: "Simkl", sub: "This build has no Simkl client id", value: "Unavailable" }];
+    return [{ key: "simkl", title: "Simkl", sub: tr("This build has no {service} client id", { service: "Simkl" }), value: tr("Unavailable") }];
   }
   const signedIn = c.signedIn();
   const list: HostSettingRow[] = [
     {
       key: "simkl",
       title: "Simkl",
-      sub: signedIn ? "Watch history and scrobbling" : "OK shows a code to connect on your phone",
-      value: signedIn ? "Connected" : pin.phase === "waiting" ? `Code ${pin.code.userCode}` : "Not connected",
+      sub: signedIn ? tr("Watch history and scrobbling") : tr("OK shows a code to connect on your phone"),
+      value: signedIn ? tr("Connected") : pin.phase === "waiting" ? tr("Code {code}", { code: pin.code.userCode }) : tr("Not connected"),
       on: signedIn,
       preview: <SimklPreview signedIn={signedIn} />,
       act: (key) => {
@@ -174,8 +167,8 @@ function rows(c: SimklClient | null): HostSettingRow[] {
     list.push(
       {
         key: "simkl:sync",
-        title: "Sync now",
-        sub: "Brings the Simkl history back on the next return home",
+        title: tr("Sync now"),
+        sub: tr("Brings the Simkl history back on the next return home"),
         value: since(simklLastSync()),
         act: (key) => {
           if (key !== "Enter") return;
@@ -185,8 +178,8 @@ function rows(c: SimklClient | null): HostSettingRow[] {
       },
       {
         key: "simkl:out",
-        title: "Disconnect Simkl",
-        sub: "Stops scrobbling; your watched marks stay on this TV",
+        title: tr("Disconnect {service}", { service: "Simkl" }),
+        sub: tr("Stops scrobbling; your watched marks stay on this TV"),
         value: "",
         act: (key) => {
           if (key === "Enter") simklSignOut(c);
@@ -206,9 +199,9 @@ const ANILIST_OFFERED = false;
 /** One TV, several people: whether it asks who is watching each time Secretary starts. */
 const askRow = (): HostSettingRow => ({
   key: "nuvio:ask",
-  title: "Ask who's watching at start",
-  sub: "Off, Secretary starts with the profile that watched last",
-  value: askWho() ? "On" : "Off",
+  title: tr("Ask who's watching at start"),
+  sub: tr("Off, Secretary starts with the profile that watched last"),
+  value: askWho() ? tr("On") : tr("Off"),
   on: askWho(),
   act: () => setAskWho(!askWho()),
 });
@@ -217,7 +210,7 @@ export function accountsTab(): HostSettingsTab {
   const on = [mdblistState() !== "none" && "MDBList", simkl()?.signedIn() && "Simkl", anilist()?.signedIn() && "AniList", youtubeAuth().signedIn() && "YouTube"].filter(Boolean);
   return {
     name: ACCOUNTS_TAB,
-    blurb: on.length ? `${on.join(" and ")} connected.` : "Connect a watch tracker to keep history in step, and YouTube for your own feed.",
+    blurb: on.length ? tr("{services} connected.", { services: on.join(tr(" and ")) }) : tr("Connect a watch tracker to keep history in step, and YouTube for your own feed."),
     rows: () => [askRow(), ...mdblistRows(changed, since), ...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
     subscribe(redraw) {
       listeners.add(redraw);

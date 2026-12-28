@@ -7,7 +7,7 @@ import { simklStats } from "@secretary/catalog-kit/src/lib/simkl.ts";
 import { type FriendView, type Invite, showFriendCode } from "@secretary/party/src/client.ts";
 import type { SimklStats } from "@secretary/simkl";
 import { friendLine, profileStats } from "./profile-lines.ts";
-import { getTvInputBridge, rowView, useKeys } from "@secretary/tv-kit";
+import { getTvInputBridge, rowView, tr, useKeys } from "@secretary/tv-kit";
 import { Glass, MediaTile, MENU, Menu, MenuLines, menuHeight, RowLabel } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { simkl } from "./accounts-settings.tsx";
@@ -42,7 +42,6 @@ export interface ProfileProps {
 }
 
 type Zone = "menu" | "friends" | "recent" | "accounts";
-const ADD = "Add a friend";
 const L = { x: 80, w: 500 };
 const R = { x: 640, w: 1200 };
 const TILE = { w: 280, h: 140, gap: 20 };
@@ -80,12 +79,12 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
     ...(data?.friends ?? []).map((friend) => ({ kind: "friend" as const, friend })),
     { kind: "add" as const },
   ];
-  const items = [...menu, ADD];
+  const items = [...menu, tr("Add a friend")];
   const counts: Record<Zone, number> = { menu: items.length, friends: pals.length, recent: recent.length, accounts: accounts.length };
   const right: Zone[] = (["friends", "recent", "accounts"] as const).filter((z) => counts[z] > 0);
 
   const typeCode = () => {
-    if (!friendsAvailable()) return flash("Sign in to Nuvio first: friends know you by your profile");
+    if (!friendsAvailable()) return flash(tr("Sign in to Nuvio first: friends know you by your profile"));
     setTyping(true);
     const ok = getTvInputBridge().open("", {
       label: "Friend code",
@@ -97,16 +96,16 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
     });
     if (!ok) {
       setTyping(false);
-      flash("The TV keyboard isn't available here");
+      flash(tr("The TV keyboard isn't available here"));
     }
   };
 
-  const sheetLines = (f: FriendView) => [...(f.room ? ["Join their party"] : []), "Invite to my party", "Remove friend"];
-  const runSheet = (f: FriendView, label: string) => {
+  const sheetLines = (f: FriendView) => [...(f.room ? [{ id: "join", label: tr("Join their party") }] : []), { id: "invite", label: tr("Invite to my party") }, { id: "remove", label: tr("Remove friend") }];
+  const runSheet = (f: FriendView, id: string) => {
     setSheet(null);
-    if (label === "Join their party" && f.room) return onJoinRoom(f.room);
-    if (label === "Invite to my party") return void inviteFriend(f.code, f.name).then(flash);
-    if (label === "Remove friend") return void removeFriend(f.code, f.name).then(flash);
+    if (id === "join" && f.room) return onJoinRoom(f.room);
+    if (id === "invite") return void inviteFriend(f.code, f.name).then(flash);
+    if (id === "remove") return void removeFriend(f.code, f.name).then(flash);
   };
 
   const press = () => {
@@ -129,7 +128,7 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
       const lines = sheetLines(sheet.friend);
       if (key === "Back") return void setSheet(null);
       if (key === "Up" || key === "Down") return void setSheet({ ...sheet, at: Math.max(0, Math.min(lines.length - 1, sheet.at + (key === "Up" ? -1 : 1))) });
-      if (key === "Enter") return runSheet(sheet.friend, lines[sheet.at]);
+      if (key === "Enter") return runSheet(sheet.friend, lines[sheet.at].id);
       return;
     }
     if (key === "Back") return void onClose();
@@ -174,7 +173,7 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
           {person.img ? <img src={person.img} alt="" /> : (person.name[0] ?? "?").toUpperCase()}
         </span>
         <b>{person.name}</b>
-        <small>Friend code</small>
+        <small>{tr("Friend code")}</small>
         <em>{code}</em>
       </Glass>
       <Glass x={L.x} y={510} w={L.w} h={menuHeight(items.length, false)}>
@@ -186,20 +185,20 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
           <small>{s.label}</small>
         </Glass>
       ))}
-      <RowLabel x={R.x} y={friendsY - 50} label={`Friends${fs.phase === "failed" ? ` · ${fs.why}` : ""}`} />
+      <RowLabel x={R.x} y={friendsY - 50} label={`${tr("Friends")}${fs.phase === "failed" ? ` · ${tr(fs.why)}` : ""}`} />
       <div class="nest-me-row" style={{ left: `${R.x}px`, top: `${friendsY}px`, width: `${R.w}px`, height: `${TILE.h}px` }}>
         <div style={{ transform: `translate3d(${-shift("friends", TILE.w, TILE.gap)}px,0,0)` }}>
           {pals.map((p, i) => (
             <Glass key={p.kind === "friend" ? p.friend.code : p.kind === "invite" ? `i${p.invite.at}` : "add"} x={i * (TILE.w + TILE.gap)} y={0} w={TILE.w} h={TILE.h} page={[R.x + i * (TILE.w + TILE.gap), friendsY]} focused={focus("friends", i)} class={`nest-me-pal${p.kind === "invite" ? " is-invite" : ""}`}>
               {p.kind === "add" ? (
                 <>
-                  <b>＋ Add a friend</b>
-                  <small>Type their friend code</small>
+                  <b>＋ {tr("Add a friend")}</b>
+                  <small>{tr("Type their friend code")}</small>
                 </>
               ) : p.kind === "invite" ? (
                 <>
-                  <b>{p.invite.name} invites you</b>
-                  <small>{p.invite.title || "A watch party"} · OK to join</small>
+                  <b>{tr("{name} invites you", { name: p.invite.name })}</b>
+                  <small>{p.invite.title || tr("A watch party")} · {tr("OK to join")}</small>
                 </>
               ) : (
                 <>
@@ -216,7 +215,7 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
       </div>
       {recent.length > 0 && (
         <>
-          <RowLabel x={R.x} y={recentY - 50} label="Continue watching" />
+          <RowLabel x={R.x} y={recentY - 50} label={tr("Continue watching")} />
           <div class="nest-me-row" style={{ left: `${R.x}px`, top: `${recentY}px`, width: `${R.w}px`, height: `${POSTER.h}px` }}>
             <div style={{ transform: `translate3d(${-shift("recent", POSTER.w, POSTER.gap)}px,0,0)` }}>
               {recent.map((r, i) => (
@@ -233,7 +232,7 @@ export function ProfilePage({ header, person, menu, onMenu, accounts, recent, on
         </Glass>
       ))}
       {sheet && (
-        <Menu x={1840 - MENU.w} y={360} title={sheet.friend.name} lines={sheetLines(sheet.friend).map((label) => ({ id: label, label }))} at={sheet.at} />
+        <Menu x={1840 - MENU.w} y={360} title={sheet.friend.name} lines={sheetLines(sheet.friend)} at={sheet.at} />
       )}
     </>
   );

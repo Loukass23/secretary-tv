@@ -10,7 +10,7 @@ import { PlayerMenu } from "@secretary/catalog-kit/src/ui/PlayerMenu.tsx";
 import { ControlCentre } from "@secretary/catalog-kit/src/ui/ControlCentre.tsx";
 import { SagaTimeline } from "@secretary/catalog-kit/src/ui/SagaTimeline.tsx";
 import { NuvioFolder } from "@secretary/catalog-kit/src/ui/NuvioFolder.tsx";
-import { Profiles } from "@secretary/launcher/src/account.tsx";
+import { Profiles, SignIn } from "@secretary/launcher/src/account.tsx";
 import { ProfilePage } from "@secretary/launcher/src/profile.tsx";
 import { WatchTogether } from "@secretary/launcher/src/party.tsx";
 import type { Stream } from "@secretary/catalog-kit/src/lib/streams.ts";
@@ -110,6 +110,7 @@ export const SCREENS = [
   "Settings · phones",
   "Search · phone here",
   "Phone app",
+  "Sign in",
 ] as const;
 
 /** Settings' look rows, shared with the toolbar: a change in either shows in both (catalog-kit applyLook). */
@@ -124,7 +125,8 @@ const SETTINGS_TABS: Record<string, SettingTab | "SmartThings" | "YouTube" | "Up
   "Settings · appearance": "Appearance",
 };
 
-const MENU = ["Profiles", "TV settings", "Theme: Night", "🔇 Spoken replies: off"];
+/** The avatar's menu, as app.tsx has it. */
+const menuLines = () => [tr("Switch profile"), tr("TV settings"), tr("Theme: Night"), `🔇 ${tr("Spoken replies: off")}`];
 const CATALOG: Record<string, CatalogType> = { Cinema: "movie", Shows: "series", Anime: "anime" };
 
 export function ScreensPage(props: PageProps & { art: Art; screen: number; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
@@ -137,7 +139,7 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   if (name === "Player · options" || name === "Control centre") return <OverVideo key={name} art={props.art} centre={name === "Control centre"} />;
   if (name === "Timeline") return <SagaTimeline collection={sagaFixture(props.art)} active onOpenTitle={noop} onStateChange={noop} onBack={noop} />;
   if (name === "Folder") return <Folder art={props.art} />;
-  if (name === "Profile" || name === "Who's watching" || name === "Watch together") return <People key={name} {...props} name={name} />;
+  if (name === "Profile" || name === "Who's watching" || name === "Watch together" || name === "Sign in") return <People key={name} {...props} name={name} />;
   if (name === "Mood") return <Lights {...props} />;
   if (name === "Player · paused") return <PausedPlayer art={props.art} />;
   if (name.includes("page")) return <DetailScreen key={name} variant={name} art={props.art} />;
@@ -186,7 +188,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
     if (child || below) return cards;
     // Before "Add to home", which ends the row.
     const at = cards.at(-1)?.key === "add" ? cards.length - 1 : cards.length;
-    return [...cards.slice(0, at), { kind: "apps" as const, key: "apps", label: "Apps", run: noop, items: shelfFixture(art) }, ...cards.slice(at)];
+    return [...cards.slice(0, at), { kind: "apps" as const, key: "apps", label: tr("Apps"), run: noop, items: shelfFixture(art) }, ...cards.slice(at)];
   }, [art, JSON.stringify(shown), turn, rev, gone, played, tab]);
   const columns = useMemo(() => applyOrder(base, order), [base, order]);
   const [focus, setFocus] = useState<Focus>(start === "row" ? { area: "row", col: 0, i: 0 } : { area: start, i: 0 });
@@ -231,7 +233,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
     apps: focus.area === "apps" ? apps.length : 0,
     appsAcross: APPS_ACROSS,
     cols: rowLayout(columns, openCol).nav,
-    menu: menuOpen ? MENU.length : 0,
+    menu: menuOpen ? menuLines().length : 0,
     moods: stripOpen ? moods.length + 1 : 0,
     header: HEADER_ITEMS,
   };
@@ -362,7 +364,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
         focus={focus}
         time="16:20"
         ask={{ ...(answered ? ASK_ANSWER : ASK_IDLE), focused: focus.area === "ask", full: focus.area === "chat" }}
-        menu={menuOpen ? MENU : null}
+        menu={menuOpen ? menuLines() : null}
         glow={glow}
         columns={columns}
         styleMenu={styleMenu}
@@ -371,7 +373,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
         open={2}
         status=""
         links={["sync"]}
-        menuInfo={["Nuvio · synced as Robin"]}
+        menuInfo={[tr("Nuvio · synced as {name}", { name: "Robin" })]}
         me={{ name: "Robin", color: "#5b52e6" }}
         mood={mood}
         moodStrip={stripOpen ? { moods, active: mood } : null}
@@ -439,20 +441,40 @@ function Folder({ art }: { art: Art }) {
   return <NuvioFolder type="movie" {...FOLDER_FIXTURE} keys={{}} look={{ ...DEFAULT_SETTINGS.collections, folderView: "rows" }} active onOpen={noop} onBack={noop} />;
 }
 
-/** The profile page, the picker (no account signed in here) and Watch together, over the home's wallpaper. */
+/** What Nuvio would answer a TV that asks to sign in: a made-up code that nothing takes. Anything else is not there. */
+const nuvioAnswer = (url: string): unknown =>
+  url.includes("/signup") ? { access_token: "example", refresh_token: "example", expires_in: 3600, user: { id: "example" } }
+  : url.includes("start_tv_login_session") ? [{ code: "example", web_url: "https://nuvio.example.com/tv-login?code=a-code-for-the-workbench-only", poll_interval_seconds: 60 }]
+  : url.includes("poll_tv_login_session") ? [{ status: "pending" }]
+  : null;
+
+/** The profile page, the picker (no account signed in here), Watch together and the sign-in, over the home's wallpaper. Nothing is asked of Nuvio. */
 function People({ mode, theme, backdrop, art, name }: PageProps & { art: Art; name: string }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const real = window.fetch;
+    window.fetch = (async (input: RequestInfo | URL) => {
+      const body = nuvioAnswer(String(input));
+      return new Response(JSON.stringify(body), { status: body ? 200 : 503 });
+    }) as typeof fetch;
+    setReady(true);
+    return () => {
+      window.fetch = real;
+    };
+  }, []);
+  if (!ready) return null;
   return (
     <GlassRoot mode={mode} wallpaper={backdrop?.wallpaper} frost={backdrop?.frost} sheen={{ palette: null }} class={theme === "day" ? "nest sg-day" : "nest"}>
       {name === "Profile" ? (
         <ProfilePage
           header={PANEL_HEADER}
           person={PANEL_HEADER.person}
-          menu={MENU}
+          menu={menuLines()}
           onMenu={noop}
           accounts={[
-            { label: "Nuvio", value: "Watching as Alex", run: noop },
-            { label: "Simkl", value: "Not connected", run: noop },
-            { label: "SmartThings", value: "Connected", run: noop },
+            { label: "Nuvio", value: tr("Watching as {name}", { name: "Alex" }), run: noop },
+            { label: "Simkl", value: tr("Not connected"), run: noop },
+            { label: "SmartThings", value: tr("Connected"), run: noop },
           ]}
           recent={art.posters.slice(0, 10).map((poster, i) => ({ poster, title: `Title ${i + 1}`, open: noop }))}
           onJoinRoom={noop}
@@ -461,6 +483,8 @@ function People({ mode, theme, backdrop, art, name }: PageProps & { art: Art; na
         />
       ) : name === "Watch together" ? (
         <WatchTogether header={PANEL_HEADER} onClose={noop} onJoinHere={noop} />
+      ) : name === "Sign in" ? (
+        <SignIn onDone={noop} onClose={noop} />
       ) : (
         <Profiles onPicked={noop} onSignIn={noop} onSignedOut={noop} onClose={noop} />
       )}
@@ -601,7 +625,7 @@ function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" |
         onLook(next.general);
       }}
       header={HEADER}
-      apps={SETTINGS_APPS}
+      apps={SETTINGS_APPS.map((a) => (a.note ? { ...a, note: tr(a.note) } : a))}
       hostTabs={[st, youtubeTab(youtubeLibrary(false)), accountsTab(), phonesTab(), updatesTab(updates)]}
       initialTab={tab}
       onSearch={noop}
