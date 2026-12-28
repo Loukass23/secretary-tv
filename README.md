@@ -91,7 +91,7 @@ Checking a TorBox source adds it to the account, so those are checked ahead only
 AllDebrid and Debrid-Link are planned (`packages/core`, one file per service).
 
 There is also a home server with a phone companion, Secretary Desk (`packages/server`). It is optional and
-[being retired](docs/server-retirement.md): everything on the TV now works without it, or is on its way to.
+[being retired](docs/server-retirement.md): the TV no longer uses it.
 
 ## Packages
 
@@ -152,7 +152,7 @@ Both checks run on every pull request, with a build of each TV app. [CONTRIBUTIN
 - [design.md](docs/design.md): the workbench, tokens and the TV rules linter
 - [performance.md](docs/performance.md): measured numbers, and the reasoning behind them
 - [lessons.md](docs/lessons.md): what a Samsung TV does and does not allow
-- [server-retirement.md](docs/server-retirement.md): what still needs the home server
+- [server-retirement.md](docs/server-retirement.md): how the TV stopped needing the home server
 - [antigravity.md](docs/antigravity.md): working on it with Google Antigravity
 - [history/](docs/history): finished plans and investigations, kept for their reasons
 

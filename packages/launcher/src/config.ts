@@ -1,7 +1,6 @@
 import { isAndroid } from "@secretary/tv-kit";
 import { MOOD_SETTLE_MS, MOOD_STEP_MS, moodMs } from "@secretary/smartthings";
 
-declare const __SERVER_URL__: string | undefined;
 declare const __NUVIO_URL__: string | undefined;
 declare const __NUVIO_KEY__: string | undefined;
 declare const __PARTY_URL__: string | undefined;
@@ -19,8 +18,6 @@ declare const __WEATHER_LON__: string | undefined;
 declare const __WEATHER_CITY__: string | undefined;
 declare const __MOOD_STEP_MS__: string | undefined;
 declare const __MOOD_SETTLE_MS__: string | undefined;
-
-export const SERVER_URL = (typeof __SERVER_URL__ !== "undefined" ? __SERVER_URL__ : "").replace(/\/$/, "");
 
 export const NUVIO_URL = typeof __NUVIO_URL__ !== "undefined" ? __NUVIO_URL__ : "";
 export const NUVIO_KEY = typeof __NUVIO_KEY__ !== "undefined" ? __NUVIO_KEY__ : "";
@@ -47,7 +44,7 @@ export const ST_TOKEN = typeof __ST_TOKEN__ !== "undefined" ? __ST_TOKEN__ : "";
  * server. The key ships inside the .wgt, so use one restricted to the Generative Language API.
  */
 export const GEMINI_KEY = typeof __GEMINI_KEY__ !== "undefined" ? __GEMINI_KEY__ : "";
-/** Groq's Whisper for turning the room microphone's clip into words, ahead of Gemini; empty uses Gemini or the server. */
+/** Groq's Whisper for turning the room microphone's clip into words, ahead of Gemini; empty uses Gemini. */
 export const GROQ_KEY = typeof __GROQ_KEY__ !== "undefined" ? __GROQ_KEY__ : "";
 
 /** The YouTube card: a Data API key for what is popular (empty: the card is a way into the app), and the TV's YouTube app id. */

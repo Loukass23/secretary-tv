@@ -31,7 +31,7 @@ import {
   togglePinSaga,
 } from "../src/lib/sagas.ts";
 import { tryInOrder } from "../src/lib/autopick.ts";
-import { createStreamClient, parseStreamInfo } from "../src/lib/streams.ts";
+import { parseStreamInfo } from "../src/lib/streams.ts";
 import { fetchMeta, groupAnimeMetas, setMetaKeys, stripSeasonSuffix, toTitle } from "../src/lib/cinemeta.ts";
 import {
   ACCENT_THEMES,
@@ -166,32 +166,6 @@ test("autopick: gives up after max and stops when cancelled", async () => {
   assert.equal(calls, 2);
   assert.equal(await tryInOrder([1, 2], fail, { max: 2, cancelled: () => true }), null);
   assert.equal(calls, 2);
-});
-
-test("streams: one request per title inside the TTL, retried after a failure, supports overrideType", async () => {
-  let calls = 0;
-  let t = 0;
-  let ok = false;
-  const seenUrls: string[] = [];
-  const f = (async (input: RequestInfo | URL) => {
-    calls++;
-    seenUrls.push(String(input));
-    return ok
-      ? new Response(JSON.stringify({ streams: [{ name: "n", title: "t", url: "u" }] }))
-      : new Response("no", { status: 500 });
-  }) as unknown as typeof fetch;
-  const c = createStreamClient("http://s", "movie", f, () => t);
-  await assert.rejects(c.get("tt1"));
-  ok = true;
-  const [a, b] = await Promise.all([c.get("tt1"), c.get("tt1")]);
-  assert.equal(a[0].url, "u");
-  assert.equal(a, b);
-  assert.equal(calls, 2);
-  t = 5 * 60_000;
-  await c.get("tt1");
-  assert.equal(calls, 3);
-  await c.get("tt2:1:1", { season: 1, episode: 1 }, "series");
-  assert.ok(seenUrls.at(-1)?.includes("/stream/series/tt2%3A1%3A1.json"));
 });
 
 test("cinemeta: catalog items use imdb_id; entries without a tt id are dropped", () => {

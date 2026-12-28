@@ -55,7 +55,7 @@ import { type AddonRowDef, addonRowDefs, nextPage } from "./lib/addons.ts";
 import { addons, addonStore, debrids, loadDebrid, playable, pluginHost, pluginsActive, pluginStore, publishStatus } from "./lib/plugins.ts";
 import { matchPref, prefOf } from "./lib/sourcepref.ts";
 import { isDead } from "./player/session.ts";
-import { createPluginStreamClient, createStreamClient, parseStreamInfo, type Stream } from "./lib/streams.ts";
+import { createPluginStreamClient, parseStreamInfo, type Stream } from "./lib/streams.ts";
 import { safeToCheck } from "./lib/verify.ts";
 import { type TitleAction, titleMenu } from "./lib/titlemenu.ts";
 import { type CatalogType, type HomeRow, isSeries, streamType, type Title, type Video } from "./lib/types.ts";
@@ -72,8 +72,6 @@ export interface CatalogConfig {
   type: CatalogType;
   /** The kind's name (Cinema, Shows, Anime), shown on the catalog home before a title has focus. */
   heading: string;
-  /** Base URL of packages/server, no trailing slash. */
-  serverUrl: string;
   /** Secretary, which this catalog runs inside (docs/embedding-catalog.md). */
   embedded: EmbeddedHost;
   /** Open this title's detail page first (embedded: the home's Resume and picks). */
@@ -157,7 +155,7 @@ const HEADING_FOR: Record<CatalogType, string> = {
   anime: "Anime",
 };
 
-export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, hub }: CatalogConfig) {
+export function CatalogApp({ type, heading, embedded, open, folder, hub }: CatalogConfig) {
   // One Nuvio client for the page: Secretary's.
   if (embedded.cloud) shareCloud(embedded.cloud);
   // A child's profile: its own lists only, and no way to Settings, the assistant or a party (docs/launcher.md).
@@ -175,7 +173,6 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
     setLibraryRemote(nuvioLibrary());
     setCollectionsRemote(nuvioCollections());
     lists.current = startListSync(pluginStore, addonStore);
-    const server = createStreamClient(serverUrl.replace(/\/$/, ""), streamType(type));
     void pluginStore.refresh();
     void addonStore.refresh();
     return createPluginStreamClient(
@@ -190,7 +187,6 @@ export function CatalogApp({ type, heading, serverUrl, embedded, open, folder, h
           scope: (hint?.anime ?? activeNow.current === "anime") ? "anime" : "general",
         }),
       pluginsActive,
-      server,
       playable,
       streamType(type),
     );

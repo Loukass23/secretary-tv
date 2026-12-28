@@ -2,22 +2,13 @@
 
 The home server (`packages/server`, Secretary Server and Secretary Desk) is being retired: Secretary should work
 from the TV alone, with Nuvio Cloud, SmartThings and the assistant's own keys. This is the inventory of everything
-the TV still asks the server for, checked on 2026-11-25 by grepping the repo for `SERVER_URL`, `serverUrl`,
-`setResumeServer` and the server's routes (`packages/server/src/app.ts`).
+the TV asked the server for on 2026-11-25, by the server's routes (`packages/server/src/app.ts`).
 
-**Status, 28 December 2026:** rows 1 to 12 and 15 are done: the TV asks the server for none of them. Rows 13 and 16 are
-left, behind the check named under "Order". A row not marked done says what replaces it on the TV, or that it goes, and
-roughly what it costs.
+**Status, 28 December 2026:** the TV asks the server for nothing any more, and no build knows its address. What is left is the
+server itself (row 16): `packages/server`, its Docker image and its page in the docs.
 
 Effort: **S** is up to half a day, **M** one to two days, **L** three days or more. Each estimate includes tests
 (`node --test`, fake responses) and the doc it touches, not a TV measurement.
-
-## How the TV finds the server
-
-`SECRETARY_TV_SERVER_URL` in `.env.tizen` is built into Secretary as `SERVER_URL`
-(`launcher/src/config.ts`, `launcher/vite.config.ts`, `tv-kit/scripts/tizen.mjs`). Empty means no server, and every
-feature below already has a no-server branch, except where the table says otherwise. The catalog gets the same
-address as `serverUrl` (`launcher/src/catalog-host.tsx` → `catalog-kit/src/app.tsx`).
 
 ## Inventory
 
@@ -35,18 +26,14 @@ address as `serverUrl` (`launcher/src/catalog-host.tsx` → `catalog-kit/src/app
 | 10 | **Continue watching sync** | `GET /resume`, `GET/PUT /resume/<kind>` | was `setResumeServer`, `pushResume`, `syncResume` and half of `syncAllResume` in `catalog-kit/src/lib/resume.ts`, and `SYNC_BACKEND=secretary` | **Done.** Nuvio Cloud syncs progress, My List and collections, and is the only backend; signed out, the TV keeps its local list. Checked first on an Android TV emulator (see "Checks"). | done |
 | 11 | **"Server online" status** | `/resume` used as a health check | was `serverOnline` in `app.tsx` | **Done.** No server icon under the name, and no line about it in the profile menu. | done |
 | 12 | **Hand-off from the phone** | `POST /handoff`, `GET /handoff/<kind>` | was `consumeHandoff` in `catalog-kit/src/lib/resume.ts` | **Done.** Nothing called it. The phone app opens titles on the TV through its own relay (`docs/phone.md`). | done |
-| 13 | **Streams fallback** | `GET /stream/<type>/<id>.json`, `GET /resolve/<hash>`, `/manifest.json` | `createStreamClient(serverUrl, …)` in `catalog-kit/src/app.tsx`, the fallback behind `createPluginStreamClient` (8 s cap) | The plugins on the TV (`packages/plugins`) and debrid from the TV (`packages/core`) find and resolve streams already. Before removing, check on the TV that every kind the server resolved (cached debrid links, file choice per episode, the redirect the player follows) resolves from the TV, then drop the fallback (`createStreamClient`, `fallbackMs`). The risk is titles that today only play through the server. | M–L |
+| 13 | **Streams fallback** | `GET /stream/<type>/<id>.json`, `GET /resolve/<hash>`, `/manifest.json` | was `createStreamClient` in `catalog-kit/src/lib/streams.ts`, behind `createPluginStreamClient` | **Done.** The plugins and addons on the TV find the streams and debrid resolves them there (`packages/plugins`, `packages/core`). With nothing found, the search ends at once. Checked first on a Chromecast HD (see "Checks"). | done |
 | 14 | **Debrid cloud list** | `GET /cloud` | none on the TV (Desk only) | Goes with the server. | none |
 | 15 | **Secretary Desk** (phone companion) | `/companion`, `/remote`, `/health` | was the notice "ask from your phone at …/companion" (`app.tsx`) | **Done.** The TV no longer sends anyone there: "No TV keyboard here". The phone app (`docs/phone.md`) is what a phone is for now. | done |
-| 16 | **Build, deploy and hosting** | n/a | `SECRETARY_TV_SERVER_URL` (`.env.tizen.example`, `tizen.mjs`, `launcher/vite.config.ts`, `config.ts`), `SERVER_URL` in `design/vite.config.ts`, the `serverUrl` prop of `CatalogHost` and `CatalogApp`, the root `Dockerfile`, `docs/hosting.md`, the README's server sections, `packages/server` | Last, once rows 2 to 15 are done: remove the setting, the prop, the Docker image and the package, and the server's CI tests. Removing the server code paths frees part of Secretary's gzip budget (`budget.json`). | S |
+| 16 | **Build, deploy and hosting** | n/a | was `SECRETARY_TV_SERVER_URL`, `SERVER_URL` and the `serverUrl` prop of `CatalogHost` and `CatalogApp` | **The TV's side is done.** Left, once the owner says so: `packages/server` with its tests, the root `Dockerfile`, `docs/hosting.md`, its lines in `.env.example`, and the README's and `CLAUDE.md`'s words about it. | S |
 
 ## Order
 
-1. Rows 3 to 9, 11, 12 and 15 are done.
-2. Row 10 is done, after the check that a fresh TV signed in to Nuvio fills Continue watching.
-3. Row 13 needs a TV session to compare what plays with and without the server; do it before row 16.
-4. Row 2 is done.
-5. Row 16 closes the retirement.
+Rows 1 to 13 and 15 are done, and so is the TV's side of row 16. Deleting the server closes the retirement; row 14 goes with it.
 
 ## Checks
 
@@ -55,3 +42,17 @@ signed in to Nuvio on a test profile. A film at 42% and an episode at 43% were p
 storage was then emptied but for the sign-in, and the page loaded anew. Continue watching came back with both, the newest first,
 with their art, episode and progress. The same again once the server's code was gone, from an emptied app and a real first
 sign-in with the code on the screen. Not tried on a Samsung TV or a real Android TV.
+
+**Row 13, 28 December 2026**, on a Chromecast HD with a build that had the server's address, on a test profile: the same titles
+with the address as it was, then with it emptied before the page's code ran. No server answered at that address, and without
+`UPSTREAM_ADDON` it has no streams to give (`/stream` is then an empty list), so it added nothing in either state.
+
+| Title | With the address | Without |
+| --- | --- | --- |
+| A film | 15 sources, plays | 15 and the same first choice, plays |
+| An episode of a well-known show | 20 sources, plays | 20 and the same first choice, plays |
+| An anime episode | 16 sources, plays | 16 and the same first choice, plays |
+| An episode of a little-known show | 7 sources, "Playback error" | the same |
+| A film not out yet | none; the one time the server was asked, "address unreachable" after 3.2 s | none, and nothing asked |
+
+Not tried: a server running with an addon of its own, which nobody here has set up.

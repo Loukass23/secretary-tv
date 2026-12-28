@@ -80,8 +80,6 @@ function wgtPath() {
 }
 
 function build() {
-  // An address, not a secret: the TV reaches the server at this LAN URL.
-  if (process.env.SECRETARY_TV_SERVER_URL === undefined) process.env.SECRETARY_TV_SERVER_URL = "";
   run("pnpm", ["exec", "vite", "build"]);
   run("node", [join(KIT, "scripts/check-budget.mjs")]);
 }

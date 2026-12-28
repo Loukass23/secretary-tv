@@ -4,7 +4,6 @@
  * empty and uses what the TV kept (docs/releases.md, "Keys").
  */
 export const SETUP: Record<string, string> = {
-  __SERVER_URL__: "SECRETARY_TV_SERVER_URL",
   // Empty: the public Nuvio Cloud.
   __NUVIO_URL__: "NUVIO_URL",
   __NUVIO_KEY__: "NUVIO_KEY",
@@ -16,7 +15,7 @@ export const SETUP: Record<string, string> = {
   __ST_CLIENT_ID__: "SMARTTHINGS_CLIENT_ID",
   __ST_CLIENT_SECRET__: "SMARTTHINGS_CLIENT_SECRET",
   __ST_TOKEN__: "SMARTTHINGS_TOKEN",
-  // Ask Nest on the TV (docs/launcher.md): Gemini without the server, and where the weather is for.
+  // Ask Nest on the TV (docs/launcher.md): Gemini, and where the weather is for.
   // Its own name: tizen.mjs also reads .env, and the server's GEMINI_API_KEY must not end up in a .wgt unasked.
   __GEMINI_KEY__: "NEST_GEMINI_API_KEY",
   __GROQ_KEY__: "NEST_GROQ_API_KEY",

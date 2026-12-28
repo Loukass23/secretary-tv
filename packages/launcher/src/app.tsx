@@ -42,7 +42,7 @@ import {
 import { allHalfway, CONTINUE_KEY, type ContinueTab, follow, type Halfway, tabbed } from "./continue-card.ts";
 import { localBrain, localReminders, NestError } from "./brain.ts";
 import { accounts, askWho, cloud, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
-import { GEMINI_KEY, GROQ_KEY, HIDE, PHONE_URL, PINS, SERVER_URL, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
+import { GEMINI_KEY, GROQ_KEY, HIDE, PHONE_URL, PINS, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "@secretary/catalog-kit/src/lib/home/order.ts";
 import { type CardStyle, collapsedShape, loadCardStyles, openStyleMenu, saveCardStyles, styleable, type StyleMenu, stepStyleMenu, styleFor } from "./card-style.ts";
@@ -3136,7 +3136,7 @@ export function App() {
           onClose={() => setView("home")}
         />
       ) : view === "catalog" && catalog ? (
-        <CatalogHost entry={catalog} host={embeddedHost} serverUrl={SERVER_URL} />
+        <CatalogHost entry={catalog} host={embeddedHost} />
       ) : view === "youtube" ? (
         null // under the screens, below
       ) : view === "profile" ? (

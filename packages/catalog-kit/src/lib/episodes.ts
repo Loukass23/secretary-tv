@@ -61,7 +61,7 @@ export function defaultEpisode(
 export const episodeLabel = (v: Pick<Video, "season" | "episode">) =>
   v.season === 0 ? `Special ${v.episode}` : `S${v.season}E${v.episode}`;
 
-/** What the server needs to pick the right file out of an anime batch: IMDb-style numbers and the running number. */
+/** What it takes to pick the right file out of an anime batch: IMDb-style numbers and the running number. */
 export interface FileHint {
   season?: number;
   episode?: number;
