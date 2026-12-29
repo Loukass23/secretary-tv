@@ -57,7 +57,7 @@ import { css } from "../lib/spoilerbands.ts";
 import { bandedStill, BLANK, readableStill, stillBands } from "./stillbands.ts";
 import type { ProviderStatus } from "@secretary/plugins";
 import { decide, type StartAfter, waitMs } from "../lib/autoplay.ts";
-import { releaseOf } from "../lib/party.ts";
+import { partyRules, partySources } from "../lib/party.ts";
 import { ago, failureLabel } from "../lib/failures.ts";
 import { sizeLabel } from "../lib/say.ts";
 import { onPluginStatus, pluginStore, pluginsActive, shortName } from "../lib/plugins.ts";
@@ -692,15 +692,15 @@ export function Detail({
   }, [!!pending]);
   useEffect(() => {
     if (!pending || !active) return;
-    // Together, only a torrent source can be shared (its fingerprint), so autoplay picks among those.
-    const pool = (pending.together ? listed?.filter((s) => releaseOf(s)) : listed) ?? [];
+    // Together, everyone plays the one file, so autoplay picks among those that can be shared (lib/party.ts).
+    const pool = (listed && pending.together ? partySources(listed, rules) : listed) ?? [];
     const d = decide({
       candidates: pool,
       status: pluginStatus,
       done: done !== undefined,
       elapsedMs: Date.now() - (targetId ? (searchStarted.current[targetId] ?? Date.now()) : Date.now()),
       waitMs: waitMs(startAfter),
-      rules,
+      rules: pending.together ? partyRules(rules) : rules,
       // Played as soon as it is found; while its provider still searches, waited for within the wait.
       remembered: pref ? { url: previous?.url ?? "", provider: pref.provider } : undefined,
     });

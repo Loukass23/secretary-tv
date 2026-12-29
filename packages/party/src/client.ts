@@ -93,6 +93,9 @@ export function partyErrorText(e: unknown): string {
   return "The party service did not answer. Try again.";
 }
 
+/** The film's or show's own name in a room's title, which ends with the episode ("The Harbour · S1E3"). */
+export const roomTitle = (title: string): string => title.replace(/ · (?:S\d+E\d+|Special \d+)$/, "");
+
 /** Which catalog app plays a room's content, and the title id its detail page opens. */
 export function contentApp(contentId: string): { type: "movie" | "series" | "anime"; titleId: string } {
   const parts = contentId.split(":");

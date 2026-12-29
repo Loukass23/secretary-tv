@@ -14,6 +14,8 @@ import {
 } from "@secretary/party/src/protocol.ts";
 import { PartyHttpError } from "@secretary/party/src/client.ts";
 import { ServerClock } from "@secretary/party/src/sync.ts";
+import { defaultCaps } from "@secretary/core";
+import { devicePlays, rankSources, type Rules } from "./rules.ts";
 import type { Stream } from "./streams.ts";
 import { withHint } from "./streams.ts";
 import type { FileHint } from "./episodes.ts";
@@ -358,21 +360,43 @@ export function sizeBytes(label: string | undefined): number {
 }
 
 /**
- * The fingerprint of a source, never its link: only torrent sources (debrid:<service>:<hash>[/<idx>]) have one.
- * `sizeLabel` is the size the source's name shows.
+ * The fingerprint of a source, never its link: a torrent's (debrid:<service>:<hash>[/<idx>]), or that of a ready-made link
+ * which names its torrent (`hash`). `sizeLabel` is the size the source's name shows.
  */
-export function releaseOf(s: Pick<Stream, "url">, sizeLabel?: string): Release | null {
+export function releaseOf(s: Pick<Stream, "url" | "hash">, sizeLabel?: string): Release | null {
   const m = s.url.match(DEBRID_URL);
-  if (!m) return null;
-  return { infoHash: m[2].toLowerCase(), fileIdx: m[3] != null ? Number(m[3]) : -1, size: sizeBytes(sizeLabel) };
+  const infoHash = m?.[2].toLowerCase() ?? s.hash;
+  return infoHash ? { infoHash, fileIdx: m?.[3] != null ? Number(m[3]) : -1, size: sizeBytes(sizeLabel) } : null;
 }
 
 /**
- * The room's release as a source of this TV's own: the same torrent and file through this TV's debrid service, so
- * each member resolves its own link. Null when this TV has no debrid key.
+ * The rules a party's source is picked by: everyone plays the one file, on whatever TV they have, so 1080p goes before 4K,
+ * and a sound every TV has before one that is not named, then DTS and TrueHD.
  */
-export function streamFor(release: Release, service: string | undefined, title: string, hint?: FileHint): Stream | null {
-  if (!service) return null;
+export const partyRules = (rules: Rules): Rules => ({ ...rules, uhd: false, sound: defaultCaps, sureSound: true });
+
+/** The sources a party may start on: those with a fingerprint, and of them those every TV plays, when there are any. */
+export function partySources<T extends Stream>(list: readonly T[], rules: Rules): T[] {
+  const shareable = list.filter((s) => !s.notice && releaseOf(s));
+  const everywhere = shareable.filter((s) => devicePlays(s, partyRules(rules)));
+  return everywhere.length ? everywhere : shareable;
+}
+
+/** The next episode's source for a party: the torrent that is playing when it holds the season, else the best to share. */
+export function nextSource<T extends Stream>(found: readonly T[], playing: Pick<Stream, "url" | "hash"> | undefined, rules: Rules): T | undefined {
+  const now = playing && releaseOf(playing)?.infoHash;
+  const same = now && found.find((s) => releaseOf(s)?.infoHash === now && !rules.isDead?.(s));
+  return same || rankSources(partySources(found, rules), partyRules(rules))[0];
+}
+
+/** The name of a room's release: the room says nothing of its quality, so the player shows none. */
+export const ROOM_SOURCE = "Watch together";
+
+/**
+ * The room's release as a source of this TV's own: the same torrent and file through this TV's debrid service, so
+ * each member resolves its own link.
+ */
+export function streamFor(release: Release, service: string, title: string, hint?: FileHint): Stream {
   const base = `debrid:${service}:${release.infoHash}${release.fileIdx >= 0 ? `/${release.fileIdx}` : ""}`;
-  return { name: "Watch together", title, url: hint ? withHint(base, hint) : base };
+  return { name: ROOM_SOURCE, title, url: hint ? withHint(base, hint) : base };
 }

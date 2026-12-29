@@ -178,7 +178,7 @@ import { saverItems, sendSaver } from "./saver.ts";
 import { listInputs, openInput } from "./tv-inputs.ts";
 import { allApps, APP_ORDER_KEY, APPS_ACROSS, CARD_ACROSS, loadAppOrder, moveApp, orderApps, type ShelfItem, shelfItems, type TvInput } from "./shelf.ts";
 import { startFriends } from "./friends.ts";
-import { contentApp, partyErrorText } from "@secretary/party/src/client.ts";
+import { contentApp, partyErrorText, roomTitle } from "@secretary/party/src/client.ts";
 import { SearchScreen } from "./search.tsx";
 import { applyLanguage } from "./language.ts";
 import { getAudioRouteState, play, record, refreshAudioDevices, stopPlayback, watchAudioDevices, type AudioRouteState, type Recording } from "./voice.ts";
@@ -3215,7 +3215,7 @@ export function App() {
             void partyApi.summary(code).then(
               (room) => {
                 const { type: kind, titleId } = contentApp(room.contentId);
-                browse({ type: kind, open: { type: kind, title: { id: titleId, name: room.title, year: "", rating: "" }, autoPlay: false, room: room.code } });
+                browse({ type: kind, open: { type: kind, title: { id: titleId, name: roomTitle(room.title), year: "", rating: "" }, autoPlay: false, room: room.code } });
               },
               (e) => flash(tr(partyErrorText(e))),
             )

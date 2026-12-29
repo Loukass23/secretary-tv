@@ -8,9 +8,8 @@ about the account beyond the room's lifetime.
 Nuvio Legacy has a feature like this. As with `docs/history/legacy-port-plan.md`, only the idea is taken: the protocol, names,
 numbers and code here are ours. Every number below is a product decision for AVPlay on the reference TV.
 
-Status: the service and the TV client are built and tested with `node:test`; **the service is not deployed**, so a
-build without `PARTY_URL` hides Watch together. "The TV client" below is the TV side; "Deploying" is what the maintainer
-runs before the first party.
+Status: the service is deployed ("Deploying" below), and two TVs have watched together ("Tried on two TVs"). A build
+without `PARTY_URL` hides Watch together. "The TV client" below is the TV side.
 
 ## Pieces
 
@@ -278,7 +277,8 @@ These come from `docs/lessons.md` and shape the client, not the server:
   reconnects with a new ticket, reads `welcome`, and rejoins as `catching_up` if the room is playing.
 - **No URLs leave the TV.** The client sends the fingerprint from the source it picked. A guest whose debrid account
   cannot resolve that `{ infoHash, fileIdx, size }` reports `phase: "error"`, is left out at the wait cap, and is shown
-  "This release is not available on your account".
+  "This release is not available on your account". When its TV had the file and could not play it, it is shown why
+  ("This release does not play here: its audio cannot play on this TV").
 - **Budget.** `src/sync.ts` and `src/protocol.ts` are written to be imported by path into a Tizen app (no Workers or
   Node APIs). They add about 2 KB gzip.
 
@@ -299,13 +299,17 @@ Secretary looks a code up on its home screen, and its catalog joins the room.
 ### Starting and joining
 
 - **Start**: on a detail page, 👥 Watch together › Start a party. Autoplay picks the source as Play would, but only
-  among torrent sources, since only those have a fingerprint. The room is created paused at the resume point, as the
+  among those with a fingerprint: torrents, and ready-made links that name theirs (an `infoHash` beside the link, or
+  `hash=` in its query; `toItem` in `plugins/src/host.ts` keeps it as the stream's `hash`). Everyone plays that one
+  file, with no second try, so among them it takes one that every TV plays (`partySources`, `partyRules`): 1080p before
+  4K, no source whose only sound is DTS or TrueHD unless there is nothing else, and, in the viewer's language, one that
+  names a common sound before one that names none. The room is created paused at the resume point, as the
   signed-in profile, with host control; the host's TV opens the player on that source, prepared and paused, with the
   code on screen. OK starts it for everyone.
 - **Join**: Home › 👥 › type the code; Secretary shows the room's title and member count, then opens the catalog with
   `open: { type, title, room }` in the launch payload (`nuvio/src/handoff.ts`). The app asks for a ticket, connects,
   and opens the room's content from `welcome`: the title's meta, the episode by its id, and the release through **this
-  TV's first debrid service** (`debrid:<service>:<hash>[/<fileIdx>]` with the episode hint). The detail page's
+  TV's own debrid services**, in the viewer's order (`debrid:<service>:<hash>[/<fileIdx>]` with the episode hint). The detail page's
   "Join with a code" does the same without Nest.
 - A room that is already playing is opened 6 s ahead of it (about what opening a remote file takes), and the drift rule
   fixes the rest with one reopen.
@@ -333,7 +337,8 @@ Secretary looks a code up on its home screen, and its catalog joins the room.
   host role over), and Close / Leave / End for everyone (host). Back closes the panel.
 - Back in the player leaves the party and the player. The room goes on; a host that leaves stays host for 30 s.
 - The skip pill, the Up next card and the pause panel are off in a party. At the end of an episode, a TV that may
-  command looks up the next episode's sources, prefers the same release as before, and sends `next`.
+  command looks up the next episode's sources and sends `next` with the torrent that is playing when it holds the season, else
+  with a source picked as at the start (`nextSource`).
 - When the party closes (ended, expired, refused), the notice says why and the player plays on alone with the usual
   keys.
 
@@ -383,7 +388,26 @@ Paste boxes need no sign-in: the code is the secret, and it is shown only on the
 
 ## Deploying
 
-Deployed on 28 Nov 2026 to the maintainer's account at `https://secretary-party.lucasdps.workers.dev`, with `TICKET_SECRET` set. Smoke-tested: paste boxes, the page and `/rooms/<code>` without a session (401). Rooms have not yet been tried between two TVs.
+Deployed on 28 Nov 2026 to the maintainer's account at `https://secretary-party.lucasdps.workers.dev`, with `TICKET_SECRET` set. Smoke-tested: paste boxes, the page and `/rooms/<code>` without a session (401). 
+
+### Tried on two TVs
+
+29 December 2026, a Chromecast HD (host) and a 50-inch Samsung on Tizen 8 (guest), two profiles on two accounts, all
+sources ready-made links.
+- **Works:** the start, joining by code from the home and from a title page, starting together, pause, a jump, "only the
+  host", reactions, handing the remote over, the next episode, and End for everyone.
+- **In step:** 0.2 to 0.4 s apart after a start, 0.3 to 1.5 s after a jump (under 2 s is lived with, above).
+- **Mended on the way:**
+  - ready-made links could not be shared, so no party could start there;
+  - the first pick was a copy that did not name its sound, which the Samsung could not play: a named one goes first now;
+  - the Samsung played another episode of a season pack, under the right title (`lessons.md`, "Choosing the file inside a
+    torrent");
+  - the guest was told "not available on your account" for a sound its TV could not play, a joined title said its episode
+    twice, and a release of unknown quality had an "SD" badge.
+- **Tried by calling its step, not by playing to the end:** the next episode, as an ended one counts as watched.
+- **Not tried:** a stall, more than two TVs.
+
+### Steps
 
 1. From `packages/party`, sign in to the maintainer's account: `pnpm dlx wrangler@4 login`.
 2. Make the ticket secret, 32 random bytes, and store it (it never goes in the repo or the TV builds):

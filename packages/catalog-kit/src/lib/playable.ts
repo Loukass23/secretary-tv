@@ -21,7 +21,8 @@ export function createPlayable(services: () => Debrid[], now: () => number = Dat
       const [hash, idx] = rest.split("/");
       const q = new URLSearchParams(query);
       const n = (k: string) => (q.has(k) ? Number(q.get(k)) : undefined);
-      const hint = q.size ? { season: n("s"), episode: n("e"), absolute: n("a") } : null;
+      // Not q.size: Tizen 8's Chromium (108) has no URLSearchParams.size, and a pack then played its largest file.
+      const hint = query ? { season: n("s"), episode: n("e"), absolute: n("a") } : null;
       const service = services().find((d) => d.id === svc);
       if (!service) throw new Error(`no ${svc} key in Settings`);
       const link = await service.resolve(hash, idx ? Number(idx) : undefined, hint);

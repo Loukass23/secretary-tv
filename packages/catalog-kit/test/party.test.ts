@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { MemberView, ServerMessage, Timeline } from "@secretary/party/src/protocol.ts";
 import { contentApp, createPartyApi, PartyHttpError } from "@secretary/party/src/client.ts";
-import { createPartySession, PARTY, releaseOf, sizeBytes, type SocketLike, streamFor } from "../src/lib/party.ts";
+import { createPartySession, nextSource, PARTY, partyRules, partySources, releaseOf, sizeBytes, type SocketLike, streamFor } from "../src/lib/party.ts";
+import { decide } from "../src/lib/autoplay.ts";
+import { rankSources } from "../src/lib/rules.ts";
 import { createFollower, type PartyPlayer } from "../src/lib/partyplay.ts";
 import type { Phase } from "@secretary/party/src/protocol.ts";
 
@@ -209,7 +211,7 @@ test("party session: suspend drops the socket, resume comes back with a new tick
   assert.equal(opened[1].url, "wss://p/t1");
 });
 
-test("release fingerprint: only torrent sources have one, and never a link", () => {
+test("release fingerprint: a torrent has one, and a ready-made link that names its torrent; never the link itself", () => {
   assert.deepEqual(releaseOf({ url: `debrid:tb:${HASH.toUpperCase()}/3?s=1&e=2` }, "12.5 GB"), {
     infoHash: HASH,
     fileIdx: 3,
@@ -217,11 +219,46 @@ test("release fingerprint: only torrent sources have one, and never a link", () 
   });
   assert.deepEqual(releaseOf({ url: `debrid:pm:${HASH}` }), { infoHash: HASH, fileIdx: -1, size: 0 });
   assert.equal(releaseOf({ url: "https://cdn.example/file.mkv" }), null);
+  assert.deepEqual(releaseOf({ url: "https://resolve.example/r?key=mine", hash: HASH }, "2 GB"), { infoHash: HASH, fileIdx: -1, size: 2 * 1024 ** 3 });
   assert.equal(sizeBytes("700 MB"), 700 * 1024 ** 2);
   // A guest plays it through its own service, with the episode hint.
-  assert.equal(streamFor({ infoHash: HASH, fileIdx: 3, size: 1 }, "pm", "x", { season: 1, episode: 2 })?.url, `debrid:pm:${HASH}/3?s=1&e=2`);
-  assert.equal(streamFor({ infoHash: HASH, fileIdx: -1, size: 0 }, "tb", "x")?.url, `debrid:tb:${HASH}`);
-  assert.equal(streamFor({ infoHash: HASH, fileIdx: 0, size: 0 }, undefined, "x"), null);
+  assert.equal(streamFor({ infoHash: HASH, fileIdx: 3, size: 1 }, "pm", "x", { season: 1, episode: 2 }).url, `debrid:pm:${HASH}/3?s=1&e=2`);
+  assert.equal(streamFor({ infoHash: HASH, fileIdx: -1, size: 0 }, "tb", "x").url, `debrid:tb:${HASH}`);
+});
+
+test("a party starts on a source every TV plays, and on what there is when none is", () => {
+  const link = (title: string, more = {}) => ({ name: "Example", title, url: `https://resolve.example/${title}`, hash: HASH, ...more });
+  const uhd = link("Film.2160p.WEB-DL.HEVC.DDP5.1");
+  const dts = link("Film.1080p.BluRay.DTS.x264");
+  const both = link("Film.1080p.BluRay.DTS.AC3.x264");
+  const plain = link("Film.1080p.WEB-DL.x264");
+  const unknown = { name: "Example", title: "Film.1080p.WEB-DL.AAC", url: "https://cdn.example/film.mkv" };
+  assert.deepEqual(partySources([uhd, dts, unknown, both, plain], {}), [both, plain], "one without a fingerprint cannot be shared");
+  assert.deepEqual(partySources([uhd, dts, unknown], {}), [uhd, dts]);
+  assert.deepEqual(partySources([unknown], {}), []);
+  assert.equal(rankSources(partySources([uhd, plain], {}), partyRules({}))[0], plain);
+  assert.equal(rankSources([plain, uhd], {})[0], uhd, "alone, as before");
+  // A Blu-ray copy that does not name its sound was DTS, on a TV without it.
+  const aac = link("Film.720p.WEB-DL.AAC");
+  const french = { ...plain, meta: { verified: false, trusted: false, langs: { audio: ["fr"], subs: [], multi: false } } };
+  assert.equal(rankSources([plain, aac], partyRules({}))[0], aac, "a sound that is named, before a better picture");
+  assert.equal(rankSources([plain, aac], {})[0], plain, "alone, the next source takes over");
+  assert.equal(rankSources([aac, french], partyRules({ langs: { audio: ["fr"], subs: [] } }))[0], french, "the viewer's language first");
+  const search = { status: [], done: false, elapsedMs: 0, waitMs: 5000, rules: partyRules({}) };
+  assert.deepEqual(decide({ ...search, candidates: [plain] }), { wait: "waiting for a better source" });
+  assert.deepEqual(decide({ ...search, candidates: [plain, both] }), { go: 1, reason: "a source at the best resolution is here" });
+});
+
+test("a party's next episode keeps the season's torrent, else takes a source every TV plays", () => {
+  const link = (title: string, hash: string) => ({ name: "Example", title, url: `https://resolve.example/${title}`, hash });
+  const uhd = link("Show.S01E02.2160p.HEVC", "c".repeat(40));
+  const hd = link("Show.S01E02.1080p.x264", "b".repeat(40));
+  const pack = link("Show.S01.720p.x264", HASH);
+  const playing = streamFor({ infoHash: HASH, fileIdx: -1, size: 0 }, "tb", "Show");
+  assert.equal(nextSource([uhd, hd, pack], playing, {}), pack);
+  assert.equal(nextSource([uhd, hd, pack], playing, { isDead: (s) => s === pack }), hd);
+  assert.equal(nextSource([uhd, hd], playing, {}), hd);
+  assert.equal(nextSource([], playing, {}), undefined);
 });
 
 test("party api: bearer token, JSON body, and the HTTP status on refusals", async () => {

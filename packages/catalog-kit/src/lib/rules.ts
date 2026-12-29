@@ -1,5 +1,5 @@
 import { tr } from "@secretary/tv-kit";
-import { type DeviceCaps, defaultCaps, playsCodec, playsSound } from "@secretary/core";
+import { type DeviceCaps, defaultCaps, namesSound, playsCodec, playsSound } from "@secretary/core";
 import { parseStreamInfo, type Stream } from "./streams.ts";
 import { titleMatch, type TitleRef } from "./titlematch.ts";
 
@@ -29,6 +29,8 @@ export interface Rules {
    * names only other formats ranks as no resolution. Left out on a Samsung TV, whose order does not look at sound.
    */
   sound?: DeviceCaps;
+  /** With `sound`: a source that names a sound in it goes before one that names none (a party, which has no second try). */
+  sureSound?: boolean;
   /** Settings › Playback languages: sources whose provider names their languages (`_meta`) are ranked by them. */
   langs?: { audio: readonly string[]; subs: readonly string[] };
   /** The title being watched: a source whose release year is from before it began is another show and goes last. */
@@ -78,10 +80,14 @@ export const inScope = (s: Stream, rules: Rules = {}) => !s.notice && (!rules.re
 export const SIZE_STEPS_GB: readonly (number | null)[] = [null, 2, 4, 8, 15, 30];
 export const sizeLabel = (gb: number | null | undefined) => (gb == null ? tr("None [size]") : tr("{n} GB", { n: gb }));
 
+const soundText = (s: Stream) => `${textOf(s)} ${s.meta?.audio ?? ""}`;
+/** True unless the rules want a source that names a sound they play, and this one does not. */
+export const soundSure = (s: Stream, { sound, sureSound }: Rules = {}): boolean => !sureSound || !sound || namesSound(soundText(s), sound);
+
 /** Whether the device plays a source, as far as its text says: its codec, its 4K picture and its sound. */
 export function devicePlays(s: Stream, { caps = defaultCaps, uhd = true, sound }: Rules = {}): boolean {
   const p = parseStreamInfo(s);
-  return playsCodec(p.codec, caps) && (uhd || p.resolution !== "4K") && (!sound || playsSound(`${textOf(s)} ${s.meta?.audio ?? ""}`, sound));
+  return playsCodec(p.codec, caps) && (uhd || p.resolution !== "4K") && (!sound || playsSound(soundText(s), sound));
 }
 
 const TIER: Record<string, number> = { "4K": 4, "1080p": 3, "720p": 2, SD: 1 };
@@ -101,6 +107,7 @@ export function sizeGb(s: Stream): number | null {
  * 3. sources that match Prefer;
  * 4. sources their provider verified (the right title and episode, from a trusted source; `_meta`);
  * 5. the viewer's languages (langRank; only for providers that send `_meta`);
+ * 5b. in a party, those that name a sound every TV plays (`sureSound`);
  * 6. inside the size limits (a source that does not say its size counts as inside);
  * 7. the best resolution, what the device cannot play last (`devicePlays`): a codec (AVPlay never prepares AV1 on the
  *    reference TV), 4K where there is none (`uhd`), and on Android a sound format (`sound`);
@@ -123,6 +130,7 @@ export function rankSources<T extends Stream>(list: readonly T[], rules: Rules =
         !prefer || prefer.test(textOf(s)) ? 0 : 1,
         s.meta?.verified ? 0 : 1,
         langRank(s, langs),
+        soundSure(s, rules) ? 0 : 1,
         inSize ? 0 : 1,
         -(devicePlays(s, rules) ? TIER[p.resolution] : 0),
         pos < 0 ? providerOrder.length : pos,
