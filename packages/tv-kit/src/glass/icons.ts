@@ -6,6 +6,8 @@
 /** Weather, as Nest's forecast names it (WeatherGlyph in @secretary/assistant). */
 const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>';
 const MOON = '<path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.3 6.3 0 0 0 10 10z"/>';
+/** Night mode's icon while it is on: the same moon, full of ink. */
+const FULL_MOON = MOON.replace("<path ", '<path fill="#000" ');
 const CLOUD = '<path d="M7 18.5h10a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.8 1.2A3.4 3.4 0 0 0 7 18.5z"/>';
 const SMALL_SUN = '<circle cx="8" cy="8" r="3"/><path d="M8 1.8v1.4M1.8 8h1.4M3.6 3.6l1 1M12.4 3.6l-1 1"/>';
 const SMALL_MOON = '<path d="M11 9.6A4.6 4.6 0 1 1 6.4 3.5a3.6 3.6 0 0 0 4.6 6.1z"/>';
@@ -26,6 +28,9 @@ export const ICON_PATHS = {
   picture: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/>',
   "picture-bright": '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/><circle cx="12" cy="10.2" r="2"/><path d="M12 6.6v.4M12 13.4v.4M8.4 10.2h.4M15.2 10.2h.4"/>',
   "picture-dim": '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/><path d="M14 11.8a2.6 2.6 0 1 1-2.4-3.9 2 2 0 0 0 2.4 3.9z"/>',
+  // --- night mode (the header's moon): on, and automatic (an A beside it); off is the plain moon, `clear-night` ---
+  night: FULL_MOON,
+  "night-auto": '<path d="M12.2 9.9A5.6 5.6 0 1 1 5.6 3.1a4.5 4.5 0 0 0 6.6 6.8z"/><path d="M12.3 21l4.3-10 4.3 10M13.9 17.6h5.4"/>',
   // --- the sound system, a hi-fi speaker cabinet (tweeter and woofer): with sound arcs when it is on, a slash when it is off ---
   hifi: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><circle cx="12" cy="8" r="1.4"/><circle cx="12" cy="15" r="3.2"/><path d="M3.2 9.5a4 4 0 0 0 0 5M20.8 9.5a4 4 0 0 1 0 5"/>',
   "hifi-off": '<rect x="7" y="3" width="10" height="18" rx="2.5"/><circle cx="12" cy="8" r="1.4"/><circle cx="12" cy="15" r="3.2"/><path d="M3.5 3.5l17 17"/>',

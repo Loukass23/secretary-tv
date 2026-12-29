@@ -277,10 +277,13 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
 /* The effects list keeps PreviewList's compact lines over the home's own card sizes (.nest .sg-card-row). */
 .nest .sg-plist .sg-plist-line .sg-card-row { font-size: var(--sg-t-m); }
 .nest .sg-plist .sg-plist-line .sg-card-meta { font-size: var(--sg-t-s); }
-.nest .sg-plist .sg-plist-line small { margin: 4px 0 0 28px; font-size: var(--sg-t-xs); }
+/* Its hints stand under the name, past its icon. Settings, which opens inside this page too, has no icons: its values keep the
+   list's own place, size and accent (glass.css), and not the home cards' (.nest .sg-card small). */
+.nest .hub .sg-plist-line small { margin: 2px 0 0; font-size: var(--sg-t-s); }
+.nest > .sg-plist .sg-plist-line small { margin: 4px 0 0 28px; font-size: var(--sg-t-xs); }
 /* An effect's state is its dot and its On; the hint under it stays quiet. */
-.nest .sg-plist .sg-plist-line.is-lit small { font-weight: 500; }
-.nest .sg-plist .sg-plist-line.is-lit:not(.is-focus) small { color: var(--sg-ink-dim); }
+.nest > .sg-plist .sg-plist-line.is-lit small { font-weight: 500; }
+.nest > .sg-plist .sg-plist-line.is-lit:not(.is-focus) small { color: var(--sg-ink-dim); }
 
 /* --- card focus (cards.tsx): the whole card picked, then the Launch button inside an app card --- */
 .nest-col-ring {
@@ -785,6 +788,7 @@ html[data-sg-motion="reduced"] .nest-app,
 html[data-sg-motion="reduced"] .nest-kb-key,
 html[data-sg-motion="reduced"] .nest-profile-disc { transform: none !important; }
 
-/* --- dimming for a dark room (dim.ts): over every screen of Secretary's, never over the film --- */
-.nest > .nest-dim { left: 0; top: 0; width: 100%; height: 100%; z-index: 90; background: #000; pointer-events: none; transition: opacity 600ms linear; }
-.nest > .nest-dim[style*="opacity: 0;"], html.avplay .nest > .nest-dim { visibility: hidden; }
+/* --- night mode (catalog-kit lib/night.ts): one flat layer over everything, the film and its controls too. While it is off it
+   is hidden, so the TV has nothing to blend. `visibility` is said out loud for the player, which hides the rest of the page. --- */
+.nest > .nest-dim { left: 0; top: 0; width: 100%; height: 100%; z-index: 90; visibility: visible; pointer-events: none; transition: opacity 600ms linear, visibility 0s; }
+.nest > .nest-dim.is-off { visibility: hidden; transition-delay: 0s, 600ms; }

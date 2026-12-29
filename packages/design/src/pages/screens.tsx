@@ -1,14 +1,17 @@
 // The real screens on fixture data: Nest's home (launcher/src/home.tsx) with its own remote navigation
 // (nest-nav.ts), and the catalog home (catalog-kit/src/ui/Home.tsx), which handles its own keys.
-import { loadSettings, type DashboardSettings, DEFAULT_SETTINGS, type SettingTab } from "@secretary/catalog-kit/src/lib/settings.ts";
+import { loadSettings, onSettings, type DashboardSettings, DEFAULT_SETTINGS, type SettingTab } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { HubOverlay } from "@secretary/catalog-kit/src/ui/HubOverlay.tsx";
 import { PauseMenu } from "@secretary/catalog-kit/src/ui/PauseMenu.tsx";
+import type { VNode } from "preact";
+import { nightLayer } from "@secretary/catalog-kit/src/lib/night.ts";
+import { filmLevel, nightLines, nightNow, nightSaid, pressMode, pressNight } from "@secretary/catalog-kit/src/lib/nightswitch.ts";
 import { pauseActions, stepPause } from "@secretary/catalog-kit/src/lib/pausemenu.ts";
 import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { endsAtLabel, shortSynopsis } from "@secretary/catalog-kit/src/lib/pausepanel.ts";
 import { PlayerSources } from "@secretary/catalog-kit/src/ui/PlayerSources.tsx";
 import { PlayerMenu } from "@secretary/catalog-kit/src/ui/PlayerMenu.tsx";
-import { ControlCentre } from "@secretary/catalog-kit/src/ui/ControlCentre.tsx";
+import { ControlCentre, setNowPlaying } from "@secretary/catalog-kit/src/ui/ControlCentre.tsx";
 import { SagaTimeline } from "@secretary/catalog-kit/src/ui/SagaTimeline.tsx";
 import { PlayerView } from "@secretary/catalog-kit/src/ui/PlayerView.tsx";
 import { CURATED_SAGAS } from "@secretary/catalog-kit/src/lib/sagas.ts";
@@ -26,14 +29,14 @@ import type { StreamClient } from "@secretary/catalog-kit/src/lib/streams.ts";
 import type { Title } from "@secretary/catalog-kit/src/lib/types.ts";
 import "@secretary/catalog-kit/src/style.css";
 import { stepTitleMenu, titleMenu } from "@secretary/catalog-kit/src/lib/titlemenu.ts";
-import { tr, useKeys, useLanguage, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
+import { tr, useKeys, useLanguage, useButtonHold, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
 import { Glass, GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, openStyleMenu, type StyleMenu, stepStyleMenu } from "@secretary/launcher/src/card-style.ts";
 import { applyOrder, keepOrder, moveKey } from "@secretary/catalog-kit/src/lib/home/order.ts";
 import { expands, ownAt, type OwnLine, type RowColumn, rowLayout, targetAt } from "@secretary/launcher/src/cards.tsx";
 import { type ContinueTab, follow } from "@secretary/launcher/src/continue-card.ts";
 import { APPS_ACROSS, type ShelfItem } from "@secretary/launcher/src/shelf.ts";
-import { HEADER_ITEMS, headerButtons, Home as NestHome, type TileMenu } from "@secretary/launcher/src/home.tsx";
+import { HEADER_ITEMS, HEADER_KIDS, HEADER_ORDER, headerButtons, type MoonView, Home as NestHome, type TileMenu } from "@secretary/launcher/src/home.tsx";
 import { MoodPanel } from "@secretary/launcher/src/mood.tsx";
 import { activeMood, allMoods, setActiveMood } from "@secretary/launcher/src/moods.ts";
 import { setLightFx } from "@secretary/launcher/src/light-fx.ts";
@@ -46,7 +49,7 @@ import { type ConversationFocus, dockItemCount, stepConversation } from "@secret
 import { AssistantDock, ConversationOverlay } from "@secretary/launcher/src/conversation.tsx";
 import { tailorAssistant } from "@secretary/launcher/src/assistant-context.ts";
 
-import { ABOVE, enter, type Focus, HEADER_LIGHTS, HEADER_PROFILE, type Layout, leave, step } from "@secretary/launcher/src/nest-nav.ts";
+import { ABOVE, enter, type Focus, HEADER_LIGHTS, HEADER_NIGHT, HEADER_PROFILE, type Layout, leave, step } from "@secretary/launcher/src/nest-nav.ts";
 
 import "@secretary/launcher/src/style.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -72,6 +75,7 @@ export const SCREENS = [
   "Home · assistant",
   "Home · chat",
   "Home · mood strip",
+  "Home · night mode",
   "Home · all apps",
   "Home · apps below",
   "Home · long row",
@@ -156,14 +160,28 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   if (name === "Player · paused") return <PausedPlayer art={props.art} />;
   if (name.includes("page")) return <DetailScreen key={name} variant={name} art={props.art} />;
   if (type) return <Catalog key={type} type={type} art={props.art} />;
-  return <Nest key={name} {...props} start={HOME_START[name] ?? "row"} row={name === "Home · long row" ? longRow : name === "Home · child" ? childRow : nestColumns} child={name === "Home · child"} below={name === "Home · apps below"} />;
+  return <Nest key={name} {...props} nightSettings={(close) => <SettingsPage tab="Appearance" item="night.mode" onClose={close} look={props.look} onLook={props.onLook} />} start={HOME_START[name] ?? "row"} row={name === "Home · long row" ? longRow : name === "Home · child" ? childRow : nestColumns} child={name === "Home · child"} below={name === "Home · apps below"} />;
 }
 
 const NO_APPS: ShelfItem[] = [];
-type HomeStart = "row" | "ask" | "chat" | "moods" | "apps";
-const HOME_START: Record<string, HomeStart> = { "Home · chat": "chat", "Home · assistant": "ask", "Home · mood strip": "moods", "Home · all apps": "apps" };
+type HomeStart = "row" | "ask" | "chat" | "moods" | "apps" | "night";
+const HOME_START: Record<string, HomeStart> = { "Home · chat": "chat", "Home · assistant": "ask", "Home · mood strip": "moods", "Home · all apps": "apps", "Home · night mode": "night" };
 
-function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProps & { art: Art; start: HomeStart; row: typeof nestColumns; child: boolean; below: boolean }) {
+/** Night mode as this browser keeps it, with its layer, and the header's moon: OK is the next mode, held it is `onHold` (launcher app.tsx). */
+function useNight(say: (text: string) => void = noop, onHold: () => void = noop) {
+  const [settings, setSettings] = useState(loadSettings);
+  useEffect(() => onSettings(setSettings), []);
+  const { on, level } = nightNow(settings.night);
+  const layer = (film: boolean) => <i class="nest-dim" style={{ position: "absolute", inset: 0, zIndex: 90, pointerEvents: "none", transition: "opacity 600ms linear", ...nightLayer(film ? filmLevel(settings.night) : level, on && (!film || settings.night.films) ? settings.night.warm : "off") }} />;
+  const hold = useButtonHold(() => {
+    pressMode(1);
+    say(nightSaid());
+  }, onHold);
+  const moon: MoonView = { mode: settings.night.mode, on };
+  return { settings, moon, press: () => hold.down(), layer };
+}
+
+function Nest({ mode, theme, backdrop, art, start, row, child, below, nightSettings: settingsPage }: PageProps & { nightSettings(close: () => void): VNode; art: Art; start: HomeStart; row: typeof nestColumns; child: boolean; below: boolean }) {
   // The card styles live in this page only: the TV keeps its own (nest.cardStyles).
   const [styles, setStyles] = useState<Record<string, CardStyle>>({});
   const [styleMenu, setStyleMenu] = useState<StyleMenu | null>(null);
@@ -203,7 +221,9 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
     return [...cards.slice(0, at), { kind: "apps" as const, key: "apps", label: tr("Apps"), run: noop, items: shelfFixture(art) }, ...cards.slice(at)];
   }, [art, JSON.stringify(shown), turn, rev, gone, played, tab]);
   const columns = useMemo(() => applyOrder(base, order), [base, order]);
-  const [focus, setFocus] = useState<Focus>(start === "row" ? { area: "row", col: 0, i: 0 } : { area: start, i: 0 });
+  const [focus, setFocus] = useState<Focus>(start === "row" ? { area: "row", col: 0, i: 0 } : start === "night" ? { area: "header", i: HEADER_NIGHT } : { area: start, i: 0 });
+  const [nightSettings, setNightSettings] = useState(false);
+  const night = useNight(setSaid, () => setNightSettings(true));
   // As on the TV: a title that changes places keeps the remote (continue-card.ts).
   const cardsWere = useRef<readonly RowColumn[]>([]);
   useLayoutEffect(() => {
@@ -248,7 +268,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
     cols: rowLayout(columns, openCol).nav,
     menu: menuOpen ? menuLines().length : 0,
     moods: stripOpen ? moods.length + 1 : 0,
-    header: HEADER_ITEMS,
+    header: child ? HEADER_KIDS : HEADER_ITEMS,
   };
 
   const open = () => setFocus(enter(focus, layout));
@@ -269,7 +289,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
     if (target) setTileMenu({ menu: { name: target.title.name, lines: titleMenu({ series: tileCol?.key !== "cinema", hasProgress: target.resume, watched: false, saved: false, saga: false, tile: true, going: target.resume }), at: 0 } });
   });
 
-  useKeys(true, (key) => {
+  useKeys(!nightSettings, (key) => {
     if (tileMenu) {
       if (key === "Enter" && tileHold.holding()) return true;
       const { menu, own } = tileMenu;
@@ -350,6 +370,8 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
       if (focus.area === "header" && focus.i === HEADER_PROFILE) {
         setMenuOpen(true);
         setFocus({ area: "menu", i: 0 });
+      } else if (focus.area === "header" && focus.i === HEADER_NIGHT) {
+        night.press();
       } else if (focus.area === "header" && focus.i === HEADER_LIGHTS) {
         setStripOpen(true);
         setFocus({ area: "moods", i: Math.max(0, moods.findIndex((m) => m.key === mood)) });
@@ -371,6 +393,8 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
     return true;
   });
 
+  // The moon held: night mode's lines in Settings, and Back.
+  if (nightSettings) return settingsPage(() => setNightSettings(false));
   return (
     <GlassRoot mode={mode} wallpaper={backdrop?.wallpaper} frost={backdrop?.frost} sheen={{ palette: null }} class={theme === "day" ? "nest sg-day" : "nest"}>
       <NestHome
@@ -389,6 +413,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
         menuInfo={[tr("Nuvio · synced as {name}", { name: "Robin" })]}
         me={{ name: "Robin", color: "#5b52e6" }}
         mood={mood}
+        night={child ? null : night.moon}
         moodStrip={stripOpen ? { moods, active: mood } : null}
         shelf={shelf}
         apps={focus.area === "apps" ? apps : null}
@@ -422,6 +447,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
         canListen
       />
       <Said text={said} />
+      {night.layer(false)}
     </GlassRoot>
   );
 }
@@ -431,10 +457,20 @@ const noop = () => {};
 /** What opens over a film: the player's options (OK opens a page, Back leaves it) and the control centre. */
 function OverVideo({ art, centre }: { art: Art; centre: boolean }) {
   const [settings, setSettings] = useState<DashboardSettings>(SETTINGS_FIXTURE);
+  const night = useNight();
+  const said = useMemo(() => ({ title: "The Quiet Harbour", badges: ["4K", "HDR10"] }), []);
+  useMemo(() => setNowPlaying(centre ? said : null), [centre]);
+  useEffect(() => () => setNowPlaying(null), []);
+  const page = (id: string) => {
+    const p = playerPage(id);
+    const own = nightLines(night.settings.night, true).map((l) => ({ ...l, cycles: true, presses: l.meter != null }));
+    return p && { ...p, rows: p.rows.flatMap((r) => (r.id === "night" ? own : [r])) };
+  };
   return (
     <div class="player" style={{ position: "absolute", inset: 0, background: "#000" }}>
       <img src={art.backgrounds[2 % art.backgrounds.length]} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-      {centre ? <ControlCentre open settings={settings} clock="20:41" onChange={setSettings} onClose={noop} /> : <PlayerMenu open pageOf={playerPage} heading="The Quiet Harbour · S1E3" onPick={noop} onClose={noop} />}
+      {centre ? <ControlCentre open settings={{ ...settings, night: night.settings.night }} clock="20:41" onChange={setSettings} onClose={noop} /> : <PlayerMenu open pageOf={page} heading="The Quiet Harbour · S1E3" onPick={(_, row, dir) => (row.id === "night.level" ? pressNight(dir, true) : row.id === "night.mode" && pressMode(dir || 1, true))} onClose={noop} />}
+      {night.layer(true)}
     </div>
   );
 }
@@ -674,7 +710,7 @@ function SearchPage({ mode, theme, backdrop, art, results, offline, phone }: Pag
  * Watching, the others on Home screen's feature switches, the Apps picker and Appearance. Changes live in this page
  * only, except the look (accent, type style, text size, Reduce motion), which goes to the toolbar and the page.
  */
-function SettingsPage({ tab, look, onLook }: { tab: SettingTab; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
+function SettingsPage({ tab, item, onClose = noop, look, onLook }: { tab: SettingTab; /** The line it opens on. */ item?: string; onClose?(): void; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
   // The language is the workbench's own (main.tsx follows it): picking one here turns the page into it.
   const [own, setSettings] = useState<DashboardSettings>(() => ({ ...SETTINGS_FIXTURE, general: { ...SETTINGS_FIXTURE.general, language: loadSettings().general.language } }));
   // Settings › Automation as Secretary fills it, on the fixture home (its switches redraw this page).
@@ -683,23 +719,37 @@ function SettingsPage({ tab, look, onLook }: { tab: SettingTab; look: Omit<Look,
   const st = smartThingsPart(smartThingsFixture(devices, () => setRev((n) => n + 1)));
   const updates = useMemo(updatesFixture, []);
   useMemo(() => phoneFixture(true), []);
-  const settings = { ...own, general: { ...own.general, ...look } };
+  const [said, setSaid] = useToast();
+  const [turn, setTurn] = useState(0);
+  const [at, setAt] = useState({ tab, item });
+  const night = useNight(setSaid, () => {
+    setAt({ tab: "Appearance", item: "night.mode" });
+    setTurn((n) => n + 1);
+  });
+  const settings = { ...own, night: night.settings.night, general: { ...own.general, ...look } };
+  const header = { ...HEADER, buttons: headerButtons(undefined, true, 2, null, night.moon), press: (i: Parameters<HostHeader["press"]>[0]) => HEADER_ORDER[Number(i)] === HEADER_NIGHT && i !== "person" && night.press() };
   return (
+    <>
     <HubOverlay
+      key={turn}
       active
       settings={settings}
       onUpdateSettings={(next) => {
         setSettings(next);
         onLook(next.general);
       }}
-      header={HEADER}
+      header={header}
       apps={SETTINGS_APPS.map((a) => (a.note ? { ...a, note: tr(a.note) } : a))}
       parts={[youtubePart(youtubeLibrary(false)), st, accountsPart(), phonesPart(), updatesPart(updates)]}
-      initialTab={tab}
+      initialTab={at.tab}
+      initialItem={at.item}
       onSearch={noop}
-      onOpenNest={noop}
-      onClose={noop}
+      onOpenNest={onClose}
+      onClose={onClose}
     />
+    <Said text={said} />
+    {night.layer(false)}
+    </>
   );
 }
 

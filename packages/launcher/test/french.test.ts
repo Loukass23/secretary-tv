@@ -70,7 +70,7 @@ function fromTables(): string[] {
 const NAMES = new Set(["HDR", "Dolby Vision", "4K", "1080p", "Secretary", "YouTube", "SmartThings", "Nuvio", "Simkl", "AniList", "MDBList", "OK"]);
 /** Languages in their own words, and values made of a translated text and what fills it: a number where it says `{n}`. */
 const made = (key: string) => new RegExp(`^${key.replace(USE, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("\\{n\\}", "[\\d.,]+").replace(/\\\{\w+\\\}/g, ".+")}$`);
-const asIs = (s: string) => Object.values(LANG_NAME).includes(s) || Object.keys(FR).some((k) => k.includes("{") && made(k).test(s));
+const asIs = (s: string) => /^\d\d:00$/.test(s) || Object.values(LANG_NAME).includes(s) || Object.keys(FR).some((k) => k.includes("{") && made(k).test(s));
 const USE = / \[[a-z]+\]$/;
 
 afterEach(() => setLanguage("en"));

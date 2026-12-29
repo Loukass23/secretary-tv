@@ -7,12 +7,16 @@ export interface MenuRow {
   plain?: string;
   /** What the row is set to, shown at its right edge. */
   value?: string;
+  /** A slider, 0 to 1, drawn in the row: Left and Right move it. */
+  meter?: number;
   /** The row is the one in use, in a list of choices. */
   checked?: boolean;
   /** Enter opens this page instead of choosing the row. */
   go?: string;
   /** Left and Right change the value in place (a cycle), as well as Enter. */
   cycles?: boolean;
+  /** Enter is a press of its own (direction 0), not a step to the right: brightness, where it turns night mode on or off. */
+  presses?: boolean;
 }
 
 export interface MenuPage {
@@ -71,7 +75,7 @@ export function stepMenu(state: MenuState, key: MenuKey, pageOf: (id: string) =>
     const next = pageOf(row.go);
     return { state: { stack: [...state.stack, row.go], row: openingRow(next) } };
   }
-  return { state, pick: { page: id, row, dir: row.cycles ? 1 : 0 } };
+  return { state, pick: { page: id, row, dir: row.cycles && !row.presses ? 1 : 0 } };
 }
 
 /** At most `size` rows, around the focused one, so a long list never renders in full. */

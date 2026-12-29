@@ -62,6 +62,8 @@ interface Props {
   voice?: HostVoice;
   /** The category Settings opens on (the design workbench's screens, the profile menu's SmartThings entry). */
   initialTab?: SettingTab;
+  /** The line of that category it opens on, by its id (lib/settings.ts); the tabs without one. */
+  initialItem?: string;
   /** The search keys: Secretary's one search. */
   onSearch(): void;
   /** Gives the screen back to Secretary's home (CH+). */
@@ -73,9 +75,13 @@ function formatClock(fmt: "24h" | "12h"): string {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: fmt === "12h" });
 }
 
-export function HubOverlay({ active, activeType = "movie", settings, onUpdateSettings, header, apps = [], parts = [], smartThings, voice, initialTab, onSearch, onOpenNest, onClose }: Props) {
+export function HubOverlay({ active, activeType = "movie", settings, onUpdateSettings, header, apps = [], parts = [], smartThings, voice, initialTab, initialItem, onSearch, onOpenNest, onClose }: Props) {
   const lang = useLanguage();
-  const start = (): SettingsPlace => ({ ...SETTINGS_START, tab: Math.max(0, SETTING_TABS.indexOf(initialTab ?? "Playback")) });
+  const start = (): SettingsPlace => {
+    const tab = Math.max(0, SETTING_TABS.indexOf(initialTab ?? "Playback"));
+    const i = initialItem ? settingItems(SETTING_TABS[tab]).findIndex((it) => it.id === initialItem) : -1;
+    return i < 0 ? { ...SETTINGS_START, tab } : { focus: { area: "list", i }, tab };
+  };
   // The host's lines change outside Settings (a light switched): drawn again after each of their actions.
   const [, setRev] = useState(0);
   const [place, setPlace] = useState<SettingsPlace>(start);
@@ -213,6 +219,7 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
         sub: tr(item.description),
         value: item.ownWords ? item.getValue(settings) : tr(item.getValue(settings)),
         on: item.on?.(settings),
+        meter: item.meter?.(settings),
         choices: item.ownWords ? item.choices?.(settings) : inWords(item.choices?.(settings)),
         act: (key) => {
           // A typed setting: OK opens the TV keyboard with its text, Left clears it.
@@ -222,7 +229,7 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
             if (key === "Left") return apply(item.cycle(settings, -1));
             return;
           }
-          apply(item.cycle(settings, key === "Left" ? -1 : 1));
+          apply(item.cycle(settings, key === "Left" ? -1 : 1, key === "Enter"));
         },
       };
     }),

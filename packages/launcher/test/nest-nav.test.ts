@@ -4,6 +4,7 @@ import {
   clamp,
   enter,
   HEADER_BELL,
+  HEADER_NIGHT,
   HEADER_SETTINGS,
   HEADER_LENGTH,
   HEADER_PARTY,
@@ -47,8 +48,10 @@ test("the header runs profile, then the six buttons", () => {
   assert.deepEqual(step({ area: "header", i: HEADER_SOUND }, "Left", full), { area: "header", i: HEADER_PICTURE });
   assert.deepEqual(step({ area: "header", i: HEADER_PICTURE }, "Left", full), { area: "header", i: HEADER_PICTURE - 1 });
   assert.deepEqual(step({ area: "header", i: HEADER_PROFILE }, "Right", full), { area: "header", i: HEADER_PARTY });
-  assert.deepEqual(step({ area: "header", i: HEADER_BELL }, "Right", full), { area: "header", i: HEADER_BELL });
-  assert.equal(HEADER_BELL, HEADER_LENGTH - 1);
+  assert.deepEqual(step({ area: "header", i: HEADER_BELL }, "Right", full), { area: "header", i: HEADER_NIGHT });
+  assert.deepEqual(step({ area: "header", i: HEADER_NIGHT }, "Right", full), { area: "header", i: HEADER_NIGHT });
+  // Last, so that a child's home, which has no moon, keeps every other button's place in the order.
+  assert.equal(HEADER_NIGHT, HEADER_LENGTH - 1);
   assert.deepEqual(step({ area: "header", i: HEADER_PARTY }, "Left", full), { area: "header", i: HEADER_PROFILE });
   assert.deepEqual(step({ area: "header", i: HEADER_PROFILE }, "Left", full), { area: "header", i: HEADER_PROFILE });
 });
@@ -177,11 +180,11 @@ test("an opened weather card keeps the remote: Down stays, Up folds it", () => {
 
 test("with Watch together hidden, the header skips it and Up from the row lands on Search", () => {
   const items = headerItems(false);
-  assert.deepEqual(items, [HEADER_PROFILE, HEADER_SEARCH, 3, HEADER_PICTURE, HEADER_SOUND, HEADER_SETTINGS, HEADER_BELL]);
+  assert.deepEqual(items, [HEADER_PROFILE, HEADER_SEARCH, 3, HEADER_PICTURE, HEADER_SOUND, HEADER_SETTINGS, HEADER_BELL, HEADER_NIGHT]);
   const len: Layout = { ...full, header: items };
   assert.deepEqual(step({ area: "header", i: HEADER_PROFILE }, "Right", len), { area: "header", i: HEADER_SEARCH });
   assert.deepEqual(step({ area: "header", i: HEADER_SEARCH }, "Left", len), { area: "header", i: HEADER_PROFILE });
-  assert.deepEqual(step({ area: "header", i: HEADER_BELL }, "Right", len), { area: "header", i: HEADER_BELL });
+  assert.deepEqual(step({ area: "header", i: HEADER_NIGHT }, "Right", len), { area: "header", i: HEADER_NIGHT });
   assert.deepEqual(step(card(2), "Up", len), { area: "header", i: HEADER_SEARCH });
   assert.deepEqual(headerItems(true).length, HEADER_LENGTH);
 });

@@ -82,7 +82,7 @@ export interface CatalogConfig {
   /** Open this folder of the profile's collections first. */
   folder?: { collectionId: string; folderId: string };
   /** Open the Hub first, on this tab (embedded: Nest's Settings button), and Settings on this category. */
-  hub?: { tab: OverlayTab; category?: import("./lib/settings.ts").SettingTab };
+  hub?: { tab: OverlayTab; category?: import("./lib/settings.ts").SettingTab; /** The line it opens on, by its id. */ item?: string };
 }
 
 /** What Secretary gives the catalog it hosts. The catalog plays in Secretary's page too (AVPlay and the player). */
@@ -748,6 +748,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
         smartThings={embedded.smartThings}
         voice={embedded.voice}
         initialTab={hub?.category}
+        initialItem={hub?.item}
         onSearch={() => embedded.onSearch?.()}
         onOpenNest={openNest}
         onClose={goHome}

@@ -11,6 +11,8 @@ export interface MoodStripView {
   moods: readonly { key: string; icon: IconName; label: string; hint: string }[];
   /** The key of the mood last set, or null. */
   active: string | null;
+  /** How many buttons the header has: the strip sits under the lights button. */
+  buttons?: number;
   /** The focused stop: a mood, or `moods.length` for "more". */
   at: number;
 }
@@ -37,9 +39,9 @@ export function stripStep(stops: number, w: number): number {
   return stops > 1 ? Math.max(STRIP_ITEM.w + GAP, Math.floor((w - PAD * 2 - STRIP_ITEM.w) / (stops - 1))) : 0;
 }
 
-export function MoodStrip({ moods, active, at }: MoodStripView) {
+export function MoodStrip({ moods, active, at, buttons }: MoodStripView) {
   const stops = moods.length + 1;
-  const box = stripBox(stops);
+  const box = stripBox(stops, buttons);
   const step = stripStep(stops, box.w);
   const focused = moods[at];
   return (

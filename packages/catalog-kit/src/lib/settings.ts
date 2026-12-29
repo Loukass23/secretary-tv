@@ -5,6 +5,7 @@ import { onOwner, readMine, storeFor, currentOwner, writeMine } from "./owner.ts
 import { START_AFTER, type StartAfter, startAfterLabel } from "./autoplay.ts";
 import type { SheetOrder } from "../ui/sheet.ts";
 import { patternLabel, SIZE_STEPS_GB, sizeLabel } from "./rules.ts";
+import { cycleMode, DEFAULT_NIGHT, FOLLOWS, NIGHT_LEVELS, NIGHT_MODES, nightFromDim, nightOf, type NightSettings, WARMTHS } from "./night.ts";
 import { DEFAULT_PICTURE, DV_CHOICES, HDR_CHOICES, pictureOf, type PictureSettings, QUALITIES, SOUND_CHOICES } from "./picture.ts";
 import { type Countdown, COUNTDOWNS, countdownLabel } from "./upnext.ts";
 import { automaticLang, LANG_NAME, LANGUAGE_CHOICES, type LanguageChoice } from "./language.ts";
@@ -57,7 +58,7 @@ export const SETTING_TAB_BLURB: Record<SettingTab, string> = {
   "Picture and sound": "What this TV can show and play, and which sources go first for it. The same for every profile.",
   Sources: "How a source is picked, then the repositories, debrid keys and addons streams come from.",
   "Home screen": "Secretary's features, the Home button and the TV's apps. A new app shows until you hide it.",
-  Appearance: "The language, colours, fonts, the clock and how collections look.",
+  Appearance: "The language, colours, fonts, the clock, how collections look and night mode.",
   Automation: "What the lights and the sound system do, with a film and without.",
   Accounts: "Watch trackers, YouTube and your phones.",
   System: "New versions, what this TV can do, and restoring the defaults.",
@@ -68,10 +69,18 @@ export type AppsPlace = "card" | "shelf";
 const APPS_PLACES: readonly AppsPlace[] = ["card", "shelf"];
 const APPS_PLACE_LABEL: Record<AppsPlace, string> = { card: "One card", shelf: "Below the cards" };
 
-/** How much Secretary's own screens are darkened (launcher/src/dim.ts). */
-export type DimMode = "off" | "low" | "medium" | "high" | "auto";
-const DIM_ORDER: readonly DimMode[] = ["off", "low", "medium", "high", "auto"];
-const DIM_LABEL: Record<DimMode, string> = { off: "Off", low: "Low", medium: "Medium", high: "High", auto: "Automatic" };
+export const NIGHT_MODE_LABEL: Record<NightSettings["mode"], string> = { off: "Off", on: "On", auto: "Automatic" };
+const FOLLOWS_LABEL: Record<NightSettings["follows"], string> = { hours: "The hours", room: "The room's light" };
+const WARMTH_LABEL: Record<NightSettings["warm"], string> = { off: "Off", light: "Light [tint]", strong: "Strong [tint]" };
+/** An hour as the clock shows it. */
+export const hourLabel = (h: number, format: ClockFormat): string => (format === "12h" ? `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}` : `${String(h).padStart(2, "0")}:00`);
+/** The next hour of the day either way, never the other end of the night: from 22:00 to 22:00 would be no night at all. */
+const stepHour = (h: number, dir: 1 | -1, other: number): number => {
+  const next = (h + dir + 24) % 24;
+  return next === other ? (next + dir + 24) % 24 : next;
+};
+/** A change to when it is on starts from the setting itself, not from what was last switched by hand. */
+const night = (s: DashboardSettings, patch: Partial<NightSettings>): DashboardSettings => ({ ...s, night: { ...s.night, ...patch } });
 
 export interface DashboardSettings {
   general: {
@@ -90,8 +99,6 @@ export interface DashboardSettings {
      * page as `data-sg-motion="reduced"` (applyLook). In Settings › Appearance.
      */
     reduceMotion: boolean;
-    /** Darker screens for a dark room, never the film. In Settings › Appearance. */
-    dim: DimMode;
   };
   domotics: {
     cinemaAutoDim: boolean;
@@ -100,6 +107,8 @@ export interface DashboardSettings {
   };
   /** Settings › Picture and sound (lib/picture.ts): the TV's, like `domotics`, not the profile's. */
   picture: PictureSettings;
+  /** Settings › Appearance › Night (lib/night.ts): the TV's too. */
+  night: NightSettings;
   /** How Nuvio collections look (lib/collectionlayout.ts); a row or a folder can carry its own choice on top. */
   collections: {
     cardShape: Auto<CardShape>;
@@ -224,13 +233,13 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
     textSize: "normal",
     displayFont: "grotesk",
     reduceMotion: false,
-    dim: "off",
   },
   domotics: {
     cinemaAutoDim: false,
     moodBackground: true,
   },
   picture: DEFAULT_PICTURE,
+  night: DEFAULT_NIGHT,
   collections: { cardShape: "auto", cardSize: "auto", folderView: "auto", tabStyle: "auto" },
   playback: {
     resumeAtOnce: true,
@@ -301,7 +310,7 @@ export function applyMotion(reduced: boolean): void {
 }
 
 const SETTINGS_KEY = "sectv:settings:v1";
-/** The lights, the background, the picture and the sound belong to the room: the same for every profile. */
+/** The lights, the background, the picture, the sound and night mode belong to the room: the same for every profile. */
 const DEVICE_SETTINGS_KEY = "sectv:settings:device:v1";
 const mine = storeFor(currentOwner);
 /** Spoken replies before they were a setting: "0" was off. Still written, so an older build reads the same choice. */
@@ -367,13 +376,13 @@ export function mergeSettings(partial?: Partial<DashboardSettings> | null, legac
       textSize: isTextSize(g.textSize) ? g.textSize : DEFAULT_SETTINGS.general.textSize,
       displayFont: isDisplayFont(g.displayFont) ? g.displayFont : DEFAULT_SETTINGS.general.displayFont,
       reduceMotion: typeof g.reduceMotion === "boolean" ? g.reduceMotion : DEFAULT_SETTINGS.general.reduceMotion,
-      dim: DIM_ORDER.includes(g.dim as DimMode) ? (g.dim as DimMode) : DEFAULT_SETTINGS.general.dim,
     },
     domotics: {
       cinemaAutoDim: d.cinemaAutoDim ?? DEFAULT_SETTINGS.domotics.cinemaAutoDim,
       moodBackground: d.moodBackground ?? DEFAULT_SETTINGS.domotics.moodBackground,
     },
     picture: pictureOf(partial.picture),
+    night: nightOf(partial.night),
     collections: {
       cardShape: pick(CARD_SHAPES, c.cardShape),
       cardSize: pick(CARD_SIZES, c.cardSize),
@@ -419,11 +428,16 @@ function readLegacy(): LegacyPrefs {
 
 export function loadSettings(): DashboardSettings {
   const own = readMine<Partial<DashboardSettings>>(SETTINGS_KEY);
-  // `domotics` as it always was, with `picture` beside its fields: an older build reads what it knows of it.
-  let device = readJson<DashboardSettings["domotics"] & { picture?: unknown }>(DEVICE_SETTINGS_KEY);
+  // `domotics` as it always was, with `picture` and `night` beside its fields: an older build reads what it knows of it.
+  let device = readJson<DashboardSettings["domotics"] & { picture?: unknown; night?: unknown }>(DEVICE_SETTINGS_KEY);
   if (!device && own?.domotics) writeJson(DEVICE_SETTINGS_KEY, (device = own.domotics));
   const s = mergeSettings(own, readLegacy());
-  return { ...s, domotics: mergeSettings({ domotics: device ?? undefined }).domotics, picture: pictureOf(device?.picture) };
+  // The Dim setting from before night mode was a profile's: the first one that is on becomes the TV's, there and then, or
+  // the next profile to save anything would put it off again.
+  const dim = device?.night ? null : nightFromDim((own?.general as { dim?: unknown } | undefined)?.dim);
+  if (dim) writeJson(DEVICE_SETTINGS_KEY, (device = { ...(device ?? DEFAULT_SETTINGS.domotics), night: dim }));
+  const night = nightOf(device?.night);
+  return { ...s, domotics: mergeSettings({ domotics: device ?? undefined }).domotics, picture: pictureOf(device?.picture), night };
 }
 
 const listeners = new Set<(s: DashboardSettings) => void>();
@@ -442,7 +456,7 @@ export function onSettings(cb: (s: DashboardSettings) => void): () => void {
 export function saveSettings(next: DashboardSettings): DashboardSettings {
   const merged = mergeSettings(next);
   writeMine(SETTINGS_KEY, merged);
-  writeJson(DEVICE_SETTINGS_KEY, { ...merged.domotics, picture: merged.picture });
+  writeJson(DEVICE_SETTINGS_KEY, { ...merged.domotics, picture: merged.picture, night: merged.night });
   try {
     mine.setItem(LEGACY_SPEAK_KEY, merged.home.spokenReplies ? "1" : "0");
   } catch {
@@ -475,7 +489,10 @@ export interface SettingItemDef {
   label: string;
   description: string;
   getValue(s: DashboardSettings): string;
-  cycle(s: DashboardSettings, dir: 1 | -1): DashboardSettings;
+  /** The next value either way; `ok` when OK asked for it, which goes round where the arrows stop (a slider). */
+  cycle(s: DashboardSettings, dir: 1 | -1, ok?: boolean): DashboardSettings;
+  /** A slider: how far along it is, 0 to 1, drawn under the preview in place of its choices. */
+  meter?(s: DashboardSettings): number;
   /** A switch: whether it is on, so its line lights up in the accent (Settings' list). */
   on?(s: DashboardSettings): boolean;
   /** A few fixed values: all of them and the one set, shown under the preview beside the list. */
@@ -939,14 +956,77 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     cycle: (s, dir) => ({ ...s, collections: { ...s.collections, tabStyle: cycleOption(["auto", ...TAB_STYLES] as const, s.collections.tabStyle, dir) } }),
   },
   {
-    id: "general.dim",
+    id: "night.mode",
     section: "Appearance",
     group: "Night",
-    label: "Dim",
-    description: "Darker screens for a dark room, never the film. Automatic follows the room's light sensor, else 22:00 to 07:00",
-    getValue: (s) => DIM_LABEL[s.general.dim],
-    choices: (s) => ({ items: DIM_ORDER.map((d) => DIM_LABEL[d]), at: DIM_ORDER.indexOf(s.general.dim) }),
-    cycle: (s, dir) => ({ ...s, general: { ...s.general, dim: cycleOption(DIM_ORDER, s.general.dim, dir) } }),
+    label: "Night mode",
+    description: "A darker, warmer screen. The moon at the top of the screen switches it too; hold OK on it to come here",
+    getValue: (s) => NIGHT_MODE_LABEL[s.night.mode],
+    on: (s) => s.night.mode !== "off",
+    choices: (s) => ({ items: NIGHT_MODES.map((m) => NIGHT_MODE_LABEL[m]), at: NIGHT_MODES.indexOf(s.night.mode) }),
+    cycle: (s, dir) => night(s, cycleMode(s.night, dir)),
+  },
+  {
+    id: "night.level",
+    section: "Appearance",
+    group: "Night",
+    label: "Night brightness",
+    description: "In a film, it is in the player's options too (Up)",
+    getValue: (s) => tr("{n}%", { n: s.night.level }),
+    ownWords: true,
+    meter: (s) => s.night.level / 100,
+    // The arrows stop at its ends, as on any slider; OK goes round, as on every other line.
+    cycle: (s, dir, ok) => night(s, { level: ok ? cycleOption(NIGHT_LEVELS, s.night.level, 1) : NIGHT_LEVELS[Math.max(0, Math.min(NIGHT_LEVELS.length - 1, NIGHT_LEVELS.indexOf(s.night.level) + dir))] }),
+  },
+  {
+    id: "night.warm",
+    section: "Appearance",
+    group: "Night",
+    label: "Warm tint",
+    description: "Less blue at night. Black turns a very dark brown, a film's black bars too",
+    getValue: (s) => WARMTH_LABEL[s.night.warm],
+    choices: (s) => ({ items: WARMTHS.map((w) => WARMTH_LABEL[w]), at: WARMTHS.indexOf(s.night.warm) }),
+    cycle: (s, dir) => night(s, { warm: cycleOption(WARMTHS, s.night.warm, dir) }),
+  },
+  {
+    id: "night.films",
+    section: "Appearance",
+    group: "Night",
+    label: "During films and videos",
+    description: "Off, only Secretary's own screens are darker",
+    getValue: (s) => (s.night.films ? "On" : "Off"),
+    on: (s) => s.night.films,
+    cycle: (s) => night(s, { films: !s.night.films }),
+  },
+  {
+    id: "night.follows",
+    section: "Appearance",
+    group: "Night",
+    label: "Automatic goes by",
+    description: "The room's light needs a sensor through SmartThings; without one, the hours are followed",
+    getValue: (s) => FOLLOWS_LABEL[s.night.follows],
+    choices: (s) => ({ items: FOLLOWS.map((f) => FOLLOWS_LABEL[f]), at: FOLLOWS.indexOf(s.night.follows) }),
+    cycle: (s, dir) => night(s, { follows: cycleOption(FOLLOWS, s.night.follows, dir), hold: null }),
+  },
+  {
+    id: "night.from",
+    section: "Appearance",
+    group: "Night",
+    label: "Starts at",
+    description: "The hours of automatic night mode",
+    getValue: (s) => hourLabel(s.night.from, s.general.clockFormat),
+    ownWords: true,
+    cycle: (s, dir) => night(s, { from: stepHour(s.night.from, dir, s.night.to), hold: null }),
+  },
+  {
+    id: "night.to",
+    section: "Appearance",
+    group: "Night",
+    label: "Ends at",
+    description: "The hours of automatic night mode",
+    getValue: (s) => hourLabel(s.night.to, s.general.clockFormat),
+    ownWords: true,
+    cycle: (s, dir) => night(s, { to: stepHour(s.night.to, dir, s.night.from), hold: null }),
   },
   {
     id: "domotics.cinemaAutoDim",

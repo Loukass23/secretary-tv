@@ -1,6 +1,7 @@
 // Remote navigation for the Nest home screen (docs/launcher.md). Pure so it can be tested.
 //
-//   header    profile, then Watch together, Search, Lights, Picture mode, Sound and Bell, across the top
+//   header    profile, then Watch together, Search, Lights, Picture mode, Sound, Settings, Bell and the
+//             moon (night mode), across the top
 //   shelf     the TV's apps under the cards (shelf.tsx) unless they are a card of the row, All apps last: Down from a card or the last line inside one
 //             goes there, Down again to the assistant
 //   apps      All apps, a grid over the home while it is open: it keeps the arrows, Back closes it (app.tsx)
@@ -81,7 +82,9 @@ export const HEADER_PICTURE = 4;
 export const HEADER_SOUND = 5;
 export const HEADER_SETTINGS = 6;
 export const HEADER_BELL = 7;
-export const HEADER_LENGTH = 8;
+/** Night mode, last: a child's home has no such button, and the others keep their places without it. */
+export const HEADER_NIGHT = 8;
+export const HEADER_LENGTH = 9;
 /** Every header item, left to right. */
 export const HEADER_ALL: readonly number[] = Array.from({ length: HEADER_LENGTH }, (_, i) => i);
 /** The header's items with Watch together left out while it is off (config.ts WATCH_TOGETHER). */

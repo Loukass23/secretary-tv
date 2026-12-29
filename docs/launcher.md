@@ -164,7 +164,7 @@ in two modes (below). `src/nest-nav.ts` moves focus between them and is unit tes
 | Area | Where | OK does |
 | --- | --- | --- |
 | Profile | top left; under the name, an icon for Nuvio sync, or a line when something needs doing | opens the profile menu: what the TV is connected to in words, then Switch profile (or Sign in to Nuvio), TV settings, Theme, Spoken replies; Back closes it |
-| Watch together, Search, Lights, Picture, Sound, Settings, Bell | top right, left of the clock, no fill until focused | the party; search; the mood strip under it, one icon per mood and "more" for the Mood panel, the button showing the active mood's icon (without SmartThings on the TV, a notice says it needs it); the TV's picture mode (a screen icon: bright for Dynamic, a moon for Eco), read on the TV itself; the sound system; Settings; the first open reminder in its card (the badge counts them). Watch together shows only in a build with `PARTY_URL` set (`config.ts` `WATCH_TOGETHER`) |
+| Watch together, Search, Lights, Picture, Sound, Settings, Bell, Moon | top right, left of the clock, no fill until focused | the party; search; the mood strip under it, one icon per mood and "more" for the Mood panel, the button showing the active mood's icon (without SmartThings on the TV, a notice says it needs it); the TV's picture mode (a screen icon: bright for Dynamic, a moon for Eco), read on the TV itself; the sound system; Settings; the first open reminder in its card (the badge counts them); night mode's next mode, held its settings (below). Watch together shows only in a build with `PARTY_URL` set (`config.ts` `WATCH_TOGETHER`) |
 
 
 | Assistant (first card) | the greeting, the open reminders and the last exchange | the **full conversation** (`src/conversation.tsx`, `ConversationOverlay`): the stage dims (`opacity` only, no runtime blur) and a multi-turn conversation thread opens with user bubbles on the right, Secretary's replies on the left, **inline recommended poster cards** directly under each watch reply (navigable and playable with the remote), a bottom status + `VoiceWave` dock, remote-clickable suggestion and follow-up chips, and Voice / Type / Full chat / Close controls. Opening it starts listening; Back returns to the screen underneath |
@@ -362,7 +362,7 @@ the next category, Down goes into its lines, and only the lines around focus are
 | Picture and sound | What the TV can do, and which sources go first for it (below) |
 | Sources | How a source is picked (start after, remember my source, file sizes, list order, the autoplay patterns), then the repositories, debrid keys and addons |
 | Home screen | Secretary's feature switches (below), the Home button, and the TV's apps: as a card or a shelf, then one line per app that OK hides or shows |
-| Appearance | Language first (`docs/language.md`), then colours, fonts, clock and movement, the collection looks, dimming |
+| Appearance | Language first (`docs/language.md`), then colours, fonts, clock and movement, the collection looks, night mode (below) |
 | Automation | Movie lights, then with SmartThings set up its light effects, moods, routines and lights (`launcher/src/smartthings-settings.tsx`); without it, what is missing |
 | Accounts | Who is asked at start, the watch trackers and YouTube (`launcher/src/accounts-settings.tsx`, `docs/simkl.md`, `docs/anilist.md`), then the phones (`docs/phone.md`) |
 | System | New versions (`docs/releases.md`), what the TV can do, and "Restore default settings" (a second OK confirms) |
@@ -399,6 +399,26 @@ through `launcher/src/features.ts` and kept in step with `onSettings`:
 
 "Resume from Continue watching" decides whether OK on a title in progress plays it at once or opens its page first; the
 Nest menu's "Play" always plays.
+
+### Night mode
+
+A darker, warmer screen (`catalog-kit/src/lib/night.ts`), kept for the TV and not for the profile. It took the place of the Dim setting; what
+that was on carries over, without the tint and without films.
+
+- **The layer:** one flat element over everything Secretary shows (`.nest-dim`), the film, its subtitles and its controls included. The dark
+  and the tint are worked out as one colour, so the TV blends once, and it is hidden while night mode is off. It darkens the picture and not the
+  backlight, which no page can reach; other apps and the TV's own menus stay as bright as they were.
+- **The moon**, last in the header on every screen that has it: OK goes from off to on to automatic, each with its own icon (a plain moon, a
+  full one, one with an A), and a notice says what was set and until when, as automatic by day looks like off. The bar under it says the screen
+  is dark now. OK held opens Settings on night mode's lines, and Back returns (`tv-kit/src/use-hold.ts` `useButtonHold`).
+- **The brightness** is a slider for Left and Right, 20% to 90% in Settings › Appearance, and up to 100%, which is off for now, in the player's
+  options (Up) and the control centre (a held CH+), where OK on it is on or off. Those two have the mode under it.
+  `lib/nightswitch.ts` is the one hand for all of them. If films were left out, darkening from there takes them in.
+- **Automatic** goes by the hours (22:00 to 07:00 unless changed), or by the TV's light sensor through SmartThings (20 lux or less); without a
+  sensor that follows the hours too. A press on the brightness meanwhile holds until the hours change next; a change of mode forgets it.
+- **Its level** stays when the slider is walked up to 100%: the next OK, or the next evening, goes back to it.
+- **The warm tint** lifts black too, as any layer over a picture does: a film's black bars turn a very dark brown. Off keeps them black.
+- **A child's home** follows it and has no moon, nor the lines in the player.
 
 ### Card styles (long OK)
 
@@ -582,7 +602,8 @@ A profile the family manager marked as a child's (`docs/nuvio-cloud.md`, "Home s
 - **Lists, search and title pages** come from the addon on the profile's own Secretary Edge address and from no other,
   even when the profile has more. A title it does not know has no page text. Streams come from every source as before.
 - **Not there:** the day's titles and genre rows, the catalogs' own rows, "More like this", story timelines, Recommend me,
-  the assistant and the microphone, YouTube, Apps, reminders, Watch together, Settings and the control centre.
+  the assistant and the microphone, YouTube, Apps, reminders, Watch together, Settings, the control centre and night mode's
+  controls (the TV's night mode itself applies).
 - **The way out** is the avatar, which opens "Who's watching?" without Sign out and Add account. They come back once
   another profile is picked. When a child's session ends, that screen opens too, and Back does not leave it.
 - **It fails closed:** a profile new to this TV shows nothing until its settings are read, and says so when

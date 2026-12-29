@@ -76,6 +76,8 @@ export interface MenuLine {
   value?: string;
   /** The one chosen among the lines: a tick at its right. */
   picked?: boolean;
+  /** A slider, 0 to 1, between its label and its value: Left and Right move it. */
+  meter?: number;
 }
 
 /** The lines of a menu, on whatever surface holds them, from `top`; `at` is the one under the remote, or -1. */
@@ -85,6 +87,7 @@ export function MenuLines({ lines, at, top = MENU.pad }: { lines: readonly MenuL
       {lines.map((l, i) => (
         <span key={l.id} class={`sg-menu-line${i === at ? " is-focus" : ""}`} style={{ top: `${top + i * MENU.step}px` }}>
           <span>{l.label}</span>
+          {l.meter != null && <Progress size="l" at={l.meter} class="sg-menu-meter" />}
           {l.value && <em>{l.value}</em>}
           {l.picked && <b>✓</b>}
         </span>

@@ -25,6 +25,11 @@ test("Up and Down stop at the ends; Enter opens a page on the row in use; Back r
   assert.equal(stepMenu(back.state, "Back", pageOf).close, true);
 });
 
+test("on a row with a press of its own, Enter is that press and the arrows still step", () => {
+  const top: MenuPage = { id: "top", title: "Options", rows: [{ id: "night", label: "Brightness", cycles: true, presses: true }] };
+  assert.deepEqual((["Left", "Enter", "Right"] as const).map((k) => stepMenu(startMenu(), k, () => top).pick?.dir), [-1, 0, 1]);
+});
+
 test("Enter chooses a row; Left and Right only cycle a row that cycles", () => {
   const choose = stepMenu({ stack: ["audio", "audio"].slice(1), row: 0 }, "Enter", pageOf);
   assert.equal(choose.pick?.row.id, "1");
