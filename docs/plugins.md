@@ -86,9 +86,9 @@ counted from when the title's search started. The decision is taken again whenev
 250 ms:
 
 1. Nothing found yet: wait, or give up once the search is over.
-2. Every provider has answered: play.
-3. A remembered source (coming with the source memory) is in the list: play it. Its provider still searching: wait
-   for it, within the wait.
+2. The remembered source (below) is in the list: play it, whether or not the search is over. Its provider still
+   searching: wait for it, within the wait.
+3. Every provider has answered: play the best source.
 4. The wait has run out: play the best source so far.
 5. Before that, only a 4K source starts early, since nothing found later can beat it. "When every provider has
    answered" waits even then.
@@ -113,8 +113,9 @@ ignored, and its row says so. Size limits and Prefer are preferences: a source o
 and still shows in the sheet. Require is the one hard rule, and only for autoplay. When no source matches it, or only
 provider messages were found, Play waits for every provider, then opens the sources sheet to pick from. A 4K source
 starts early only when it matches Require and is inside the limits. Every Play goes through this decision, whether or
-not the search is over. The rest of the order is the failover queue. The best source is also the
-"Will play" line, the sheet's "Auto-picked" row and what prepare-ahead prepares. On the reference TV, The Matrix played
+not the search is over. The rest of the order is the failover queue. The source Play would start (`plannedIndex`: the
+remembered one, else the best) is also the "Will play" line, the sheet's "Auto-picked" row and what prepare-ahead
+prepares: a prepared player is only used for that very source, so any other pick makes Play wait for a new one. On the reference TV, The Matrix played
 a 24.4 GB 4K release with no limit and a 4.0 GB 4K release with a 15 GB limit. With Require `MULTI` it went past 15
 better-ranked sources to a MULTI 4K one, and with `zzzz` the sheet opened. While Play waits, the detail page says "Starting
 when a good source is found" with each provider's progress, and Back cancels. Continue Watching and Up Next cards start
@@ -143,7 +144,8 @@ Ties go to the closest:
 6. the resolution.
 
 Provider notices and sources that failed recently are never the match. The match plays first ("[autoplay] … remembered"
-in the logs). While its provider is still searching, Play waits for it within the wait. The sheet marks it "★ Your
+in the logs), unless "Autoplay only matching" leaves it out; to start a party it must also be one that every TV plays, with
+a sound it names. While its provider is still searching, Play waits for it within the wait. The sheet marks it "★ Your
 previous choice". On Next, the next episode starts with the same kind of release as the one that just played.
 
 On the reference TV, picking the 3rd source of Better Call Saul S1E1 by hand made Play on S1E2 start the same kind of
