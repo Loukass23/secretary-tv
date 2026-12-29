@@ -237,7 +237,7 @@ and the top centre of Home holds the section switch.
 ## Control centre
 
 Holding CH+ opens the control centre (`ui/ControlCentre.tsx`): the time, what is playing (title, resolution, HDR,
-codec), and shortcuts to the Playback settings (Start playing after, Remember my source, Skip intros and recaps, Pause
+codec), night mode's brightness and mode (`docs/launcher.md`, "Night mode"), and shortcuts to the Playback settings (Start playing after, Remember my source, Skip intros and recaps, Pause
 panel, Up next countdown). Up and Down move, OK, Left and Right change a setting, and Back or a short CH+ closes it.
 
 One listener in `app.tsx` takes CH+ before any screen, using the key timing in `docs/lessons.md` (Input):

@@ -736,6 +736,10 @@
 .sg-menu-line > em { flex: none; max-width: 58%; overflow: hidden; text-overflow: ellipsis; font-style: normal; font-weight: 500; opacity: 0.74; }
 .sg-menu-line > b { flex: none; color: var(--sg-accent); }
 .sg-menu-line.is-focus > b { color: inherit; }
+/* A slider in a line. On the focus sheet, which is the accent itself in some themes, the filled part takes the ink. */
+.sg-menu-line > .sg-menu-meter { flex: 1.4; width: auto; }
+.sg-menu-line.is-focus > .sg-menu-meter { background: rgba(20, 16, 12, 0.25); }
+.sg-menu-line.is-focus > .sg-menu-meter > i { background: currentColor; }
 
 /* A list's section (the sources sheet, on the title page and in the player): small capitals, no surface. */
 .sg-sec { position: absolute; left: 6px; width: 700px; height: 46px; display: flex; align-items: flex-end; padding-bottom: 8px; font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; color: var(--sg-ink-dim); }

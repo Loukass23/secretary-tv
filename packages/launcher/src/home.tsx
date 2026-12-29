@@ -12,15 +12,22 @@ import { MoodStrip, type MoodStripView } from "./mood-strip.tsx";
 import { moodIcon } from "./moods.ts";
 import { AllApps, Shelf, shelfMenuAt } from "./shelf.tsx";
 import type { ShelfItem } from "./shelf.ts";
-import { ABOVE, type Focus, HEADER_BELL, HEADER_PROFILE, headerItems } from "./nest-nav.ts";
+import { ABOVE, type Focus, HEADER_BELL, HEADER_NIGHT, HEADER_PROFILE, headerItems } from "./nest-nav.ts";
 
 const PAD = 80;
 // On Android the picture mode is the TV's the device is plugged into, reached only through SmartThings.
 export const HEADER_ITEMS = headerItems(WATCH_TOGETHER, !isAndroid() || homeConfigured());
 export const HEADER_ORDER = HEADER_ITEMS.filter((i) => i !== HEADER_PROFILE);
+/** A child's: night mode is the TV's there, set from a grown-up's profile. */
+export const HEADER_KIDS = HEADER_ITEMS.filter((i) => i !== HEADER_NIGHT);
 
-/** Each header button's icon, by its nest-nav number (1 Watch together ... 7 the bell). */
-const ICONS = (pictureMode: string | undefined, soundOn: boolean | undefined, mood: string | null): readonly IconName[] => [
+/** Night mode as the header shows it: a moon for each mode, marked while the screen is dark; null leaves the button out (a child's home). */
+export type MoonView = { mode: keyof typeof MOON_ICON; on: boolean } | null;
+const MOON_ICON = { off: "clear-night", on: "night", auto: "night-auto" } as const satisfies Record<string, IconName>;
+const NO_NIGHT: MoonView = { mode: "off", on: false };
+
+/** Each header button's icon, by its nest-nav number (1 Watch together ... 8 the moon). */
+const ICONS = (pictureMode: string | undefined, soundOn: boolean | undefined, mood: string | null, night: keyof typeof MOON_ICON): readonly IconName[] => [
   "party",
   "party",
   "search",
@@ -29,15 +36,17 @@ const ICONS = (pictureMode: string | undefined, soundOn: boolean | undefined, mo
   soundOn === false ? "hifi-off" : "hifi",
   "settings",
   "bell",
+  MOON_ICON[night],
 ];
 
 /**
  * The header's buttons, as home draws them and as every other screen and panel draws them (catalog-kit host.ts). The
- * lights button shows the active mood's icon (moods.ts moodIcon), the plain bulb before any.
+ * lights button shows the active mood's icon (moods.ts moodIcon), the plain bulb before any; the moon shows
+ * night mode's own.
  */
-export const headerButtons = (pictureMode: string | undefined, soundOn: boolean | undefined, open: number, mood: string | null = null): HeaderButton[] => {
-  const icons = ICONS(pictureMode, soundOn, mood);
-  return HEADER_ORDER.map((i) => ({ key: String(i), icon: icons[i], badge: i === HEADER_BELL ? open : undefined }));
+export const headerButtons = (pictureMode: string | undefined, soundOn: boolean | undefined, open: number, mood: string | null = null, night: MoonView = NO_NIGHT): HeaderButton[] => {
+  const icons = ICONS(pictureMode, soundOn, mood, night?.mode ?? "off");
+  return HEADER_ORDER.filter((i) => night !== null || i !== HEADER_NIGHT).map((i) => ({ key: String(i), icon: icons[i], badge: i === HEADER_BELL ? open : i === HEADER_NIGHT ? night?.on : undefined }));
 };
 
 function pictureIcon(mode: string | undefined): IconName {
@@ -83,6 +92,7 @@ interface Props {
   soundOn?: boolean;
   /** The active mood's key: the lights button's icon. */
   mood?: string | null;
+  night?: MoonView;
   /** The mood strip under the lights button, while it is open (focus area "moods"). */
   moodStrip?: Omit<MoodStripView, "at"> | null;
   /** The app shelf's tiles (none: no shelf), and All apps' while it is open. */
@@ -144,11 +154,12 @@ function RowMarks({ n, at, gone }: { n: number; at: number; gone: boolean }) {
 
 export const shownStyle = (m: StyleMenu | null | undefined, key: string, saved: CardStyle): CardStyle => (m?.key === key ? m.style : saved);
 
-export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, columns, open, status, me, styleMenu, removeMenu, tileMenu, moving, pictureMode, soundOn, mood = null, moodStrip, shelf = NO_SHELF, apps = null, marks = true, appMenu = null, movingApp = null }: Props) {
+export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, columns, open, status, me, styleMenu, removeMenu, tileMenu, moving, pictureMode, soundOn, mood = null, night, moodStrip, shelf = NO_SHELF, apps = null, marks = true, appMenu = null, movingApp = null }: Props) {
   const openCol = focus?.area === "row" && focus.inside && expands(columns[focus.col ?? 0]) ? (focus.col ?? 0) : -1;
   const opened = columns[openCol];
   const tabs = opened?.kind === "media" ? opened.tabs : undefined;
   const layout = rowLayout(columns, openCol);
+  const buttons = headerButtons(pictureMode, soundOn, open, mood, night);
   const lastCol = useRef(0);
   if (focus?.area === "row") lastCol.current = focus.col ?? 0;
   const colAt = Math.min(lastCol.current, Math.max(0, columns.length - 1));
@@ -175,7 +186,7 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
       <Header
         time={time}
         person={{ name: me?.name ?? "Secretary", sub: status || <Links links={links} />, color: me?.color, img: me?.img }}
-        buttons={headerButtons(pictureMode, soundOn, open, mood)}
+        buttons={buttons}
         focus={focus?.area !== "header" ? null : focus.i === HEADER_PROFILE ? "person" : HEADER_ORDER.indexOf(focus.i)}
       />
 
@@ -230,7 +241,7 @@ export function Home({ focus, time, ask, menu, menuInfo = [], links = [], glow, 
         const m = styleMenu ? { title: tr("{name} · card style", { name }), lines: styleLines(styleMenu), at: styleMenu.line } : { title: name, lines: cardLines(), at: removeMenu!.line };
         return <Menu x={mx} y={ROW.y + LABEL_H} {...m} />;
       })()}
-      {moodStrip && <MoodStrip {...moodStrip} at={focus?.area === "moods" ? focus.i : -1} />}
+      {moodStrip && <MoodStrip {...moodStrip} buttons={buttons.length} at={focus?.area === "moods" ? focus.i : -1} />}
       {menu && <Menu {...PROFILE_MENU} info={menuInfo} lines={menu.map((label) => ({ id: label, label }))} at={focus?.area === "menu" ? focus.i : -1} />}
     </>
   );

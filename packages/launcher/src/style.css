@@ -785,6 +785,7 @@ html[data-sg-motion="reduced"] .nest-app,
 html[data-sg-motion="reduced"] .nest-kb-key,
 html[data-sg-motion="reduced"] .nest-profile-disc { transform: none !important; }
 
-/* --- dimming for a dark room (dim.ts): over every screen of Secretary's, never over the film --- */
-.nest > .nest-dim { left: 0; top: 0; width: 100%; height: 100%; z-index: 90; background: #000; pointer-events: none; transition: opacity 600ms linear; }
-.nest > .nest-dim[style*="opacity: 0;"], html.avplay .nest > .nest-dim { visibility: hidden; }
+/* --- night mode (catalog-kit lib/night.ts): one flat layer over everything, the film and its controls too. While it is off it
+   is hidden, so the TV has nothing to blend. `visibility` is said out loud for the player, which hides the rest of the page. --- */
+.nest > .nest-dim { left: 0; top: 0; width: 100%; height: 100%; z-index: 90; visibility: visible; pointer-events: none; transition: opacity 600ms linear, visibility 0s; }
+.nest > .nest-dim.is-off { visibility: hidden; transition-delay: 0s, 600ms; }

@@ -1,4 +1,4 @@
-import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, trn, useKeys, useLanguage, useOkHold } from "@secretary/tv-kit";
+import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, trn, useButtonHold, useKeys, useLanguage, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
 import { avatarCatalog, avatarImage, listProfiles, type Profile, pullCollections } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
@@ -97,7 +97,7 @@ import { episodeLabel, timeLeft } from "./card-rows.ts";
 import { appIcon } from "./app-icons.ts";
 import { cachedTitleArt, type TitleArt, titleArt } from "@secretary/catalog-kit/src/lib/fanart.ts";
 import { recommend, type RecState } from "./recommend.ts";
-import { type CardMenu, HEADER_ITEMS, HEADER_ORDER, headerButtons, Home, shownStyle, type TileMenu } from "./home.tsx";
+import { type CardMenu, HEADER_ITEMS, HEADER_KIDS, HEADER_ORDER, headerButtons, Home, shownStyle, type TileMenu } from "./home.tsx";
 import {
   atEnd,
   clamp,
@@ -105,6 +105,7 @@ import {
   type Focus,
   HEADER_BELL,
   HEADER_LIGHTS,
+  HEADER_NIGHT,
   HEADER_PARTY,
   HEADER_PICTURE,
   HEADER_PROFILE,
@@ -169,7 +170,8 @@ import { updatesPart } from "./updates-settings.tsx";
 import type { PanelHeader } from "./panel-header.tsx";
 import { WatchTogether } from "./party.tsx";
 import { ProfilePage } from "./profile.tsx";
-import { dimLevel } from "./dim.ts";
+import { nightLayer } from "@secretary/catalog-kit/src/lib/night.ts";
+import { nightNow, nightSaid, pressMode, setRoomLight } from "@secretary/catalog-kit/src/lib/nightswitch.ts";
 import { listOthers, loadOthersOff, mergeGoing, openOther, otherEpisode, othersShown, othersWithout, type OtherTitle, saveOthersOff } from "./other-apps.ts";
 import { ownerMark } from "@secretary/phone/src/relay/protocol.ts";
 import { mayOpen, type PhoneHost, phoneChanged, startPhone } from "./phone.ts";
@@ -305,6 +307,10 @@ const ownStore = storeFor(currentOwner, storage);
 const ownedBy = (owner: string | null) => storeFor(() => owner, storage);
 const localRem = localReminders(storage);
 
+/** Header buttons that act over the screen they were pressed on, which stays as it is. */
+const IN_PLACE: readonly number[] = [HEADER_PICTURE, HEADER_SOUND, HEADER_NIGHT];
+/** Night mode's layer when there is nothing to darken. */
+const DAYLIGHT = nightLayer(100, "off");
 const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
 /** "user:profile" of the signed-in Nuvio profile, or null. */
@@ -383,7 +389,8 @@ export function App() {
   const [folderTitles, setFolderTitles] = useState<Record<string, FolderTitle[]>>(() => loadFolderTitles(storage, collectionOwner()));
   // Secretary's own settings (Settings › Home screen and Apps): the features switched off and the apps hidden.
   const [prefs, setPrefs] = useState(() => loadSettings().home);
-  const [dim, setDim] = useState(() => loadSettings().general.dim);
+  /** The TV's night mode, for its layer and the header's moon. */
+  const [nightSet, setNightSet] = useState(() => loadSettings().night);
   // The one accent and the type (glass tokens.ts) come from the settings, from the first frame and on every change.
   useMemo(() => applyLook(loadSettings().general), []);
   // The watch trackers the viewer connected (Settings › Accounts: Simkl), told what plays from the first frame.
@@ -393,7 +400,7 @@ export function App() {
     () =>
       onSettings((s) => {
         setPrefs(s.home);
-        setDim(s.general.dim);
+        setNightSet(s.night);
         applyLook(s.general);
       }),
     [],
@@ -586,6 +593,10 @@ export function App() {
   // Switches made in Settings › Automation count at once until a poll confirms them.
   useEffect(() => settled(devices), [devices]);
   const lux = useMemo(() => roomLux(devices), [devices]);
+  setRoomLight(lux);
+  const night = nightNow(nightSet);
+  /** The header's moon; none on a child's home, which follows the TV's night mode but does not set it. */
+  const moon = kids ? null : { mode: nightSet.mode, on: night.on };
   const theme = useMemo(() => themeFor(themePref, new Date().getHours(), lux), [themePref, time, lux]);
   const lastBack = useRef(0);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -1774,7 +1785,7 @@ export function App() {
     header: {
       time,
       person: headerPerson,
-      buttons: headerButtons(pictureMode, soundOn, openReminders, moodKey),
+      buttons: headerButtons(pictureMode, soundOn, openReminders, moodKey, moon),
       press: (at) => {
         const i = at === "person" ? HEADER_PROFILE : HEADER_ORDER[at];
         // Search keeps the title page to come back to with Back.
@@ -1787,8 +1798,8 @@ export function App() {
           settingsFrom.current = from;
           return;
         }
-        // Picture and sound act in place; the rest are Secretary's own screens, so the catalog gives the screen back.
-        if (i !== HEADER_PICTURE && i !== HEADER_SOUND && !(kids && i === HEADER_SETTINGS)) leaveCatalog();
+        // Picture, sound and night mode act in place; the rest are Secretary's own screens, so the catalog gives the screen back.
+        if (!IN_PLACE.includes(i) && !(kids && i === HEADER_SETTINGS)) leaveCatalog();
         pressHeader(i);
       },
     },
@@ -2391,9 +2402,9 @@ export function App() {
       apps: everyApp?.length ?? 0,
       appsAcross: APPS_ACROSS,
       moods: stripOpen ? stripMoods.length + 1 : 0,
-      header: HEADER_ITEMS,
+      header: kids ? HEADER_KIDS : HEADER_ITEMS,
     }),
-    [navKey, menuOpen, stripOpen, stripMoods.length, shelf.length, everyApp?.length],
+    [kids, navKey, menuOpen, stripOpen, stripMoods.length, shelf.length, everyApp?.length],
   );
 
   const inHomeDock = view === "home" && focus.area === "ask";
@@ -2592,6 +2603,23 @@ export function App() {
     toggleSpeech();
   };
 
+  /** The moon held, from any screen that draws the header: night mode's lines in Settings. Back returns to a title page it was on. */
+  const openNightSettings = () => {
+    const from = view === "catalog" && catalog && !catalog.hub ? catalog : null;
+    if (from) {
+      leaveCatalog();
+      settingsFrom.current = from;
+    }
+    setSearchFrom(null);
+    // A turn of its own: in Settings already, it opens them again on those lines.
+    browse({ type: "movie", hub: { tab: "settings", category: "Appearance", item: "night.mode" }, turn: Date.now() });
+  };
+  /** The moon's OK, which `pressHeader` starts on whichever screen has the header. */
+  const moonHold = useButtonHold(() => {
+    pressMode(1);
+    flash(nightSaid());
+  }, openNightSettings, setHoldSince);
+
   /** OK on a header button (nest-nav's numbers), from home or from a catalog title page. */
   const pressHeader = (i: number) => {
     // From a child's home the only way on is another profile.
@@ -2604,6 +2632,8 @@ export function App() {
     if (i === HEADER_LIGHTS) return homeConfigured() ? openStrip() : flash(tr(NO_LIGHTS));
     if (i === HEADER_PICTURE) return togglePicture();
     if (i === HEADER_SOUND) return toggleSoundButton();
+    // Short, the next mode; held, its settings: the keyup or the time tells (moonHold).
+    if (i === HEADER_NIGHT) return moonHold.down();
     // The catalog's settings (playback, sources, appearance, collections), the Hub's Settings tab.
     if (i === HEADER_SETTINGS) return browse({ type: "movie", hub: { tab: "settings" } });
     if (i === HEADER_BELL) {
@@ -3091,7 +3121,7 @@ export function App() {
     () => sendSaver(saverItems(kids, continueItems, [...trending.movie, ...trending.series], collectionCards.filter((c) => kidsCard(c.key)).flatMap((c) => folderRows(c, folderTitles).flatMap((r) => r.titles)))),
     [kids, continueItems, trending, collectionCards, folderTitles],
   );
-  const dark = dimLevel(dim, new Date().getHours(), lux);
+  const dark = isPlayingMedia && !nightSet.films ? DAYLIGHT : nightLayer(night.level, night.on ? nightSet.warm : "off");
 
   act.current = {
     flash,
@@ -3123,13 +3153,13 @@ export function App() {
     if (!onYoutubeCard) readYoutube();
   }, [onYoutubeCard]);
 
-  /** The one header over a panel (Lights, Watch together): picture and sound act in place, the rest leave for home. */
+  /** The one header over a panel (Lights, Watch together): picture, sound and night mode act in place, the rest leave for home. */
   const panelHeader: PanelHeader = {
     time,
     person: { ...headerPerson, sub: status || undefined },
-    buttons: headerButtons(pictureMode, soundOn, openReminders, moodKey),
+    buttons: headerButtons(pictureMode, soundOn, openReminders, moodKey, moon),
     press: (i) => {
-      if (i !== HEADER_PICTURE && i !== HEADER_SOUND) {
+      if (!IN_PLACE.includes(i)) {
         setView("home");
         setFocus({ area: "header", i });
       }
@@ -3255,7 +3285,7 @@ export function App() {
           key={query}
           time={time}
           person={{ ...headerPerson, sub: status || undefined }}
-          buttons={headerButtons(pictureMode, soundOn, openReminders, moodKey)}
+          buttons={headerButtons(pictureMode, soundOn, openReminders, moodKey, moon)}
           find={findTitles}
           initialQuery={query}
           onQuery={(q) => (lastSearch = q)}
@@ -3264,6 +3294,7 @@ export function App() {
             browse({ type: hit.type, open: { type: hit.type, title: hit.title } });
           }}
           onHeader={(i) => {
+            if (i === HEADER_NIGHT) return pressHeader(i);
             setSearchFrom(null);
             setView("home");
             setFocus({ area: "header", i });
@@ -3293,6 +3324,7 @@ export function App() {
           pictureMode={pictureMode}
           soundOn={soundOn}
           mood={moodKey}
+          night={moon}
           shelf={shelf}
           apps={everyApp}
           marks={!kids}
@@ -3355,7 +3387,7 @@ export function App() {
           <span>{toast}</span>
         </Glass>
       )}
-      <i class="nest-dim" style={{ opacity: dark }} />
+      <i class={`nest-dim${dark.opacity ? "" : " is-off"}`} style={dark} />
     </GlassRoot>
   );
 }

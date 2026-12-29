@@ -18,6 +18,8 @@
 .set-chip { padding: 10px 22px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--sg-line); font-family: var(--sg-font-label); font-size: var(--sg-t-s); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
 /* The value set: lit in the accent. */
 .set-chip.is-on { background: var(--sg-accent); color: var(--sg-accent-ink); box-shadow: none; }
+.set-meter { flex-wrap: nowrap; align-items: center; gap: 22px; font-size: var(--sg-t-l); color: var(--sg-ink-dim); }
+.set-meter > .sg-bar { flex: 1; width: auto; }
 .set-value { font-size: var(--sg-t-m); font-weight: 600; color: var(--sg-ink); }
 /* The stage's caption sits in its own band at the foot (--set-cap tall); a mock that fills the stage stops above it. */
 .set-stage { --set-cap: calc(var(--sg-t-xs) * 1.3 + 36px); }
@@ -171,6 +173,7 @@
 /* While a title plays: a frame with the piece on it. */
 .set-player { position: absolute; inset: 0; }
 .set-player > .set-still { position: absolute; inset: 0; border-radius: 0; }
+.set-night { position: absolute; inset: 0; }
 .set-pill,
 .set-toast { position: absolute; right: 30px; bottom: 30px; padding: 12px 26px; border-radius: 999px; background: rgba(10, 11, 14, 0.75); box-shadow: inset 0 0 0 1.5px var(--sg-line); font-size: var(--sg-t-s); font-weight: 600; }
 .set-toast { left: 30px; right: auto; top: 30px; bottom: auto; }

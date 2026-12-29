@@ -99,3 +99,21 @@ export function useOkHold(
   }, []);
   return hold.current;
 }
+
+/**
+ * A short and a long OK on a button that another handler presses (the header's moon, drawn by many screens): that handler
+ * calls `down()` on its keydown. Until OK is up its repeats go no further, so what the long press opened is not pressed too.
+ */
+export function useButtonHold(onShort: () => void, onLong: () => void, onChange?: (since: number | null) => void): OkHold {
+  const hold = useOkHold(false, onShort, onLong, HOLD_MS, onChange);
+  useEffect(() => {
+    const swallow = (e: KeyboardEvent) => {
+      if (e.keyCode !== 13 || !hold.holding()) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", swallow, true);
+    return () => window.removeEventListener("keydown", swallow, true);
+  }, []);
+  return hold;
+}

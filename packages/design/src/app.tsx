@@ -171,7 +171,7 @@ export function App() {
       {...props}
       art={art}
       screen={s.screen}
-      look={{ accentTheme: s.accent, typeStyle: s.type, textSize: s.text, displayFont: s.font, reduceMotion: s.calm, dim: "off" }}
+      look={{ accentTheme: s.accent, typeStyle: s.type, textSize: s.text, displayFont: s.font, reduceMotion: s.calm }}
       onLook={(g) => set({ accent: g.accentTheme, type: g.typeStyle, text: g.textSize, font: g.displayFont, calm: g.reduceMotion })}
     />
   );

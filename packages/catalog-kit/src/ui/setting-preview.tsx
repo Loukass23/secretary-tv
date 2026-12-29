@@ -2,8 +2,11 @@
 // values with the one set lit. Plain DOM and flat fills only, no images: the mocks cost a few nodes each and move only
 // by transform and opacity (hub.css), and nothing moves under Reduce motion (`data-sg-motion="reduced"`).
 import { DISPLAY_FONTS, type DisplayFont, TEXT_SIZES, type TextSize, TYPE_STYLES, type TypeStyle } from "@secretary/tv-kit/src/glass/tokens.ts";
+import { Progress } from "@secretary/tv-kit/src/glass/index.ts";
 import { tr } from "@secretary/tv-kit";
 import type { ComponentChildren, JSX } from "preact";
+import { nightLayer } from "../lib/night.ts";
+import { nightNow } from "../lib/nightswitch.ts";
 import { type abilities, pictureRules, tvAbilities } from "../lib/picture.ts";
 import { rankSources } from "../lib/rules.ts";
 import { ACCENT_THEMES, type DashboardSettings, type SpoilerMode } from "../lib/settings.ts";
@@ -19,6 +22,8 @@ export interface PreviewLine {
   value: string;
   on?: boolean;
   choices?: { items: readonly string[]; at: number };
+  /** A slider, 0 to 1. */
+  meter?: number;
 }
 
 const SHOW = "The Quiet Harbour";
@@ -237,6 +242,21 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
     case "picture.quality":
     case "picture.sound":
       return <Order s={s} />;
+    case "night.mode":
+    case "night.level":
+    case "night.warm":
+    case "night.films": {
+      // Its own layer over a film; not while night mode is on, when the whole screen has it already.
+      const n = s.night;
+      const film = line.key !== "night.films" || n.films;
+      const shown = film && !nightNow(n).on && !(line.key === "night.mode" && n.mode === "off");
+      return (
+        <Player>
+          {shown && <i class="set-night" style={nightLayer(n.level, n.warm)} />}
+          {line.key === "night.films" && <span class="set-toast">{n.films ? tr("Films are darker too") : tr("Films stay as they are")}</span>}
+        </Player>
+      );
+    }
     case "general.clockFormat":
       return (
         <div class="set-clock">
@@ -339,7 +359,14 @@ export function SettingPreview({ line, settings }: { line: PreviewLine; settings
       </div>
       <b class="set-pv-title">{line.title}</b>
       {line.sub && <small class="set-pv-sub">{line.sub}</small>}
-      {choices ? (
+      {line.meter != null ? (
+        <div class="set-chips set-meter">
+          <b>‹</b>
+          <Progress size="l" at={line.meter} />
+          <b>›</b>
+          <span class="set-value">{line.value}</span>
+        </div>
+      ) : choices ? (
         <div class="set-chips">
           {choices.items.map((c, i) => (
             <span key={c} class={`set-chip${i === choices.at ? " is-on" : ""}`}>

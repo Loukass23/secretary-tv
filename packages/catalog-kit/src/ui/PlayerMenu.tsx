@@ -70,7 +70,7 @@ export function PlayerMenu({
         </div>
         <MenuLines
           top={HEAD_H}
-          lines={win.rows.map((row) => ({ id: row.id, label: row.label, picked: row.checked, value: row.go ? `${row.value ?? ""} ›` : row.value }))}
+          lines={win.rows.map((row) => ({ id: row.id, label: row.label, picked: row.checked, meter: row.meter, value: row.go ? `${row.value ?? ""} ›` : row.value }))}
           at={open ? nav.row - win.from : -1}
         />
         {!rows.length && <div class="pm-empty">{page?.empty ?? tr("Nothing here")}</div>}

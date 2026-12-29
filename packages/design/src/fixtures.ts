@@ -538,6 +538,7 @@ const PLAYER_PAGES: Record<string, MenuPage> = {
     { id: "audio", label: "Audio", value: "English", go: "audio" },
     { id: "subs", label: "Subtitles", value: "Off [subtitles]", go: "subs" },
     { id: "picture", label: "Picture", value: "Fit", cycles: true },
+    { id: "night", label: "Brightness", value: "", cycles: true, presses: true },
     { id: "room", label: "Room", go: "room" },
     { id: "info", label: "Info", go: "info" },
   ] },

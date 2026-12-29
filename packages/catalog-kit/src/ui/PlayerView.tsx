@@ -31,6 +31,9 @@ import { switchedStreams } from "../lib/playersources.ts";
 import type { SheetOrder } from "./sheet.ts";
 import { type PauseAction, pauseActions, pauseMenuShown, stepPause } from "../lib/pausemenu.ts";
 import { type MenuPage, type MenuRow, type PlayerRoom } from "../lib/playermenu.ts";
+import { nightLines, pressMode, pressNight } from "../lib/nightswitch.ts";
+import { loadSettings } from "../lib/settings.ts";
+import { kidsMode } from "../lib/profilemode.ts";
 import type { Subtitle } from "../lib/addons.ts";
 import { chosenSubLang, type Cue, cueAt, DELAY_STEP, delayLabel, groupSubtitles, loadCues, MAX_DELAY, rememberSubLang, SUB_SIZES } from "../lib/subtitles.ts";
 import { ASPECT_LABEL, ASPECTS, chosenAudioLang, preferredAudio, rememberAudioLang, trackLabel } from "../player/tracks.ts";
@@ -851,6 +854,8 @@ export function PlayerView({
       const shown = subPick ? groups.find((g) => g.lang === subPick.key || g.label === subPick.key) : undefined;
       rows.push({ id: "subs", label: tr("Subtitles"), go: "subs", value: shown ? tr(shown.label) : tr(OFF) });
       if (aspect) rows.push({ id: "aspect", label: tr("Picture"), cycles: true, value: tr(ASPECT_LABEL[aspect]) });
+      // Night mode, where a remote without CH+ has no control centre; a child's profile only follows it.
+      if (!kidsMode()) rows.push(...nightLines(loadSettings().night, true).map((l) => ({ ...l, cycles: true, presses: l.meter != null })));
       if (room && (room.lights || room.scenes)) rows.push({ id: "room", label: tr("Room"), go: "room" });
       rows.push({ id: "info", label: tr("Info"), go: "info" });
       return { id, title: tr("Options"), rows };
@@ -917,7 +922,9 @@ export function PlayerView({
     } else if (page === "top" && row.id === "aspect" && p?.setAspect) {
       const at = ASPECTS.indexOf(p.aspect?.() ?? "fit");
       p.setAspect(ASPECTS[(at + (dir || 1) + ASPECTS.length) % ASPECTS.length]);
-    } else if (page === "room" && room) {
+    } else if (page === "top" && row.id === "night.level") pressNight(dir, true);
+    else if (page === "top" && row.id === "night.mode") pressMode(dir || 1, true);
+    else if (page === "room" && room) {
       if (row.id === "dark") room.darkLights();
       else if (row.id === "soft") room.softLights();
       else if (row.id === "movie") room.movieScene();
