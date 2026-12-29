@@ -1,9 +1,9 @@
-// Settings › SmartThings (a category Secretary adds to the catalog's Settings, catalog-kit host.ts): the detailed setup
+// Settings › Automation, SmartThings (lines Secretary adds to the catalog's Settings, catalog-kit host.ts): the detailed setup
 // the Mood panel's moods are built from, one line each beside a preview of what it does. The light effects and their
 // switches (Poster colour and Match lights among them), then the mood editor (one mood at a time: its lights, each
 // effect, the picture mode and the sound system, saved as `nest.moods`), then the routines (shown as moods or not, and
 // which runs on Play and after the film), then every light by room, switched from here.
-import type { HostSettingRow, HostSettingsTab } from "@secretary/catalog-kit/src/host.ts";
+import type { HostSettingRow, HostSettingsPart } from "@secretary/catalog-kit/src/host.ts";
 import { groupByRoom, lightCommands, pictureTv, type StDevice, type StRoom, type StScene } from "@secretary/smartthings";
 import { tr } from "@secretary/tv-kit";
 import { EFFECTS, EffectPreview, ranAgo } from "./light-effects.tsx";
@@ -28,9 +28,7 @@ import {
   withPart,
 } from "./moods.ts";
 
-export const SMARTTHINGS_TAB = "SmartThings";
-
-/** What the category switches through: Secretary's SmartThings client, or the workbench's fake. */
+/** What the lines switch through: Secretary's SmartThings client, or the workbench's fake. */
 export interface SmartThingsSetup {
   devices: readonly StDevice[];
   scenes: readonly StScene[];
@@ -202,7 +200,7 @@ function moodRows(st: SmartThingsSetup): HostSettingRow[] {
   return rows;
 }
 
-/** The category's lines, read each time Settings draws. */
+/** The lines, read each time Settings draws. */
 export function smartThingsRows(st: SmartThingsSetup): HostSettingRow[] {
   const fx: LightFx = lightFx();
   const rows: HostSettingRow[] = EFFECTS.map((e) => {
@@ -210,6 +208,7 @@ export function smartThingsRows(st: SmartThingsSetup): HostSettingRow[] {
     const waits = e.key !== "enabled" && fx[e.key] && !fx.enabled;
     return {
       key: `fx:${e.key}`,
+      group: tr("Light effects"),
       title: tr(e.label),
       sub: tr(e.hint),
       value: waits ? tr("On, waits for Light effects") : on ? tr("On") : tr("Off"),
@@ -218,7 +217,7 @@ export function smartThingsRows(st: SmartThingsSetup): HostSettingRow[] {
       act: () => void setLightFx({ [e.key]: !fx[e.key] }),
     };
   });
-  rows.push(...moodRows(st));
+  rows.push(...moodRows(st).map((r) => ({ ...r, group: tr("Moods") })));
   const picked = movieScenes();
   const shown = moodRoutines();
   const now = st.now ?? Date.now;
@@ -227,6 +226,7 @@ export function smartThingsRows(st: SmartThingsSetup): HostSettingRow[] {
     const inMood = shown.includes(s.id);
     rows.push({
       key: `routine:${s.id}`,
+      group: tr("Routines"),
       title: s.name,
       sub: tr("A SmartThings routine"),
       value: [inMood ? tr("In Mood") : "", part === "none" ? "" : tr(PART_LABEL[part])].filter(Boolean).join(" · ") || tr("Not shown"),
@@ -246,6 +246,7 @@ export function smartThingsRows(st: SmartThingsSetup): HostSettingRow[] {
       const on = pending.get(d.id) ?? d.on === true;
       rows.push({
         key: `light:${d.id}`,
+        group: tr("Lights"),
         title: d.name,
         sub: room,
         value: `${room} · ${lit(on)}`,
@@ -270,12 +271,12 @@ export function settled(devices: readonly StDevice[]): void {
   for (const d of devices) if (pending.get(d.id) === d.on) pending.delete(d.id);
 }
 
-/** The category for Settings; its blurb counts the lights as the Home card and Mood do (light-count.ts). */
-export function smartThingsTab(st: SmartThingsSetup): HostSettingsTab {
+/** What Automation gets once SmartThings is set up; its blurb counts the lights as the Home card and Mood do (light-count.ts). */
+export function smartThingsPart(st: SmartThingsSetup): HostSettingsPart {
   const c = lightCount(st.devices, Object.fromEntries(pending));
   return {
-    name: SMARTTHINGS_TAB,
-    blurb: c.total ? tr("Light effects, routines and lights: {n} of {all} on now.", { n: c.on, all: c.total }) : tr("Light effects, routines and lights, once SmartThings is set up."),
+    tab: "Automation",
+    blurb: c.total ? tr("Light effects, routines and lights: {n} of {all} on now.", { n: c.on, all: c.total }) : undefined,
     rows: () => smartThingsRows(st),
   };
 }

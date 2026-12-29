@@ -60,8 +60,13 @@ object Device {
             .put("name", Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL)
             .put("sdk", Build.VERSION.SDK_INT)
             .put("lowRam", lowRam(context))
+            .put("matchRate", mayMatchRate(context))
             .put("caps", JSONArray(caps))
     }
+
+    /** The viewer's own setting in Android ("Match content frame rate", on Always); before Android 12 there is none. */
+    fun mayMatchRate(context: Context) = Build.VERSION.SDK_INT < 31 ||
+        (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).matchContentFrameRateUserPreference == DisplayManager.MATCH_CONTENT_FRAMERATE_ALWAYS
 
     /** Under 2 GB, like the Chromecast HD. */
     fun lowRam(context: Context): Boolean {

@@ -10,6 +10,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { Glass } from "./Glass.tsx";
 import { Icon, ListCard, MediaTile } from "./controls.tsx";
 import type { IconName } from "./icons.ts";
+import { PREVIEW_LIST, previewListView } from "./preview-list.ts";
 
 const cx = (own: string, extra?: string) => (extra ? `${own} ${extra}` : own);
 
@@ -320,12 +321,11 @@ export function LandscapeTile({ scale = 1, title, sub, ...t }: TileArt & { title
   return <MediaTile {...t} w={Math.round(LANDSCAPE.w * scale)} h={Math.round(LANDSCAPE.h * scale)} title={title} sub={sub} />;
 }
 
-/** The list side of a `PreviewList`: its width, one line's height and the gap under it, the inner margin, the gap to the preview. */
-export const PREVIEW_LIST = { listW: 640, row: 96, gap: 12, pad: 24, head: 64, split: 32 } as const;
-
 export interface PreviewListItem {
   key: string;
   title: string;
+  /** Over this line, naming it and those after it: read, never focused. */
+  heading?: string;
   /** A line under the title: the current value of a setting, a light's state. */
   sub?: string;
   /** Right of the title: a short value ("On", "40%"). */
@@ -371,14 +371,7 @@ export function PreviewList({ x, y, w, h, items, focusIndex, shown, side = "left
   const previewW = w - listW - L.split;
   const top = kicker != null ? L.head : L.pad;
   const area = h - top - L.pad;
-  const stride = L.row + L.gap;
-  const fits = Math.max(1, Math.floor((area + L.gap) / stride));
-  const at = focusIndex >= 0 ? focusIndex : (shown ?? 0);
-  // Keep the line in view with one line of room after it, never past the ends.
-  const first = Math.max(0, Math.min(items.length - fits, at - fits + 2));
-  const offset = first * stride;
-  const from = Math.max(0, first - 1);
-  const to = Math.min(items.length, first + fits + 1);
+  const { tops, offset, from, to } = previewListView(items, focusIndex >= 0 ? focusIndex : (shown ?? 0), area);
   return (
     <>
       <Glass x={listX} y={y} w={listW} h={h} class="sg-plist">
@@ -387,11 +380,16 @@ export function PreviewList({ x, y, w, h, items, focusIndex, shown, side = "left
           <div class="sg-scroll" style={{ transform: `translate3d(0,${-offset}px,0)` }}>
             {items.slice(from, to).map((it, k) => {
               const i = from + k;
-              return (
+              return [
+                it.heading ? (
+                  <Kicker key={`${it.key}:heading`} class="sg-plist-heading" style={{ top: `${tops[i] - L.heading}px`, width: `${listW - 4 * L.pad}px` }}>
+                    {it.heading}
+                  </Kicker>
+                ) : null,
                 <ListCard
                   key={it.key}
                   x={L.pad}
-                  y={i * stride}
+                  y={tops[i]}
                   w={listW - 2 * L.pad}
                   h={L.row}
                   frost={false}
@@ -402,8 +400,8 @@ export function PreviewList({ x, y, w, h, items, focusIndex, shown, side = "left
                   meta={it.meta}
                   color={it.color}
                   icon={it.icon}
-                />
-              );
+                />,
+              ];
             })}
           </div>
         </div>

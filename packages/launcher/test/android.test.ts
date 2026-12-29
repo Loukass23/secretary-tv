@@ -1,7 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { voiceSettingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
+import { settingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { exitApp } from "@secretary/tv-kit";
 import { tizenHtml } from "../../tv-kit/src/vite.ts";
 import { launchApp, listApps, openYoutube, visibleApps } from "../src/apps.ts";
@@ -50,8 +50,8 @@ test("android: package names and any app name pass, still without the hidden one
 
 test("android: voice settings say so, and the picture button can be left out", () => {
   shell(() => ({}));
-  assert.match(voiceSettingNote("home.listenOnFocus", { listen: false, speak: false })!.sub, /Android/);
-  assert.equal(voiceSettingNote("home.reminders", { listen: false, speak: false }), null);
+  assert.match(settingNote("home.listenOnFocus", { voice: { listen: false, speak: false } })!.sub, /Android/);
+  assert.equal(settingNote("home.reminders", { voice: { listen: false, speak: false } }), null);
   assert.ok(headerItems(true).includes(HEADER_PICTURE));
   assert.deepEqual(headerItems(false).filter((i) => !headerItems(true, false).includes(i)), [HEADER_PICTURE]);
   assert.ok(!headerItems(false, false).includes(HEADER_PARTY));

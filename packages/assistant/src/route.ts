@@ -47,7 +47,7 @@ export interface Effects extends LibraryEffects {
   lights(cmd: LightsCommand): Promise<unknown>;
   /**
    * Sets one of the viewer's moods (Secretary's moods.ts: lights, light effects, picture mode, sound system, as set in
-   * Settings › SmartThings). Absent, the prompts that name one run the plain lights command instead.
+   * Settings › Automation). Absent, the prompts that name one run the plain lights command instead.
    */
   mood?(key: MoodKey): Promise<unknown>;
   /** Lights on now, for the canned briefing; absent leaves them out. */

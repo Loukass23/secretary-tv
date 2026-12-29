@@ -52,11 +52,11 @@ test("settings migration: wrong types fall back per field, and hidden apps keep 
   assert.deepEqual(mergeSettings({ home: "broken" } as never).home, DEFAULT_SETTINGS.home);
 });
 
-test("settings: spoiler protection is Off by default and its line, under Watching, cycles Off, Bands and Hide", () => {
+test("settings: spoiler protection is Off by default and its line, under Playback, cycles Off, Bands and Hide", () => {
   assert.equal(DEFAULT_SETTINGS.playback.spoilerProtection, "off");
   const item = SETTING_ITEMS.find((i) => i.id === "playback.spoilerProtection");
   assert.ok(item);
-  assert.equal(item.section, "Watching");
+  assert.equal(item.section, "Playback");
   assert.equal(item.getValue(DEFAULT_SETTINGS), "Off");
   const blur = item.cycle(DEFAULT_SETTINGS, 1);
   assert.equal(blur.playback.spoilerProtection, "blur");
@@ -99,6 +99,16 @@ test("settings: an app is hidden and shown again; saving tells Secretary", () =>
   stop();
   saveSettings(DEFAULT_SETTINGS);
   assert.deepEqual(seen, [["app.guide"]]);
+});
+
+test("settings: the lines from before the eight tabs are all still there, and those of one heading sit together", () => {
+  const before = ["collections.cardShape", "collections.cardSize", "collections.folderView", "collections.tabStyle", "domotics.cinemaAutoDim", "domotics.moodBackground", "general.accentTheme", "general.bootAnimation", "general.clockFormat", "general.dim", "general.displayFont", "general.language", "general.reduceMotion", "general.textSize", "general.typeStyle", "home.appsAs", "home.button", "home.homeAlerts", "home.listenOnFocus", "home.otherApps", "home.reminders", "home.returnHome", "home.spokenReplies", "playback.audioLangs", "playback.autoSkip", "playback.maxSizeGb", "playback.minSizeGb", "playback.pausePanel", "playback.prefer", "playback.rememberSource", "playback.require", "playback.resumeAtOnce", "playback.sheetOrder", "playback.spoilerProtection", "playback.startAfter", "playback.subLangs", "playback.upNextCountdown"];
+  const now = SETTING_ITEMS.map((i) => i.id);
+  assert.deepEqual(before.filter((id) => !now.includes(id)), []);
+  assert.deepEqual(now.filter((id) => !before.includes(id)), ["picture.hdr", "picture.dolbyVision", "picture.quality", "picture.matchFrameRate", "picture.sound"]);
+  const headings = SETTING_ITEMS.map((i) => `${i.section}/${i.group ?? ""}`).filter((g, k, all) => g !== all[k - 1]);
+  assert.equal(new Set(headings).size, headings.length);
+  assert.equal(SETTING_ITEMS.find((i) => i.section === "Appearance")?.id, "general.language");
 });
 
 const shape: SettingsShape = { tabs: 6, rows: 4, header: { person: true, buttons: 7 } };

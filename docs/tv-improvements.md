@@ -23,7 +23,7 @@ Almost every session touches `launcher/src/app.tsx`, so they run **one after ano
 | 3 | French: home, weather, search, menus (done) | M |
 | 4 | French: title pages, player, the rest (done) | L |
 | 5 | French assistant; Automatic turned on (done, not on a TV yet) | M |
-| 6 | Settings reorganised, Picture and sound | L |
+| 6 | Settings reorganised, Picture and sound (done, not on a TV yet) | L |
 | 7 | Night mode | M |
 | 8 | Sleep timer | S |
 | 9 | Automation: engine and systems | L |
@@ -43,7 +43,7 @@ The server goes second so that its texts and light code are not translated or ge
 - New texts use `tr()` with French in `tv-kit/src/texts/fr.ts`.
 - Code only some screens need is loaded on demand (`budget.json`: 282 KB gzipped).
   Session 1 raised that to 284 KB, with the Samsung build at 282.5 KB; session 2 brought the build to 280.6 KB and the limit back.
-  The phone's remote then took it to 285 KB, session 3 to 294 KB, session 4 to 305 KB and session 5 to 318 KB for their French texts.
+  The phone's remote then took it to 285 KB, session 3 to 294 KB, session 4 to 305 KB and session 5 to 318 KB for their French texts, session 6 to 320 KB.
 - No sources named, no keys in code or builds.
 
 ## Sessions
@@ -128,6 +128,13 @@ Picture and sound, kept **per TV** (as `domotics` is, `DEVICE_SETTINGS_KEY`):
 - **Match the film's frame rate** (Android): on or off, noting that Android's own setting must be "Always".
 
 These reorder sources and never hide them. Work goes in `settings.ts`, `rules.ts`, `device.ts`, `HubOverlay.tsx` and `Player.kt`, reusing `parsed.hdr` from `streams.ts`. Setting ids stay the same, so saved choices survive.
+- **Done, 29 December:** eight tabs with headings between groups, in place of eleven; every line from before is there with its id, so saved
+  choices stay. `launcher.md`, "Settings", says what is where and what each choice of Picture and sound does.
+- **As it turned out:** Prefer HDR counts among sources of one resolution, Avoid before resolution. Without SmartThings, Movie lights says it
+  needs it. A setting's explanation may take two lines: several were cut at Large, "Dim" and "Come back after an app" at Normal too.
+- **The next episode** is picked by the same rules as Play. Before, unless it had the same release as the one before it, it took the providers' first.
+- **Size:** the Samsung build went from 315.7 to 318.5 KB, the limit from 318 to 320 KB.
+- **Not tried yet:** any TV; the frame rate switch on a real Android device.
 
 ### 7. Night mode
 - `dim` becomes a brightness from 100% to 20% in steps of 10, a warm tint, "Also during films" and a schedule: off, by hours, or by the room's light sensor. Old Low, Medium and High carry over. Kept per TV.

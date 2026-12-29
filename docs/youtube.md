@@ -40,7 +40,7 @@ has no tabs under it: Back goes home.
 - **What a profile keeps** is `library.ts`. The channels and Watch later go to Nuvio (`secretary-tv-youtube`), and so do the
   groups and the quiet channels (`secretary-tv-media`, `docs/nuvio-cloud.md`); the history (200 videos, with the place each
   stopped at), the channels' pictures and the player's settings stay on the TV.
-- **Settings › YouTube:** skipping sponsors (on), speed, subtitles, clearing the history.
+- **Settings › Playback:** skipping sponsors (on), speed, subtitles, clearing the history.
 - **A child's profile has none of it:** no card, no screens, no settings, nothing asked of Nuvio.
 - A video whose owner forbids embedding opens in the YouTube app. Without `NEST_YOUTUBE_PLAYER_URL` every video does.
 - What SponsorBlock marked shows on the time bar and is jumped over once: going back into it plays it.
@@ -233,7 +233,7 @@ does not win for ever. Watch later (200 videos at most) goes the same way.
 
 **SponsorBlock** is asked for every video whose hash starts alike, about ninety at a time, so it does not learn which one is
 watched. Paid spots, the channel's own goods and "like and subscribe" are skipped, unless they were marked on a video of
-another length. Its data is CC BY-NC-SA 4.0: Settings › YouTube and the message of each skip name it.
+another length. Its data is CC BY-NC-SA 4.0: Settings › Playback and the message of each skip name it.
 
 Tried against YouTube on 2026-12-24 from a computer: a search answers in about 0.9 s, a channel in 0.4 s, 60 channels' feeds in
 3.8 s (30 KB kept). Not tried on a TV: speed there, and whether its page may hash (`crypto.subtle`); if not, nothing is skipped.

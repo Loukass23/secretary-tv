@@ -19,6 +19,7 @@ test("parseStreamInfo: a provider's _meta wins field by field, the text fills th
     hdr: "DV",
     codec: "HEVC",
     audio: "ATMOS",
+    channels: "surround",
     size: "12.5 GB",
     badges: ["4K", "DV", "HEVC", "ATMOS"],
   });

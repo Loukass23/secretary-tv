@@ -63,6 +63,17 @@ test("android player: opens at the resume point, prepares without playing, then 
   player.stop();
 });
 
+test("android player: Play asks for the film's own rate, unless Settings says not to", async () => {
+  const { saveSettings, DEFAULT_SETTINGS } = await import("../src/lib/settings.ts");
+  const data = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k), key: () => null, length: 0 } });
+  const asked = async () => (await playing()).s.sent.find((m) => m.op === "play")?.match;
+  assert.equal(await asked(), undefined);
+  saveSettings({ ...DEFAULT_SETTINGS, picture: { ...DEFAULT_SETTINGS.picture, matchFrameRate: false } });
+  assert.equal(await asked(), false);
+  delete (globalThis as { localStorage?: unknown }).localStorage;
+});
+
 test("android player: a source with no sound this output can play fails, so the next one runs", async () => {
   const s = shell();
   const { player } = make();

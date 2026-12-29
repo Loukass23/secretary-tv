@@ -1,12 +1,10 @@
-// Settings › Phones: pairing a phone, the phones that may type and play here, and what they call this TV (phone.ts,
+// Settings › Accounts, Phones: pairing a phone, the phones that may type and play here, and what they call this TV (phone.ts,
 // docs/phone.md). A child's profile has no Settings, so none of this shows there.
-import type { HostSettingRow, HostSettingsTab } from "@secretary/catalog-kit/src/host.ts";
+import type { HostSettingRow, HostSettingsPart } from "@secretary/catalog-kit/src/host.ts";
 import { getTvInputBridge, tr } from "@secretary/tv-kit";
 import { useEffect } from "preact/hooks";
 import { onPhone, phoneState, removePhone, renameTv, showCode, tvName, usePhone } from "./phone.ts";
 import { QrCode } from "./qr.tsx";
-
-export const PHONES_TAB = "Phones";
 
 function PairPreview() {
   const { code, down } = usePhone();
@@ -40,13 +38,10 @@ function PhonePreview({ name, here, asked }: { name: string; here: boolean; aske
 /** The phone whose removal was asked for once. */
 let sure: string | null = null;
 
-export function phonesTab(): HostSettingsTab {
+export function phonesPart(): HostSettingsPart {
   return {
-    name: PHONES_TAB,
-    get blurb() {
-      const n = phoneState().phones.length;
-      return n ? tr("Your phone is this TV's keyboard and remote.") : tr("Use your phone as the TV's keyboard and remote.");
-    },
+    tab: "Accounts",
+    group: tr("Phones"),
     rows() {
       const { phones } = phoneState();
       const rows: HostSettingRow[] = [

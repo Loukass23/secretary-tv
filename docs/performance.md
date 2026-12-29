@@ -1307,3 +1307,6 @@ On a TU50CU7025 (Tizen 8), within ten minutes, the same show and walks, over 37b
 **French for the assistant** (2026-12-29): 315.7 KB of JS gzip for Tizen without keys (Android 312.8, the one-file page of a release 310.5),
 from 302.8, so `budget.json` went from 305 to 318 KB. The French chunk, which now holds the words the assistant understands beside the texts,
 went from 27.7 to 38.0 KB; the rest grew by 2.5 KB. Not measured on a TV yet.
+
+**Settings in eight tabs, with Picture and sound** (2026-12-29): 318.5 KB of JS gzip for Tizen without keys (Android 315.6), from 315.7, so
+`budget.json` went from 318 to 320 KB: 2.3 KB for everyone, 0.6 KB of French. Not measured on a TV yet.

@@ -32,7 +32,7 @@ stream sources.
 | | Android TV | Samsung |
 | --- | --- | --- |
 | **First install** | The APK of the [latest release](https://github.com/Loukass23/secretary-tv/releases/latest), opened on the device or sent with `adb install`; or built from source | Built from source, because Samsung ties each package to the TVs its certificate names |
-| **Updates** | Settings › Updates, on the TV | Settings › Updates, on the TV |
+| **Updates** | Settings › System, on the TV | Settings › System, on the TV |
 
 ### From source
 

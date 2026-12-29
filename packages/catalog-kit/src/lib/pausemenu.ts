@@ -38,7 +38,7 @@ export function timeLeftLabel(pos: number, dur: number): string {
 }
 
 /**
- * Whether the pause menu shows: paused after playback started, with Settings › Watching › Pause panel on, and not
+ * Whether the pause menu shows: paused after playback started, with Settings › Playback › Pause panel on, and not
  * watching together (the room decides). It shows at once; the panel's old 4 s wait is for the info card only.
  */
 export const pauseMenuShown = (s: { enabled: boolean; started: boolean; playing: boolean; together: boolean }) =>

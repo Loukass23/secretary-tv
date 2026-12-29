@@ -11,7 +11,7 @@ import type { Title, Video } from "./types.ts";
 const keyOf = (v: Pick<Video, "season" | "episode">) => `${v.season}:${v.episode}`;
 
 export interface SpoilerState {
-  /** Settings › Watching "Spoiler protection" (lib/settings.ts `spoilerProtection`). */
+  /** Settings › Playback "Spoiler protection" (lib/settings.ts `spoilerProtection`). */
   mode: SpoilerMode;
   /** Episodes watched to the end, `season:episode` (lib/resume.ts `watchedEpisodes`). */
   watched: ReadonlySet<string>;

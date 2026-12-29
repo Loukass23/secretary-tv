@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_SETTINGS, voiceSettingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
+import { DEFAULT_SETTINGS, settingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { appsOnCard } from "../src/apps.ts";
 import { alertsShown, mayListen, remindersShown, speaksReply } from "../src/features.ts";
 
@@ -38,12 +38,14 @@ test("features: listening on focus off waits for OK or mic; without a voice key,
 });
 
 test("Settings › Home screen says why voice or spoken replies are off without a key", () => {
-  assert.equal(voiceSettingNote("home.listenOnFocus"), null);
-  assert.equal(voiceSettingNote("home.listenOnFocus", { listen: true, speak: false }), null);
-  assert.match(voiceSettingNote("home.listenOnFocus", { listen: false, speak: false })?.sub ?? "", /NEST_GEMINI_API_KEY|NEST_GROQ_API_KEY/);
-  assert.equal(voiceSettingNote("home.listenOnFocus", { listen: false, speak: false })?.value, "Needs a key");
-  assert.match(voiceSettingNote("home.spokenReplies", { listen: true, speak: false })?.sub ?? "", /NEST_GEMINI_API_KEY/);
-  assert.equal(voiceSettingNote("home.reminders", { listen: false, speak: false }), null);
+  assert.equal(settingNote("home.listenOnFocus", {}), null);
+  assert.equal(settingNote("home.listenOnFocus", { voice: { listen: true, speak: false } }), null);
+  assert.match(settingNote("home.listenOnFocus", { voice: { listen: false, speak: false } })?.sub ?? "", /NEST_GEMINI_API_KEY|NEST_GROQ_API_KEY/);
+  assert.equal(settingNote("home.listenOnFocus", { voice: { listen: false, speak: false } })?.value, "Needs a key");
+  assert.match(settingNote("home.spokenReplies", { voice: { listen: true, speak: false } })?.sub ?? "", /NEST_GEMINI_API_KEY/);
+  assert.equal(settingNote("domotics.cinemaAutoDim", { smartThings: false })?.value, "Needs SmartThings");
+  assert.equal(settingNote("domotics.cinemaAutoDim", { smartThings: true }), null);
+  assert.equal(settingNote("home.reminders", { voice: { listen: false, speak: false } }), null);
 });
 
 test("apps card: hidden apps and Secretary's own places are left out, a new app shows", () => {

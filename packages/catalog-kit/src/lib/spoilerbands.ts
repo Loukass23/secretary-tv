@@ -1,4 +1,4 @@
-// Spoiler protection's colour bands (Settings › Watching, "Bands"; lib/titlepage.ts `episodeLook`): an unwatched
+// Spoiler protection's colour bands (Settings › Playback, "Bands"; lib/titlepage.ts `episodeLook`): an unwatched
 // episode's still becomes a few flat bands in its own colours, leaning as the home's metal sheen does, each a step
 // darker than the one before, so the tile keeps the episode's mood and its number and title read on any of them. Flat
 // fills only (no blur, no gradient). Pure, so it is unit tested; ui/stillbands.ts paints them once into a small image.

@@ -1,7 +1,7 @@
 // The pause menu over paused video (PlayerView.tsx, lib/pausemenu.ts): the whole screen, with no box. A smoke layer of
 // flat stepped bands (no gradient, its own layer) darkens the frame; the title's logo sits large at the top left, and
 // what is playing, where it is and the row of buttons at the bottom left. It replaces the old pause card and the bare
-// progress bar while Settings › Watching › Pause panel is on. The video is a plane behind the page, so nothing here
+// progress bar while Settings › Playback › Pause panel is on. The video is a plane behind the page, so nothing here
 // frosts (GlassRoot "flat"), and the buttons show focus by opacity and transform only (tv-kit Button).
 import { tr } from "@secretary/tv-kit";
 import { ButtonRow, GlassRoot, Progress } from "@secretary/tv-kit/src/glass/index.ts";

@@ -1,7 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { DEFAULT_SETTINGS, type DashboardSettings, LANGUAGES, languageLabel, SETTING_ITEMS, SETTING_TAB_BLURB, SETTING_TABS, voiceSettingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
+import { DEFAULT_SETTINGS, type DashboardSettings, LANGUAGES, languageLabel, SETTING_ITEMS, SETTING_TAB_BLURB, settingNote, SETTING_TABS } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { LANG_NAME } from "@secretary/catalog-kit/src/lib/language.ts";
 import { ACCENTS, DISPLAY_FONTS, TEXT_SIZES, TYPE_STYLES } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { ELEMENTS } from "@secretary/catalog-kit/src/lib/home/cards.ts";
@@ -53,13 +53,13 @@ function fromTables(): string[] {
   const out: string[] = [...SKY, ...PICKS, ...GENRES, ...ELEMENTS.map((e) => e.label), ...READY_GROUPS, ...Object.values(ROW_SHAPE_LABEL), ...SETTING_TABS, ...Object.values(SETTING_TAB_BLURB), ...LANGUAGES.map(languageLabel)];
   for (const t of [ACCENTS, DISPLAY_FONTS, TEXT_SIZES, TYPE_STYLES]) out.push(...Object.values(t).map((x) => x.label));
   for (const item of SETTING_ITEMS) {
-    out.push(item.label, item.description);
+    out.push(item.label, item.description, ...(item.group ? [item.group] : []));
     let s: DashboardSettings = DEFAULT_SETTINGS;
     for (let i = 0; i < 24; i++) {
       out.push(item.getValue(s), ...(item.choices?.(s).items ?? []));
       s = item.cycle(s, 1);
     }
-    const note = voiceSettingNote(item.id, { listen: false, speak: false });
+    const note = settingNote(item.id, { voice: { listen: false, speak: false }, smartThings: false });
     if (note) out.push(note.sub, note.value);
     // The control centre has less room for a name than Settings.
     if (`${item.label} [centre]` in FR) out.push(`${item.label} [centre]`);
@@ -67,9 +67,10 @@ function fromTables(): string[] {
   return [...new Set(out)];
 }
 /** The same in both languages. */
-const NAMES = new Set(["Secretary", "YouTube", "SmartThings", "Nuvio", "Simkl", "AniList", "MDBList", "OK"]);
-/** Languages in their own words, and values made of a translated text and a number. */
-const asIs = (s: string) => Object.values(LANG_NAME).includes(s) || Object.keys(FR).some((k) => k.includes("{") && new RegExp(`^${k.replace(USE, "").split(/\{\w+\}/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`).test(s));
+const NAMES = new Set(["HDR", "Dolby Vision", "4K", "1080p", "Secretary", "YouTube", "SmartThings", "Nuvio", "Simkl", "AniList", "MDBList", "OK"]);
+/** Languages in their own words, and values made of a translated text and what fills it: a number where it says `{n}`. */
+const made = (key: string) => new RegExp(`^${key.replace(USE, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("\\{n\\}", "[\\d.,]+").replace(/\\\{\w+\\\}/g, ".+")}$`);
+const asIs = (s: string) => Object.values(LANG_NAME).includes(s) || Object.keys(FR).some((k) => k.includes("{") && made(k).test(s));
 const USE = / \[[a-z]+\]$/;
 
 afterEach(() => setLanguage("en"));
@@ -121,7 +122,9 @@ const NO_WORDS: Record<string, readonly string[] | "all"> = {
   "catalog-kit/src/ui/PlayerMenu.tsx": ["Back"],
   "catalog-kit/src/ui/PlayerSources.tsx": ["Back"],
   "catalog-kit/src/ui/PlayerView.tsx": ["failed recently: {}", "a provider notice", "Stop", "PlayPause"],
-  "catalog-kit/src/ui/setting-preview.tsx": ["Aa 12", "· OK"],
+  "catalog-kit/src/ui/setting-preview.tsx": ["Aa 12", "· OK", "2160p DV Atmos", "4K · Dolby Vision · Atmos"],
+  // Names of formats, and releases as their providers write them.
+  "catalog-kit/src/lib/picture.ts": ["Dolby Vision", "Dolby Atmos"],
   // Settings draws these through `tr`, line by line: `fromTables` reads them all.
   "catalog-kit/src/lib/settings.ts": "all",
   "catalog-kit/src/lib/language.ts": ["Français"],

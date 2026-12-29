@@ -1,5 +1,5 @@
 // Questions about the focused title or next episode ("what's this about?", "is it any good?", "catch me up"),
-// answered from catalog metadata while enforcing Settings › Watching › Spoiler protection (Off / Blur / Hide)
+// answered from catalog metadata while enforcing Settings › Playback › Spoiler protection (Off / Blur / Hide)
 // before any text reaches Gemini or spoken replies.
 import { currentLang, tr } from "@secretary/tv-kit/src/i18n.ts";
 import { firstPart, GEMINI_FALLBACK_MODELS, inTheirLanguage } from "./gemini.ts";

@@ -371,9 +371,9 @@ export function releaseOf(s: Pick<Stream, "url" | "hash">, sizeLabel?: string): 
 
 /**
  * The rules a party's source is picked by: everyone plays the one file, on whatever TV they have, so 1080p goes before 4K,
- * and a sound every TV has before one that is not named, then DTS and TrueHD.
+ * and a sound every TV has before one that is not named, then DTS and TrueHD. Dolby Vision counts as shown by none.
  */
-export const partyRules = (rules: Rules): Rules => ({ ...rules, uhd: false, sound: defaultCaps, sureSound: true });
+export const partyRules = (rules: Rules): Rules => ({ ...rules, caps: new Set([...(rules.caps ?? defaultCaps)].filter((c) => c !== "dv")), uhd: false, sound: defaultCaps, sureSound: true });
 
 /** The sources a party may start on: those with a fingerprint, and of them those every TV plays, when there are any. */
 export function partySources<T extends Stream>(list: readonly T[], rules: Rules): T[] {

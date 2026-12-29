@@ -245,7 +245,7 @@ html, body {
 .lfx-stage.is-dance.is-on .lfx-lamp.is-right::after { background: #6ab4e0; animation-delay: 0.45s; }
 .lfx-stage.is-shimmer.is-on .lfx-sheen { animation: lfx-slide 4s linear infinite; }
 .lfx-stage.is-shimmer.is-on .lfx-lamp::after { opacity: 0; }
-/* Moods (mood.tsx) and Settings › SmartThings: Cinema dims the room around a lit screen, Dining lights the lamps warm and
+/* Moods (mood.tsx) and Settings › Automation: Cinema dims the room around a lit screen, Dining lights the lamps warm and
    still, one light alone for a light's line. Opacity and flat fills only. */
 .lfx-stage.is-dim { background: #0c0c10; }
 .lfx-stage.is-warm.is-on .lfx-lamp::after { background: #ffc56b; opacity: 1; }

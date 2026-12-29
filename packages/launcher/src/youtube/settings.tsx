@@ -1,10 +1,10 @@
-// Settings › YouTube: how videos play in Secretary, for the profile that is watching.
-import type { HostSettingRow, HostSettingsTab } from "@secretary/catalog-kit/src/host.ts";
+// Settings › Playback, YouTube: how videos play in Secretary, for the profile that is watching.
+import type { HostSettingRow, HostSettingsPart } from "@secretary/catalog-kit/src/host.ts";
 import { LANG_NAME } from "@secretary/catalog-kit/src/lib/language.ts";
 import { currentLang, tr, trn } from "@secretary/tv-kit";
 import { type Library, nextOf, SPEEDS, SUBTITLES } from "./library.ts";
 
-export function youtubeTab(lib: Library): HostSettingsTab {
+export function youtubePart(lib: Library): HostSettingsPart {
   const by = (key: string) => (key === "Left" ? -1 : 1);
   const rows = (): HostSettingRow[] => {
     const p = lib.prefs();
@@ -42,5 +42,5 @@ export function youtubeTab(lib: Library): HostSettingsTab {
       },
     ];
   };
-  return { name: "YouTube", blurb: tr("How videos play in Secretary. A Google sign-in is under Accounts."), rows };
+  return { tab: "Playback", group: "YouTube", rows };
 }

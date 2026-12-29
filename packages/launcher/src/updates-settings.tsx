@@ -1,10 +1,8 @@
-// Settings › Updates: the version that runs here, the newest release with what is new in it, and OK to install it
+// Settings › System, Updates: the version that runs here, the newest release with what is new in it, and OK to install it
 // (updates.ts, docs/releases.md). Children's profiles have no Settings, so none of this shows there.
-import type { HostSettingRow, HostSettingsTab } from "@secretary/catalog-kit/src/host.ts";
+import type { HostSettingRow, HostSettingsPart } from "@secretary/catalog-kit/src/host.ts";
 import { tr } from "@secretary/tv-kit";
 import { type Phase, type Updates, type UpdateState, updates, type Why } from "./updates.ts";
-
-export const UPDATES_TAB = "Updates";
 
 const WHY: Record<Why, () => string> = {
   network: () => tr("GitHub did not answer. Check the connection and press OK again."),
@@ -66,7 +64,7 @@ function Preview({ s }: { s: UpdateState }) {
 const SETTLE_MS = 1_000;
 let checked = 0;
 
-export function updatesTab(u: Updates = updates): HostSettingsTab {
+export function updatesPart(u: Updates = updates): HostSettingsPart {
   const rows = (): HostSettingRow[] => {
     const s = u.state();
     const out: HostSettingRow[] = [];
@@ -101,11 +99,12 @@ export function updatesTab(u: Updates = updates): HostSettingsTab {
     return out;
   };
   return {
-    name: UPDATES_TAB,
+    tab: "System",
+    group: tr("Updates"),
     // Read at each drawing: a check may have found one meanwhile.
     get blurb() {
       const version = u.state().offer?.version;
-      return version ? tr("Secretary {version} is out.", { version }) : tr("New versions of Secretary, installed from here.");
+      return version ? tr("Secretary {version} is out.", { version }) : undefined;
     },
     rows,
     subscribe: u.subscribe,

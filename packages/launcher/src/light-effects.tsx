@@ -1,4 +1,4 @@
-// The light effects (light-fx.ts) as Settings › SmartThings and the Mood panel show them: their names, what each does,
+// The light effects (light-fx.ts) as Settings › Automation and the Mood panel show them: their names, what each does,
 // and a little room previewing it, a screen between two side lights, lamps by opacity and the shimmer by transform, on
 // their own layers (style.css .lfx-*).
 import { tr } from "@secretary/tv-kit";

@@ -14,7 +14,7 @@ export interface Found {
 }
 
 /** Properties and attributes that never reach the viewer. */
-const SILENT = new Set(["class", "key", "id", "src", "style", "type", "kind", "icon", "href", "area", "phase", "status", "fill", "d", "viewBox", "axis", "mode", "accept", "headers", "method", "transform", "deviceName", "cause", "css", "preserveAspectRatio"]);
+const SILENT = new Set(["class", "key", "id", "src", "style", "type", "kind", "icon", "href", "area", "phase", "status", "fill", "d", "viewBox", "axis", "mode", "accept", "headers", "method", "transform", "deviceName", "cause", "tab", "category", "css", "preserveAspectRatio"]);
 /** Those that do: there one small word counts too ("films"). */
 const SHOWN = new Set(["label", "title", "sub", "meta", "kicker", "hint", "value", "about", "blurb", "unit", "heading", "text", "reply", "note", "greeting", "badge", "left"]);
 /** Calls whose words are for the console, for code, or for the phone, which has its own (tv-kit typing.ts). */

@@ -1,7 +1,7 @@
 # Releases and updates
 
 A release is made with a button on GitHub, and every TV that has Secretary finds it by itself and installs it from
-Settings › Updates.
+Settings › System.
 
 ## Making a release
 
@@ -53,7 +53,7 @@ Once, on GitHub › Settings › Environments: make an environment named **`rele
 Make a better one: TVs only go forward. To stop it from being offered meanwhile, delete it on GitHub, or mark the one
 before as the latest.
 
-- **Samsung** goes back by itself when a new page does not start, and Settings › Updates has "Go back to the version before".
+- **Samsung** goes back by itself when a new page does not start, and Settings › System has "Go back to the version before".
 - **Android** cannot install an older version over a newer one. A deploy from your computer always has a higher number.
 
 ## Keys
@@ -75,7 +75,7 @@ computer's `.env` files, and for a page built with keys. CI and the workflow run
 ## On the TV
 
 Once a day, when nothing plays and no child is watching, Secretary asks for `latest.json`
-(`launcher/src/updates.ts`). A newer release shows as the first line of **Settings › Updates**, with what is new beside
+(`launcher/src/updates.ts`). A newer release shows as the first line of **Settings › System**, with what is new beside
 it; OK installs it. "Check for updates" asks at once. Children's profiles have no Settings.
 
 ### Android
@@ -97,7 +97,7 @@ Secretary is a web page, so an update there is a new page:
 2. "OK to restart" starts it. From then on, a script in the package's page (`tv-kit/tizen/page.js`) picks the newer of the
    two at every start.
 3. A page that has an error and no first screen within 5 seconds, none at all within 30, or two starts cut short, gives way
-   to the packaged one. Settings › Updates then says so.
+   to the packaged one. Settings › System then says so.
 
 Tried on a TU50CU7025 (Tizen 8): it starts as fast as the packaged page, and a broken one is gone in 7 seconds
 (`docs/performance.md`, "Starting an update's page on Samsung").

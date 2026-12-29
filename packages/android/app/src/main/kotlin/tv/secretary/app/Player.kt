@@ -68,7 +68,7 @@ class Player(
         if (asked != token) return
         when (m.getString("op")) {
             "play" -> {
-                matchFrameRate(p)
+                if (m.optBoolean("match", true)) matchFrameRate(p) else displayMode(0)
                 p.play()
             }
             "pause" -> p.pause()
@@ -248,11 +248,7 @@ class Player(
     private fun matchFrameRate(p: ExoPlayer) {
         val rate = p.videoFormat?.frameRate ?: return
         if (rate <= 0) return
-        if (Build.VERSION.SDK_INT >= 31) {
-            // The viewer's own setting; before Android 12 there is none.
-            val dm = activity.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-            if (dm.matchContentFrameRateUserPreference != DisplayManager.MATCH_CONTENT_FRAMERATE_ALWAYS) return
-        }
+        if (!Device.mayMatchRate(activity)) return
         val display = activity.windowManager.defaultDisplay
         val now = display.mode
         fun off(hz: Float) = (hz / rate).let { abs(it - max(1, it.roundToInt())) }
