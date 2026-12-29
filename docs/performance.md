@@ -1322,4 +1322,14 @@ On the Chromecast HD (Android 14, 2026-12-29), at 40% with the strong tint, agai
 | A 1080p film at 24 per second, 16 s (`dumpsys SurfaceFlinger --latency`) | 371 frames, 23.99 per second, none late | 373, 23.99, none late |
 
 The device's display hardware still puts the film and the page together by itself (both layers `DEVICE` in `dumpsys SurfaceFlinger`), so the
-layer costs it nothing. Still to measure: a 4K HDR film under it on a Samsung.
+layer costs it nothing.
+
+On a Samsung TV (TU50CU7025, 2023, Tizen 8, the same day), at 80% with the light tint:
+
+| What | On | Off |
+| --- | --- | --- |
+| Home, the same walk, four times | median 17 ms, p95 33 to 50 ms, 6 to 10 frames over 50 ms, 368 frames | median 17 ms, p95 33 ms, 5 to 10, 375 frames |
+| A 4K HDR10+ film (HEVC, 3840x1606), 14 s, at 60% | its clock keeps the TV's to the millisecond, no standstill | the same |
+
+About 2% fewer frames and one more long one per walk. The TV gives a page no count of film frames, so whether the film itself is as smooth is for
+the eye to say.

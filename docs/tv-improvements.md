@@ -105,7 +105,7 @@ The server goes second so that its texts and light code are not translated or ge
 - **Size:** the Samsung build went from 302.8 to 315.7 KB. The French texts and words are 10.3 KB of that, and what everyone loads grew by 2.5 KB.
   The limit went from 305 to 318 KB.
 - **On the Chromecast HD, 29 December:** the weather and a reminder, typed in French, are understood and answered.
-- **Not tried yet:** a Samsung TV; the voice, both ways; Gemini's own French; lights by name, as no TV here has SmartThings connected.
+- **Not tried yet:** the voice, both ways; Gemini's own French; lights by name, as no TV here has SmartThings connected.
 
 ### 6. Settings reorganised, Picture and sound
 Eleven or so tabs become eight:
@@ -138,7 +138,8 @@ These reorder sources and never hide them. Work goes in `settings.ts`, `rules.ts
 - **Size:** the Samsung build went from 315.7 to 318.5 KB, the limit from 318 to 320 KB.
 - **On the Chromecast HD, 29 December:** the tabs work. The values stood 28 px to the right of their names there, a rule meant for the moods list
   that the workbench does not show; mended. Matching the frame rate says "Off in Android's settings", which is so on that TV.
-- **Not tried yet:** a Samsung TV; the frame rate switch at work, which takes Android's own setting on "Always".
+- **On a Samsung TV (TU50CU7025), 29 December:** the tabs work, and it names 4K, HDR10, HDR10+ and Dolby Atmos, not Dolby Vision, which is so.
+- **Not tried yet:** the frame rate switch at work, which takes Android's own setting on "Always".
 
 ### 7. Night mode
 - `dim` becomes a brightness from 100% to 20% in steps of 10, a warm tint, "Also during films" and a schedule: off, by hours, or by the room's light sensor. Old Low, Medium and High carry over. Kept per TV.
@@ -153,7 +154,9 @@ These reorder sources and never hide them. Work goes in `settings.ts`, `rules.ts
 - **On the Chromecast HD, 29 December:** the moon, its long press, the slider and the player's lines work with the remote, and no film frame is
   lost under the layer (`performance.md`). Dim was a profile's: the first profile with it on now makes it the TV's at once, or the next to save
   anything would have put it off.
-- **Still open:** a 4K HDR film under the layer on a Samsung. "During films and videos" is on by default; if frames drop there, it goes off by default.
+- **On a Samsung TV (TU50CU7025), 29 December:** the same, and the control centre's lines. A 4K HDR10+ film keeps time under the layer; the home loses
+  about 2% of its frames. "During films and videos" stays on by default.
+- **Still open:** how smooth and how dark a film looks to the eye, as neither TV's screenshots show it.
 
 ### 8. Sleep timer
 - In the player's options, beside night mode's lines (the moon has no panel): end of this episode, 30, 60 or 90 minutes. A notice one minute before, where OK adds 30 minutes.
