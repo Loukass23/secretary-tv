@@ -109,8 +109,6 @@ const NO_WORDS: Record<string, readonly string[] | "all"> = {
   "catalog-kit/src/lib/sagas.ts": ["{} min", "Dune (1984)", "Prometheus", "Better Call Saul → Breaking Bad → El Camino (2002 – 2010)", "Better Call Saul", "Breaking Bad", "House of the Dragon", "Game of Thrones", "The Boys", "Gen V", "Vinland Saga", "Fullmetal Alchemist: Brotherhood", "Akira", "Ghost in the Shell", "Cyberpunk: Edgerunners"],
   // As the providers write a size: say.ts says it.
   "catalog-kit/src/lib/streams.ts": ["{} GB", "{} MB"],
-  // The name a room's release carries, shown nowhere.
-  "catalog-kit/src/lib/party.ts": ["Watch together"],
   // English's own months: French asks the locale.
   "catalog-kit/src/lib/titlepage.ts": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   // Names of sound formats, of keys and of nothing.

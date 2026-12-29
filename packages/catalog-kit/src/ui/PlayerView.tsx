@@ -12,7 +12,7 @@ import { setNowPlaying } from "./ControlCentre.tsx";
 import { offerControls, playerChanged, type PlayerAct } from "../lib/playerremote.ts";
 import { creditsStart, pillAt, type Segment, segmentKey } from "../lib/skip.ts";
 import { atEnd, cardAt, type Countdown, countdownSec, durationWatch, prefetchAt, STABLE_MS, stepCard } from "../lib/upnext.ts";
-import { checkFailure, failureReason, worthProbing } from "../lib/failures.ts";
+import { checkFailure, failureLabel, failureReason, worthProbing } from "../lib/failures.ts";
 import { checkSource, createVerifier, safeToCheck } from "../lib/verify.ts";
 import { sizeLabel } from "../lib/say.ts";
 import { parseStreamInfo, type Stream } from "../lib/streams.ts";
@@ -21,7 +21,7 @@ import { createHtml5Player } from "../player/html5.ts";
 import { consumePreload, deadLinks, makePlayer, skipFinder, sourcePrefs } from "../player/session.ts";
 import type { PlayerEvents, TvPlayer } from "../player/types.ts";
 import type { Phase } from "@secretary/party/src/protocol.ts";
-import type { PartySession } from "../lib/party.ts";
+import { type PartySession, ROOM_SOURCE } from "../lib/party.ts";
 import { createFollower, type PartyPlayer } from "../lib/partyplay.ts";
 import { PartyOverlay, partyLine, usePartyView } from "./PartyOverlay.tsx";
 import { PlayerMenu } from "./PlayerMenu.tsx";
@@ -79,8 +79,8 @@ interface Props {
    */
   onPrefetchNext(next: Video, playing: Stream | undefined): void;
   /**
-   * Watching together (lib/party.ts): `streams` is the room's release only, the room decides when it plays, pauses
-   * and seeks (lib/partyplay.ts), and the keys send commands. Skipping, the Up next card and the pause panel are off;
+   * Watching together (lib/party.ts): `streams` is the room's release only, from each debrid service here. The room
+   * decides when it plays, pauses and seeks (lib/partyplay.ts), and the keys send commands. Skipping, the Up next card and the pause panel are off;
    * the end of an episode sends `next` from whoever may command.
    */
   party?: PartySession;
@@ -233,6 +233,7 @@ export function PlayerView({
     () => (streams[activeIdx] ? parseStreamInfo(streams[activeIdx]) : null),
     [streams, activeIdx],
   );
+  const badges = streams[activeIdx]?.name === ROOM_SOURCE ? [] : (activeStreamInfo?.badges ?? []);
 
   const flashControls = () => {
     setControls(true);
@@ -312,6 +313,8 @@ export function PlayerView({
       check: (url) => checkSource(url, playable),
       safe: safeToCheck(Boolean(loadDebrid().torboxAhead)),
     });
+    // In a party, why its one release does not play: the account's, until this TV's player has had the file.
+    let whyNot = tr("This release is not available on your account.");
     const run = async () => {
       const winner = await tryInOrder(
         streams,
@@ -362,6 +365,7 @@ export function PlayerView({
             // A source that failed releases the one AVPlay, or the next source cannot open it.
             if (p !== player.current) p?.stop();
             const raw = err instanceof Error ? err.message : String(err);
+            if (p) whyNot = tr("This release does not play here: {why}", { why: failureLabel(failureReason(raw)) });
             if (!cancelled.current) {
               deadLinks.mark(s, failureReason(raw));
               // "The connection failed" does not say whose fault it was: one check of the link, in the background,
@@ -387,7 +391,8 @@ export function PlayerView({
         deadLinks.clear(streams[winner]);
         playingSource.current = streams[winner];
         // An automatic pick that keeps playing for a few seconds becomes the series' source (lib/sourcepref.ts).
-        if (remember && !manualPick && type !== "movie") {
+        // A party's release is the room's choice, not this viewer's.
+        if (remember && !manualPick && !party && type !== "movie") {
           const playing = streams[winner];
           setTimeout(() => {
             if (!cancelled.current && player.current?.isPlaying()) sourcePrefs.remember("auto", title.id, playing);
@@ -395,9 +400,9 @@ export function PlayerView({
         }
       }
       if (winner == null && party) {
-        // Together, everyone plays the same file: no other source, no built-in player.
+        // Together, everyone plays the same file: no other release, no built-in player.
         failedNow.current = true;
-        setStatus(tr("This release is not available on your account."));
+        setStatus(whyNot);
         setFailed(true);
         return;
       }
@@ -587,7 +592,7 @@ export function PlayerView({
   // What is playing, for the control centre's "Now playing" line.
   useEffect(() => {
     if (!started) return;
-    setNowPlaying({ title: heading, badges: activeStreamInfo?.badges ?? [] });
+    setNowPlaying({ title: heading, badges });
     return () => setNowPlaying(null);
   }, [started, heading, activeIdx]);
 
@@ -768,8 +773,6 @@ export function PlayerView({
   useKeys(!panelOpen && !menuOpen && !sourcesOpen, onKey);
 
   const pct = time.dur > 0 ? Math.min(1, time.pos / time.dur) : 0;
-  const badges = activeStreamInfo?.badges ?? [];
-
   // Audio: the language the viewer chose last (this session), then the Settings list, plays by itself once there is a
   // picture; a file with one track, or none listed, keeps its own.
   useEffect(() => {

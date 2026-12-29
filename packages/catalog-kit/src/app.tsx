@@ -12,7 +12,7 @@ import { targetPos, type Timeline } from "@secretary/party/src/protocol.ts";
 import { setPartyRoom } from "./lib/presence.ts";
 import { cloud, nuvioCollections, nuvioLibrary, nuvioRemote, partyApi, shareCloud, startListSync } from "./lib/cloud.ts";
 import { playbackLights, playerRoom, runMovieScene } from "./lib/home.ts";
-import { createPartySession, LEAVE_TEXT, type PartySession, releaseOf, type SocketLike, streamFor } from "./lib/party.ts";
+import { createPartySession, LEAVE_TEXT, nextSource, type PartySession, releaseOf, type SocketLike, streamFor } from "./lib/party.ts";
 import { inLibrary, loadLibrary, setLibraryRemote, syncLibrary, toggleLibrary } from "./lib/library.ts";
 import { continueWatching, findNext } from "./lib/going.ts";
 import { episodeHint } from "@secretary/core";
@@ -503,15 +503,17 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
     const itemType: CatalogType = app.type === "series" && type === "anime" ? "anime" : kindFor(app.type, { id: app.titleId });
     const meta = (await fetchMeta(itemType, app.titleId).catch(() => null)) ?? { id: app.titleId, name: tl.title, year: "", rating: "" };
     const episode = meta.videos?.find((v) => v.id === tl.contentId);
-    const stream = streamFor(tl.release, debrids()[0]?.id, tl.title, { ...episodeHint(tl.contentId), ...(episode ? fileHintFor(episode) : undefined) });
-    if (!stream) {
+    // The same release from each debrid service of this TV, in the viewer's order: the first may not have it.
+    const hint = { ...episodeHint(tl.contentId), ...(episode ? fileHintFor(episode) : undefined) };
+    const streams = debrids().map((d) => streamFor(tl.release, d.id, tl.title, hint));
+    if (!streams.length) {
       island.push({ key: "party", text: tr("Add a TorBox or Premiumize key in Settings to watch together"), level: "error" });
       s.leave();
       return;
     }
     const start = tl.state === "playing" ? targetPos(tl, s.serverNow() + PARTY_OPEN_AHEAD_MS) : tl.pos0;
     mark("ok");
-    setView({ name: "player", itemType, title: { ...meta, catalogType: itemType }, episode, streams: [stream], start, together: true });
+    setView({ name: "player", itemType, title: { ...meta, catalogType: itemType }, episode, streams, start, together: true });
   };
 
   const joinParty = (raw: string) => {
@@ -876,8 +878,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
             if (!found.length) throw new Error("no sources for the next episode");
             if (view.together && party) {
               // The room moves on: everyone opens the next episode's release, found here, from their own account.
-              const same = playing ? matchPref(prefOf(playing, Date.now()), found, isDead) : -1;
-              const pick = [found[same], ...found].find((s) => s && releaseOf(s));
+              const pick = nextSource(found, playing, { isDead });
               const release = pick && releaseOf(pick, parseStreamInfo(pick).size);
               if (!release) throw new Error("no torrent source to share for the next episode");
               party.command("next", { pos: 0, contentId: next.id, title: `${view.title.name} · ${episodeCode(next)}`, release });

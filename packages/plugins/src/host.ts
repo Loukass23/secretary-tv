@@ -20,6 +20,8 @@ export interface Stream {
   file?: string;
   /** What the provider worked out about the release (its `_meta`), when it says: read before the text is. */
   meta?: StreamMeta;
+  /** The torrent of a ready-made link that names it: its fingerprint, which a party shares in place of the link. */
+  hash?: string;
 }
 
 /**
@@ -206,8 +208,8 @@ export function toItem(r: RawResult, provider: string): Item | null {
   const hash = (typeof r.infoHash === "string" && HASH.test(r.infoHash) ? r.infoHash : fromMagnet)?.toLowerCase();
   if (/^https?:\/\//i.test(url)) {
     // A debrid redirector names its torrent in the query; it is the same release as a magnet for that hash.
-    const key = hash ?? /[?&]hash=([0-9a-f]{40})/i.exec(url)?.[1]?.toLowerCase() ?? url;
-    return { stream: { name, title, url, ...extra, ...(isNotice(name, title) ? { notice: true } : {}) }, key };
+    const torrent = hash ?? /[?&]hash=([0-9a-f]{40})/i.exec(url)?.[1]?.toLowerCase();
+    return { stream: { name, title, url, ...extra, ...(torrent ? { hash: torrent } : {}), ...(isNotice(name, title) ? { notice: true } : {}) }, key: torrent ?? url };
   }
   if (!hash) return null;
   const fileIdx = typeof r.fileIdx === "number" ? r.fileIdx : undefined;

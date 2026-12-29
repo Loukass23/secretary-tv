@@ -1,6 +1,6 @@
 // Nest's "Watch together" (docs/watch-party.md): type the code a friend's TV shows, see what the party is watching,
 // and open the catalog app that plays it, on that title, joining the room (the launch payload's `room`).
-import { contentApp, normalizeCode, partyErrorText, type RoomSummary } from "@secretary/party/src/client.ts";
+import { contentApp, normalizeCode, partyErrorText, type RoomSummary, roomTitle } from "@secretary/party/src/client.ts";
 import { getTvInputBridge, tr, trn, useKeys } from "@secretary/tv-kit";
 import { ButtonRow, Glass, Kicker } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useState } from "preact/hooks";
@@ -74,7 +74,7 @@ export function WatchTogether({
 
   const join = (room: RoomSummary) => {
     const { type: kind, titleId } = contentApp(room.contentId);
-    onJoinHere({ type: kind, title: { id: titleId, name: room.title }, room: room.code });
+    onJoinHere({ type: kind, title: { id: titleId, name: roomTitle(room.title) }, room: room.code });
   };
 
   const buttons = step.kind === "found" ? [tr("Join the party"), tr("Another code")] : ready ? [tr("Type a code")] : [];

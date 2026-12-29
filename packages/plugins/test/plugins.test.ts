@@ -215,6 +215,7 @@ test("host: providers in parallel, torrents through debrid in the user's order, 
     "https://cdn.example/av1.mkv",
   ]);
   assert.equal(streams[1].name, "⚡ [TB] Alpha 1080p");
+  assert.deepEqual(streams.map((s) => s.hash), [HASH_A, undefined, undefined], "a ready-made link keeps the torrent it names");
   // Hash A came as a redirector first, so only B was asked about, PM first, then TB for what PM lacked.
   assert.deepEqual(checked, ["pm:1", "tb:1"]);
 });

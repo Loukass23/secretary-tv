@@ -1,4 +1,4 @@
-# Not deployed yet. Before the first deploy: `pnpm dlx wrangler@4 secret put TICKET_SECRET` (32+ random bytes).
+# Deployed (docs/watch-party.md, "Deploying"). Before a first deploy elsewhere: `pnpm dlx wrangler@4 secret put TICKET_SECRET` (32+ random bytes).
 name = "secretary-party"
 main = "src/worker.ts"
 compatibility_date = "2026-10-01"

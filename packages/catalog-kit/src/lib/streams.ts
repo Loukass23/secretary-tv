@@ -17,6 +17,8 @@ export interface Stream {
   file?: string;
   /** What the provider worked out about the release (packages/plugins readMeta), read before the text. */
   meta?: StreamMeta;
+  /** The torrent of a ready-made link that names it (packages/plugins toItem): what a party shares (lib/party.ts). */
+  hash?: string;
 }
 
 /** Streams so far for one title; `done` once the search is over (the list then never changes). */

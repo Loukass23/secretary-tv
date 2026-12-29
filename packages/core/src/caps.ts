@@ -35,8 +35,10 @@ const SOUNDS: readonly (readonly [cap: string | null, name: RegExp])[] = [
   [null, /\b(?:he-?)?aac(?![a-z])|\b(?:flac|opus|mp3)\b/i],
 ];
 
+const soundsIn = (text: string) => SOUNDS.filter(([, name]) => name.test(text));
+
+/** True when a text names a sound format the device plays. One that names none may hold any: false. */
+export const namesSound = (text: string, caps: DeviceCaps): boolean => soundsIn(text).some(([cap]) => cap === null || caps.has(cap));
+
 /** False when a text names sound formats and the device plays none of them; a text that names none passes. */
-export function playsSound(text: string, caps: DeviceCaps): boolean {
-  const named = SOUNDS.filter(([, name]) => name.test(text));
-  return !named.length || named.some(([cap]) => cap === null || caps.has(cap));
-}
+export const playsSound = (text: string, caps: DeviceCaps): boolean => !soundsIn(text).length || namesSound(text, caps);

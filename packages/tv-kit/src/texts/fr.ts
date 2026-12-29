@@ -1108,6 +1108,7 @@ export const FR: Texts = {
   "Playback error": "Erreur de lecture",
   "Serpent stomped — striking source {n} of {all}…": "Serpent écrasé : au tour de la source {n} sur {all}…",
   "This release is not available on your account.": "Cette version n'est pas disponible sur votre compte.",
+  "This release does not play here: {why}": "Cette version ne se lit pas ici : {why}",
   "Trying the built-in player…": "Essai avec le lecteur intégré…",
   "All sources refused to cooperate.": "Toutes les sources ont refusé de coopérer.",
   "Up next: {name}": "À suivre : {name}",

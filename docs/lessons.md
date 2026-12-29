@@ -158,6 +158,9 @@ Android TV has its own list in `android.md`. Each item cost a debugging session.
 
 - A pack with no file for the requested episode plays nothing (the next source is tried) instead of its largest file, which
   was another episode or another show's release. A single-file torrent and an upstream `fileIdx` that lands on a video stay.
+- The episode must reach that choice on every TV. `URLSearchParams.size` came with Chromium 113, and Tizen 8 has 108: read
+  there, it dropped the episode and every pack played its largest file, under the right title (`lib/playable.ts`, until
+  29 December 2026). `node --test` and newer TVs have the property, so a test takes it away (`playable.test.ts`).
 
 ## Two shows of one name
 

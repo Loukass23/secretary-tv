@@ -7,6 +7,13 @@ import { PartyRoom } from "../src/do.ts";
 import { ServerClock, correction, DRIFT } from "../src/sync.ts";
 import type { StorageLike } from "../src/cf.ts";
 import type { Timeline } from "../src/protocol.ts";
+import { roomTitle } from "../src/client.ts";
+
+test("a room's title without its episode, which the title page adds itself", () => {
+  assert.equal(roomTitle("The Harbour · S1E3"), "The Harbour");
+  assert.equal(roomTitle("The Harbour · Special 2"), "The Harbour");
+  assert.equal(roomTitle("A Film · Part Two"), "A Film · Part Two");
+});
 
 const NUVIO = "https://nuvio.test";
 const ISSUER = `${NUVIO}/auth/v1`;
