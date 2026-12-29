@@ -1,7 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { currentLang, type Lang, setLanguage, tr } from "@secretary/tv-kit";
-import { AUTOMATIC_FRENCH, automaticLang, langFor, type LanguageChoice } from "@secretary/catalog-kit/src/lib/language.ts";
+import { automaticLang, langFor, type LanguageChoice } from "@secretary/catalog-kit/src/lib/language.ts";
 import { DEFAULT_SETTINGS, mergeSettings, saveSettings } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { setOwner } from "@secretary/catalog-kit/src/lib/owner.ts";
 import { MANAGED_KEY } from "@secretary/catalog-kit/src/lib/profilemode.ts";
@@ -28,26 +28,30 @@ test("the setting is kept, and anything else is Automatic", () => {
 test("Automatic is the manager's language for the profile, else the TV's", () => {
   speak("fr-FR");
   setOwner("u:1");
-  assert.equal(automaticLang(true), "fr");
+  assert.equal(automaticLang(), "fr");
   data.set(`${MANAGED_KEY}@u:1`, JSON.stringify({ lang: "en" }));
-  assert.equal(automaticLang(true), "en");
+  assert.equal(automaticLang(), "en");
   setOwner("u:2");
-  assert.equal(automaticLang(true), "fr", "another profile's is not this one's");
+  assert.equal(automaticLang(), "fr", "another profile's is not this one's");
   speak("frp");
-  assert.equal(automaticLang(true), "en");
+  assert.equal(automaticLang(), "en");
   data.set(`${MANAGED_KEY}@u:2`, "{cut");
-  assert.equal(automaticLang(true), "en");
+  assert.equal(automaticLang(), "en");
 });
 
 test("what the viewer picked comes before both", () => {
   speak("fr-FR");
-  assert.deepEqual([langFor("en", true), langFor("fr", false)], ["en", "fr"]);
+  assert.deepEqual([langFor("en"), langFor("fr"), langFor("auto")], ["en", "fr", "fr"]);
 });
 
-test("Automatic turns nobody's Secretary half French before all of it is", () => {
-  speak("fr-FR");
-  assert.equal(AUTOMATIC_FRENCH, false, "turned on: every screen has its French? Then this test goes.");
-  assert.equal(langFor("auto"), "en");
+test("a profile left on Automatic speaks the manager's French, on a TV in English too", async () => {
+  setOwner("u:1");
+  data.set(`${MANAGED_KEY}@u:1`, JSON.stringify({ lang: "fr" }));
+  await applyLanguage(texts);
+  assert.deepEqual([currentLang(), tr("Settings")], ["fr", "Réglages"]);
+  setOwner("u:2");
+  await applyLanguage(texts);
+  assert.equal(currentLang(), "en", "nothing known of it: the TV's");
 });
 
 test("the page follows the setting, and each profile has its own", async () => {

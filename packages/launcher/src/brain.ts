@@ -12,6 +12,7 @@ import {
   type SearchResult,
   type Weather,
 } from "@secretary/assistant";
+import { tr } from "@secretary/tv-kit";
 import type { AssistantState, AssistantTurn } from "./assistant.ts";
 import type { Reminder } from "./apps.ts";
 
@@ -91,6 +92,7 @@ export interface LocalBrainOptions extends LibraryEffects {
   /** Sets one of the viewer's moods (moods.ts, app.tsx applyMood): "cinema mode", "movie night", "goodnight". */
   mood?(key: MoodKey): Promise<unknown>;
   focusedTitle?(): Promise<FocusedTitleContext | null>;
+  titleOpenedAt?(): number | undefined;
   weather?(): Promise<Weather | null>;
   now?(): Date;
   geminiKey?: string;
@@ -132,6 +134,7 @@ export function localBrain(opts: LocalBrainOptions) {
           mood: opts.mood,
           find: find(f),
           focusedTitle: opts.focusedTitle,
+          titleOpenedAt: opts.titleOpenedAt,
           continueWatching: opts.continueWatching,
           myList: opts.myList,
           setMyList: opts.setMyList,
@@ -143,7 +146,7 @@ export function localBrain(opts: LocalBrainOptions) {
         });
         return note(prompt, a.reply, a.action, a.query ? { query: a.query, results: a.results } : {});
       } catch (e) {
-        return note(prompt, e instanceof NestError ? e.message : "Something went wrong; try again.", "error");
+        return note(prompt, e instanceof NestError ? e.message : tr("Something went wrong; try again."), "error");
       }
     },
     state(): AssistantState {

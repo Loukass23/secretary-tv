@@ -1,9 +1,11 @@
 // Questions about the focused title or next episode ("what's this about?", "is it any good?", "catch me up"),
 // answered from catalog metadata while enforcing Settings › Watching › Spoiler protection (Off / Blur / Hide)
 // before any text reaches Gemini or spoken replies.
-import { firstPart, GEMINI_FALLBACK_MODELS } from "./gemini.ts";
+import { currentLang, tr } from "@secretary/tv-kit/src/i18n.ts";
+import { firstPart, GEMINI_FALLBACK_MODELS, inTheirLanguage } from "./gemini.ts";
 import type { Answer } from "./route.ts";
 import type { CatalogKind, SearchResult } from "./types.ts";
+import { firstOf, type Heard, hearEnglish, vocabulary } from "./vocabulary.ts";
 
 export type TitleQuestionKind = "about" | "worth" | "people" | "catchup" | "next_episode";
 export type SpoilerSetting = "off" | "blur" | "hide";
@@ -38,44 +40,23 @@ export interface FocusedTitleContext {
   nextEpisode?: EpisodeBrief;
 }
 
-export function parseTitleQuestion(prompt: string): TitleQuestionKind | null {
-  const p = prompt
-    .trim()
-    .toLowerCase()
-    .replace(/[?!.]+$/, "")
-    .replace(/^(?:hey\s+nest,?\s+|nest,?\s+|please\s+)/, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (
-    /^(?:catch\s+me\s+up(?:\s+on\s+(?:this|it|the\s+(?:show|series|story|anime)))?|recap(?:\s+(?:this|me))?|where\s+(?:was\s+i|am\s+i|did\s+i\s+leave\s+off)|what\s+happened\s+last(?:\s+time)?)$/.test(
-      p,
-    )
-  ) {
-    return "catchup";
-  }
-  if (/^(?:what(?:'s| is)\s+(?:the\s+)?next\s+episode(?:\s+about)?|what\s+happens\s+next|next\s+episode(?:\s+plot)?)$/.test(p)) {
-    return "next_episode";
-  }
-  if (
-    /^(?:is\s+(?:this|it)\s+(?:any\s+)?good|is\s+(?:this|it)\s+worth\s+(?:watching|it|a\s+watch)|what(?:'s| is)\s+(?:its|the|this\s+(?:movie|film|show|series|anime)'?s)\s+rating|how\s+is\s+(?:this|it)\s+rated)$/.test(
-      p,
-    )
-  ) {
-    return "worth";
-  }
-  if (/^(?:who(?:'s| is| stars| acts)\s+in\s+this|who\s+(?:directed|made)\s+this|cast\s+of\s+this)$/.test(p)) {
-    return "people";
-  }
-  if (
-    /^(?:what(?:'s| is)\s+this(?:\s+(?:movie|film|show|series|anime|one))?(?:\s+about)?|tell\s+me\s+about\s+this(?:\s+(?:movie|film|show|series|anime|one))?|synopsis|what(?:'s| is)\s+the\s+plot)$/.test(
-      p,
-    )
-  ) {
-    return "about";
-  }
-  return null;
+export interface TitleWords extends Record<TitleQuestionKind, RegExp> {
+  hear(prompt: string): Heard;
 }
+
+export const TITLE_EN: TitleWords = {
+  hear: hearEnglish,
+  catchup: /^(?:catch\s+me\s+up(?:\s+on\s+(?:this|it|the\s+(?:show|series|story|anime)))?|recap(?:\s+(?:this|me))?|where\s+(?:was\s+i|am\s+i|did\s+i\s+leave\s+off)|what\s+happened\s+last(?:\s+time)?)$/,
+  next_episode: /^(?:what(?:'s| is)\s+(?:the\s+)?next\s+episode(?:\s+about)?|what\s+happens\s+next|next\s+episode(?:\s+plot)?)$/,
+  worth: /^(?:is\s+(?:this|it)\s+(?:any\s+)?good|is\s+(?:this|it)\s+worth\s+(?:watching|it|a\s+watch)|what(?:'s| is)\s+(?:its|the|this\s+(?:movie|film|show|series|anime)'?s)\s+rating|how\s+is\s+(?:this|it)\s+rated)$/,
+  people: /^(?:who(?:'s| is| stars| acts)\s+in\s+this|who\s+(?:directed|made)\s+this|cast\s+of\s+this)$/,
+  about: /^(?:what(?:'s| is)\s+this(?:\s+(?:movie|film|show|series|anime|one))?(?:\s+about)?|tell\s+me\s+about\s+this(?:\s+(?:movie|film|show|series|anime|one))?|synopsis|what(?:'s| is)\s+the\s+plot)$/,
+};
+
+const TITLE_QUESTIONS: readonly TitleQuestionKind[] = ["catchup", "next_episode", "worth", "people", "about"];
+
+export const parseTitleQuestion = (prompt: string): TitleQuestionKind | null =>
+  firstOf(vocabulary("title", TITLE_EN, prompt), (w) => TITLE_QUESTIONS.find((q) => w[q].test(w.hear(prompt).flat)));
 
 /** Strips unwatched episode synopses whenever Spoiler protection is Blur or Hide, before any model call. */
 export function sanitizeTitleContext(ctx: FocusedTitleContext): FocusedTitleContext {
@@ -117,61 +98,66 @@ function toResult(ctx: FocusedTitleContext): SearchResult {
   };
 }
 
+/** "8.7" as the page writes it. */
+const score = (rating: string) => (currentLang() === "fr" ? rating.replace(".", ",") : rating);
+/** "Dune: a noble family…", no longer than the screen has room for. */
+const told = (name: string, text: string, max?: number) => clampSentence(tr("{name}: {text}", { name, text }), max);
+
 export function localTitleReply(q: TitleQuestionKind, safe: FocusedTitleContext): string {
   if (q === "worth") {
     const bits = [
-      safe.rating ? `rated ${safe.rating}/10` : "",
+      safe.rating ? tr("rated {rating}/10", { rating: score(safe.rating) }) : "",
       safe.genres?.length ? safe.genres.slice(0, 2).join(" / ") : "",
       safe.year ?? "",
     ].filter(Boolean);
     if (bits.length) {
-      const verdict = Number(safe.rating) >= 7.5 ? "Well worth your evening" : Number(safe.rating) >= 6.5 ? "A respectable pick" : "Judge for yourself";
-      return `${safe.name} (${bits.join(", ")}): ${verdict.toLowerCase()}.`;
+      const verdict = Number(safe.rating) >= 7.5 ? tr("well worth your evening") : Number(safe.rating) >= 6.5 ? tr("a respectable pick") : tr("judge for yourself");
+      return tr("{name} ({facts}): {verdict}.", { name: safe.name, facts: bits.join(", "), verdict });
     }
-    return safe.description ? clampSentence(`${safe.name}: ${safe.description}`) : `No rating on file yet for ${safe.name}.`;
+    return safe.description ? told(safe.name, safe.description) : tr("No rating on file yet for {name}.", { name: safe.name });
   }
 
   if (q === "people") {
-    const dir = safe.director?.length ? `Directed by ${safe.director.slice(0, 2).join(", ")}` : "";
-    const cast = safe.cast?.length ? `starring ${safe.cast.slice(0, 3).join(", ")}` : "";
-    if (dir || cast) {
-      const joined = [dir, cast].filter(Boolean).join(", ");
-      return `${safe.name}: ${joined.charAt(0).toLowerCase() === joined.charAt(0) ? `${joined.charAt(0).toUpperCase()}${joined.slice(1)}` : joined}.`;
+    const directors = safe.director?.slice(0, 2).join(", ");
+    const cast = safe.cast?.slice(0, 3).join(", ");
+    if (directors || cast) {
+      const people = directors && cast ? tr("Directed by {directors}, starring {cast}", { directors, cast }) : directors ? tr("Directed by {directors}", { directors }) : tr("Starring {cast}", { cast: cast ?? "" });
+      return tr("{name}: {people}.", { name: safe.name, people });
     }
-    return `The catalog lists no cast or director credits for ${safe.name} yet.`;
+    return tr("The catalog lists no cast or director credits for {name} yet.", { name: safe.name });
   }
 
   if (q === "next_episode") {
     if (!safe.nextEpisode) {
       return safe.kind === "movie"
-        ? `${safe.name} is a standalone film, not an episodic series.`
-        : `No upcoming episode is listed for ${safe.name}.`;
+        ? tr("{name} is a standalone film, not an episodic series.", { name: safe.name })
+        : tr("No upcoming episode is listed for {name}.", { name: safe.name });
     }
     const head = epHeading(safe.nextEpisode);
-    if (safe.nextEpisode.overview) return clampSentence(`Up next on ${safe.name} is ${head}: ${safe.nextEpisode.overview}`);
-    return `Up next on ${safe.name} is ${head}.`;
+    if (safe.nextEpisode.overview) return clampSentence(tr("Up next on {name} is {episode}: {text}", { name: safe.name, episode: head, text: safe.nextEpisode.overview }));
+    return tr("Up next on {name} is {episode}.", { name: safe.name, episode: head });
   }
 
   if (q === "catchup") {
     if (safe.lastWatched) {
       const head = epHeading(safe.lastWatched);
-      const next = safe.nextEpisode ? ` Up next: ${safe.nextEpisode.label}.` : "";
+      const next = safe.nextEpisode ? ` ${tr("Up next: {episode}.", { episode: safe.nextEpisode.label })}` : "";
       if (safe.lastWatched.overview) {
-        return `${clampSentence(`${safe.name} (${head}): ${safe.lastWatched.overview}`, next ? 112 : 136)}${next}`;
+        return `${told(`${safe.name} (${head})`, safe.lastWatched.overview, next ? 112 : 136)}${next}`;
       }
-      return `You reached ${head} of ${safe.name}.${next}`;
+      return `${tr("You reached {episode} of {name}.", { episode: head, name: safe.name })}${next}`;
     }
     if (safe.spoilerMode === "hide" && safe.nextEpisode?.unwatched) {
-      return `You haven't started ${safe.name} yet (up next: ${epHeading(safe.nextEpisode)}); plot details stay hidden.`;
+      return tr("You haven't started {name} yet (up next: {episode}); plot details stay hidden.", { name: safe.name, episode: epHeading(safe.nextEpisode) });
     }
-    if (safe.description) return clampSentence(`${safe.name}: ${safe.description}`);
-    return `No recap is on file yet for ${safe.name}.`;
+    if (safe.description) return told(safe.name, safe.description);
+    return tr("No recap is on file yet for {name}.", { name: safe.name });
   }
 
   // "about"
-  if (safe.description) return clampSentence(`${safe.name}: ${safe.description}`);
-  const meta = [safe.year, safe.genres?.slice(0, 2).join(", "), safe.rating && `${safe.rating}/10`].filter(Boolean).join(" · ");
-  return meta ? `${safe.name} (${meta}) — no synopsis in the catalog yet.` : `No synopsis in the catalog yet for ${safe.name}.`;
+  if (safe.description) return told(safe.name, safe.description);
+  const meta = [safe.year, safe.genres?.slice(0, 2).join(", "), safe.rating && `${score(safe.rating)}/10`].filter(Boolean).join(" · ");
+  return meta ? tr("{name} ({facts}) — no synopsis in the catalog yet.", { name: safe.name, facts: meta }) : tr("No synopsis in the catalog yet for {name}.", { name: safe.name });
 }
 
 export async function answerTitleQuestion(
@@ -186,8 +172,8 @@ export async function answerTitleQuestion(
     const head = epHeading(raw.nextEpisode);
     const reply =
       raw.spoilerMode === "hide"
-        ? `Up next on ${raw.name} is ${head} — plot hidden while Spoiler protection is on Hide.`
-        : `Up next on ${raw.name} is ${head}. Spoiler protection is on Blur, so I'll keep its plot under wraps.`;
+        ? tr("Up next on {name} is {episode} — plot hidden while Spoiler protection is on Hide.", { name: raw.name, episode: head })
+        : tr("Up next on {name} is {episode}. Spoiler protection is on Blur, so I'll keep its plot under wraps.", { name: raw.name, episode: head });
     return { reply, action: "title_info", query: raw.name, results: [result] };
   }
 
@@ -239,7 +225,7 @@ export async function answerTitleQuestion(
           {
             parts: [
               {
-                text: `You are the Secretary Bird, a witty, aristocratic TV butler. Use ONLY the catalog facts below.\n${facts}\nTask: ${askLabel[q]} Reply in 1 plain-text sentence (no Markdown, under 135 chars).`,
+                text: `You are the Secretary Bird, a witty, aristocratic TV butler. Use ONLY the catalog facts below.\n${facts}\nTask: ${askLabel[q]} Reply in 1 plain-text sentence (no Markdown, under 135 chars).${inTheirLanguage()}`,
               },
             ],
           },

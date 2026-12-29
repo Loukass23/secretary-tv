@@ -1,9 +1,7 @@
 # Secretary's language
 
-Secretary is in English and French. **In progress:** the home with its cards, menus and notices, the weather, the search, the
-accounts and profiles, the moods, Settings, the YouTube screens, the title pages, the player, Watch together and the catalog's own
-screens have their French texts. What the assistant says, understands and suggests does not yet (`docs/tv-improvements.md`,
-session 5).
+Secretary is in English and French, every screen of it. Its assistant understands both and answers in the page's language
+(`docs/launcher.md`, "In French").
 
 ## Which one
 
@@ -11,8 +9,7 @@ Settings › Appearance › Language, kept for each profile:
 
 - **Français** and **English** are what they say.
 - **Automatic** is the language the family manager has for the profile (`docs/manager.md`, "Home screen"), else the TV's.
-  Until every screen has its French texts it stays English (`AUTOMATIC_FRENCH` in `catalog-kit/src/lib/language.ts`), so
-  that no French profile's Secretary turns half French by itself.
+  A child's profile follows it like any other.
 
 Titles and stories are not Secretary's: they come in the language of the profile's addons. The languages of sound and
 subtitles are settings of their own.
@@ -48,9 +45,8 @@ the table to `fromTables` there.
 
 It also fails on **words that reach the viewer without `tr`**. `launcher/test/visible-text.ts` reads each file as the compiler
 does and tells words from keys, classes and the like by their look and their place. A table of a module may hold them, as long as
-they have their French. Two lists there hold the rest: `NO_WORDS`, what only looks like a text (the TV's own names, searches), and
-`GAPS`, the files that are still English with how many texts each has. No file is added to `GAPS`, and a number there only goes
-down: the test asks for the new one. Only the assistant's files are left on it, until session 5.
+they have their French. One list there holds the rest: `NO_WORDS`, what only looks like a text (the TV's own names, searches,
+what is written to a model).
 
 The test cannot see that a table is drawn through `tr`. The workbench can: put Secretary in French there (Settings ›
 Appearance), and look at the screen (`docs/design.md`).

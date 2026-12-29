@@ -78,3 +78,24 @@ test("parseReminder: near misses do not add reminders", async () => {
   assert.equal(a.action, "reminder_added");
   assert.deepEqual(seen, [["check the kettle", "in 5 mins", BASE.getTime() + 5 * 60_000]]);
 });
+
+test("a time said before the task is kept, and a day and an hour on either side of it are one time", () => {
+  const now = new Date(2026, 11, 29, 14, 30);
+  const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
+  const said: [string, string, string, number][] = [
+    ["Remind me at 20:00 to check the oven", "check the oven", "20:00", at(29, 20)],
+    ["Remind me tonight at 8 to call", "call", "tonight at 8", at(29, 20)],
+    ["Remind me in 20 minutes to check the oven", "check the oven", "in 20 minutes", at(29, 14, 50)],
+    ["Remind me tomorrow to call mum", "call mum", "tomorrow", at(30, 9)],
+    ["Remind me at 8 tomorrow to call mum", "call mum", "8 tomorrow", at(30, 8)],
+    ["Add a reminder for tomorrow at 8 to buy bread", "buy bread", "tomorrow at 8", at(30, 8)],
+    ["Remind me tomorrow to call mum at 8", "call mum", "tomorrow at 8", at(30, 8)],
+    ["Remind me tomorrow morning at 8 to call mum", "call mum", "tomorrow morning at 8", at(30, 8)],
+    ["Remind me to call mum tomorrow evening at 8", "call mum", "tomorrow evening at 8", at(30, 20)],
+    // An hour that is the task's own stays in it.
+    ["Remind me at 20:00 to watch the match at 21:00", "watch the match at 21:00", "20:00", at(29, 20)],
+    ["Remind me tonight that the film starts at 9", "the film starts at 9", "tonight", at(29, 20)],
+  ];
+  for (const [prompt, text, due, dueAt] of said) assert.deepEqual(parseReminder(prompt, now), { text, due, dueAt }, prompt);
+  for (const none of ["tonight is bin night", "in the morning to call"]) assert.deepEqual(parseReminder(`Remind me ${none}`, now), { text: none });
+});

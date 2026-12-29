@@ -1,5 +1,6 @@
 // Speech to text on Groq's hosted Whisper, over plain fetch. Only the transcription: answers and spoken replies stay on
 // Gemini. Called from the TV (docs/launcher.md, "Voice").
+import { currentLang } from "@secretary/tv-kit/src/i18n.ts";
 import { AssistantUnavailable } from "./gemini.ts";
 
 /** The fast Whisper: a short clip comes back in well under a second. */
@@ -19,6 +20,8 @@ export async function transcribeGroq(audio: Uint8Array<ArrayBuffer>, key: string
   form.append("model", GROQ_MODEL);
   form.append("response_format", "verbose_json");
   form.append("temperature", "0");
+  // Told on a French page only: elsewhere Whisper goes on guessing it, as it did.
+  if (currentLang() === "fr") form.append("language", "fr");
   let res: Response;
   try {
     res = await f(GROQ_URL, {

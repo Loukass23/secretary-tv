@@ -430,7 +430,7 @@ The answers live in `packages/assistant` (`route()`), and Nest runs them directl
 last 8 turns in memory with no server call:
 
 - **Reminders** added through the assistant are kept on the TV (`localStorage["nest.reminders"]`, shown as
-  "Added on the TV"). Due phrases ("in 20 minutes", "tomorrow at 8", "at 18:00", "tonight") resolve to a timestamp and
+  "Added on the TV"). Due phrases ("in 20 minutes", "tomorrow at 8", "at 18:00", "tonight"), before the task or after it, resolve to a timestamp and
   show a 6 s toast (plus a Recent entry) when due, waiting until playback ends if AVPlay is open.
 - **Lights** go to SmartThings from the TV (`runLights()` in `src/home-control.ts`): the movie scene picked in Lights or
   a scene with a fitting name ("cinema", "warm", "off"), else every light at 15 %, 70 % or off.
@@ -457,9 +457,29 @@ last 8 turns in memory with no server call:
   before falling back to the canned briefing. It has its own name because `tizen.mjs` also reads `.env`, and a `GEMINI_API_KEY` kept there must not end up in a `.wgt`
   unasked. The key ships inside the package: restrict it to the Generative Language API. Without `NEST_GEMINI_API_KEY` or
   `NEST_GROQ_API_KEY`, voice and auto-listen are off and Settings › Home screen explains why.
-- **Eval set** (`packages/assistant/test/fixtures/eval-prompts.ts`, `eval.test.ts`): 60+ prompts and near misses checked
-  offline by `pnpm test`. To measure a real Gemini model's latency and 140-character / plain-text compliance on the
+- **Eval set** (`packages/assistant/test/fixtures/eval-prompts.ts` and `eval-prompts-fr.ts`, `eval.test.ts`): 80-odd prompts and
+  near misses in English and as many in French, checked offline by `pnpm test`. To measure a real Gemini model's latency and 140-character / plain-text compliance on the
   free-text prompts, run `NEST_GEMINI_API_KEY=... pnpm --filter @secretary/assistant eval` (`test/eval-live.ts`).
+
+### In French
+
+On a French page (`docs/language.md`) the assistant understands French and answers in it, saying "vous". Nothing is translated on
+the way: each parser reads the prompt with a table of words, its English one beside it and the French ones together in
+`packages/assistant/src/french.ts`, a chunk that loads with the French texts and only then (`src/french.ts`).
+
+- **English still works there.** A prompt is read with the French words first, then with the English ones if it has an English
+  word in it (`ENGLISH_IN_IT`). On an English page only the English ones are tried.
+- **Matching** is on the prompt without accents, hyphens or curly quotes, as a remote seldom types them; a title is searched for as
+  it was typed (`hear`, `vocabulary.ts`).
+- **Suggestions are prompts.** A chip is sent as it reads, so its French has to be understood: `test/chips.test.ts` tries each
+  against its English.
+- **"Ça"** is both "this" and "it": it is the title whose page was opened last, or the first one shown since.
+- **"Bonjour"** is the morning's routine before noon, and a hello after.
+- **Reminders** have the days of the week as well ("samedi à 10 h"), which English does not.
+  A saved one keeps the time itself, so its label follows the language (`dueLabel`).
+- **Whisper** is told that it hears French; **Gemini** gets its instructions in English and is told to answer in French. It reads replies
+  aloud in the language they are written in.
+- To add a word, add it to the table in `french.ts` and a prompt with it to `eval-prompts-fr.ts`.
 
 ## Weather
 

@@ -8,6 +8,7 @@
     "dev": "vite --port 5180 --strictPort"
   },
   "dependencies": {
+    "@secretary/assistant": "workspace:*",
     "@secretary/catalog-kit": "workspace:*",
     "@secretary/launcher": "workspace:*",
     "@secretary/smartthings": "workspace:*",

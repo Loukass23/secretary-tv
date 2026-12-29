@@ -183,8 +183,8 @@ import { SearchScreen } from "./search.tsx";
 import { applyLanguage } from "./language.ts";
 import { getAudioRouteState, play, record, refreshAudioDevices, stopPlayback, watchAudioDevices, type AudioRouteState, type Recording } from "./voice.ts";
 import { cachedWeather, refreshWeather } from "./weather.ts";
-import { homeAction, homeAlerts, pictureTv, roomLux, type StDevice, type StRoom, type StScene } from "@secretary/smartthings";
-import { AssistantUnavailable, discoverCatalog, findCatalogs, type FocusedTitleContext, type MoodKey, parseReminder, parseRoutine, transcribeGroq, speak as speakGemini, transcribe as transcribeGemini } from "@secretary/assistant";
+import { HOME_EN, homeAction, homeAlerts, pictureTv, roomLux, type StDevice, type StRoom, type StScene } from "@secretary/smartthings";
+import { AssistantUnavailable, discoverCatalog, dueLabel, findCatalogs, type FocusedTitleContext, type MoodKey, parseRoutine, parseTask, transcribeGroq, speak as speakGemini, transcribe as transcribeGemini, vocabulary } from "@secretary/assistant";
 
 const EXIT_WINDOW_MS = 2000;
 const REMINDER_TOAST_MS = 6000;
@@ -531,6 +531,10 @@ export function App() {
   const [catalogCtx, setCatalogCtx] = useState<HostCatalogContext | null>(null);
   const catalogCtxRef = useRef(catalogCtx);
   catalogCtxRef.current = catalogCtx;
+  /** The title page on screen and since when: "ça" is that title, rather than one the assistant showed before it. */
+  const titlePage = useRef<{ id: string; at: number } | null>(null);
+  const pageOf = catalogCtx?.screen === "detail" ? catalogCtx.title?.id : undefined;
+  if (titlePage.current?.id !== pageOf) titlePage.current = pageOf ? { id: pageOf, at: Date.now() } : null;
   /** Assistant dock or full-screen conversation opened over a non-Home screen (Catalog, Detail, Mood). */
   const [extAssistant, setExtAssistant] = useState<null | "dock" | "chat">(null);
   const extAssistantRef = useRef(extAssistant);
@@ -668,6 +672,7 @@ export function App() {
         // Ask's "cinema mode", "movie night" and "goodnight" set the viewer's own moods, as the strip does.
         mood: (key) => moodBy.current(key),
         focusedTitle: readFocusedTitle,
+        titleOpenedAt: () => titlePage.current?.at,
         continueWatching: () => live.current.continueItems.map((e) => ({ type: e.type, title: e.title })),
         myList: () =>
           [...live.current.myList]
@@ -766,8 +771,8 @@ export function App() {
       onCommit: (val) => {
         const text = val.trim();
         if (!text) return;
-        const parsed = parseReminder(`remind me to ${text}`);
-        setKept(parsed ? localRem.add(parsed.text, parsed.due, Date.now(), parsed.dueAt) : localRem.add(text));
+        const task = parseTask(text);
+        setKept(localRem.add(task.text, task.due, Date.now(), task.dueAt));
         flash(tr("Reminder added"));
       },
     });
@@ -850,7 +855,7 @@ export function App() {
       return void playRippleTest(rippleStyle).catch(() => flash(tr("SmartThings didn't take that; try again")));
     }
     // A light, "the lights", a scene or the vacuum by name: straight to SmartThings, unless it is a multi-step routine.
-    const act = !parseRoutine(prompt) && (devices.length || scenes.length) ? homeAction(prompt, devices, scenes, independentLights()) : null;
+    const act = !parseRoutine(prompt) && (devices.length || scenes.length) ? homeAction(prompt, devices, scenes, independentLights(), vocabulary("home", HOME_EN, prompt)) : null;
     if (act) {
       flash(act.reply);
       showLocal(brain.note(prompt, act.reply, "domotics_updated"));
@@ -2149,7 +2154,8 @@ export function App() {
       kind: "list",
       key: "reminders",
       label: tr("Reminders"),
-      items: shownReminders.map((r) => ({ title: r.text, meta: r.completed ? "✓" : r.due ? `⏰ ${r.due}` : undefined, color: r.completed ? "#6d6c68" : "#3ccf6e", done: r.completed })),
+      // The time is under the text: beside it, "tomorrow at 8" left no room to read what it is for.
+      items: shownReminders.map((r) => ({ title: r.text, ...(r.completed ? { meta: "✓" } : r.due ? { sub: `⏰ ${dueLabel(r)}` } : {}), color: r.completed ? "#6d6c68" : "#3ccf6e", done: r.completed })),
       add: `+ ${tr("Add reminder")}`,
       run: (i) => (i < shownReminders.length ? act.current.toggleReminderAt(shownReminders[i]) : act.current.newReminder()),
     });
@@ -2356,7 +2362,7 @@ export function App() {
   }, [view, catalogCtx, columns[homeColIdx]?.key, homeFocusedTile?.title.id, homeFocusedTile?.resume, continueItems.length, lights.on, lights.total, openReminders, me?.name]);
 
   const lastAnswer = talk.turns[talk.turns.length - 1];
-  const tailored = useMemo(() => tailorAssistant(pageContext, lastAnswer), [pageContext, lastAnswer]);
+  const tailored = useMemo(() => tailorAssistant(pageContext, lastAnswer), [pageContext, lastAnswer, lang]);
 
   // The strip's moods: the four and the routines shown, as the viewer set them (read while it is open).
   const stripMoods = useMemo(() => (stripOpen ? allMoods(scenes) : []), [stripOpen, scenes, lang]);
@@ -3139,7 +3145,7 @@ export function App() {
     transcribing,
     asking,
     speaking: speakingAudio,
-  }) || WAVE_STATUS[wave];
+  }) || tr(WAVE_STATUS[wave]);
   const showAssistantBar = !kids && (
     view === "home" ||
     view === "lights" ||

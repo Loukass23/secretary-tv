@@ -1,4 +1,6 @@
 // Secretary's page-tailored bottom Assistant Dock and full-screen Conversation view.
+import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
+import { tr } from "@secretary/tv-kit";
 import { Button, MediaTile, VoiceWave, WAVE_ORB, WAVE_ORB_LISTEN, type WaveState } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { posterUrl, type SearchResult } from "./apps.ts";
@@ -19,7 +21,7 @@ const Orb = ({ cls, cool }: { cls: string; cool?: boolean }) => (
 );
 
 function audioBadgeText(a: AudioRouteState): string {
-  return a.bluetooth ? "Bluetooth AI audio" : a.roomMic || a.sinkId ? "Room speakerphone" : a.hasMic ? "Microphone ready" : "Remote & keyboard";
+  return a.bluetooth ? tr("Bluetooth AI audio") : a.roomMic || a.sinkId ? tr("Room speakerphone") : a.hasMic ? tr("Microphone ready") : tr("Remote & keyboard");
 }
 
 export interface AssistantDockProps {
@@ -98,11 +100,11 @@ export function AssistantDock({ wave, status, reply, tailored, focused, focusInd
           <span class="nest-dock-sub">{status || tailored.hint}</span>
         </div>
         <div class="nest-dock-items">
-          <Button small primary focused={focusIndex === 0} lead={<Orb cls="nest-chip-dot" cool={listening} />} label={!canListen ? "Type" : listening ? "Stop listening" : "Speak"} />
+          <Button small primary focused={focusIndex === 0} lead={<Orb cls="nest-chip-dot" cool={listening} />} label={!canListen ? tr("Type") : listening ? tr("Stop listening") : tr("Speak")} />
           {chips.map((c, idx) => (
             <Button key={c} small focused={focusIndex === idx + 1} label={c} />
           ))}
-          <Button small focused={focusIndex === chips.length + 1} label="Conversation" />
+          <Button small focused={focusIndex === chips.length + 1} label={tr("Conversation")} />
         </div>
       </div>
     </div>
@@ -163,7 +165,7 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
           <span class="nest-dock-badge">{tailored.badge}</span>
           <span class={`nest-conv-audio${audio.bluetooth ? " is-bt" : ""}`}>{audioBadgeText(audio)}</span>
         </div>
-        <small class="nest-conv-hint">Arrows choose suggestions or titles · OK selects · Back closes</small>
+        <small class="nest-conv-hint">{tr("Arrows choose suggestions or titles · OK selects · Back closes")}</small>
       </div>
 
       <div class="sg-clip nest-conv-thread">
@@ -200,7 +202,7 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
                               w={POSTER_W}
                               h={POSTER_H}
                               src={posterUrl(r.title)}
-                              badge={c === 0 && t.action === "resume" ? "▶ Resume" : undefined}
+                              badge={c === 0 && t.action === "resume" ? `▶ ${tr("Resume")}` : undefined}
                               focused={rowFocused && focus.i === c}
                             />
                           ))}
@@ -210,7 +212,7 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
                             <div class="nest-conv-cap-head">
                               <b>{picked.title.name}</b>
                               <span>
-                                {[KIND_TAG[picked.type], picked.title.year, picked.title.rating ? `★ ${picked.title.rating}` : "", t.action === "resume" ? "OK plays" : "OK opens details"]
+                                {[tr(KIND_TAG[picked.type]), picked.title.year, ratingLabel(picked.title.rating), t.action === "resume" ? tr("OK plays") : tr("OK opens details")]
                                   .filter(Boolean)
                                   .join(" · ")}
                               </span>
@@ -235,7 +237,7 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
               )}
               <div class="nest-msg nest-msg-bot">
                 <Orb cls="nest-msg-avatar" />
-                <div class="nest-msg-bubble is-thinking"><p>{status || "Thinking…"}</p></div>
+                <div class="nest-msg-bubble is-thinking"><p>{status || tr("Thinking…")}</p></div>
               </div>
             </div>
           )}
@@ -259,10 +261,10 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
             primary
             focused={focus.zone === "controls" && focus.i === 0}
             lead={<Orb cls="nest-chip-dot" cool={listening} />}
-            label={!canListen ? "Type question" : listening ? (status || "Listening · OK to finish") : "Speak"}
+            label={!canListen ? tr("Type question") : listening ? status || tr("Listening · OK to finish") : tr("Speak")}
           />
-          {canListen && <Button small focused={focus.zone === "controls" && focus.i === 1} label="Type question" />}
-          {canSpeak && <Button small focused={focus.zone === "controls" && focus.i === 2} label={speakOn ? "🔊 Voice replies: On" : "🔇 Voice replies: Off"} />}
+          {canListen && <Button small focused={focus.zone === "controls" && focus.i === 1} label={tr("Type question")} />}
+          {canSpeak && <Button small focused={focus.zone === "controls" && focus.i === 2} label={speakOn ? `🔊 ${tr("Voice replies: On")}` : `🔇 ${tr("Voice replies: Off")}`} />}
           {status && !listening && <span class="nest-conv-state">{status}</span>}
         </div>
       </div>

@@ -1,10 +1,21 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { FR } from "@secretary/tv-kit/src/texts/fr.ts";
+import { setLanguage } from "@secretary/tv-kit/src/i18n.ts";
+import { ENGLISH_IN_IT, FRENCH } from "../src/french.ts";
 import type { WatchIntent } from "../src/intent.ts";
 import { type AskAction, type Effects, type LightsCommand, route } from "../src/route.ts";
 import type { Weather } from "../src/weather.ts";
+import { understand } from "../src/vocabulary.ts";
 import { formatEvalReport, REPLY_MAX_CHARS, runLiveEval } from "./eval-runner.ts";
-import { EVAL_PROMPTS } from "./fixtures/eval-prompts.ts";
+import { type EvalCase, EVAL_PROMPTS } from "./fixtures/eval-prompts.ts";
+import { EVAL_PROMPTS_FR } from "./fixtures/eval-prompts-fr.ts";
+
+const inFrench = () => {
+  understand(FRENCH, ENGLISH_IN_IT);
+  setLanguage("fr", FR);
+};
+afterEach(() => setLanguage("en"));
 
 const FORECAST: Weather = {
   tempC: 18,
@@ -14,19 +25,39 @@ const FORECAST: Weather = {
   days: [{ date: "2026-11-27", minC: 9, maxC: 21, glyph: "partly" }],
 };
 
-test("eval fixture covers 50+ prompts across every AskAction and near misses", () => {
-  assert.ok(EVAL_PROMPTS.length >= 50, `expected >= 50 prompts, got ${EVAL_PROMPTS.length}`);
-  const actions = new Set<AskAction>(EVAL_PROMPTS.map((c) => c.expectedAction));
-  assert.deepEqual(
-    [...actions].sort(),
-    ["briefing", "domotics_updated", "mylist_updated", "reminder_added", "resume", "title_info", "watch", "weather"],
-  );
-  assert.ok(EVAL_PROMPTS.filter((c) => c.nearMiss).length >= 5);
-  assert.ok(EVAL_PROMPTS.filter((c) => c.freeText).length >= 8);
+test("both eval fixtures cover 50+ prompts across every AskAction and near misses", () => {
+  for (const set of [EVAL_PROMPTS, EVAL_PROMPTS_FR]) {
+    assert.ok(set.length >= 50, `expected >= 50 prompts, got ${set.length}`);
+    const actions = new Set<AskAction>(set.map((c) => c.expectedAction));
+    assert.deepEqual(
+      [...actions].sort(),
+      ["briefing", "domotics_updated", "mylist_updated", "reminder_added", "resume", "title_info", "watch", "weather"],
+    );
+    assert.ok(set.filter((c) => c.nearMiss).length >= 5);
+    assert.ok(set.filter((c) => c.freeText).length >= 8);
+  }
 });
 
 test("every eval prompt routes offline to its expected action and payload", async () => {
-  for (const c of EVAL_PROMPTS) {
+  await routesAsExpected(EVAL_PROMPTS);
+});
+
+test("every French prompt does on a French page, and is answered in French", async () => {
+  inFrench();
+  const replies = await routesAsExpected(EVAL_PROMPTS_FR);
+  const english = /\b(?:the|your|here|added|lights|found|nothing|with|for)\b/i;
+  // What is quoted is a title or the viewer's own words.
+  assert.deepEqual(replies.filter((r) => english.test(r.replace(/«[^»]*»/g, ""))), []);
+});
+
+test("an English page answers English prompts as if there were no French", async () => {
+  understand(FRENCH, ENGLISH_IN_IT);
+  await routesAsExpected(EVAL_PROMPTS);
+});
+
+async function routesAsExpected(cases: readonly EvalCase[]): Promise<string[]> {
+  const replies: string[] = [];
+  for (const c of cases) {
     const added: [string, string | undefined][] = [];
     const lights: LightsCommand[] = [];
     const watches: WatchIntent[] = [];
@@ -36,8 +67,8 @@ test("every eval prompt routes offline to its expected action and payload", asyn
       const raw = String(init?.body ?? "");
       bodies.push(raw);
       const text = raw.includes('"responseMimeType":"application/json"')
-        ? JSON.stringify({ intent: "chat", reply: "At your service." })
-        : "At your service.";
+        ? JSON.stringify({ intent: "chat", reply: "À votre service." })
+        : "À votre service.";
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), {
         status: 200,
       });
@@ -72,6 +103,7 @@ test("every eval prompt routes offline to its expected action and payload", asyn
 
     const a = await route(c.prompt, fx);
     assert.equal(a.action, c.expectedAction, `prompt "${c.prompt}" routed to ${a.action}`);
+    replies.push(a.reply);
 
     if (c.expectedAction !== "briefing" && c.expectedAction !== "title_info") {
       assert.equal(bodies.length, 0, `local prompt "${c.prompt}" should not call Gemini`);
@@ -91,13 +123,14 @@ test("every eval prompt routes offline to its expected action and payload", asyn
       if ("genre" in c.expectedWatch) assert.equal(watches[0].genre, c.expectedWatch.genre, `watch genre for "${c.prompt}"`);
     }
     if (c.expectedQuery) {
-      assert.equal(a.query, c.expectedQuery, `watch query for "${c.prompt}"`);
+      assert.equal(a.query?.replaceAll("\u00a0", " "), c.expectedQuery, `watch query for "${c.prompt}"`);
     }
     if (c.expectedLights) {
       assert.deepEqual(lights, [c.expectedLights], `lights command for "${c.prompt}"`);
     }
   }
-});
+  return replies;
+}
 
 test("briefing prompts in the eval set fall back cleanly when Gemini is absent or refuses", async () => {
   const refuse = (async () => new Response("{}", { status: 503 })) as typeof fetch;

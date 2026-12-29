@@ -1,6 +1,7 @@
 // What Nest does with the devices: notices worth a toast between two polls, and prompts that name a device or scene
 // ("turn off the couch light", "run energetic lights", "start the vacuum"), matched here so they need neither the
 // server nor Gemini.
+import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import { lightCommands, pictureModeCommands, type StCommand, type StDevice, type StScene, vacuumCommands } from "./api.ts";
 
 export interface HomeAlert {
@@ -113,22 +114,64 @@ export type HomeAction =
   | { kind: "scene"; scene: StScene; reply: string; picture?: string }
   | { kind: "devices"; targets: { device: StDevice; commands: StCommand[] }[]; reply: string; picture?: string };
 
-export const norm = (s: string) =>
+/** The words of a prompt that names a device, a scene or a light. Each is looked for in what `norm` leaves of it. */
+export interface HomeWords {
+  /** Articles and politeness, left out of names and prompts alike. */
+  small: RegExp;
+  percent: RegExp;
+  off: RegExp;
+  dim: RegExp;
+  full: RegExp;
+  on: RegExp;
+  vacuum: RegExp;
+  /** Sends the vacuum home rather than out. */
+  dock: RegExp;
+  sound: RegExp;
+  soundOff: RegExp;
+  soundOn: RegExp;
+  /** "Music mode" is the assistant's. */
+  mode: RegExp;
+  picture: RegExp;
+  /** What a picture mode is called here, by the word found with `picture`; left out where it is the TV's own. */
+  pictureNames?: Readonly<Record<string, string>>;
+  pictureWhere: RegExp;
+  lights: RegExp;
+}
+
+export const HOME_EN: HomeWords = {
+  small: /\b(the|a|an|my|please|all)\b/g,
+  percent: / (\d{1,3}) ?(?:%|percent )/,
+  off: / (?:off|out) | (?:switch|turn|shut) off /,
+  dim: / dim /,
+  full: / (?:full|brighten|brightest|max) /,
+  on: / on | (?:switch|turn) on /,
+  vacuum: / (?:vacuum|hoover|robot|powerbot) /,
+  dock: / (?:stop|dock|home|back|pause) /,
+  sound: / (?:sound|soundbar|speakers?|stereo|hifi|audio|music) /,
+  soundOff: / (?:off|stop|quiet|silence) /,
+  soundOn: / (?:switch|turn) on | on /,
+  mode: / mode /,
+  picture: / (dynamic|eco|echo|standard|natural) /,
+  pictureWhere: / (?:picture|screen|mode|tv) /,
+  lights: / (?:lights|lamps|everything) /,
+};
+
+export const norm = (s: string, small = HOME_EN.small) =>
   ` ${s
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9% ]+/g, " ")
-    .replace(/\b(the|a|an|my|please|all)\b/g, " ")
+    .replace(small, " ")
     .replace(/\s+/g, " ")
     .trim()} `;
 
 /** The longest name found whole in the prompt. */
-function longest<T>(items: readonly T[], name: (x: T) => string, text: string): T | undefined {
+function longest<T>(items: readonly T[], name: (x: T) => string, text: string, small: RegExp): T | undefined {
   let best: T | undefined;
   let size = 0;
   for (const x of items) {
-    const n = norm(name(x));
+    const n = norm(name(x), small);
     if (n.trim().length >= 3 && text.includes(n) && n.length > size) {
       best = x;
       size = n.length;
@@ -138,100 +181,112 @@ function longest<T>(items: readonly T[], name: (x: T) => string, text: string): 
 }
 
 /** On, off or a level from the words around a light's name; null when the prompt says neither. */
-function lightIntent(text: string): { on: boolean; level?: number } | null {
-  const pct = text.match(/ (\d{1,3}) ?(?:%|percent )/);
+function lightIntent(text: string, w: HomeWords): { on: boolean; level?: number } | null {
+  const pct = text.match(w.percent);
   if (pct) {
     const level = Math.min(100, Number(pct[1]));
     return level === 0 ? { on: false } : { on: true, level };
   }
-  if (/ (?:off|out) | (?:switch|turn|shut) off /.test(text)) return { on: false };
-  if (/ dim /.test(text)) return { on: true, level: 30 };
-  if (/ (?:full|brighten|brightest|max) /.test(text)) return { on: true, level: 100 };
-  if (/ on | (?:switch|turn) on /.test(text)) return { on: true };
+  if (w.off.test(text)) return { on: false };
+  if (w.dim.test(text)) return { on: true, level: 30 };
+  if (w.full.test(text)) return { on: true, level: 100 };
+  if (w.on.test(text)) return { on: true };
   return null;
 }
 
 /**
  * A prompt that names a scene, a light (or "lights") or the vacuum, as an action; null for anything else, which then
- * goes to the assistant as before.
+ * goes to the assistant as before. `words` are those of the languages to try, in order.
  */
 export function homeAction(
   prompt: string,
   devices: readonly StDevice[],
   scenes: readonly StScene[],
   independent: readonly string[] = INDEPENDENT_DEFAULT,
+  words: readonly HomeWords[] = [HOME_EN],
 ): HomeAction | null {
-  const text = norm(prompt);
+  for (const w of words) {
+    const act = actionIn(prompt, devices, scenes, independent, w);
+    if (act) return act;
+  }
+  return null;
+}
+
+function actionIn(prompt: string, devices: readonly StDevice[], scenes: readonly StScene[], independent: readonly string[], w: HomeWords): HomeAction | null {
+  const text = norm(prompt, w.small);
   const lights = devices.filter((d) => d.kind === "light");
 
   // A scene named in full wins: "couch light turn off" is a scene here, not the couch light.
-  const scene = longest(scenes, (s) => s.name, text);
-  const light = longest(lights, (d) => d.name, text);
+  const scene = longest(scenes, (s) => s.name, text, w.small);
+  const light = longest(lights, (d) => d.name, text, w.small);
   if (scene && (!light || norm(scene.name).length >= norm(light.name).length)) {
-    return { kind: "scene", scene, reply: `Running “${scene.name}”.` };
+    return { kind: "scene", scene, reply: tr("Running “{name}”.", { name: scene.name }) };
   }
 
-  if (/ (?:vacuum|hoover|robot|powerbot) /.test(text)) {
+  if (w.vacuum.test(text)) {
     const vac = devices.find((d) => d.kind === "vacuum");
     if (vac) {
-      const start = !/ (?:stop|dock|home|back|pause) /.test(text);
+      const start = !w.dock.test(text);
       return {
         kind: "devices",
         targets: [{ device: vac, commands: vacuumCommands(start) }],
-        reply: start ? `Sending ${vac.name} to clean.` : `Sending ${vac.name} back to its dock.`,
+        reply: start ? tr("Sending {name} to clean.", { name: vac.name }) : tr("Sending {name} back to its dock.", { name: vac.name }),
       };
     }
   }
 
   // The sound system by name: "turn on the sound system", "music off", "stop the music". "Music mode" is the assistant's.
   const sound = devices.find((d) => d.kind === "audio");
-  if (sound && / (?:sound|soundbar|speakers?|stereo|hifi|audio|music) /.test(text)) {
-    const off = / (?:off|stop|quiet|silence) /.test(text);
-    const on = !off && !/ mode /.test(text) && / (?:switch|turn) on | on /.test(text);
+  if (sound && w.sound.test(text)) {
+    const off = w.soundOff.test(text);
+    const on = !off && !w.mode.test(text) && w.soundOn.test(text);
     if (off || on) {
       return {
         kind: "devices",
         targets: [{ device: sound, commands: lightCommands(on) }],
-        reply: on ? `Turning on ${sound.name}.` : `Turning off ${sound.name}.`,
+        reply: on ? tr("Turning on {name}.", { name: sound.name }) : tr("Turning off {name}.", { name: sound.name }),
       };
     }
   }
 
   // "switch to eco mode", "dynamic picture", "picture mode standard".
-  const picked = text.match(/ (dynamic|eco|echo|standard|natural) /);
-  if (picked && / (?:picture|screen|mode|tv) /.test(text)) {
+  const picked = text.match(w.picture)?.[1];
+  if (picked && w.pictureWhere.test(text)) {
     const tv = pictureTv(devices);
-    const mode = resolvePictureMode(picked[1], tv?.pictureModes);
+    const mode = resolvePictureMode(w.pictureNames?.[picked] ?? picked, tv?.pictureModes);
     const modeScene = pictureScene(mode, scenes);
-    if (modeScene) return { kind: "scene", scene: modeScene, reply: `Switching the picture to ${mode}.`, picture: mode };
+    const reply = tr("Switching the picture to {mode}.", { mode });
+    if (modeScene) return { kind: "scene", scene: modeScene, reply, picture: mode };
     if (tv) {
       return {
         kind: "devices",
         targets: [{ device: tv, commands: pictureModeCommands(mode, tv.pictureCap) }],
-        reply: `Switching the picture to ${mode}.`,
+        reply,
         picture: mode,
       };
     }
   }
 
-  const intent = lightIntent(text);
+  const intent = lightIntent(text, w);
   if (!intent) return null;
-  const say = (what: string) =>
-    intent.on ? (intent.level !== undefined ? `${what} to ${intent.level}%.` : `Turning on ${what}.`) : `Turning off ${what}.`;
   if (light) {
     return {
       kind: "devices",
       targets: [{ device: light, commands: lightCommands(intent.on, light.dimmable ? intent.level : undefined) }],
-      reply: intent.on && intent.level !== undefined ? `Setting ${light.name} ${say("").trim()}` : say(light.name),
+      reply: !intent.on
+        ? tr("Turning off {name}.", { name: light.name })
+        : intent.level !== undefined
+          ? tr("Setting {name} to {level}%.", { name: light.name, level: intent.level })
+          : tr("Turning on {name}.", { name: light.name }),
     };
   }
   // "The lights" are the shared ones: an independent light (the computer desk) only answers to its own name.
   const shared = sharedLights(devices, independent);
-  if (/ (?:lights|lamps|everything) /.test(text) && shared.length) {
+  if (w.lights.test(text) && shared.length) {
     return {
       kind: "devices",
       targets: shared.map((d) => ({ device: d, commands: lightCommands(intent.on, d.dimmable ? intent.level : undefined) })),
-      reply: intent.on && intent.level !== undefined ? `Setting the lights ${say("").trim()}` : say("the lights"),
+      reply: !intent.on ? tr("Turning off the lights.") : intent.level !== undefined ? tr("Setting the lights to {level}%.", { level: intent.level }) : tr("Turning on the lights."),
     };
   }
   return null;

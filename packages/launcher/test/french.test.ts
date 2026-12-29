@@ -16,10 +16,12 @@ import { searchSummary } from "@secretary/catalog-kit/src/lib/searchsummary.ts";
 import { delayLabel } from "@secretary/catalog-kit/src/lib/subtitles.ts";
 import { aboutFacts, airLine, releasedLabel, seasonsLabel } from "@secretary/catalog-kit/src/lib/titlepage.ts";
 import { trackLabel } from "@secretary/catalog-kit/src/player/tracks.ts";
-import { describeWeather } from "@secretary/assistant/src/weather.ts";
+import { WATCH_EN } from "@secretary/assistant/src/intent.ts";
+import { describeWeather, glyphLabel, weatherGlyph } from "@secretary/assistant/src/weather.ts";
 import { localeTag, setLanguage, tr } from "@secretary/tv-kit";
 import { FR } from "@secretary/tv-kit/src/texts/fr.ts";
 import { briefing } from "../src/assistant.ts";
+import { statusForInteraction, tailorAssistant } from "../src/assistant-context.ts";
 import { timeLeft } from "../src/card-rows.ts";
 import { lightsOnLabel } from "../src/light-count.ts";
 import { allMoods } from "../src/moods.ts";
@@ -40,13 +42,15 @@ const inCode = found.filter((t) => t.spoken && !t.text.startsWith("{} ["));
 
 /** The French of one use of a word where it has one, else the word's own. */
 const use = (word: string, of: string) => (`${word} [${of}]` in FR ? `${word} [${of}]` : word);
-const SKY = [...new Set(Array.from({ length: 100 }, (_, code) => describeWeather(code, true).label))].map((l) => use(l, "sky"));
+const SKY = [...new Set(Array.from({ length: 100 }, (_, code) => [describeWeather(code, true).label, glyphLabel(weatherGlyph(code, true))]).flat())].map((l) => use(l, "sky"));
+/** What the assistant says it found: titles of a genre ("films d'action"), of a kind. */
+const PICKS = [...WATCH_EN.genres.map(([, g]) => g), "films", "series", "anime"].map((w) => use(w, "picks"));
 /** Every genre a reason of "Recommend me" may name: those of a story's words, and those it falls back to. */
 const GENRES = [...seedGenres({ description: "space detective spy heist funny magic ghost quest family" }), "Action"].map((g) => use(g, "genre"));
 
 /** What `tr` is handed from tables: Settings draws each line's own words, YouTube its ready groups. */
 function fromTables(): string[] {
-  const out: string[] = [...SKY, ...GENRES, ...ELEMENTS.map((e) => e.label), ...READY_GROUPS, ...Object.values(ROW_SHAPE_LABEL), ...SETTING_TABS, ...Object.values(SETTING_TAB_BLURB), ...LANGUAGES.map(languageLabel)];
+  const out: string[] = [...SKY, ...PICKS, ...GENRES, ...ELEMENTS.map((e) => e.label), ...READY_GROUPS, ...Object.values(ROW_SHAPE_LABEL), ...SETTING_TABS, ...Object.values(SETTING_TAB_BLURB), ...LANGUAGES.map(languageLabel)];
   for (const t of [ACCENTS, DISPLAY_FONTS, TEXT_SIZES, TYPE_STYLES]) out.push(...Object.values(t).map((x) => x.label));
   for (const item of SETTING_ITEMS) {
     out.push(item.label, item.description);
@@ -121,43 +125,46 @@ const NO_WORDS: Record<string, readonly string[] | "all"> = {
   // Settings draws these through `tr`, line by line: `fromTables` reads them all.
   "catalog-kit/src/lib/settings.ts": "all",
   "catalog-kit/src/lib/language.ts": ["Français"],
+  // What the assistant listens for, not what it says.
+  "assistant/src/french.ts": "all",
+  // The catalogs' own names of genres, and Secretary's of its moods.
+  "assistant/src/intent.ts": ["Romance", "Animation", "Documentary", "Family", "War", "Western"],
+  "assistant/src/schema.ts": ["Romance", "Animation", "Documentary", "Family", "War", "Western"],
+  "assistant/src/followup.ts": ["Family", "off", "{} [Shown: {}]"],
+  "smartthings/src/home.ts": ["computer desk"],
+  // Written to the model, which is told there what to answer in; its voice; and errors the app has its own words for.
+  "assistant/src/gemini.ts": "all",
+  "assistant/src/route.ts": [
+    "music",
+    "You are the Secretary Bird (Sagittarius serpentarius), an aristocratic, razor-sharp, slightly bad-tempered avian butler presiding over the user's Secretary TV. Active reminders: {}.{}",
+    " Weather: {}",
+    "{}\nClassify this viewer request as JSON (intent: watch, reminder, lights, weather, or chat), using any earlier conversation turns for follow-ups like \"something lighter\" or \"who's in it?\". Include a 1-sentence plain-text reply (under 140 chars, no Markdown) in `reply`.{} Request: {}",
+    "Keep `term`, `reminderText` and `due` in the viewer's own words and `genre` in English. Write `reply`",
+    "{} Reply in 1 witty, imperious sentence (under 140 chars, no Markdown) for a TV screen{}: {}",
+    ", in French, saying \"vous\"",
+  ],
+  "assistant/src/search.ts": "all",
+  "assistant/src/title-qa.ts": [
+    "Title: {}{} [{}]", "Rating: {}/10", "Runtime: {}", "Genres: {}", "Director: {}", "Cast: {}", "Premise: {}", "Last watched: {}{}", "Up next: {}{}",
+    "Spoiler rule: NEVER reveal unwatched plot twists or endings.",
+    "Explain what this title is about without spoiling endings.",
+    "Give a sharp verdict on whether it is worth watching using its rating and genres.",
+    "Say who directed and stars in it.",
+    "Catch the viewer up on where they are so far without spoiling unwatched episodes.",
+    "Briefly preview what the next episode is about.",
+    "You are the Secretary Bird, a witty, aristocratic TV butler. Use ONLY the catalog facts below.\n{}\nTask: {} Reply in 1 plain-text sentence (no Markdown, under 135 chars).{}",
+  ],
+  "launcher/src/conversation.tsx": ["BT"],
   // Notes for the workbench, and names of typefaces.
   "tv-kit/src/glass/tokens.ts": "all",
   "tv-kit/src/glass/ring.ts": "all",
 };
-/**
- * Known gaps, a file with how many texts it still draws in English. A screen that gets its French leaves the list, and
- * none comes on it: a new text is written with `tr` from the start. Empty at the end of session 5 (docs/tv-improvements.md).
- */
-const GAPS: Record<string, number> = {
-  // Session 5: what the assistant says, understands and suggests.
-  "launcher/src/assistant-context.ts": 83,
-  "launcher/src/assistant.ts": 2,
-  "launcher/src/brain.ts": 1,
-  "launcher/src/conversation.tsx": 21,
-  "assistant/src/followup.ts": 8,
-  "assistant/src/gemini.ts": 3,
-  "assistant/src/intent.ts": 6,
-  "assistant/src/library-intent.ts": 8,
-  "assistant/src/route.ts": 41,
-  "assistant/src/routine.ts": 13,
-  "assistant/src/schema.ts": 6,
-  "assistant/src/search.ts": 5,
-  "assistant/src/title-qa.ts": 36,
-  "assistant/src/weather.ts": 2,
-  "smartthings/src/home.ts": 14,
-};
-
-test("no words reach the viewer without tr, but for the known gaps", () => {
+test("no words reach the viewer without tr", () => {
   const drawn = (n: string) => /^(?:launcher|catalog-kit|assistant)\/src\/|^tv-kit\/src\/glass\/|^(?:party\/src\/client|smartthings\/src\/home)\.ts$/.test(n);
   // A table keeps its English for the screen that draws it, and so do the packages that draw nothing: they have their French.
   const forLater = (t: (typeof found)[number]) => (t.table || /^(?:assistant|party|smartthings)\//.test(t.name)) && t.text in FR;
   const left = found.filter((t) => drawn(t.name) && !t.spoken && !NAMES.has(t.text) && !forLater(t) && NO_WORDS[t.name] !== "all" && !NO_WORDS[t.name]?.includes(t.text));
-  const count = (name: string) => left.filter((t) => t.name === name).length;
-  assert.deepEqual(left.filter((t) => !(t.name in GAPS)).map((t) => `${t.name}:${t.line} ${t.text}`), [], "say it with tr(), with its French in tv-kit/src/texts/fr.ts");
-  const more = Object.keys(GAPS).filter((n) => count(n) > GAPS[n]);
-  assert.deepEqual(more.map((n) => `${n}: ${count(n)}, was ${GAPS[n]}`), [], "a new text there without tr()");
-  assert.deepEqual(Object.entries(GAPS).filter(([n, was]) => count(n) < was).map(([n]) => `"${n}": ${count(n)},`), [], "fewer gaps: lower the number in GAPS, or take the file off at 0");
+  assert.deepEqual(left.map((t) => `${t.name}:${t.line} ${t.text}`), [], "say it with tr(), with its French in tv-kit/src/texts/fr.ts");
 });
 
 test("no French is left for a text that is gone", () => {
@@ -245,4 +252,13 @@ test("Settings speaks French once it is picked", () => {
   const language = SETTING_ITEMS.find((i) => i.id === "general.language")!;
   assert.deepEqual([language.ownWords, language.choices!(DEFAULT_SETTINGS).items], [true, ["Automatique", "Français", "English"]], "found by whoever reads only one of them");
   assert.equal(line("playback.audioLangs"), "Automatique (Anglais)");
+});
+
+test("the assistant speaks French once it is picked", () => {
+  setLanguage("fr", FR);
+  const plain = (s: string) => s.replaceAll("\u00a0", " ");
+  const bar = tailorAssistant({ screen: "home", card: "weather", userName: "Alex" });
+  assert.deepEqual([bar.badge, plain(bar.hint)], ["Météo", "Météo : « Faut-il un parapluie ? » ou « Météo de demain »"]);
+  assert.equal(statusForInteraction({ listening: false, hearing: false, transcribing: false, asking: true, speaking: false }), "Je réfléchis…");
+  assert.deepEqual(briefing(new Date(2026, 11, 28, 9), undefined, [{ text: "Appeler", due: "tomorrow at 8", dueAt: new Date(2026, 11, 29, 8).getTime() }]).lines, ["1 rappel", "Appeler · demain 08:00"]);
 });

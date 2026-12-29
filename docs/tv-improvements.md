@@ -22,7 +22,7 @@ Almost every session touches `launcher/src/app.tsx`, so they run **one after ano
 | 2 | Remove the old home server (done) | M |
 | 3 | French: home, weather, search, menus (done) | M |
 | 4 | French: title pages, player, the rest (done) | L |
-| 5 | French assistant; Automatic turned on | M |
+| 5 | French assistant; Automatic turned on (done, not on a TV yet) | M |
 | 6 | Settings reorganised, Picture and sound | L |
 | 7 | Night mode | M |
 | 8 | Sleep timer | S |
@@ -43,7 +43,7 @@ The server goes second so that its texts and light code are not translated or ge
 - New texts use `tr()` with French in `tv-kit/src/texts/fr.ts`.
 - Code only some screens need is loaded on demand (`budget.json`: 282 KB gzipped).
   Session 1 raised that to 284 KB, with the Samsung build at 282.5 KB; session 2 brought the build to 280.6 KB and the limit back.
-  The phone's remote then took it to 285 KB, session 3 to 294 KB and session 4 to 305 KB for their French texts.
+  The phone's remote then took it to 285 KB, session 3 to 294 KB, session 4 to 305 KB and session 5 to 318 KB for their French texts.
 - No sources named, no keys in code or builds.
 
 ## Sessions
@@ -94,6 +94,16 @@ The server goes second so that its texts and light code are not translated or ge
 - Understand French as well as English in `packages/assistant`: weather, reminders ("rappelle-moi demain à 8 h"), lights, routines, watch requests, My List, title questions, follow-ups. One word table per language beside each parser, not a translation step.
 - Answers, suggestion chips, Gemini prompts and spoken replies follow the profile's language. Speech recognition is given that language.
 - Double the offline test set (`eval-prompts.ts`) with French prompts and near misses.
+- **Done, 29 December:** all of the above, how it works is in `launcher.md` ("In French"). A list of 88 French prompts goes with the 85
+  English ones, and every suggestion is tried in both. But for reminders, below, English is as it was: some 1.5 MB of its answers, suggestions and requests to
+  Gemini were the same as `main`'s, byte for byte. No text is left without its French, so the list of gaps is gone.
+- **Automatic** now follows the manager's language for the profile, else the TV's, the child's profile included.
+- **Mended on the way:** a reminder's time stands under its text on the home's card. Beside it, "tomorrow at 8" left the text three letters, in
+  English too. And English lost a time said before the task ("Remind me at 20:00 to check the oven", one of its own suggestions), or took the
+  wrong day ("tomorrow to call mum at 8" was this evening).
+- **Size:** the Samsung build went from 302.8 to 315.7 KB. The French texts and words are 10.3 KB of that, and what everyone loads grew by 2.5 KB.
+  The limit went from 305 to 318 KB.
+- **Not tried yet:** any TV; the voice, both ways; Gemini's own French; lights by name, as no TV here has SmartThings connected.
 
 ### 6. Settings reorganised, Picture and sound
 Eleven or so tabs become eight:

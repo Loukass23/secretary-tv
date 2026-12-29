@@ -11,4 +11,5 @@ export * from "./schema.ts";
 export * from "./search.ts";
 export * from "./title-qa.ts";
 export * from "./types.ts";
+export * from "./vocabulary.ts";
 export * from "./weather.ts";
