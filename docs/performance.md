@@ -1303,3 +1303,7 @@ On a TU50CU7025 (Tizen 8), within ten minutes, the same show and walks, over 37b
 | --- | --- | --- |
 | Title page | 17, 50, 19 · 17, 33, 4 · 17, 33, 5 · 17, 33, 4 · 17, 33, 2 | 17, 67, 27 · 17, 33, 3 · 17, 33, 6 · 17, 33, 4 · 17, 33, 3 |
 | Player | 17, 17, 3 · 17, 17, 0 · 17, 17, 0 · 17, 17, 0 | 17, 17, 4 · 17, 17, 0 · 17, 17, 1 · 17, 17, 0 |
+
+**French for the assistant** (2026-12-29): 315.4 KB of JS gzip for Tizen without keys (Android 312.5, the one-file page of a release 310.3),
+from 302.8, so `budget.json` went from 305 to 318 KB. The French chunk, which now holds the words the assistant understands beside the texts,
+went from 27.7 to 38.0 KB; the rest grew by 2.3 KB. Not measured on a TV yet.

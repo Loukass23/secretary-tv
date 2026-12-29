@@ -1,5 +1,6 @@
 // Ask Nest on the TV: types, wave status, greeting and theme/ripple helpers (docs/launcher.md).
 import type { WaveState } from "@secretary/tv-kit/src/glass/index.ts";
+import { dueLabel, firstOf, hear, type ThemeWords, vocabulary } from "@secretary/assistant";
 import { tr, trn } from "@secretary/tv-kit";
 import type { SearchResult } from "./apps.ts";
 
@@ -45,7 +46,7 @@ export function waveState({ listening, asking, answered }: WaveInputs): WaveStat
   return answered ? "speaking" : "idle";
 }
 
-/** What the panel's status line says for each state. */
+/** What the panel's status line says for each state, through `tr`. */
 export const WAVE_STATUS: Record<WaveState, string> = {
   idle: "",
   listening: "Listening…",
@@ -60,7 +61,7 @@ export interface Briefing {
   lines: string[];
 }
 
-export function briefing(now: Date, name: string | undefined, open: readonly { text: string; due?: string }[]): Briefing {
+export function briefing(now: Date, name: string | undefined, open: readonly { text: string; due?: string; dueAt?: number }[]): Briefing {
   const h = now.getHours();
   const hello = h < 12 ? tr("Good morning") : h < 18 ? tr("Good afternoon") : tr("Good evening");
   const who = name?.trim();
@@ -68,7 +69,7 @@ export function briefing(now: Date, name: string | undefined, open: readonly { t
     greeting: `${hello}${who ? `, ${who}` : ""}`,
     lines: [
       open.length === 0 ? tr("No reminders") : trn(open.length, "{n} reminder", "{n} reminders"),
-      ...open.slice(0, 3).map((r) => (r.due ? `${r.text} · ${r.due}` : r.text)),
+      ...open.slice(0, 3).map((r) => [r.text, dueLabel(r, now)].filter(Boolean).join(" · ")),
     ],
   };
 }
@@ -101,15 +102,19 @@ export function flipTheme(pref: ThemePref, hour: number, lux: number | null = nu
   return themeFor("auto", hour, lux) === next ? "auto" : next;
 }
 
+const THEME_EN: ThemeWords = {
+  named: /\b(?:theme|mode|look)\b|^(?:daylight|night ?mode)$/,
+  auto: /\b(?:auto|automatic)\b/,
+  day: /\b(?:light|day|daylight|bright)\b/,
+  night: /\b(?:dark|night)\b/,
+};
+
 /** Theme prompts Nest answers itself: "light theme", "dark mode", "auto theme". */
-export function themePrompt(prompt: string): ThemePref | null {
-  const p = prompt.trim().toLowerCase();
-  if (!/\b(?:theme|mode|look)\b/.test(p) && !/^(?:daylight|night ?mode)$/.test(p)) return null;
-  if (/\b(?:auto|automatic)\b/.test(p)) return "auto";
-  if (/\b(?:light|day|daylight|bright)\b/.test(p)) return "day";
-  if (/\b(?:dark|night)\b/.test(p)) return "night";
-  return null;
-}
+export const themePrompt = (prompt: string): ThemePref | null =>
+  firstOf(vocabulary("theme", THEME_EN, prompt), (w) => {
+    const p = hear(prompt).flat;
+    return w.named.test(p) ? THEME_PREFS.find((t) => w[t].test(p)) : null;
+  });
 
 /**
  * The lights' ripple on request, to try it without reopening Nest or another app: "ripple test", "test the launch

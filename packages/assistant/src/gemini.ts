@@ -1,5 +1,9 @@
 // Gemini over its REST API with plain fetch, from the TV (docs/launcher.md, "Ask Nest").
+import { currentLang } from "@secretary/tv-kit/src/i18n.ts";
 import { fromBase64, toBase64 } from "./base64.ts";
+
+/** Put behind an instruction whose answer the viewer reads: the instructions stay English, the answers follow the page. */
+export const inTheirLanguage = (what = "Write the answer"): string => (currentLang() === "fr" ? ` ${what} in French, saying "vous" to the viewer.` : "");
 
 // Fastest first: measured on 2026-10-31, a one-line reply took 0.4-0.6 s on the lite models, 16 s on 3.6-flash (it
 // thinks first) and over two minutes on 3.8-flash. Someone is waiting at the TV, so the lite models lead.
@@ -80,7 +84,7 @@ export async function transcribe(audio: Uint8Array, mimeType: string, key: strin
           parts: [
             { inlineData: { mimeType, data: toBase64(audio) } },
             {
-              text: "Transcribe this spoken request to a TV assistant exactly, in the language spoken. Reply with the transcript only, or with nothing if there is no speech.",
+              text: `Transcribe this spoken request to a TV assistant exactly, in the language spoken${currentLang() === "fr" ? " (most likely French, with English titles in it)" : ""}. Reply with the transcript only, or with nothing if there is no speech.`,
             },
           ],
         },

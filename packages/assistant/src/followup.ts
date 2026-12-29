@@ -2,9 +2,11 @@
 // 1. Ordinal picks resolve locally against the latest watch turn's results with zero model latency.
 // 2. Multi-turn `contents` carries the last few turns (including shown titles) to Gemini's structured router.
 // 3. Offline comparative/pronoun fallbacks keep follow-ups working even without a Gemini key.
-import { describeIntent, type Answer, type AskAction, type Effects } from "./route.ts";
+import { tr, trn } from "@secretary/tv-kit/src/i18n.ts";
+import { describeIntent, foundReply, type Answer, type AskAction, type Effects } from "./route.ts";
 import { localTitleReply, type TitleQuestionKind } from "./title-qa.ts";
 import type { CatalogKind, SearchResult } from "./types.ts";
+import { firstOf, type Heard, hearEnglish, vocabulary } from "./vocabulary.ts";
 
 export const MAX_HISTORY_TURNS = 4;
 
@@ -14,19 +16,45 @@ export interface TurnHistoryItem {
   action: AskAction | string;
   query?: string;
   results?: readonly SearchResult[];
+  /** When it was answered, epoch ms. */
+  at?: number;
 }
 
-const ORDINAL_WORDS: Readonly<Record<string, number>> = {
-  first: 0,
-  "1st": 0,
-  second: 1,
-  "2nd": 1,
-  third: 2,
-  "3rd": 2,
-  fourth: 3,
-  "4th": 3,
-  fifth: 4,
-  "5th": 4,
+export interface FollowUpWords {
+  hear(prompt: string): Heard;
+  /** "Play the second one": the verb that opens it, the place in words, or its number. */
+  pick: RegExp;
+  places: Readonly<Record<string, number | "last">>;
+  /** Questions about "it", a title shown before. */
+  people: RegExp;
+  about: RegExp;
+  worth: RegExp;
+  /** "What about … instead", with one of `kinds`. */
+  instead: RegExp;
+  kinds: readonly (readonly [RegExp, CatalogKind])[];
+  /** "Lighter", "darker": the genre they lean to. */
+  moods: readonly (readonly [RegExp, string])[];
+}
+
+export const FOLLOW_UP_EN: FollowUpWords = {
+  hear: hearEnglish,
+  pick: /^(?:(play|open|watch|put on)\s+|(?:pick|choose|show(?:\s+me)?)\s+)?(?:the\s+)?(?:(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)|(?:number|no\.?)\s*([1-8]))(?:\s+(?:one|title|movie|film|show|series|anime|pick|option))?$/,
+  places: { first: 0, "1st": 0, second: 1, "2nd": 1, third: 2, "3rd": 2, fourth: 3, "4th": 3, fifth: 4, "5th": 4, last: "last" },
+  people: /^(?:who(?:'s| is| stars| acts)\s+in\s+(?:it|that|that one)|who\s+(?:directed|made)\s+(?:it|that|that one))$/,
+  about: /^(?:what(?:'s| is)\s+(?:it|that|that one)\s+about|tell\s+me\s+(?:more\s+)?about\s+(?:it|that|that one))$/,
+  worth: /^(?:is\s+it\s+(?:any\s+)?good|is\s+it\s+worth\s+(?:watching|it|a\s+watch)|how\s+is\s+it\s+rated)$/,
+  instead: /\b(?:what about|how about|instead|make it|switch to)\b/,
+  kinds: [
+    [/\banime\b/, "anime"],
+    [/\b(?:series|shows?|tv)\b/, "series"],
+    [/\b(?:movies?|films?)\b/, "movie"],
+  ],
+  moods: [
+    [/\b(?:lighter|funnier|more cheerful|more upbeat|less serious|less heavy)\b/, "Comedy"],
+    [/\b(?:darker|grittier|tenser|more suspenseful|more serious)\b/, "Thriller"],
+    [/\b(?:scarier|spookier|creepier)\b/, "Horror"],
+    [/\b(?:calmer|cozier|gentler|for kids|family)\b/, "Family"],
+  ],
 };
 
 export interface OrdinalPick {
@@ -36,25 +64,12 @@ export interface OrdinalPick {
   open: boolean;
 }
 
-export function parseOrdinalFollowUp(prompt: string): OrdinalPick | null {
-  const p = prompt
-    .trim()
-    .toLowerCase()
-    .replace(/[?!.]+$/, "")
-    .replace(/^(?:hey\s+nest,?\s+|nest,?\s+|please\s+)/, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  const m = p.match(
-    /^(?:(play|open|watch|put on)\s+|(?:pick|choose|show(?:\s+me)?)\s+)?(?:the\s+)?(?:(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)|(?:number|no\.?)\s*([1-8]))(?:\s+(?:one|title|movie|film|show|series|anime|pick|option))?$/,
-  );
-  if (!m) return null;
-  const open = Boolean(m[1]);
-  if (m[2] === "last") return { at: "last", open };
-  if (m[2] && m[2] in ORDINAL_WORDS) return { at: ORDINAL_WORDS[m[2]], open };
-  if (m[3]) return { at: Number(m[3]) - 1, open };
-  return null;
-}
+export const parseOrdinalFollowUp = (prompt: string): OrdinalPick | null =>
+  firstOf(vocabulary("followUp", FOLLOW_UP_EN, prompt), (w) => {
+    const m = w.hear(prompt).flat.match(w.pick);
+    const at = m?.[2] !== undefined ? w.places[m[2]] : m?.[3] ? Number(m[3]) - 1 : undefined;
+    return at === undefined ? null : { at, open: Boolean(m?.[1]) };
+  });
 
 /** Most recent turn in `history` that carried `results`. */
 export function lastResultsTurn(history: readonly TurnHistoryItem[] | undefined): TurnHistoryItem | undefined {
@@ -75,15 +90,16 @@ export function resolveOrdinalFollowUp(
   const chosen = prev.results[idx];
   if (!chosen) {
     return {
-      reply: `I only showed ${prev.results.length} title${prev.results.length === 1 ? "" : "s"} just now.`,
+      reply: trn(prev.results.length, "I only showed {n} title just now.", "I only showed {n} titles just now."),
       action: "briefing",
     };
   }
-  const query = `“${chosen.title.name}”`;
+  const query = tr("“{query}”", { query: chosen.title.name });
+  const title = `${query}${chosen.title.year ? ` (${chosen.title.year})` : ""}`;
   return {
     reply: pick.open
-      ? `Opening ${query}${chosen.title.year ? ` (${chosen.title.year})` : ""}.`
-      : `Here is ${query}${chosen.title.year ? ` (${chosen.title.year})` : ""}.`,
+      ? tr("Opening {title}.", { title })
+      : tr("Here is {title}.", { title }),
     action: pick.open ? "resume" : "watch",
     query,
     results: [chosen],
@@ -91,56 +107,22 @@ export function resolveOrdinalFollowUp(
 }
 
 /** Pronoun questions ("who's in it?", "what's it about?", "is it any good?") referring to a title in `history`. */
-export function parsePronounTitleFollowUp(prompt: string): TitleQuestionKind | null {
-  const p = prompt
-    .trim()
-    .toLowerCase()
-    .replace(/[?!.]+$/, "")
-    .replace(/^(?:hey\s+nest,?\s+|nest,?\s+|please\s+)/, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (/^(?:who(?:'s| is| stars| acts)\s+in\s+(?:it|that|that one)|who\s+(?:directed|made)\s+(?:it|that|that one))$/.test(p)) {
-    return "people";
-  }
-  if (/^(?:what(?:'s| is)\s+(?:it|that|that one)\s+about|tell\s+me\s+(?:more\s+)?about\s+(?:it|that|that one))$/.test(p)) {
-    return "about";
-  }
-  if (/^(?:is\s+it\s+(?:any\s+)?good|is\s+it\s+worth\s+(?:watching|it|a\s+watch)|how\s+is\s+it\s+rated)$/.test(p)) {
-    return "worth";
-  }
-  return null;
-}
+export const parsePronounTitleFollowUp = (prompt: string): TitleQuestionKind | null =>
+  firstOf(vocabulary("followUp", FOLLOW_UP_EN, prompt), (w) => (["people", "about", "worth"] as const).find((q) => w[q].test(w.hear(prompt).flat)));
 
 /** Offline comparative watch shift ("something lighter", "what about an anime instead?") when no Gemini key is set. */
 export function parseComparativeWatch(
   prompt: string,
   prev: TurnHistoryItem | undefined,
 ): { kind?: CatalogKind; genre?: string } | null {
-  const p = prompt.trim().toLowerCase().replace(/[?!.]+$/, "").trim();
   const prevKind = prev?.results?.[0]?.type;
-
-  let kind: CatalogKind | undefined = prevKind;
-  if (/\banime\b/.test(p) && /\b(?:what about|how about|instead|make it|switch to)\b/.test(p)) kind = "anime";
-  else if (/\b(?:series|shows?|tv)\b/.test(p) && /\b(?:what about|how about|instead|make it|switch to)\b/.test(p)) kind = "series";
-  else if (/\b(?:movies?|films?)\b/.test(p) && /\b(?:what about|how about|instead|make it|switch to)\b/.test(p)) kind = "movie";
-
-  if (/\b(?:lighter|funnier|more cheerful|more upbeat|less serious|less heavy)\b/.test(p)) {
-    return { kind, genre: "Comedy" };
-  }
-  if (/\b(?:darker|grittier|tenser|more suspenseful|more serious)\b/.test(p)) {
-    return { kind, genre: "Thriller" };
-  }
-  if (/\b(?:scarier|spookier|creepier)\b/.test(p)) {
-    return { kind, genre: "Horror" };
-  }
-  if (/\b(?:calmer|cozier|gentler|for kids|family)\b/.test(p)) {
-    return { kind, genre: "Family" };
-  }
-  if (kind !== prevKind && kind) {
-    return { kind };
-  }
-  return null;
+  return firstOf(vocabulary("followUp", FOLLOW_UP_EN, prompt), (w) => {
+    const p = w.hear(prompt).flat;
+    const kind = (w.instead.test(p) && w.kinds.find(([re]) => re.test(p))?.[1]) || prevKind;
+    const genre = w.moods.find(([re]) => re.test(p))?.[1];
+    if (genre) return { kind, genre };
+    return kind !== prevKind && kind ? { kind } : null;
+  });
 }
 
 /** Offline fallback for follow-ups when `geminiKey` is absent or Gemini fails. */
@@ -170,7 +152,7 @@ export async function runOfflineFollowUp(prompt: string, fx: Effects): Promise<A
     const query = describeIntent(shift);
     const results = await fx.find(shift).catch(() => [] as SearchResult[]);
     return {
-      reply: results.length ? `Here are ${query} worth a look.` : `I couldn't find anything for ${query}.`,
+      reply: foundReply(shift, results.length > 0),
       action: "watch",
       query,
       results,

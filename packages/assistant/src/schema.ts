@@ -1,6 +1,7 @@
 // Structured JSON intent routing for Gemini (`responseMimeType: "application/json"` + `responseSchema`), used only
 // when no local rule matched. Validated strictly in plain TypeScript; anything unexpected returns null so route()
 // falls back to the canned briefing.
+import { genreNamed } from "./intent.ts";
 import type { LightsCommand } from "./route.ts";
 import type { CatalogKind } from "./types.ts";
 
@@ -111,7 +112,7 @@ export function validateStructuredIntent(rawText: string | undefined): Validated
     if (rawKind !== undefined && !VALID_KINDS.has(rawKind as CatalogKind)) return null;
     const kind = rawKind as CatalogKind | undefined;
     const rawGenre = cleanStr(obj.genre);
-    const genre = rawGenre ? (CANONICAL_GENRES[rawGenre.toLowerCase()] ?? rawGenre) : undefined;
+    const genre = rawGenre ? (CANONICAL_GENRES[rawGenre.toLowerCase()] ?? genreNamed(rawGenre) ?? rawGenre) : undefined;
     const term = cleanStr(obj.term)?.toLowerCase();
     return {
       intent: "watch",

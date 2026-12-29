@@ -9,12 +9,6 @@ export const LANGUAGE_CHOICES: readonly LanguageChoice[] = ["auto", "fr", "en"];
 /** Each in its own words, whatever the page's language. */
 export const LANG_NAME: Record<Lang, string> = { fr: "Français", en: "English" };
 
-/**
- * Off until every screen has its French texts: Automatic then stays English, rather than turn a French profile's
- * Secretary half French by itself. Picking Français works either way.
- */
-export const AUTOMATIC_FRENCH: boolean = false;
-
 const mine = storeFor(currentOwner);
 
 /** What the manager has for the profile (packages/nuvio settings.ts, `HomeSettings.lang`), as last read. */
@@ -30,5 +24,5 @@ function managedLang(): Lang | null {
 const tvLang = (): Lang => (typeof navigator !== "undefined" && /^fr\b/i.test(navigator.language ?? "") ? "fr" : "en");
 
 /** What Automatic comes to. */
-export const automaticLang = (on: boolean = AUTOMATIC_FRENCH): Lang => (on ? (managedLang() ?? tvLang()) : "en");
-export const langFor = (choice: LanguageChoice, on?: boolean): Lang => (choice === "auto" ? automaticLang(on) : choice);
+export const automaticLang = (): Lang => managedLang() ?? tvLang();
+export const langFor = (choice: LanguageChoice): Lang => (choice === "auto" ? automaticLang() : choice);

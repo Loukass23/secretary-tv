@@ -26,7 +26,7 @@ import type { StreamClient } from "@secretary/catalog-kit/src/lib/streams.ts";
 import type { Title } from "@secretary/catalog-kit/src/lib/types.ts";
 import "@secretary/catalog-kit/src/style.css";
 import { stepTitleMenu, titleMenu } from "@secretary/catalog-kit/src/lib/titlemenu.ts";
-import { tr, useKeys, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
+import { tr, useKeys, useLanguage, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
 import { Glass, GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/index.ts";
 import { type CardStyle, openStyleMenu, type StyleMenu, stepStyleMenu } from "@secretary/launcher/src/card-style.ts";
 import { applyOrder, keepOrder, moveKey } from "@secretary/catalog-kit/src/lib/home/order.ts";
@@ -220,7 +220,8 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below }: PageProp
   if (focus.area === "row") lastCol.current = focus.col ?? 0;
   if (focus.area === "shelf") lastShelf.current = focus.i;
   const [convFocus, setConvFocus] = useState<ConversationFocus>({ zone: "chips", i: 0 });
-  const chatTurns = useMemo(() => askConversationFixture(art), [art]);
+  const lang = useLanguage();
+  const chatTurns = useMemo(() => askConversationFixture(art), [art, lang]);
   /** The screens of the assistant show an answer; the others the home at rest. */
   const answered = start === "ask" || start === "chat" || start === "moods";
   const [menuOpen, setMenuOpen] = useState(false);

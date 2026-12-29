@@ -20,6 +20,7 @@ import { DISCOVER } from "@secretary/launcher/src/discover.ts";
 import { mainMoods } from "@secretary/launcher/src/moods.ts";
 import { collectionLine } from "@secretary/launcher/src/collections.ts";
 import { type ContinueTab, type Halfway, tabbed } from "@secretary/launcher/src/continue-card.ts";
+import { describeIntent, dueLabel, foundReply, sayWeatherForPrompt } from "@secretary/assistant";
 import { tr } from "@secretary/tv-kit";
 import { YOUTUBE_APP_ID } from "@secretary/launcher/src/config.ts";
 import type { AskView } from "@secretary/launcher/src/home.tsx";
@@ -59,22 +60,21 @@ export const ASK_IDLE: AskView = {
   full: false,
 };
 
+/** The hours of the workbench's day. */
+const day = (hour: number) => new Date(2026, 10, 20, hour);
+const FILMS = { kind: "movie", genre: "Comedy" } as const;
+
+/** What was asked, and what the assistant says to it (launcher conversation.tsx), in the workbench's language. */
 export function askConversationFixture(art: Art): readonly AssistantTurn[] {
+  const tonight = tr("Is it cold tonight?");
   return [
-    {
-      id: 1,
-      prompt: "What's the weather tonight?",
-      reply: "Tonight in Example Bay: rain expected around 19:00, down to 11° over the next few hours.",
-      action: "weather",
-      source: "tv",
-      at: 1,
-    },
+    { id: 1, prompt: tonight, reply: sayWeatherForPrompt(WEATHER, tonight), action: "weather", source: "tv", at: 1 },
     {
       id: 2,
-      prompt: "Show me atmospheric films set by the sea",
-      reply: "Here are six by the sea. The Quiet Harbour is the one you started last week.",
+      prompt: tr("Show me a comedy film"),
+      reply: foundReply(FILMS, true),
       action: "watch",
-      query: "films by the sea",
+      query: describeIntent(FILMS),
       source: "tv",
       at: 2,
       results: Array.from({ length: 6 }, (_, i) => ({
@@ -95,8 +95,12 @@ export function askConversationFixture(art: Art): readonly AssistantTurn[] {
 export const ASK_ANSWER: AskView = {
   wave: "speaking",
   status: "",
-  prompt: "Films set by the sea",
-  reply: "Here are six by the sea. The Quiet Harbour is the one you started last week.",
+  get prompt() {
+    return tr("Show me a comedy film");
+  },
+  get reply() {
+    return foundReply(FILMS, true);
+  },
   turnId: 2,
   focused: false,
   full: false,
@@ -240,7 +244,7 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
       key: "assistant",
       label: tr("Assistant"),
       run: noop,
-      ...briefing(new Date(2026, 10, 20, 14), "Robin", [{ text: "Call the plumber", due: "17:00" }, { text: "Bring the bins in" }]),
+      ...briefing(day(14), "Robin", [{ text: "Call the plumber", due: "17:00" }, { text: "Bring the bins in" }]),
     },
     ...(halfway.length
       ? [{
@@ -288,9 +292,10 @@ export function nestColumns(art: Art, styles: Record<string, CardStyle> = {}, tu
       run: noop,
       kind: "list",
       items: [
-        { title: "Call the plumber", sub: "Today, 17:00", color: "#ff5a26" },
-        { title: "Bring the bins in before the wind gets up", sub: "Tonight", color: "#5a8cff" },
-        { title: "Water the plants", sub: "Done", done: true },
+        // As the home draws them (launcher app.tsx): the second was asked for in English and is due tomorrow.
+        { title: "Call the plumber", sub: `⏰ ${dueLabel({ due: "17:00", dueAt: day(17).getTime() }, day(14))}`, color: "#3ccf6e" },
+        { title: "Bring the bins in before the wind gets up", sub: `⏰ ${dueLabel({ due: "tomorrow at 8", dueAt: day(32).getTime() }, day(14))}`, color: "#3ccf6e" },
+        { title: "Water the plants", meta: "✓", color: "#6d6c68", done: true },
       ],
       add: `+ ${tr("Add reminder")}`,
     },

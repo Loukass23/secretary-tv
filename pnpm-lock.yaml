@@ -175,7 +175,14 @@ importers:
 
   packages/anilist: {}
 
-  packages/assistant: {}
+  packages/assistant:
+    dependencies:
+      '@secretary/smartthings':
+        specifier: workspace:*
+        version: link:../smartthings
+      '@secretary/tv-kit':
+        specifier: workspace:*
+        version: link:../tv-kit
 
   packages/catalog-kit:
     dependencies:
@@ -217,6 +224,9 @@ importers:
 
   packages/design:
     dependencies:
+      '@secretary/assistant':
+        specifier: workspace:*
+        version: link:../assistant
       '@secretary/catalog-kit':
         specifier: workspace:*
         version: link:../catalog-kit
@@ -410,7 +420,11 @@ importers:
 
   packages/simkl: {}
 
-  packages/smartthings: {}
+  packages/smartthings:
+    dependencies:
+      '@secretary/tv-kit':
+        specifier: workspace:*
+        version: link:../tv-kit
 
   packages/tv-kit:
     dependencies:
