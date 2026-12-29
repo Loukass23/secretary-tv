@@ -6,7 +6,7 @@ import type { Db } from "./db.ts";
 import type { Links } from "./links.ts";
 import { Refused } from "./members.ts";
 import type { Policy } from "./policy.ts";
-import type { Streams } from "./streams.ts";
+import type { StreamGive, Streams } from "./streams.ts";
 import { type AppPreset, appsWith } from "./apps.ts";
 import { homeByHand, homeForKit } from "./home.ts";
 import { type Kit, type Tv, withoutAnime } from "./tv.ts";
@@ -30,9 +30,9 @@ export type Order =
   /** The TV set-up. `off`: switch off the addons these lists take the place of. `mdblist`: a key to put on a profile, `kit`:
    *  its set of collections (else the one it has); both by `link/profile`. */
   | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string>; kit: Record<string, Kit> }
-  /** The family's plugin at each profile's own address. `keep`: by `link/profile`, the one stream addon left on beside it.
-   *  `remove`: takes the plugin away instead. */
-  | { do: "streams"; targets: Target[]; keep: Record<string, string>; remove: boolean }
+  /** The family's streams at each profile's own address. `give`: as a plugin (when it does not say), an addon or both;
+   *  `keep`: the one other stream addon left on beside them; both by `link/profile`. `remove`: takes them away instead. */
+  | { do: "streams"; targets: Target[]; give: Record<string, StreamGive>; keep: Record<string, string>; remove: boolean }
   /** The cards of a profile's TV home, by `link/profile`: only those someone changed. */
   | { do: "home"; targets: Target[]; cards: Record<string, Partial<Record<HomeCard, boolean>>> }
   /** What the Nuvio apps are set to, by `link/profile`, and in which of them. */
@@ -151,8 +151,9 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
     return { active: mine.length > 0 || served, edit: (s) => collections.withAddon(presets(applyRules(s, mine, t.profile)), t, served, localeAt(t).details) };
   }
 
-  /** The edit an order makes to each profile. What it copies from is read here, once. */
-  async function edits(order: Order): Promise<{ targets: Target[]; edit: (t: Target) => Edit; reason: Change["reason"]; mayEmpty: boolean }> {
+  /** The edit an order makes to each profile. What it copies from is read here, once. An order that may not empty a list
+   *  can still take out its own rows, which are not in `others`. */
+  async function edits(order: Order): Promise<{ targets: Target[]; edit: (t: Target) => Edit; reason: Change["reason"]; mayEmpty: boolean; others?: Edit }> {
     if (order.do === "rules") {
       const rules = policy.list();
       const targets = order.targets ?? (await everyProfile());
@@ -218,9 +219,9 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
       const made = new Map<string, Edit>();
       for (const t of order.targets) {
         // What is wrong with one profile is said on its own line.
-        made.set(at(t), order.remove ? streams.without : await read(t).then((s) => streams.edit(t, s, order.keep[at(t)] ?? "")).catch((e): Edit => () => { throw e; }));
+        made.set(at(t), order.remove ? streams.without : await read(t).then((s) => streams.edit(t, s, order.keep[at(t)] ?? "", order.give[at(t)] ?? "plugin")).catch((e): Edit => () => { throw e; }));
       }
-      return { targets: order.targets, reason: "streams", mayEmpty: order.remove, edit: (t) => made.get(at(t))! };
+      return { targets: order.targets, reason: "streams", mayEmpty: order.remove, others: streams.others, edit: (t) => made.get(at(t))! };
     }
     const { name, color, avatarUrl } = order;
     return {
@@ -286,7 +287,7 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
     },
 
     async plan(order: Order): Promise<Plan[]> {
-      const { targets, edit, mayEmpty } = await edits(order);
+      const { targets, edit, mayEmpty, others = usual } = await edits(order);
       const out: Plan[] = [];
       for (const t of targets) {
         const base = { ...t, account: label(t.linkId), name: "", lines: [] };
@@ -294,7 +295,7 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
           const before = await read(t);
           const after = edit(t)(before);
           const plan = { ...base, name: before.look.name, lines: linesOf(before, after) };
-          if (!mayEmpty && empties(before, after)) out.push({ ...plan, error: "would-empty" });
+          if (!mayEmpty && empties(others(before), after)) out.push({ ...plan, error: "would-empty" });
           else out.push(changedSections(before, after).length ? { ...plan, token: tokenOf(t, before, after) } : plan);
         } catch (e) {
           out.push({ ...base, error: codeOf(e) });
@@ -305,7 +306,7 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
 
     /** Applies the profiles that come with a token, each only if it would change exactly as it was shown. */
     async apply(order: Order, tokens: Readonly<Record<string, string>>, who: string): Promise<Outcome[]> {
-      const { targets, edit, reason, mayEmpty } = await edits(order);
+      const { targets, edit, reason, mayEmpty, others = usual } = await edits(order);
       const out: Outcome[] = [];
       for (const t of targets) {
         const token = Object.hasOwn(tokens, at(t)) ? tokens[at(t)] : undefined;
@@ -317,7 +318,7 @@ export function createChanges({ db, vault, links, policy, collections, tv, strea
             base.name = before.look.name;
             const after = edit(t)(before);
             if (tokenOf(t, before, after) !== token) throw new Refused(409, "changed-meanwhile");
-            if (!mayEmpty && empties(before, after)) throw new Refused(409, "would-empty");
+            if (!mayEmpty && empties(others(before), after)) throw new Refused(409, "would-empty");
             if (order.do === "tv") await tv.register(t, localeAt(t), after, isKids(t), order.kit[at(t)] ?? tv.kitAt(t));
             await commit(t, before, after, who, reason);
             if (order.do === "undo") db.run("UPDATE changes SET undone_at = ? WHERE id = ?", now(), order.change);

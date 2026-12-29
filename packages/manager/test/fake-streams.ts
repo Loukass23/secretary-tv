@@ -1,4 +1,4 @@
-// The plugin's server, and addons that say what they give, in memory, for the tests and the demo.
+// The server of the family's streams, and addons that say what they give, in memory, for the tests and the demo.
 
 export function fakeStreams(url: string, key: string, addons: Record<string, unknown[]> = {}) {
   /** What the server was told, by profile. */
@@ -13,6 +13,9 @@ export function fakeStreams(url: string, key: string, addons: Record<string, unk
       return json({ id: u.hostname, resources });
     }
     if (state.down) return json({ error: "down" }, 500);
+    // The family's own addon says what it gives like any other, at an open address.
+    const asked = /^\/u\/([^/]+)\/addon\/manifest\.json$/.exec(u.pathname)?.[1];
+    if (asked) return [...open.values()].some((x) => x.token === asked) ? json({ id: u.hostname, resources: ["stream"] }) : json({ error: "not found" }, 404);
     if ((init.headers as Record<string, string>)?.authorization !== `Bearer ${key}`) return json({ error: "wrong key" }, 401);
     const { id, token, lang, scope } = JSON.parse(String(init.body));
     if (u.pathname === "/admin/tenant") return open.set(id, { token, lang, scope }), json({ id, lang, scope });

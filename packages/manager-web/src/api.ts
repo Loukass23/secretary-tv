@@ -9,7 +9,8 @@ export type { CopySection, Line, Mode, Scope, Tag } from "@secretary/manager/src
 export type { RuleView } from "@secretary/manager/src/policy.ts";
 export type { AvatarView } from "@secretary/manager/src/avatars.ts";
 export type { HistoryView } from "@secretary/manager/src/history.ts";
-export type { StreamLang, StreamsView } from "@secretary/manager/src/streams.ts";
+export type { StreamGive, StreamLang, StreamsView } from "@secretary/manager/src/streams.ts";
+import type { StreamGive } from "@secretary/manager/src/streams.ts";
 export type { YoutubeView } from "@secretary/manager/src/youtube.ts";
 export type { Channel, Subscription } from "@secretary/youtube";
 import type { Subscription } from "@secretary/youtube";
@@ -36,7 +37,7 @@ export type Order =
   | { do: "copy"; from: Target; targets: Target[]; sections: CopySection[]; how: "add" | "replace" }
   | { do: "collections"; targets: Target[]; presets: string[] }
   | { do: "tv"; targets: Target[]; off: boolean; mdblist: Record<string, string>; kit: Record<string, Kit> }
-  | { do: "streams"; targets: Target[]; keep: Record<string, string>; remove: boolean }
+  | { do: "streams"; targets: Target[]; give: Record<string, StreamGive>; keep: Record<string, string>; remove: boolean }
   | { do: "home"; targets: Target[]; cards: Record<string, Partial<Record<HomeCard, boolean>>> }
   | { do: "apps"; targets: Target[]; preset: Record<string, AppPreset>; apps: NuvioApp[] }
   | { do: "youtube"; targets: Target[]; channels: Record<string, Subscription[]> }
