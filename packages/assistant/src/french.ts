@@ -190,6 +190,8 @@ const reminder: ReminderWords = {
   lead: /^(?:(?:rappelle|rappelez|rappeler)(?! (?:moi|nous)$)(?! (?:(?:moi|nous) )?(?:l'histoire|ou (?:j'|on)|ce qui|qui (?:joue|est|a) |de quoi (?:ca )?parle))(?: (?:moi|nous))?|me rappeler|fais (?:moi|nous) penser|(?:pense|pensez) a me rappeler|(?:ajoute[rz]?|cree[rz]?|mets|met|mettre|programme[rz]?|note[rz]?)(?: moi)? un rappel|(?:nouveau )?rappel)(?![a-z])(?: ?:)?(?: (?:que|qu'il faut|de|a(?! (?:midi|minuit|\d|(?:une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze) ?h))|pour(?! (?:demain|ce |cet)))(?= )| (?:d'|qu')(?=[a-z]))? ?(.+)$/,
   after: [re(`(?<=[^ ])(?<! (?:des?|du|la|les?|et|ou|au|cette|ce)),? (?:${AT} )?(${TIME})$`)],
   before: re(`^(?:${AT} )?(${TIME})(?:,? (?:que|qu'il faut|de|a|pour) |,? (?:d'|qu')|,? )(.+)$`),
+  fact: /\bqu/,
+  at: "à",
   due,
 };
 

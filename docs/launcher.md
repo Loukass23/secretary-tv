@@ -430,7 +430,7 @@ The answers live in `packages/assistant` (`route()`), and Nest runs them directl
 last 8 turns in memory with no server call:
 
 - **Reminders** added through the assistant are kept on the TV (`localStorage["nest.reminders"]`, shown as
-  "Added on the TV"). Due phrases ("in 20 minutes", "tomorrow at 8", "at 18:00", "tonight") resolve to a timestamp and
+  "Added on the TV"). Due phrases ("in 20 minutes", "tomorrow at 8", "at 18:00", "tonight"), before the task or after it, resolve to a timestamp and
   show a 6 s toast (plus a Recent entry) when due, waiting until playback ends if AVPlay is open.
 - **Lights** go to SmartThings from the TV (`runLights()` in `src/home-control.ts`): the movie scene picked in Lights or
   a scene with a fitting name ("cinema", "warm", "off"), else every light at 15 %, 70 % or off.
@@ -475,7 +475,7 @@ the way: each parser reads the prompt with a table of words, its English one bes
   against its English.
 - **"Ça"** is both "this" and "it": it is the title whose page was opened last, or the first one shown since.
 - **"Bonjour"** is the morning's routine before noon, and a hello after.
-- **Reminders** may have their time first or last ("rappelle-moi demain à 8 h d'appeler"), and French has the days of the week as well.
+- **Reminders** have the days of the week as well ("samedi à 10 h"), which English does not.
   A saved one keeps the time itself, so its label follows the language (`dueLabel`).
 - **Whisper** is told that it hears French; **Gemini** gets its instructions in English and is told to answer in French. It reads replies
   aloud in the language they are written in.

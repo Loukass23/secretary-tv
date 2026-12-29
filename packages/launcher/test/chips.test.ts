@@ -71,9 +71,8 @@ test("every suggestion is understood in French as it is in English", async () =>
     const [kind, english] = key.split("|") as [CatalogKind, string];
     const meant = await does(english, kind);
     french();
-    // English leaves the time of its two sample reminders in their text; French reads it.
-    if (english.startsWith("Remind me")) assert.match(await does(chip, kind), /\["reminder",true\]/, chip);
-    else assert.equal(await does(chip, kind), meant, `${english} → ${chip}`);
+    assert.equal(await does(chip, kind), meant, `${english} → ${chip}`);
+    if (english.startsWith("Remind me")) assert.match(meant, /\["reminder",true\]/, `${english} has its time`);
     setLanguage("en");
   }
 });

@@ -84,6 +84,16 @@ export const EVAL_PROMPTS: readonly EvalCase[] = [
     expectedAction: "reminder_added",
     expectedReminder: ["lock the back door", "22:15"],
   },
+  {
+    prompt: "Remind me at 20:00 to check the oven",
+    expectedAction: "reminder_added",
+    expectedReminder: ["check the oven", "20:00"],
+  },
+  {
+    prompt: "Remind me tomorrow to call mum at 8",
+    expectedAction: "reminder_added",
+    expectedReminder: ["call mum", "tomorrow at 8"],
+  },
 
   // 2. Watch: named titles and kinds (11)
   {

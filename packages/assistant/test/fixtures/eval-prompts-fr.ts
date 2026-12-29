@@ -26,6 +26,8 @@ export const EVAL_PROMPTS_FR: readonly EvalCase[] = [
   { prompt: "Mets un rappel demain soir pour les poubelles", expectedAction: "reminder_added", expectedReminder: ["les poubelles", "demain soir"] },
   { prompt: "Fais-moi penser à payer le loyer", expectedAction: "reminder_added", expectedReminder: ["payer le loyer", undefined] },
   { prompt: "Rappelle-moi samedi à 10 heures d'acheter du pain", expectedAction: "reminder_added", expectedReminder: ["acheter du pain", "samedi à 10 heures"] },
+  { prompt: "Rappelle-moi demain d'appeler maman à 8 h", expectedAction: "reminder_added", expectedReminder: ["appeler maman", "demain à 8 h"] },
+  { prompt: "Rappelle-moi demain que le train part à 8 h", expectedAction: "reminder_added", expectedReminder: ["le train part à 8 h", "demain"], nearMiss: true },
   { prompt: "Tu peux me rappeler d'éteindre le four à 18:00 s'il te plaît ?", expectedAction: "reminder_added", expectedReminder: ["éteindre le four", "18:00"] },
 
   // 2. Watch: named titles and kinds

@@ -94,17 +94,16 @@ The server goes second so that its texts and light code are not translated or ge
 - Understand French as well as English in `packages/assistant`: weather, reminders ("rappelle-moi demain à 8 h"), lights, routines, watch requests, My List, title questions, follow-ups. One word table per language beside each parser, not a translation step.
 - Answers, suggestion chips, Gemini prompts and spoken replies follow the profile's language. Speech recognition is given that language.
 - Double the offline test set (`eval-prompts.ts`) with French prompts and near misses.
-- **Done, 29 December:** all of the above, how it works is in `launcher.md` ("In French"). A list of 86 French prompts goes with the 83
-  English ones, and every suggestion is tried in both. English is as it was: some 1.5 MB of its answers, suggestions and requests to
+- **Done, 29 December:** all of the above, how it works is in `launcher.md` ("In French"). A list of 88 French prompts goes with the 85
+  English ones, and every suggestion is tried in both. But for reminders, below, English is as it was: some 1.5 MB of its answers, suggestions and requests to
   Gemini were the same as `main`'s, byte for byte. No text is left without its French, so the list of gaps is gone.
 - **Automatic** now follows the manager's language for the profile, else the TV's, the child's profile included.
 - **Mended on the way:** a reminder's time stands under its text on the home's card. Beside it, "tomorrow at 8" left the text three letters, in
-  English too.
-- **Size:** the Samsung build went from 302.8 to 315.4 KB. The French texts and words are 10.3 KB of that, and what everyone loads grew by 2.3 KB.
+  English too. And English lost a time said before the task ("Remind me at 20:00 to check the oven", one of its own suggestions), or took the
+  wrong day ("tomorrow to call mum at 8" was this evening).
+- **Size:** the Samsung build went from 302.8 to 315.7 KB. The French texts and words are 10.3 KB of that, and what everyone loads grew by 2.5 KB.
   The limit went from 305 to 318 KB.
 - **Not tried yet:** any TV; the voice, both ways; Gemini's own French; lights by name, as no TV here has SmartThings connected.
-- **Noticed, and left:** two English suggestions of the Reminders card ("Remind me at 20:00 to check the oven") have their time before the task,
-  which English does not read: the reminder is kept without a time. In French both are read.
 
 ### 6. Settings reorganised, Picture and sound
 Eleven or so tabs become eight:

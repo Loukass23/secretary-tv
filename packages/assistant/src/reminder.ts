@@ -57,9 +57,9 @@ function dueInEnglish(raw: string, now: Date): number | undefined {
     return now.getTime() + n * mult;
   }
 
-  // "tomorrow at 8", "tomorrow 8:30 pm", "tonight at 9"
+  // "tomorrow at 8", "tomorrow 8:30 pm", "tomorrow evening at 8", "tonight at 9"
   const dayClock =
-    s.match(/^(tomorrow|tonight|this evening|today)\s+(?:(?:at|by)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/) ??
+    s.match(/^(tomorrow(?: morning| evening| night)?|tonight|this evening|today)\s+(?:(?:at|by)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/) ??
     s.match(/^(?:(?:at|by)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s+(tomorrow|tonight|this evening|today)$/);
   if (dayClock) {
     const dayFirst = /^(?:tomorrow|tonight|this|today)/.test(dayClock[1]);
@@ -68,10 +68,10 @@ function dueInEnglish(raw: string, now: Date): number | undefined {
     const min = Number((dayFirst ? dayClock[3] : dayClock[2]) ?? 0);
     const mer = dayFirst ? dayClock[4] : dayClock[3];
     if (min < 0 || min > 59) return undefined;
-    const evening = word === "tonight" || word === "this evening";
+    const evening = /tonight|evening|night/.test(word);
     const h = resolveHour(rawH, mer, evening);
     if (h === null) return undefined;
-    const offset = word === "tomorrow" ? 1 : 0;
+    const offset = word.startsWith("tomorrow") ? 1 : 0;
     const target = atLocal(now, offset, h, min);
     return offset === 0 && target <= now.getTime() ? atLocal(now, 1, h, min) : target;
   }
@@ -115,10 +115,18 @@ export interface ReminderWords {
   lead: RegExp;
   /** A time that ends the rest, as the last group; the task is what comes before. The first that reads as a time counts. */
   after: readonly RegExp[];
-  /** French as often says it first ("demain à 8 h d'appeler"): the time, then the task as the last group. */
-  before?: RegExp;
+  /** A time said before the task ("at 20:00 to check the oven"): the time, then the task as the last group. */
+  before: RegExp;
+  /** Between the two, what tells a fact ("that") from something to do: an hour in a fact is the fact's own. */
+  fact: RegExp;
+  /** Puts an hour behind a day: "tomorrow", "at", "8". */
+  at: string;
   due(raw: string, now: Date): number | undefined;
 }
+
+const IN_EN = "in\\s+(?:half\\s+an\\s+hour|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\\d+)\\s*(?:hours?|hrs?|minutes?|mins?))";
+const DAY_EN = "(?:tomorrow(?:\\s+(?:morning|evening|night))?|tonight|this\\s+evening|today)";
+const CLOCK_EN = "\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?";
 
 export const REMINDER_EN: ReminderWords = {
   hear: (prompt) => ({ flat: prompt.trim(), said: prompt.trim() }),
@@ -127,7 +135,7 @@ export const REMINDER_EN: ReminderWords = {
     // "in 20 minutes", "in half an hour", "in 2 hours"
     /\s+(in\s+(?:half\s+an\s+hour|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s*(?:hours?|hrs?|minutes?|mins?)))$/i,
     // "tomorrow at 8", "tonight at 9:30 pm", "on tomorrow at 8"
-    /\s+(?:on\s+)?((?:tomorrow|tonight|this\s+evening|today)\s+(?:(?:at|by)\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)?)$/i,
+    /\s+(?:on\s+)?((?:tomorrow(?:\s+(?:morning|evening|night))?|tonight|this\s+evening|today)\s+(?:(?:at|by)\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)?)$/i,
     // "at 8 tomorrow", "by 9pm tonight"
     /\s+(?:at|by)\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s+(?:tomorrow|tonight|this\s+evening|today))$/i,
     // "at 18:00", "at 8pm", "by 9:30 am"
@@ -135,6 +143,9 @@ export const REMINDER_EN: ReminderWords = {
     // "by tomorrow", "tonight", "tomorrow morning"
     /\s+(?:(?:at|by|on)\s+)?(tomorrow\s+(?:morning|evening|night)|tomorrow|tonight|this\s+evening|today)$/i,
   ],
+  before: new RegExp(`^(?:(?:at|by|on|for)\\s+)?(${IN_EN}|${DAY_EN}(?:\\s+(?:(?:at|by)\\s+)?${CLOCK_EN})?|${CLOCK_EN}(?:\\s+${DAY_EN})?)\\s+(?:to|that|about)\\s+(.+)$`, "i"),
+  fact: /\bthat\b/i,
+  at: "at",
   due: dueInEnglish,
 };
 
@@ -150,18 +161,23 @@ function readTask(rest: Heard, now: Date, w: ReminderWords): ParsedReminder | nu
     const dueAt = w.due(due, now);
     return text && dueAt !== undefined ? { text, due, dueAt } : null;
   };
-  const first = w.before && rest.flat.match(w.before);
+  const timeLast = (h: Heard): ParsedReminder | null =>
+    firstOf(w.after, (re) => {
+      const hit = h.flat.match(re);
+      return hit?.index === undefined ? null : timed(h.said.slice(0, hit.index), ending(h, hit[1]).said);
+    });
+  const first = rest.flat.match(w.before);
   if (first) {
     const from = rest.flat.indexOf(first[1]);
-    const got = timed(ending(rest, first[2]).said, rest.said.slice(from, from + first[1].length));
+    const to = from + first[1].length;
+    const time = rest.said.slice(from, to);
+    const task = ending(rest, first[2]);
+    // "Tomorrow to call mum at 8": the day before and the hour behind are one time.
+    const hour = w.fact.test(rest.flat.slice(to, -first[2].length)) ? null : timeLast(task);
+    const got = (hour && timed(hour.text, `${time} ${w.at} ${hour.due}`)) ?? timed(task.said, time);
     if (got) return got;
   }
-  for (const re of w.after) {
-    const hit = rest.flat.match(re);
-    const got = hit?.index !== undefined && timed(rest.said.slice(0, hit.index), ending(rest, hit[1]).said);
-    if (got) return got;
-  }
-  return { text: rest.said.trim() };
+  return timeLast(rest) ?? { text: rest.said.trim() };
 }
 
 export const parseReminder = (prompt: string, now = new Date()): ParsedReminder | null =>
