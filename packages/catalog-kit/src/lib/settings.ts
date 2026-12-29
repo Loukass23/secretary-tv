@@ -432,8 +432,11 @@ export function loadSettings(): DashboardSettings {
   let device = readJson<DashboardSettings["domotics"] & { picture?: unknown; night?: unknown }>(DEVICE_SETTINGS_KEY);
   if (!device && own?.domotics) writeJson(DEVICE_SETTINGS_KEY, (device = own.domotics));
   const s = mergeSettings(own, readLegacy());
-  // Until night mode is saved on this TV, the Dim setting of the profile that is on, from before it.
-  const night = device?.night ? nightOf(device.night) : (nightFromDim((own?.general as { dim?: unknown } | undefined)?.dim) ?? DEFAULT_NIGHT);
+  // The Dim setting from before night mode was a profile's: the first one that is on becomes the TV's, there and then, or
+  // the next profile to save anything would put it off again.
+  const dim = device?.night ? null : nightFromDim((own?.general as { dim?: unknown } | undefined)?.dim);
+  if (dim) writeJson(DEVICE_SETTINGS_KEY, (device = { ...(device ?? DEFAULT_SETTINGS.domotics), night: dim }));
+  const night = nightOf(device?.night);
   return { ...s, domotics: mergeSettings({ domotics: device ?? undefined }).domotics, picture: pictureOf(device?.picture), night };
 }
 

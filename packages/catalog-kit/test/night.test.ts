@@ -166,6 +166,11 @@ test("night mode is the TV's: every profile has it, and Dim from before it carri
   data.set(DEVICE, JSON.stringify({ cinemaAutoDim: false, moodBackground: true }));
   data.set(mineKey(), JSON.stringify({ general: { dim: "high" } }));
   assert.deepEqual([loadSettings().night.mode, loadSettings().night.level], ["on", 40]);
+  // It is the TV's from that moment: another profile that saves something of its own leaves it on.
+  setOwner("u:3");
+  saveSettings(loadSettings());
+  assert.deepEqual([loadSettings().night.mode, loadSettings().night.level, loadSettings().domotics.moodBackground], ["on", 40, true]);
+  setOwner("u:1");
   // Once saved on this TV, the old setting says nothing any more, whoever is on.
   saveSettings({ ...loadSettings(), night: n({ mode: "auto", level: 30 }) });
   data.set(mineKey(), JSON.stringify({ general: { dim: "high" } }));

@@ -1312,5 +1312,14 @@ went from 27.7 to 38.0 KB; the rest grew by 2.5 KB. Not measured on a TV yet.
 `budget.json` went from 318 to 320 KB: 2.3 KB for everyone, 0.6 KB of French. Not measured on a TV yet.
 
 **Night mode** (2026-12-29): 321.7 KB gzip for Samsung (318.7 for Android), from 318.4, so `budget.json` went from 320 to 323 KB: 2.8 KB for
-everyone, 0.5 KB of French. One flat layer, hidden while it is off. Still to measure: `cdp.mjs walk` with it on, and a 4K HDR film under it, on a
-Samsung and on the Chromecast HD.
+everyone, 0.5 KB of French. One flat layer, hidden while it is off.
+
+On the Chromecast HD (Android 14, 2026-12-29), at 40% with the strong tint, against the same build with it off:
+
+| What | On | Off |
+| --- | --- | --- |
+| Home, 22-key walk at 250 ms, twice | median 17 ms, p95 17 ms, 6 and 1 frames over 50 ms | median 17 ms, p95 17 ms, 3 and 1 |
+| A 1080p film at 24 per second, 16 s (`dumpsys SurfaceFlinger --latency`) | 371 frames, 23.99 per second, none late | 373, 23.99, none late |
+
+The device's display hardware still puts the film and the page together by itself (both layers `DEVICE` in `dumpsys SurfaceFlinger`), so the
+layer costs it nothing. Still to measure: a 4K HDR film under it on a Samsung.

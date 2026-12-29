@@ -104,7 +104,8 @@ The server goes second so that its texts and light code are not translated or ge
   wrong day ("tomorrow to call mum at 8" was this evening).
 - **Size:** the Samsung build went from 302.8 to 315.7 KB. The French texts and words are 10.3 KB of that, and what everyone loads grew by 2.5 KB.
   The limit went from 305 to 318 KB.
-- **Not tried yet:** any TV; the voice, both ways; Gemini's own French; lights by name, as no TV here has SmartThings connected.
+- **On the Chromecast HD, 29 December:** the weather and a reminder, typed in French, are understood and answered.
+- **Not tried yet:** a Samsung TV; the voice, both ways; Gemini's own French; lights by name, as no TV here has SmartThings connected.
 
 ### 6. Settings reorganised, Picture and sound
 Eleven or so tabs become eight:
@@ -135,7 +136,9 @@ These reorder sources and never hide them. Work goes in `settings.ts`, `rules.ts
   needs it. A setting's explanation may take two lines: several were cut at Large, "Dim" and "Come back after an app" at Normal too.
 - **The next episode** is picked by the same rules as Play. Before, unless it had the same release as the one before it, it took the providers' first.
 - **Size:** the Samsung build went from 315.7 to 318.5 KB, the limit from 318 to 320 KB.
-- **Not tried yet:** any TV; the frame rate switch on a real Android device.
+- **On the Chromecast HD, 29 December:** the tabs work. The values stood 28 px to the right of their names there, a rule meant for the moods list
+  that the workbench does not show; mended. Matching the frame rate says "Off in Android's settings", which is so on that TV.
+- **Not tried yet:** a Samsung TV; the frame rate switch at work, which takes Android's own setting on "Always".
 
 ### 7. Night mode
 - `dim` becomes a brightness from 100% to 20% in steps of 10, a warm tint, "Also during films" and a schedule: off, by hours, or by the room's light sensor. Old Low, Medium and High carry over. Kept per TV.
@@ -147,8 +150,10 @@ These reorder sources and never hide them. Work goes in `settings.ts`, `rules.ts
 - **As it turned out:** one layer rather than two, worked out to look the same, so the TV blends once. No panel under the moon: OK goes through off,
   on and automatic, held it opens night mode's settings, and the slider is there and in the player. A tint can only add colour, so it lifts black a little: it is light by default, and can be off.
 - **Size:** the Samsung build went from 318.4 to 321.7 KB, the limit from 320 to 323 KB.
-- **Not measured yet, so still open:** a 4K HDR film under the layer, on a Samsung and on the Chromecast HD. "During films and videos" is on by
-  default; if frames drop on a TV, it goes off by default there.
+- **On the Chromecast HD, 29 December:** the moon, its long press, the slider and the player's lines work with the remote, and no film frame is
+  lost under the layer (`performance.md`). Dim was a profile's: the first profile with it on now makes it the TV's at once, or the next to save
+  anything would have put it off.
+- **Still open:** a 4K HDR film under the layer on a Samsung. "During films and videos" is on by default; if frames drop there, it goes off by default.
 
 ### 8. Sleep timer
 - In the player's options, beside night mode's lines (the moon has no panel): end of this episode, 30, 60 or 90 minutes. A notice one minute before, where OK adds 30 minutes.

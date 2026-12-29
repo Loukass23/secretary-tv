@@ -277,10 +277,13 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
 /* The effects list keeps PreviewList's compact lines over the home's own card sizes (.nest .sg-card-row). */
 .nest .sg-plist .sg-plist-line .sg-card-row { font-size: var(--sg-t-m); }
 .nest .sg-plist .sg-plist-line .sg-card-meta { font-size: var(--sg-t-s); }
-.nest .sg-plist .sg-plist-line small { margin: 4px 0 0 28px; font-size: var(--sg-t-xs); }
+/* Its hints stand under the name, past its icon. Settings, which opens inside this page too, has no icons: its values keep the
+   list's own place, size and accent (glass.css), and not the home cards' (.nest .sg-card small). */
+.nest .hub .sg-plist-line small { margin: 2px 0 0; font-size: var(--sg-t-s); }
+.nest > .sg-plist .sg-plist-line small { margin: 4px 0 0 28px; font-size: var(--sg-t-xs); }
 /* An effect's state is its dot and its On; the hint under it stays quiet. */
-.nest .sg-plist .sg-plist-line.is-lit small { font-weight: 500; }
-.nest .sg-plist .sg-plist-line.is-lit:not(.is-focus) small { color: var(--sg-ink-dim); }
+.nest > .sg-plist .sg-plist-line.is-lit small { font-weight: 500; }
+.nest > .sg-plist .sg-plist-line.is-lit:not(.is-focus) small { color: var(--sg-ink-dim); }
 
 /* --- card focus (cards.tsx): the whole card picked, then the Launch button inside an app card --- */
 .nest-col-ring {
