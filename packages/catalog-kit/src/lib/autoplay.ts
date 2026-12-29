@@ -1,6 +1,6 @@
 import { tr } from "@secretary/tv-kit";
 import type { ProviderStatus } from "@secretary/plugins";
-import { inLimits, inScope, pickIndex, devicePlays, type Rules, soundSure } from "./rules.ts";
+import { inLimits, inScope, pickIndex, devicePlays, type Rules, soundSure, suits } from "./rules.ts";
 import { parseStreamInfo, type Stream } from "./streams.ts";
 
 /** Settings › Playback "Start playing after": how long Play may wait for slower providers. */
@@ -16,7 +16,7 @@ export const waitMs = (v: StartAfter): number | null => (v === "all" ? null : v 
 
 /** A source at the best resolution the device plays can start before the wait is over: nothing found later can beat it. */
 const isTop = (s: Stream, rules: Rules) =>
-  parseStreamInfo(s).resolution === (rules.uhd === false ? "1080p" : "4K") && devicePlays(s, rules) && soundSure(s, rules);
+  parseStreamInfo(s).resolution === (rules.uhd === false ? "1080p" : "4K") && devicePlays(s, rules) && soundSure(s, rules) && suits(s, rules);
 
 export interface DecideInput {
   /** Sources found so far, in list order. */

@@ -4,22 +4,23 @@
 import { getTvInputBridge, tr, trn, useKeys, useLanguage } from "@secretary/tv-kit";
 import { Glass, GlassRoot, Header, HEADER, PreviewList, type PreviewListItem, Tabs } from "@secretary/tv-kit/src/glass/index.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { HostApp, HostHeader, HostSettingsTab, HostVoice } from "../host.ts";
+import type { HostApp, HostHeader, HostSettingsPart, HostVoice } from "../host.ts";
 import { addonStore, loadDebrid, pluginStore, saveDebrid } from "../lib/plugins.ts";
 import {
   type DashboardSettings,
   DEFAULT_SETTINGS,
   saveSettings,
   settingItems,
+  settingNote,
   SETTING_TAB_BLURB,
   SETTING_TABS,
   type SettingTab,
   toggleApp,
-  voiceSettingNote,
 } from "../lib/settings.ts";
 import type { CatalogType } from "../lib/types.ts";
 import { useBase } from "./art.tsx";
-import { type PreviewLine, previewKey, SettingPreview } from "./setting-preview.tsx";
+import { abilities } from "../lib/picture.ts";
+import { Abilities, type PreviewLine, previewKey, SettingPreview } from "./setting-preview.tsx";
 import { SETTINGS_START, type SettingsPlace, stepSettings } from "./settings-nav.ts";
 import { addonRows, type SourceRow, sourceRows } from "./sources.ts";
 import "./hub.css";
@@ -38,7 +39,9 @@ const inWords = (c: Row["choices"]) => c && { ...c, items: c.items.map((x) => tr
 /** One line of a category: what it shows (and its preview), and what OK, Left and Right do on it. */
 interface Row extends PreviewLine {
   act?(key: "Enter" | "Left" | "Right"): void;
-  /** A host category's own preview (host.ts HostSettingRow). */
+  /** The heading it is under. */
+  group?: string;
+  /** A host line's own preview (host.ts HostSettingRow). */
   preview?: import("preact").ComponentChildren;
 }
 
@@ -49,14 +52,16 @@ interface Props {
   onUpdateSettings(next: DashboardSettings): void;
   /** Secretary's header (catalog-kit host.ts); without it, the clock alone. */
   header?: HostHeader;
-  /** The TV's apps, for the Apps category; none off the TV. */
+  /** The TV's apps, for Home screen; none off the TV. */
   apps?: readonly HostApp[];
-  /** Categories Secretary adds (SmartThings), placed after Home screen. */
-  hostTabs?: readonly HostSettingsTab[];
+  /** The lines Secretary adds to the categories (host.ts). */
+  parts?: readonly HostSettingsPart[];
+  /** False where the lights have nothing to go through. */
+  smartThings?: boolean;
   /** Whether this TV build has keys for voice input and spoken replies (Home screen tab). */
   voice?: HostVoice;
-  /** The category Settings opens on (the design workbench's screens, the header's SmartThings entry). */
-  initialTab?: SettingTab | string;
+  /** The category Settings opens on (the design workbench's screens, the profile menu's SmartThings entry). */
+  initialTab?: SettingTab;
   /** The search keys: Secretary's one search. */
   onSearch(): void;
   /** Gives the screen back to Secretary's home (CH+). */
@@ -68,13 +73,10 @@ function formatClock(fmt: "24h" | "12h"): string {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: fmt === "12h" });
 }
 
-export function HubOverlay({ active, activeType = "movie", settings, onUpdateSettings, header, apps = [], hostTabs = [], voice, initialTab, onSearch, onOpenNest, onClose }: Props) {
+export function HubOverlay({ active, activeType = "movie", settings, onUpdateSettings, header, apps = [], parts = [], smartThings, voice, initialTab, onSearch, onOpenNest, onClose }: Props) {
   const lang = useLanguage();
-  // Settings' own categories, with the host's after Home screen.
-  const at = SETTING_TABS.indexOf("Home screen") + 1;
-  const tabNames: readonly string[] = [...SETTING_TABS.slice(0, at), ...hostTabs.map((t) => t.name), ...SETTING_TABS.slice(at)];
-  const start = (): SettingsPlace => ({ ...SETTINGS_START, tab: Math.max(0, tabNames.indexOf(initialTab ?? "Watching")) });
-  // A host category's lines change outside Settings (a light switched): drawn again after each of their actions.
+  const start = (): SettingsPlace => ({ ...SETTINGS_START, tab: Math.max(0, SETTING_TABS.indexOf(initialTab ?? "Playback")) });
+  // The host's lines change outside Settings (a light switched): drawn again after each of their actions.
   const [, setRev] = useState(0);
   const [place, setPlace] = useState<SettingsPlace>(start);
   const [clockText, setClockText] = useState(() => formatClock(settings.general.clockFormat));
@@ -89,9 +91,13 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
   const [addonList, setAddonList] = useState(() => addonStore.list());
   useEffect(() => pluginStore.subscribe(() => setPlugins(pluginStore.get())), []);
   useEffect(() => addonStore.subscribe(() => setAddonList(addonStore.list())), []);
-  const tab = tabNames[place.tab] ?? tabNames[0];
-  const hostTab = hostTabs.find((t) => t.name === tab);
-  useEffect(() => hostTab?.subscribe?.(() => setRev((n) => n + 1)), [hostTab]);
+  const tab = SETTING_TABS[place.tab] ?? SETTING_TABS[0];
+  const here = parts.filter((p) => p.tab === tab);
+  // Subscribed once per category: the host makes its parts anew at every render of its own.
+  useEffect(() => {
+    const stops = here.map((p) => p.subscribe?.(() => setRev((n) => n + 1)));
+    return () => stops.forEach((stop) => stop?.());
+  }, [tab, here.length]);
   const sources = useMemo(
     () =>
       tab !== "Sources"
@@ -197,10 +203,12 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
   // The shown category's lines: its settings, then what only that category has (sources, apps, the reset).
   const rows: Row[] = [
     ...settingItems(tab).map((item): Row => {
-      const locked = voiceSettingNote(item.id, voice);
-      if (locked) return { key: item.id, title: tr(item.label), sub: tr(locked.sub), value: tr(locked.value) };
+      const locked = settingNote(item.id, { voice, smartThings });
+      const group = item.group && tr(item.group);
+      if (locked) return { key: item.id, group, title: tr(item.label), sub: tr(locked.sub), value: tr(locked.value) };
       return {
         key: item.id,
+        group,
         title: tr(item.label),
         sub: tr(item.description),
         value: item.ownWords ? item.getValue(settings) : tr(item.getValue(settings)),
@@ -218,12 +226,41 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
         },
       };
     }),
-    ...sources.map((row): Row => ({ key: row.key, title: row.title, sub: row.sub, value: row.meta, act: (key) => runSource(row, key) })),
+    ...sources.map((row): Row => ({ key: row.key, group: tr("Where they come from"), title: row.title, sub: row.sub, value: row.meta, act: (key) => runSource(row, key) })),
   ];
-  if (hostTab) {
-    for (const r of hostTab.rows()) {
+  const canDo = (): Row => {
+    const able = abilities();
+    const has = able.filter((x) => x.has).map((x) => x.name);
+    return {
+      key: "picture.supports",
+      title: tr("This TV supports"),
+      sub: tr("What the TV itself says it can do"),
+      value: has.length ? has.join(" · ") : tr("Not known"),
+      preview: <Abilities list={able} />,
+    };
+  };
+  if (tab === "Picture and sound") rows.unshift(canDo());
+  if (tab === "Home screen") {
+    const group = tr("Apps");
+    if (!apps.length) rows.push({ key: "no-apps", group, title: tr("No other apps listed"), sub: tr("The TV lists its apps when Secretary starts on it"), value: "" });
+    for (const app of apps) {
+      const shown = !settings.home.hiddenApps.includes(app.id);
+      rows.push({
+        key: `app:${app.id}`,
+        group,
+        title: app.name,
+        sub: app.note ?? tr("Shown on the Apps card, or hidden from it"),
+        value: shown ? tr("Shown") : tr("Hidden"),
+        on: shown,
+        act: () => apply(toggleApp(settings, app.id)),
+      });
+    }
+  }
+  for (const part of here) {
+    for (const r of part.rows()) {
       rows.push({
         ...r,
+        group: r.group ?? part.group,
         act: r.act
           ? (key) => {
               r.act!(key);
@@ -233,23 +270,11 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
       });
     }
   }
-  if (tab === "Apps") {
-    if (!apps.length) rows.push({ key: "no-apps", title: tr("No other apps listed"), sub: tr("The TV lists its apps when Secretary starts on it"), value: "" });
-    for (const app of apps) {
-      const shown = !settings.home.hiddenApps.includes(app.id);
-      rows.push({
-        key: `app:${app.id}`,
-        title: app.name,
-        sub: app.note ?? tr("Shown on the Apps card, or hidden from it"),
-        value: shown ? tr("Shown") : tr("Hidden"),
-        on: shown,
-        act: () => apply(toggleApp(settings, app.id)),
-      });
-    }
-  }
-  if (tab === "Advanced") {
-    rows.push({
+  if (tab === "System") {
+    const group = tr("This TV");
+    rows.push({ ...canDo(), group }, {
       key: "reset",
+      group,
       title: tr("Restore default settings"),
       sub: tr("Hidden apps come back; sources, keys and addons are kept"),
       value: confirmReset ? tr("OK again to confirm") : tr("Every setting to its default"),
@@ -271,7 +296,7 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
     if (listAt >= rows.length) setPlace((p) => ({ ...p, focus: rows.length ? { area: "list", i: rows.length - 1 } : { area: "tabs" } }));
   }, [rows.length, listAt]);
 
-  const shape = { tabs: tabNames.length, rows: rows.length, header: header ? { person: Boolean(header.person), buttons: header.buttons.length } : null };
+  const shape = { tabs: SETTING_TABS.length, rows: rows.length, header: header ? { person: Boolean(header.person), buttons: header.buttons.length } : null };
 
   useKeys(active, (key) => {
     // CH-, Search and the voice key: Secretary's search.
@@ -293,8 +318,8 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
   });
 
   const head = place.focus.area === "head" ? place.focus.at : null;
-  // The list's lines: the name and the value set; a switch's dot lit when it is on.
-  const items: PreviewListItem[] = rows.map((r) => ({ key: r.key, title: r.title, sub: r.value || undefined, lit: r.on }));
+  // The list's lines: the name and the value set; a switch's dot lit when it is on; a heading where a group begins.
+  const items: PreviewListItem[] = rows.map((r, i) => ({ key: r.key, title: r.title, sub: r.value || undefined, lit: r.on, heading: r.group !== rows[i - 1]?.group ? r.group : undefined }));
   const shownRow = rows[Math.max(0, Math.min(rows.length - 1, listAt))];
   // The preview is kept while its line and the settings stay the same: a key that only moves focus on the tabs, or
   // in the header, does not draw it again (it cost 3 long frames per Settings walk, docs/performance.md).
@@ -307,9 +332,9 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
         <Header time={header?.time ?? clockText} person={header?.person} buttons={header?.buttons ?? []} focus={head} />
         <div class="hub-title" style={{ left: `${PAD}px`, top: `${TITLE_Y}px` }}>
           {tr("Settings")}
-          <small>{hostTab ? hostTab.blurb : tr(SETTING_TAB_BLURB[tab as SettingTab])}</small>
+          <small>{here.find((p) => p.blurb)?.blurb ?? tr(SETTING_TAB_BLURB[tab])}</small>
         </div>
-        <Tabs x={PAD} y={TABS_Y} w={ROW_W} items={tabNames.map((n) => tr(n))} picked={place.tab} focusIndex={place.focus.area === "tabs" ? place.tab : -1} />
+        <Tabs x={PAD} y={TABS_Y} w={ROW_W} items={SETTING_TABS.map((n) => tr(n))} picked={place.tab} focusIndex={place.focus.area === "tabs" ? place.tab : -1} />
         <PreviewList
           key={tab}
           x={PAD}

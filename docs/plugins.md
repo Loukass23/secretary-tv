@@ -95,14 +95,17 @@ counted from when the title's search started. The decision is taken again whenev
 
 "The best" is the first source in the order autoplay tries them (`catalog-kit/src/lib/rules.ts`). Each step only
 breaks the ties left by the one before:
-1. real sources (not provider messages) matching Settings › Playback "Autoplay only sources matching";
+1. real sources (not provider messages) matching Settings › Sources "Autoplay only matching";
 2. sources that have not failed recently;
 3. sources matching "Prefer sources matching";
-4. inside the size limits from "Largest file autoplay picks" and "Smallest file autoplay picks" (None, 2, 4, 8, 15 or
+4. HDR or Dolby Vision last, where Settings › Picture and sound avoids it;
+5. inside the size limits from "Largest file autoplay picks" and "Smallest file autoplay picks" (None, 2, 4, 8, 15 or
    30 GB);
-5. the best resolution, AV1 last;
-6. the provider order from Settings › Sources, where Left and Right on a provider move it;
-7. the list's own order, which is the providers' own ranking.
+6. the best resolution, what the TV cannot play last: AV1, Dolby Vision with no HDR10 under it, 4K where there is none
+   or where Settings keeps it for last;
+7. HDR first, then surround or stereo first, where Settings › Picture and sound prefers it;
+8. the provider order from Settings › Sources, where Left and Right on a provider move it;
+9. the list's own order, which is the providers' own ranking.
 
 The two patterns are typed with the TV keyboard (OK types, Left clears), for example `MULTI|DUAL` or `REMUX`. They are
 matched case-insensitively against a source's name and title; a pattern that is not a valid regular expression is

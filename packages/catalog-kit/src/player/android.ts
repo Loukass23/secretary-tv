@@ -1,4 +1,5 @@
 import { type AndroidEvent, onAndroid, postAndroid } from "@secretary/tv-kit";
+import { loadSettings } from "../lib/settings.ts";
 import { PREPARE_ADAPTIVE_TIMEOUT_MS, PREPARE_TIMEOUT_MS } from "./avplay.ts";
 import { type AspectMode, audioTracks } from "./tracks.ts";
 import type { PlayerEvents, TvPlayer } from "./types.ts";
@@ -113,7 +114,8 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
 
   const setPlaying = (on: boolean) => {
     playing = on;
-    op(on ? "play" : "pause");
+    // The shell gives the screen the film's rate as it starts, unless Settings › Picture and sound says not to.
+    op(on ? "play" : "pause", on && !loadSettings().picture.matchFrameRate ? { match: false } : {});
   };
 
   return {

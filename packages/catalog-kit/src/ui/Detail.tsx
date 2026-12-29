@@ -48,7 +48,9 @@ import {
   toggleTitleWatched,
   watchedEpisodes,
 } from "../lib/resume.ts";
-import { audioLangsOf, type ClockFormat, type SpoilerMode, subLangsOf } from "../lib/settings.ts";
+import type { ClockFormat, SpoilerMode } from "../lib/settings.ts";
+import { type Limits, viewerRules } from "../lib/viewerrules.ts";
+import { keptForLast, type PictureSettings } from "../lib/picture.ts";
 import type { HostHeader } from "../host.ts";
 import { hasRatings, titleRatings } from "../lib/mdblist.ts";
 import type { Rating } from "@secretary/mdblist";
@@ -61,10 +63,9 @@ import { partyRules, partySources } from "../lib/party.ts";
 import { ago, failureLabel } from "../lib/failures.ts";
 import { sizeLabel } from "../lib/say.ts";
 import { onPluginStatus, pluginStore, pluginsActive, shortName } from "../lib/plugins.ts";
-import { compilePattern, pickIndex, rankSources, type Rules } from "../lib/rules.ts";
+import { pickIndex, rankSources, type Rules } from "../lib/rules.ts";
 import { matchPref } from "../lib/sourcepref.ts";
 import { type MenuLine, stepTitleMenu, type TitleAction, titleMenu } from "../lib/titlemenu.ts";
-import { deviceCapSet, playsUhd, soundCaps } from "../lib/device.ts";
 import { parseStreamInfo, type Stream, type StreamClient } from "../lib/streams.ts";
 import { kindFor, typeLabel } from "../lib/animeguard.ts";
 import { type CatalogType, isSeries, streamType, type Title, type Video } from "../lib/types.ts";
@@ -137,12 +138,13 @@ interface Props {
   clockFormat?: ClockFormat;
   /** Secretary's header (host.ts): drawn collapsed to the clock, expanded by Up from the top of the page. */
   header?: HostHeader;
-  /** Settings › Watching "Spoiler protection": unwatched episodes' stills and synopses blurred or left out (lib/titlepage.ts). */
+  /** Settings › Playback "Spoiler protection": unwatched episodes' stills and synopses blurred or left out (lib/titlepage.ts). */
   spoilerProtection?: SpoilerMode;
   /** Settings › Playback: how long Play waits for slower providers (lib/autoplay.ts). */
   startAfter?: StartAfter;
-  /** Settings › Playback size limits, which autoplay prefers to stay inside (lib/rules.ts). */
-  limits?: Pick<Rules, "maxSizeGb" | "minSizeGb"> & { require?: string; prefer?: string; audioLangs?: string[]; subLangs?: string[] };
+  /** What Settings says of sources, which autoplay follows (lib/viewerrules.ts), and of the picture and sound. */
+  limits?: Limits;
+  picture?: PictureSettings;
   /** Settings › Playback "Remember my source" (lib/sourcepref.ts). */
   remember?: boolean;
   /** Settings › Playback "Sources list order" (ui/sheet.ts). */
@@ -325,6 +327,7 @@ export function Detail({
   spoilerProtection = "off",
   startAfter = "5",
   limits,
+  picture,
   remember = true,
   sheetOrder = "grouped",
   onPlay,
@@ -632,30 +635,16 @@ export function Detail({
   // Built once per change, not per key press: ranking parses every source, and each failure lookup reads storage.
   const providerOrder = pluginStore.providerOrder().join(",");
   const rules = useMemo<Rules>(() => {
-    const pattern = (src?: string) => {
-      const p = compilePattern(src);
-      return p === "invalid" ? null : p;
-    };
-    // Automatic languages (Settings › Playback): the TV's for audio, and subtitles in the audio language.
-    const langs = { audioLangs: limits?.audioLangs ?? [], subLangs: limits?.subLangs ?? [] };
-    return {
-      maxSizeGb: limits?.maxSizeGb,
-      minSizeGb: limits?.minSizeGb,
-      require: pattern(limits?.require),
-      prefer: pattern(limits?.prefer),
+    return viewerRules(limits, picture, {
       providerOrder: providerOrder ? providerOrder.split(",") : [],
       isDead: (s) => failedOf(s) != null,
-      caps: deviceCapSet(),
-      uhd: playsUhd(),
-      sound: soundCaps(),
-      langs: { audio: audioLangsOf(langs), subs: subLangsOf(langs) },
       title: { name: title.name, year: title.year },
-    };
-  }, [title.name, title.year, limits?.maxSizeGb, limits?.minSizeGb, limits?.require, limits?.prefer, limits?.audioLangs, limits?.subLangs, providerOrder, failedOf]);
+    });
+  }, [title.name, title.year, limits?.maxSizeGb, limits?.minSizeGb, limits?.require, limits?.prefer, limits?.audioLangs, limits?.subLangs, picture, providerOrder, failedOf]);
   // The viewer's source from last time (lib/sourcepref.ts), read again when the sources change.
   const pref = useMemo(() => (remember ? sourcePrefs.recall(title.id) : null), [remember, title.id, ready, sourcesOpen]);
   const { previous, bestIdx, best } = useMemo(() => {
-    const prefIn = (list: Stream[] | null) => (pref && list ? matchPref(pref, list, rules.isDead) : -1);
+    const prefIn = (list: Stream[] | null) => (pref && list ? matchPref(pref, list, (s) => rules.isDead?.(s) || Boolean(pref.auto && picture && keptForLast(s, picture))) : -1);
     const pickIn = (list: Stream[]) => {
       const at = prefIn(list);
       return at >= 0 ? at : pickIndex(list, rules);

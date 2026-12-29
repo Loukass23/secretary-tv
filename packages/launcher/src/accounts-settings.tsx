@@ -1,7 +1,7 @@
-// Settings › Accounts (a category Secretary adds to the catalog's Settings, catalog-kit host.ts): the watch trackers,
+// Settings › Accounts (lines Secretary adds to the catalog's Settings, catalog-kit host.ts): the watch trackers,
 // MDBList (mdblist-account.tsx, docs/mdblist.md), Simkl (docs/simkl.md) and AniList for anime (anilist-account.tsx, docs/anilist.md). Connect shows a code and a QR for simkl.com/pin; the phone signs in and the TV checks
 // until the code is used. Signed in, what plays is scrobbled and the history comes back on each sync.
-import type { HostSettingRow, HostSettingsTab } from "@secretary/catalog-kit/src/host.ts";
+import type { HostSettingRow, HostSettingsPart } from "@secretary/catalog-kit/src/host.ts";
 import { setResumeTrackers, syncAllResume } from "@secretary/catalog-kit/src/lib/resume.ts";
 import { anilistTracker } from "@secretary/catalog-kit/src/lib/anilist.ts";
 import { simklLastSync, simklPullSoon, simklSignOut, simklStartOver, simklTracker } from "@secretary/catalog-kit/src/lib/simkl.ts";
@@ -18,8 +18,6 @@ import { youtubeAuth, youtubeRows } from "./youtube-account.tsx";
 
 declare const __SIMKL_CLIENT_ID__: string | undefined;
 declare const __SIMKL_CLIENT_SECRET__: string | undefined;
-
-export const ACCOUNTS_TAB = "Accounts";
 
 const clientId = () => (typeof __SIMKL_CLIENT_ID__ !== "undefined" ? __SIMKL_CLIENT_ID__ : "");
 const clientSecret = () => (typeof __SIMKL_CLIENT_SECRET__ !== "undefined" ? __SIMKL_CLIENT_SECRET__ : "");
@@ -206,11 +204,11 @@ const askRow = (): HostSettingRow => ({
   act: () => setAskWho(!askWho()),
 });
 
-export function accountsTab(): HostSettingsTab {
+export function accountsPart(): HostSettingsPart {
   const on = [mdblistState() !== "none" && "MDBList", simkl()?.signedIn() && "Simkl", anilist()?.signedIn() && "AniList", youtubeAuth().signedIn() && "YouTube"].filter(Boolean);
   return {
-    name: ACCOUNTS_TAB,
-    blurb: on.length ? tr("{services} connected.", { services: on.join(tr(" and ")) }) : tr("Connect a watch tracker to keep history in step, and YouTube for your own feed."),
+    tab: "Accounts",
+    blurb: on.length ? tr("{services} connected.", { services: on.join(tr(" and ")) }) : undefined,
     rows: () => [askRow(), ...mdblistRows(changed, since), ...rows(simkl()), ...(ANILIST_OFFERED || anilist()?.signedIn() ? anilistRows(changed) : []), ...youtubeRows(changed)],
     subscribe(redraw) {
       listeners.add(redraw);

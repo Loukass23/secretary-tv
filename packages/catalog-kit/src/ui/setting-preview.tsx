@@ -4,7 +4,10 @@
 import { DISPLAY_FONTS, type DisplayFont, TEXT_SIZES, type TextSize, TYPE_STYLES, type TypeStyle } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { tr } from "@secretary/tv-kit";
 import type { ComponentChildren, JSX } from "preact";
+import { type abilities, pictureRules, tvAbilities } from "../lib/picture.ts";
+import { rankSources } from "../lib/rules.ts";
 import { ACCENT_THEMES, type DashboardSettings, type SpoilerMode } from "../lib/settings.ts";
+import type { Stream } from "../lib/streams.ts";
 
 export interface PreviewLine {
   /** The setting's id (lib/settings.ts SETTING_ITEMS), or a line of Sources, Apps or Advanced. */
@@ -85,6 +88,51 @@ function Player({ children }: { children?: ComponentChildren }) {
     <div class="set-player">
       <Still tone={2} />
       {children}
+    </div>
+  );
+}
+
+/** What the TV can play, each ability lit or crossed out. */
+export function Abilities({ list }: { list: ReturnType<typeof abilities> }) {
+  return (
+    <div class="set-pv">
+      <div class="set-stage">
+        <div class="set-able">
+          {list.map(({ name, has }) => (
+            <span key={name} class={has ? "is-on" : ""}>
+              <b>{name}</b>
+              <small>{has ? tr("Yes") : tr("No")}</small>
+            </span>
+          ))}
+        </div>
+      </div>
+      <b class="set-pv-title">{tr("This TV supports")}</b>
+      <small class="set-pv-sub">{tr("What the TV itself says it can do")}</small>
+    </div>
+  );
+}
+
+/** One release in five copies, to show the order the settings put them in. The names are read as any source's are. */
+const COPIES: readonly (Stream & { say: string })[] = [
+  { name: "2160p DV Atmos", say: "4K · Dolby Vision · Atmos" },
+  { name: "2160p AAC 2.0", say: "4K · {stereo}" },
+  { name: "2160p HDR10 DDP 5.1", say: "4K · HDR10 · 5.1" },
+  { name: "1080p AAC 2.0", say: "1080p · {stereo}" },
+  { name: "1080p DDP 5.1", say: "1080p · 5.1" },
+].map((c) => ({ ...c, title: "", url: c.name }));
+
+/** The copies in the order autoplay would try them on this TV, with the settings as they are: the ranking itself. */
+function Order({ s }: { s: DashboardSettings }) {
+  const list = rankSources(COPIES, pictureRules(s.picture, tvAbilities()));
+  return (
+    <div class="set-order">
+      {list.map((c, i) => (
+        <span key={c.name} class={i === 0 ? "is-on" : ""}>
+          <b>{i + 1}</b>
+          {c.say.replace("{stereo}", tr("stereo"))}
+        </span>
+      ))}
+      <em>{tr("The same film in five copies: the order they are tried in")}</em>
     </div>
   );
 }
@@ -184,6 +232,11 @@ function Stage({ line, s }: { line: PreviewLine; s: DashboardSettings }) {
           </div>
         </div>
       );
+    case "picture.hdr":
+    case "picture.dolbyVision":
+    case "picture.quality":
+    case "picture.sound":
+      return <Order s={s} />;
     case "general.clockFormat":
       return (
         <div class="set-clock">

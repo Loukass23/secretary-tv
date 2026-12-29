@@ -1,6 +1,6 @@
 // The Mood panel (the header's lights button): a few activities, each one press that switches several things at once
 // (moods.ts, with the viewer's changes), as a list of their icons beside a preview of what the focused one will do, the
-// active one marked. Its last line opens Settings › SmartThings, where each mood, the effects, routines and lights are set up.
+// active one marked. Its last line opens Settings › Automation, where each mood, the effects, routines and lights are set up.
 import { tr, useKeys, useLanguage } from "@secretary/tv-kit";
 import { Kicker, PreviewList } from "@secretary/tv-kit/src/glass/index.ts";
 import type { StDevice, StScene } from "@secretary/smartthings";
@@ -12,7 +12,7 @@ import { type PanelHeader, usePanelHeader } from "./panel-header.tsx";
 
 const TITLE = { x: 80, y: 146 };
 const LIST = { x: 80, y: 290, w: 1760, h: 696, listW: 640 };
-/** The last line: Settings › SmartThings. */
+/** The last line: Settings › Automation. */
 const SETUP = "setup";
 
 
@@ -65,7 +65,7 @@ export function MoodPanel({
   scenes: readonly StScene[];
   /** Sets the mood (app.tsx applyMood): its effects, then its lights; the promise says whether the lights took it. */
   onMood: (m: Mood) => Promise<void>;
-  /** Opens Settings › SmartThings. */
+  /** Opens Settings › Automation. */
   onSetup: () => void;
   onClose: () => void;
   header: PanelHeader;
@@ -73,7 +73,7 @@ export function MoodPanel({
   onAssistant?(how: "voice" | "dock" | "chat"): void;
 }) {
   const lang = useLanguage();
-  // As the viewer set them in Settings › SmartThings (moods.ts allMoods).
+  // As the viewer set them in Settings › Automation (moods.ts allMoods).
   const moods = useMemo(() => allMoods(scenes), [scenes, lang]);
   const [at, setAt] = useState(0);
   const [active, setActive] = useState(activeMood);

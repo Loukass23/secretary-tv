@@ -58,8 +58,10 @@ test("memory: manual wins over auto and clears it, 180 days, a wrong clock still
   const b = st("B 2160p", "B.S01E01.mkv", { provider: "p" });
   prefs.remember("auto", "tt1:1:1", a);
   assert.equal(prefs.recall("tt1:1:5")?.name, "A 1080p");
+  assert.equal(prefs.recall("tt1:1:5")?.auto, true);
   prefs.remember("manual", "tt1:1:2", b);
   assert.equal(prefs.recall("tt1")?.name, "B 2160p");
+  assert.equal(prefs.recall("tt1")?.auto, undefined, "picked by hand");
   assert.equal(kv.get<{ auto: Record<string, unknown> }>("sectv.sourcepref.v1")!.auto.tt1, undefined);
   t += PREF_TTL_MS + 1;
   assert.equal(prefs.recall("tt1"), null, "expired");

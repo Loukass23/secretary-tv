@@ -12,7 +12,8 @@
 .hub .sg-glass > .set-pv { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 36px 40px; }
 .set-stage { position: relative; flex: none; height: 400px; border-radius: 22px; overflow: hidden; background: rgba(0, 0, 0, 0.24); box-shadow: inset 0 0 0 1.5px var(--sg-line); }
 .set-pv-title { margin-top: 26px; font-family: var(--sg-font-title); font-weight: var(--sg-title-weight); letter-spacing: var(--sg-title-track); font-size: var(--sg-t-xl); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.set-pv-sub { margin-top: 6px; font-size: var(--sg-t-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Two lines at most: some settings take that to say what they do. */
+.set-pv-sub { margin-top: 6px; font-size: var(--sg-t-s); line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .set-chips { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; }
 .set-chip { padding: 10px 22px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--sg-line); font-family: var(--sg-font-label); font-size: var(--sg-t-s); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
 /* The value set: lit in the accent. */
@@ -139,6 +140,20 @@
 .set-plain b { font-family: var(--sg-font-title); font-weight: var(--sg-title-weight); font-size: var(--sg-t-xxl); line-height: 1.15; }
 .set-stage .set-plain em { position: static; padding: 0; white-space: normal; font-size: var(--sg-t-l); font-weight: 600; }
 .set-stage .set-plain em.is-lit { color: var(--sg-accent); }
+
+/* Picture and sound: what the TV can play, and the same film's copies in the order they are tried. */
+.set-able { position: absolute; inset: 28px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.set-able span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--sg-line); color: var(--sg-ink-dim); text-align: center; }
+.set-able b { font-family: var(--sg-font-title); font-weight: var(--sg-title-weight); font-size: var(--sg-t-l); line-height: 1.1; }
+.set-able small { font-size: var(--sg-t-s); }
+.set-able .is-on { background: rgba(255, 255, 255, 0.07); color: var(--sg-ink); box-shadow: inset 0 0 0 3px var(--sg-accent); }
+.set-able .is-on small { color: var(--sg-accent); font-weight: 700; }
+.set-order { position: absolute; inset: 20px 28px var(--set-cap); display: flex; flex-direction: column; gap: 8px; }
+.set-order span { display: flex; align-items: center; gap: 18px; flex: 1; min-height: 0; padding: 0 22px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); font-size: var(--sg-t-s); color: var(--sg-ink-dim); white-space: nowrap; }
+.set-order span b { width: 24px; font-family: var(--sg-font-num); }
+.set-order .is-on { color: var(--sg-ink); font-weight: 600; box-shadow: inset 0 0 0 3px var(--sg-accent); }
+.set-order .is-on b { color: var(--sg-accent); }
+.set-stage .set-order > em { left: -28px; right: -28px; bottom: calc(18px - var(--set-cap)); }
 
 /* Boot animation: the word rising in, fading in, or nothing. */
 .set-boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #0b0c10; }

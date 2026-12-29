@@ -49,7 +49,7 @@ export function Me() {
       <h2>{tr("TVs")}</h2>
       <div class="group">
         {list.map((t) => <Line key={t.id} icon="tv" title={t.name} sub={t.here ? tr("Secretary is open") : tr("Not open")} onClick={() => setForgetting(t)} />)}
-        <Line icon="scan" title={tr("Connect a TV")} sub={tr("Scan the code in its Settings › Phones")} onClick={() => (list.length ? setHow(true) : goTab("tv"))} />
+        <Line icon="scan" title={tr("Connect a TV")} sub={tr("Scan the code in its Settings, under Phones")} onClick={() => (list.length ? setHow(true) : goTab("tv"))} />
       </div>
       <h2>{tr("Language")}</h2>
       <Segmented<LanguageChoice> label={tr("Language")} value={language} onPick={(l) => (pickLanguage(l), setLanguage(l))} items={[{ id: "auto", label: tr("Automatic") }, { id: "fr", label: "Français" }, { id: "en", label: "English" }]} />

@@ -7,7 +7,7 @@ import { Button, Field, say, Spinner } from "../ui.tsx";
 
 const WHY: Record<string, () => string> = {
   expired: () => tr("This code was used or ran out. The TV shows a new one each time."),
-  full: () => tr("This TV has twelve phones already. Remove one in its Settings › Phones."),
+  full: () => tr("This TV has twelve phones already. Remove one in its Settings, under Phones."),
   offline: () => tr("No connection. Try again."),
   busy: () => tr("Too many tries just now. Wait a minute."),
 };
@@ -36,7 +36,7 @@ export function PairHelp({ onDone }: { onDone?: () => void }) {
   return (
     <div class="stack">
       <ol class="steps">
-        <li>{tr("On the TV, open Secretary's search, or Settings › Phones.")}</li>
+        <li>{tr("On the TV, open Secretary's search, or Settings, under Phones.")}</li>
         <li>{tr("Scan the code there with this phone's camera, or type the letters under it here.")}</li>
       </ol>
       <form class="stack" onSubmit={(e) => { e.preventDefault(); void connect(); }}>

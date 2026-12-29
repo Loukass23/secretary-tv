@@ -172,10 +172,10 @@ that a TV had YouTube, to say so while it is off; with another TV picked that ha
 
 ## Pairing
 
-1. The TV shows a QR code in its two searches and in Settings › Phones, with eight letters under it for a phone that cannot
+1. The TV shows a QR code in its two searches and in Settings › Accounts, with eight letters under it for a phone that cannot
    scan into the app (an app on an iPhone's home screen shares nothing with Safari).
 2. A code works once, for ten minutes. The phone then has a key of its own.
-3. Settings › Phones lists the phones; OK twice removes one, which ends its line at once. It also has the TV's name.
+3. Settings › Accounts lists the phones; OK twice removes one, which ends its line at once. It also has the TV's name.
 
 The TV makes its own id and key the first time. Both are random; the first to come with an id is its TV.
 
@@ -234,7 +234,7 @@ YouTube needs a browser for the TV page that does not hold it to CORS, as a TV d
 `--user-data-dir` of its own), and `NEST_YOUTUBE_PLAYER_URL` for a video to play.
 
 `http://localhost:5183/tv-login?code=last` approves the newest sign-in, the TV's too. In the browser CH- (keyCode 428) opens the
-TV's search with the code. The workbench has the TV's screens and the app: "Settings · phones", "Search · phone here" and
+TV's search with the code. The workbench has the TV's screens and the app: "Settings · accounts", "Search · phone here" and
 "Phone app" (`docs/design.md`).
 
 Checked this way on 2026-12-25: pairing by letters, typing, opening and playing a title and one chosen episode, pause, seeking,

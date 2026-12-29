@@ -21,6 +21,8 @@ export interface AndroidInfo {
   home?: boolean;
   /** It may read what was left halfway in other apps (WatchNext.kt). */
   watching?: boolean;
+  /** Android's own "Match content frame rate" lets the player change the screen's rate; a shell from before this does not say. */
+  matchRate?: boolean;
   /** What the device, the screen and the sound output play now, in the words of core/src/caps.ts. */
   caps: string[];
 }

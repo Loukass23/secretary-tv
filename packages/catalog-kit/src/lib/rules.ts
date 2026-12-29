@@ -1,6 +1,6 @@
 import { tr } from "@secretary/tv-kit";
 import { type DeviceCaps, defaultCaps, namesSound, playsCodec, playsSound } from "@secretary/core";
-import { parseStreamInfo, type Stream } from "./streams.ts";
+import { type ParsedStreamInfo, parseStreamInfo, type Stream } from "./streams.ts";
 import { titleMatch, type TitleRef } from "./titlematch.ts";
 
 /**
@@ -31,6 +31,12 @@ export interface Rules {
   sound?: DeviceCaps;
   /** With `sound`: a source that names a sound in it goes before one that names none (a party, which has no second try). */
   sureSound?: boolean;
+  /** Settings › Picture and sound (picture.ts). Prefer: HDR first among sources of one resolution. Avoid: after all others. */
+  hdr?: "prefer" | "avoid";
+  /** Any Dolby Vision source after the others. Without it, one with nothing else in it ranks last where the TV has none. */
+  dolbyVision?: "avoid";
+  /** Which sound goes first among sources of one resolution. */
+  channels?: "surround" | "stereo";
   /** Settings › Playback languages: sources whose provider names their languages (`_meta`) are ranked by them. */
   langs?: { audio: readonly string[]; subs: readonly string[] };
   /** The title being watched: a source whose release year is from before it began is another show and goes last. */
@@ -84,11 +90,23 @@ const soundText = (s: Stream) => `${textOf(s)} ${s.meta?.audio ?? ""}`;
 /** True unless the rules want a source that names a sound they play, and this one does not. */
 export const soundSure = (s: Stream, { sound, sureSound }: Rules = {}): boolean => !sureSound || !sound || namesSound(soundText(s), sound);
 
-/** Whether the device plays a source, as far as its text says: its codec, its 4K picture and its sound. */
+/** Whether the device plays a source, as far as its text says: its codec, its colours, its 4K picture and its sound. */
 export function devicePlays(s: Stream, { caps = defaultCaps, uhd = true, sound }: Rules = {}): boolean {
   const p = parseStreamInfo(s);
-  return playsCodec(p.codec, caps) && (uhd || p.resolution !== "4K") && (!sound || playsSound(soundText(s), sound));
+  return playsCodec(p.codec, caps) && (!p.dvOnly || caps.has("dv")) && (uhd || p.resolution !== "4K") && (!sound || playsSound(soundText(s), sound));
 }
+
+/** Kept for last by the settings: HDR, or Dolby Vision alone. */
+const avoided = ({ hdr }: ParsedStreamInfo, rules: Rules): boolean => (rules.hdr === "avoid" && hdr !== undefined) || (rules.dolbyVision === "avoid" && hdr === "DV");
+
+/** How far a source is from the picture and sound asked for, among those of its resolution: 0 is what was asked. */
+const hdrRank = ({ hdr }: ParsedStreamInfo, rules: Rules): number => (rules.hdr === "prefer" && !hdr ? 1 : 0);
+const soundRank = ({ channels }: ParsedStreamInfo, rules: Rules): number => (!rules.channels || channels === rules.channels ? 0 : channels ? 2 : 1);
+/** Nothing found later could suit the picture and sound settings better. */
+export const suits = (s: Stream, rules: Rules): boolean => {
+  const p = parseStreamInfo(s);
+  return !avoided(p, rules) && !hdrRank(p, rules) && !soundRank(p, rules);
+};
 
 const TIER: Record<string, number> = { "4K": 4, "1080p": 3, "720p": 2, SD: 1 };
 
@@ -108,9 +126,12 @@ export function sizeGb(s: Stream): number | null {
  * 4. sources their provider verified (the right title and episode, from a trusted source; `_meta`);
  * 5. the viewer's languages (langRank; only for providers that send `_meta`);
  * 5b. in a party, those that name a sound every TV plays (`sureSound`);
+ * 5c. HDR, or Dolby Vision, after the rest where Settings avoids it;
  * 6. inside the size limits (a source that does not say its size counts as inside);
  * 7. the best resolution, what the device cannot play last (`devicePlays`): a codec (AVPlay never prepares AV1 on the
- *    reference TV), 4K where there is none (`uhd`), and on Android a sound format (`sound`);
+ *    reference TV), Dolby Vision with no HDR10 under it where there is none, 4K where there is none (`uhd`), and on
+ *    Android a sound format (`sound`);
+ * 7b. HDR first, then surround or stereo first, where Settings prefers it;
  * 8. the user's provider order;
  * 9. the list's own order, which is the providers' own ranking.
  * The first source is what autoplay plays; the rest are the failover queue.
@@ -131,8 +152,11 @@ export function rankSources<T extends Stream>(list: readonly T[], rules: Rules =
         s.meta?.verified ? 0 : 1,
         langRank(s, langs),
         soundSure(s, rules) ? 0 : 1,
+        avoided(p, rules) ? 1 : 0,
         inSize ? 0 : 1,
         -(devicePlays(s, rules) ? TIER[p.resolution] : 0),
+        hdrRank(p, rules),
+        soundRank(p, rules),
         pos < 0 ? providerOrder.length : pos,
         i,
       ],

@@ -415,7 +415,7 @@ export const LIGHTS_API: Pick<SmartThings, "runScene" | "command" | "roomsIn"> =
   roomsIn: () => new Promise((ok) => setTimeout(() => ok(LIGHT_ROOMS), 400)),
 };
 
-/** Settings › SmartThings on the fixture home: switches land after a short wait and stay for the page's life. */
+/** Settings › Automation on the fixture home: switches land after a short wait and stay for the page's life. */
 export function smartThingsFixture(devices: StDevice[], onChange: () => void): SmartThingsSetup {
   return {
     devices,
@@ -430,7 +430,7 @@ export function smartThingsFixture(devices: StDevice[], onChange: () => void): S
   };
 }
 
-/** The TV's apps as Settings › Apps lists them (made-up ids; the TV's own settings are left out, as Secretary does). */
+/** The TV's apps as Settings › Home screen lists them (made-up ids; the TV's own settings are left out, as Secretary does). */
 export const SETTINGS_APPS: HostApp[] = [
   { id: "AAAAAAAAAA.browser", name: "Browser" },
   { id: "BBBBBBBBBB.gallery", name: "Gallery" },

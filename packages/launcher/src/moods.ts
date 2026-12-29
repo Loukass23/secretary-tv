@@ -1,8 +1,8 @@
 // Moods (the header's lights button, mood.tsx): a few activities, each one press that sets several things at once,
 // built only from what Secretary already has: a lights command (home-control.ts runLights: the cinema and music shows,
 // the warm and off levels or scenes), the light effects (light-fx.ts), the TV's picture mode, the sound system, and the
-// SmartThings routines the viewer chose to show here (Settings › SmartThings). The viewer can change what each mood
-// does (Settings › SmartThings, the Mood lines), saved as `nest.moods` over the defaults below.
+// SmartThings routines the viewer chose to show here (Settings › Automation). The viewer can change what each mood
+// does (Settings › Automation, the Mood lines), saved as `nest.moods` over the defaults below.
 import type { StScene } from "@secretary/smartthings";
 import { tr } from "@secretary/tv-kit";
 import type { IconName } from "@secretary/tv-kit/src/glass/icons.ts";
@@ -74,7 +74,7 @@ export const MOODS: readonly Mood[] = [
   },
 ];
 
-/** The routines the viewer chose to show here (Settings › SmartThings), as moods after the four, in SmartThings' order. */
+/** The routines the viewer chose to show here (Settings › Automation), as moods after the four, in SmartThings' order. */
 export function routineMoods(scenes: readonly Pick<StScene, "id" | "name">[], shown: readonly string[]): Mood[] {
   return scenes
     .filter((s) => shown.includes(s.id))

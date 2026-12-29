@@ -1,4 +1,5 @@
 // What Secretary lends the catalog screens it hosts, beyond EmbeddedHost's basics (app.tsx).
+import type { SettingTab } from "./lib/settings.ts";
 import type { HeaderAt, HeaderButton, HeaderPerson } from "@secretary/tv-kit/src/glass/index.ts";
 
 /**
@@ -15,7 +16,7 @@ export interface HostHeader {
   press(at: HeaderAt): void;
 }
 
-/** An app the TV has, as Settings › Apps lists it for the Apps card (Secretary's `visibleApps`, without its own places). */
+/** An app the TV has, as Settings › Home screen lists it for the Apps card (Secretary's `visibleApps`, without its own places). */
 export interface HostApp {
   id: string;
   name: string;
@@ -23,10 +24,12 @@ export interface HostApp {
   note?: string;
 }
 
-/** One line of a category Secretary adds to Settings: shown and previewed like Settings' own. */
+/** One line Secretary adds to Settings: shown and previewed like Settings' own. */
 export interface HostSettingRow {
   key: string;
   title: string;
+  /** The heading it is under, over the first line of each; the part's own when left out. */
+  group?: string;
   /** What it does, in one short line. */
   sub: string;
   /** Its current value. */
@@ -39,11 +42,16 @@ export interface HostSettingRow {
   act?(key: "Enter" | "Left" | "Right"): void;
 }
 
-/** A category Secretary adds to Settings (SmartThings): read each time Settings draws, so it shows the TV's state now. */
-export interface HostSettingsTab {
-  name: string;
-  /** The line under "Settings" while the category is shown. */
-  blurb: string;
+/**
+ * Lines Secretary adds to one of Settings' categories (SmartThings to Automation, the phones to Accounts), after the
+ * category's own and in the order given. Read each time Settings draws, so they show the TV's state now.
+ */
+export interface HostSettingsPart {
+  tab: SettingTab;
+  /** The heading over its lines. */
+  group?: string;
+  /** In place of the category's line under "Settings", while there is something to say ("Secretary 1.2 is out."). */
+  blurb?: string;
   rows(): readonly HostSettingRow[];
   /** Calls `redraw` when the rows change on their own (a sign-in finishing on the phone); returns the unsubscribe. */
   subscribe?(redraw: () => void): () => void;

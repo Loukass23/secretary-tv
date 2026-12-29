@@ -34,8 +34,12 @@ export interface StreamClient {
 export interface ParsedStreamInfo {
   resolution: "4K" | "1080p" | "720p" | "SD";
   hdr?: "DV" | "HDR10+" | "HDR10";
+  /** Dolby Vision and no HDR10 under it: on a TV without Dolby Vision its colours are wrong. */
+  dvOnly?: true;
   codec?: "HEVC" | "AVC" | "AV1";
   audio?: "ATMOS" | "TRUEHD" | "DDP 5.1" | "5.1" | "AAC";
+  /** Undefined when the text names neither the channels nor a format that tells. */
+  channels?: "surround" | "stereo";
   container?: "MP4" | "MKV";
   size?: string;
   badges: string[];
@@ -55,11 +59,21 @@ const audioOf = (text: string): ParsedStreamInfo["audio"] =>
       ? "TRUEHD"
       : /\b(ddp|eac3|dd\+)\b/i.test(text)
         ? "DDP 5.1"
-        : /\b(5\.1|ac3|dd5\.1)\b/i.test(text)
+        : /\b(?:(?:dd)?5\.1(?!\s*[GM]i?B)|ac3)\b/i.test(text)
           ? "5.1"
           : /\baac\b/i.test(text)
             ? "AAC"
             : undefined;
+
+/** "5.1", and never the 5.1 of "5.1 GB" or of "15.1". */
+const SURROUND = /(?<!\d)[5-7]\.1(?!\d|\s*[GM]i?B)|\b(?:atmos|true-?hd|dts(?:-?(?:hd|x))?)\b/i;
+const STEREO = /(?<![\dv])[12]\.0(?!\d|\s*[GM]i?B)|\b(?:stereo|mono)\b/i;
+/** By the channels where they are named, else by the format: Dolby is surround as a rule, the light ones stereo. */
+const channelsOf = (text: string): ParsedStreamInfo["channels"] =>
+  SURROUND.test(text) ? "surround" : STEREO.test(text) ? "stereo" : /\b(?:ddpa?|dd\+|e-?ac-?3|ac-?3)\b/i.test(text) ? "surround" : /\b(?:(?:he-?)?aac|opus|mp3)\b/i.test(text) ? "stereo" : undefined;
+
+/** A Dolby Vision release that has HDR10 under it says so, is taken from a disc (they always have), or names its profile. */
+const HDR_UNDER = /\bhdr|\b(?:remux|blu-?ray)\b|\b(?:dv|dovi)[ .]?p(?:rofile)?[ .]?[78]\b/i;
 
 /** "12.3 GB" from a byte count, as the providers' text writes it. */
 const sizeOf = (bytes: number) =>
@@ -89,6 +103,8 @@ export function parseStreamInfo(stream: Stream): ParsedStreamInfo {
   const hdr: ParsedStreamInfo["hdr"] = fromMeta === null ? undefined : (fromMeta ?? hdrOf(combined));
   const codec = (m?.codec ? codecOf(m.codec) : undefined) ?? codecOf(combined);
   const audio = (m?.audio ? audioOf(m.audio) : undefined) ?? audioOf(combined);
+  const dvOnly = hdr === "DV" && !(m?.hdr ?? HDR_UNDER.test(combined));
+  const channels = (m?.audio ? channelsOf(m.audio) : undefined) ?? channelsOf(combined);
 
   let container: ParsedStreamInfo["container"];
   if (/\.mp4\b|\bmp4\b/i.test(combined)) container = "MP4";
@@ -111,8 +127,10 @@ export function parseStreamInfo(stream: Stream): ParsedStreamInfo {
   return {
     resolution,
     hdr,
+    ...(dvOnly ? { dvOnly } : {}),
     codec,
     audio,
+    ...(channels ? { channels } : {}),
     container,
     size,
     badges,

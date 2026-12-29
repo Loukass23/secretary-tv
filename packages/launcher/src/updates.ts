@@ -1,5 +1,5 @@
 // New versions of Secretary, from the app itself (docs/releases.md): once a day the TV asks GitHub for the newest
-// release, Settings › Updates shows it, and OK installs it. Android's own installer takes the APK (Updates.kt). Samsung
+// release, Settings › System shows it, and OK installs it. Android's own installer takes the APK (Updates.kt). Samsung
 // lets no app install a package, so there the page is swapped for the release's (tv-kit/tizen/page.js starts it).
 // Everything outside comes in through `UpdateDeps`, so this is unit tested.
 import { kidsMode } from "@secretary/catalog-kit/src/lib/profilemode.ts";

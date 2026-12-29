@@ -1,4 +1,4 @@
-// A made-up release for Settings › Updates: Check finds it, OK downloads it at a pace that can be read, and the restart
+// A made-up release for Settings › System: Check finds it, OK downloads it at a pace that can be read, and the restart
 // starts over. The logic is the TV's own (launcher updates.ts); only GitHub and the TV's storage are played here.
 import { createUpdates, type Updates } from "@secretary/launcher/src/updates.ts";
 

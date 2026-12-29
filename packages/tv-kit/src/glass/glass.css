@@ -788,6 +788,8 @@
 
 /* --- preview beside a list (pieces.tsx PreviewList): compact lines on one panel, the focused line's preview on the other --- */
 .sg-plist .sg-plist-kicker { position: absolute; left: 28px; top: 26px; }
+/* Between groups of lines: at the foot of its 52 px, close to the lines it names. */
+.sg-plist .sg-plist-heading { position: absolute; left: 48px; height: 40px; line-height: 40px; color: var(--sg-ink-dim); }
 /* The title and its line sit in the middle of the line's fixed height, and still fit at the Large text size. */
 /* Line heights leave room for descenders under the clip: at Large, 12 + 40 + 2 + 33 px fits the 96 px line. */
 .sg-plist-line { display: flex; flex-direction: column; justify-content: center; padding: 6px 24px; }

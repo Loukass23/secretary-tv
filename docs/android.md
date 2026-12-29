@@ -46,7 +46,7 @@ The device asks once whether to trust this computer. A deploy updates the app in
   another key is refused, and uninstalling first wipes the sign-ins.
 - **Never share an APK you built.** It carries the API keys of `.env.tizen`, as the `.wgt` does. The released ones carry
   none.
-- **Updates** come from Settings › Updates from then on (`releases.md`): a deploy is needed again only for a changed key.
+- **Updates** come from Settings › System from then on (`releases.md`): a deploy is needed again only for a changed key.
 - Each device signs in to Nuvio by itself, and so for SmartThings, Simkl and AniList.
 
 `android.mjs debug --on shield` prints a port for `cdp.mjs` (`eval`, `logs`, `walk`, `soak`), as `tizen.mjs debug` does.
@@ -88,7 +88,8 @@ node ../tv-kit/scripts/android.mjs home on --on shield    # and home off, which 
 - **Sources whose sound the device cannot play go last** (`soundCaps`, `playsSound` in core/caps.ts), as far as their names
   say. With FFmpeg in, that is none of the usual formats. The order on a Samsung TV does not look at sound.
 - **Frame rate:** the screen switches to the film's rate when a film starts. From Android 12 on that follows the device's
-  own "Match content frame rate" setting: only "Always" switches.
+  own "Match content frame rate" setting: only "Always" switches. Settings › Picture and sound turns it off for Secretary alone, and says
+  when it is Android's setting that holds it back (`matchRate` in `Device.kt`).
 - **Seeking** does not reopen the source, as it must with AVPlay.
 - **Sound routing through SmartThings** at the start of a film is a Samsung matter and does not run.
 - **The picture mode button** shows only with SmartThings set up: it is the TV's mode, not the device's.

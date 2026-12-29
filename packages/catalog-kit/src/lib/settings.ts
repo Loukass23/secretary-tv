@@ -5,6 +5,7 @@ import { onOwner, readMine, storeFor, currentOwner, writeMine } from "./owner.ts
 import { START_AFTER, type StartAfter, startAfterLabel } from "./autoplay.ts";
 import type { SheetOrder } from "../ui/sheet.ts";
 import { patternLabel, SIZE_STEPS_GB, sizeLabel } from "./rules.ts";
+import { DEFAULT_PICTURE, DV_CHOICES, HDR_CHOICES, pictureOf, type PictureSettings, QUALITIES, SOUND_CHOICES } from "./picture.ts";
 import { type Countdown, COUNTDOWNS, countdownLabel } from "./upnext.ts";
 import { automaticLang, LANG_NAME, LANGUAGE_CHOICES, type LanguageChoice } from "./language.ts";
 import {
@@ -44,20 +45,22 @@ export function spoilerModeOf(v: unknown): SpoilerMode {
 }
 
 /**
- * Settings' categories, as its tabs show them (ui/HubOverlay.tsx). "Apps" lists the TV's apps for the home screen, and
- * "Sources" ends with the plugin repositories, debrid keys and addons (ui/sources.ts).
+ * Settings' categories, as its tabs show them (ui/HubOverlay.tsx). Secretary adds lines of its own to some of them
+ * (host.ts HostSettingsPart): Automation and Accounts hold nothing else.
  */
-export const SETTING_TABS = ["Watching", "Sources", "Home screen", "Apps", "Appearance", "Advanced"] as const;
+export const SETTING_TABS = ["Playback", "Picture and sound", "Sources", "Home screen", "Appearance", "Automation", "Accounts", "System"] as const;
 export type SettingTab = (typeof SETTING_TABS)[number];
 
 /** One line under each tab's name, saying what is in it. */
 export const SETTING_TAB_BLURB: Record<SettingTab, string> = {
-  Watching: "How titles start, play and end, the languages you watch in, spoilers and the lights.",
+  Playback: "How titles start, play and end, your languages, spoilers and YouTube.",
+  "Picture and sound": "What this TV can show and play, and which sources go first for it. The same for every profile.",
   Sources: "How a source is picked, then the repositories, debrid keys and addons streams come from.",
-  "Home screen": "Turn Secretary's features on or off.",
-  Apps: "The apps on the home screen. A new app shows until you hide it.",
-  Appearance: "Colours, fonts, the clock, the boot animation and how collections look.",
-  Advanced: "Patterns that steer autoplay, and restoring the defaults.",
+  "Home screen": "Secretary's features, the Home button and the TV's apps. A new app shows until you hide it.",
+  Appearance: "The language, colours, fonts, the clock and how collections look.",
+  Automation: "What the lights and the sound system do, with a film and without.",
+  Accounts: "Watch trackers, YouTube and your phones.",
+  System: "New versions, what this TV can do, and restoring the defaults.",
 };
 
 /** Where the TV's apps are on the home screen. */
@@ -95,6 +98,8 @@ export interface DashboardSettings {
     /** The background takes the mood of the focused poster (its dominant colour). */
     moodBackground: boolean;
   };
+  /** Settings › Picture and sound (lib/picture.ts): the TV's, like `domotics`, not the profile's. */
+  picture: PictureSettings;
   /** How Nuvio collections look (lib/collectionlayout.ts); a row or a folder can carry its own choice on top. */
   collections: {
     cardShape: Auto<CardShape>;
@@ -225,6 +230,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
     cinemaAutoDim: false,
     moodBackground: true,
   },
+  picture: DEFAULT_PICTURE,
   collections: { cardShape: "auto", cardSize: "auto", folderView: "auto", tabStyle: "auto" },
   playback: {
     resumeAtOnce: true,
@@ -295,7 +301,7 @@ export function applyMotion(reduced: boolean): void {
 }
 
 const SETTINGS_KEY = "sectv:settings:v1";
-/** The lights and the background belong to the room: the same for every profile. */
+/** The lights, the background, the picture and the sound belong to the room: the same for every profile. */
 const DEVICE_SETTINGS_KEY = "sectv:settings:device:v1";
 const mine = storeFor(currentOwner);
 /** Spoken replies before they were a setting: "0" was off. Still written, so an older build reads the same choice. */
@@ -367,6 +373,7 @@ export function mergeSettings(partial?: Partial<DashboardSettings> | null, legac
       cinemaAutoDim: d.cinemaAutoDim ?? DEFAULT_SETTINGS.domotics.cinemaAutoDim,
       moodBackground: d.moodBackground ?? DEFAULT_SETTINGS.domotics.moodBackground,
     },
+    picture: pictureOf(partial.picture),
     collections: {
       cardShape: pick(CARD_SHAPES, c.cardShape),
       cardSize: pick(CARD_SIZES, c.cardSize),
@@ -412,10 +419,11 @@ function readLegacy(): LegacyPrefs {
 
 export function loadSettings(): DashboardSettings {
   const own = readMine<Partial<DashboardSettings>>(SETTINGS_KEY);
-  let domotics = readJson<DashboardSettings["domotics"]>(DEVICE_SETTINGS_KEY);
-  if (!domotics && own?.domotics) writeJson(DEVICE_SETTINGS_KEY, (domotics = own.domotics));
+  // `domotics` as it always was, with `picture` beside its fields: an older build reads what it knows of it.
+  let device = readJson<DashboardSettings["domotics"] & { picture?: unknown }>(DEVICE_SETTINGS_KEY);
+  if (!device && own?.domotics) writeJson(DEVICE_SETTINGS_KEY, (device = own.domotics));
   const s = mergeSettings(own, readLegacy());
-  return { ...s, domotics: mergeSettings({ domotics: domotics ?? undefined }).domotics };
+  return { ...s, domotics: mergeSettings({ domotics: device ?? undefined }).domotics, picture: pictureOf(device?.picture) };
 }
 
 const listeners = new Set<(s: DashboardSettings) => void>();
@@ -434,7 +442,7 @@ export function onSettings(cb: (s: DashboardSettings) => void): () => void {
 export function saveSettings(next: DashboardSettings): DashboardSettings {
   const merged = mergeSettings(next);
   writeMine(SETTINGS_KEY, merged);
-  writeJson(DEVICE_SETTINGS_KEY, merged.domotics);
+  writeJson(DEVICE_SETTINGS_KEY, { ...merged.domotics, picture: merged.picture });
   try {
     mine.setItem(LEGACY_SPEAK_KEY, merged.home.spokenReplies ? "1" : "0");
   } catch {
@@ -462,6 +470,8 @@ export interface SettingItemDef {
   only?: "tizen" | "android";
   /** The tab it is under. */
   section: SettingTab;
+  /** The heading it is under there, over the first line of each; lines of one group follow each other. */
+  group?: string;
   label: string;
   description: string;
   getValue(s: DashboardSettings): string;
@@ -493,18 +503,53 @@ function cycleOption<T>(list: readonly T[], current: T, dir: 1 | -1): T {
   return list[(idx + dir + list.length) % list.length];
 }
 
+const HDR_LABEL = { auto: "Automatic", prefer: "Prefer", avoid: "Avoid" } as const;
+const QUALITY_LABEL = { auto: "Automatic", "4k": "4K", "1080p": "1080p" } as const;
+const SOUND_LABEL = { auto: "Automatic", surround: "Surround first", stereo: "Stereo first" } as const;
+
 export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "playback.resumeAtOnce",
-    section: "Watching",
+    section: "Playback",
+    group: "Films and shows",
     label: "Resume from Continue watching",
     description: "OK on a title in progress plays it, or opens its page first",
     getValue: (s) => (s.playback.resumeAtOnce ? "Plays at once" : "Opens the page"),
     cycle: (s) => ({ ...s, playback: { ...s.playback, resumeAtOnce: !s.playback.resumeAtOnce } }),
   },
   {
+    id: "playback.autoSkip",
+    section: "Playback",
+    group: "Films and shows",
+    label: "Skip intros by themselves",
+    description: "Off, a Skip intro pill shows for 10 seconds",
+    getValue: (s) => (s.playback.autoSkip ? "On" : "Off"),
+    on: (s) => s.playback.autoSkip,
+    cycle: (s) => ({ ...s, playback: { ...s.playback, autoSkip: !s.playback.autoSkip } }),
+  },
+  {
+    id: "playback.upNextCountdown",
+    section: "Playback",
+    group: "Films and shows",
+    label: "Up next countdown",
+    description: "How long the Up next card waits before the next episode; Off never starts it by itself",
+    getValue: (s) => countdownLabel(s.playback.upNextCountdown),
+    cycle: (s, dir) => ({ ...s, playback: { ...s.playback, upNextCountdown: cycleOption(COUNTDOWNS, s.playback.upNextCountdown, dir) } }),
+  },
+  {
+    id: "playback.pausePanel",
+    section: "Playback",
+    group: "Films and shows",
+    label: "Pause panel",
+    description: "Paused for 4 seconds, the screen says what is playing",
+    getValue: (s) => (s.playback.pausePanel ? "On" : "Off"),
+    on: (s) => s.playback.pausePanel,
+    cycle: (s) => ({ ...s, playback: { ...s.playback, pausePanel: !s.playback.pausePanel } }),
+  },
+  {
     id: "playback.spoilerProtection",
-    section: "Watching",
+    section: "Playback",
+    group: "Films and shows",
     label: "Spoiler protection",
     description: "Episodes you have not watched yet, on a show's page",
     getValue: (s) => SPOILER_LABELS[s.playback.spoilerProtection],
@@ -513,34 +558,9 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     cycle: (s, dir) => ({ ...s, playback: { ...s.playback, spoilerProtection: cycleOption(SPOILER_MODES, s.playback.spoilerProtection, dir) } }),
   },
   {
-    id: "playback.autoSkip",
-    section: "Watching",
-    label: "Skip intros by themselves",
-    description: "Off, a Skip intro pill shows for 10 seconds",
-    getValue: (s) => (s.playback.autoSkip ? "On" : "Off"),
-    on: (s) => s.playback.autoSkip,
-    cycle: (s) => ({ ...s, playback: { ...s.playback, autoSkip: !s.playback.autoSkip } }),
-  },
-  {
-    id: "playback.pausePanel",
-    section: "Watching",
-    label: "Pause panel",
-    description: "Paused for 4 seconds, the screen says what is playing",
-    getValue: (s) => (s.playback.pausePanel ? "On" : "Off"),
-    on: (s) => s.playback.pausePanel,
-    cycle: (s) => ({ ...s, playback: { ...s.playback, pausePanel: !s.playback.pausePanel } }),
-  },
-  {
-    id: "playback.upNextCountdown",
-    section: "Watching",
-    label: "Up next countdown",
-    description: "How long the Up next card waits before the next episode; Off never starts it by itself",
-    getValue: (s) => countdownLabel(s.playback.upNextCountdown),
-    cycle: (s, dir) => ({ ...s, playback: { ...s.playback, upNextCountdown: cycleOption(COUNTDOWNS, s.playback.upNextCountdown, dir) } }),
-  },
-  {
     id: "playback.audioLangs",
-    section: "Watching",
+    section: "Playback",
+    group: "Languages",
     label: "Audio language",
     description: "Sources in this language go first",
     getValue: (s) =>
@@ -553,7 +573,8 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   },
   {
     id: "playback.subLangs",
-    section: "Watching",
+    section: "Playback",
+    group: "Languages",
     label: "Subtitles for other languages",
     description: "When no source has your language, these subtitles go next",
     getValue: (s) => (s.playback.subLangs.length ? languageLabel(s.playback.subLangs[0]) : "Same as audio"),
@@ -564,20 +585,55 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     },
   },
   {
-    id: "domotics.cinemaAutoDim",
-    section: "Watching",
-    label: "Movie lights",
-    description: "Your movie scene on Play, its restore scene after",
-    getValue: (s) => (s.domotics.cinemaAutoDim ? "On" : "Off"),
-    on: (s) => s.domotics.cinemaAutoDim,
-    cycle: (s) => ({
-      ...s,
-      domotics: { ...s.domotics, cinemaAutoDim: !s.domotics.cinemaAutoDim },
-    }),
+    id: "picture.hdr",
+    section: "Picture and sound",
+    label: "HDR",
+    description: "Prefer puts HDR first, Avoid keeps it for last",
+    getValue: (s) => HDR_LABEL[s.picture.hdr],
+    choices: (s) => ({ items: HDR_CHOICES.map((x) => HDR_LABEL[x]), at: HDR_CHOICES.indexOf(s.picture.hdr) }),
+    cycle: (s, dir) => ({ ...s, picture: { ...s.picture, hdr: cycleOption(HDR_CHOICES, s.picture.hdr, dir) } }),
+  },
+  {
+    id: "picture.dolbyVision",
+    section: "Picture and sound",
+    label: "Dolby Vision",
+    description: isAndroid() ? "Where the TV lacks it, sources with nothing else go last" : "Samsung TVs do not show it: sources with nothing else go last",
+    getValue: (s) => HDR_LABEL[s.picture.dolbyVision],
+    choices: (s) => ({ items: DV_CHOICES.map((x) => HDR_LABEL[x]), at: DV_CHOICES.indexOf(s.picture.dolbyVision) }),
+    cycle: (s, dir) => ({ ...s, picture: { ...s.picture, dolbyVision: cycleOption(DV_CHOICES, s.picture.dolbyVision, dir) } }),
+  },
+  {
+    id: "picture.quality",
+    section: "Picture and sound",
+    label: "Highest quality",
+    description: "1080p keeps 4K for last, for a slow connection",
+    getValue: (s) => QUALITY_LABEL[s.picture.quality],
+    choices: (s) => ({ items: QUALITIES.map((x) => QUALITY_LABEL[x]), at: QUALITIES.indexOf(s.picture.quality) }),
+    cycle: (s, dir) => ({ ...s, picture: { ...s.picture, quality: cycleOption(QUALITIES, s.picture.quality, dir) } }),
+  },
+  {
+    id: "picture.matchFrameRate",
+    only: "android",
+    section: "Picture and sound",
+    label: "Match the film's frame rate",
+    description: "Films move at their own rhythm. Android's own setting has to be on Always",
+    getValue: (s) => (!s.picture.matchFrameRate ? "Off" : androidInfo()?.matchRate === false ? "Off in Android's settings" : "On"),
+    on: (s) => s.picture.matchFrameRate && androidInfo()?.matchRate !== false,
+    cycle: (s) => ({ ...s, picture: { ...s.picture, matchFrameRate: !s.picture.matchFrameRate } }),
+  },
+  {
+    id: "picture.sound",
+    section: "Picture and sound",
+    label: "Sound",
+    description: "Which sources go first when their picture is the same",
+    getValue: (s) => SOUND_LABEL[s.picture.sound],
+    choices: (s) => ({ items: SOUND_CHOICES.map((x) => SOUND_LABEL[x]), at: SOUND_CHOICES.indexOf(s.picture.sound) }),
+    cycle: (s, dir) => ({ ...s, picture: { ...s.picture, sound: cycleOption(SOUND_CHOICES, s.picture.sound, dir) } }),
   },
   {
     id: "playback.startAfter",
     section: "Sources",
+    group: "How one is picked",
     label: "Start playing after",
     description: "4K starts at once; otherwise Play waits this long",
     getValue: (s) => startAfterLabel(s.playback.startAfter),
@@ -586,6 +642,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "playback.rememberSource",
     section: "Sources",
+    group: "How one is picked",
     label: "Remember my source",
     description: "Start with the kind of release you picked last time",
     getValue: (s) => (s.playback.rememberSource ? "On" : "Off"),
@@ -595,6 +652,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "playback.maxSizeGb",
     section: "Sources",
+    group: "How one is picked",
     label: "Largest file autoplay picks",
     description: "Bigger sources are tried last, never hidden",
     getValue: (s) => sizeLabel(s.playback.maxSizeGb),
@@ -603,6 +661,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "playback.minSizeGb",
     section: "Sources",
+    group: "How one is picked",
     label: "Smallest file autoplay picks",
     description: "Smaller sources are tried last, never hidden",
     getValue: (s) => sizeLabel(s.playback.minSizeGb),
@@ -611,6 +670,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "playback.sheetOrder",
     section: "Sources",
+    group: "How one is picked",
     label: "Sources list order",
     description: "Grouped by quality, or in the providers' own order",
     getValue: (s) => (s.playback.sheetOrder === "provider" ? "Providers' order" : "Grouped by quality"),
@@ -620,17 +680,29 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     }),
   },
   {
-    id: "home.appsAs",
-    section: "Home screen",
-    label: "Your TV's apps",
-    description: "One card among the others, or a shelf below them",
-    getValue: (s) => APPS_PLACE_LABEL[s.home.appsAs],
-    choices: (s) => ({ items: APPS_PLACES.map((p) => APPS_PLACE_LABEL[p]), at: APPS_PLACES.indexOf(s.home.appsAs) }),
-    cycle: (s, dir) => ({ ...s, home: { ...s.home, appsAs: cycleOption(APPS_PLACES, s.home.appsAs, dir) } }),
+    id: "playback.require",
+    section: "Sources",
+    group: "How one is picked",
+    label: "Autoplay only matching",
+    description: "Only matching sources autoplay. OK types, Left clears",
+    getValue: (s) => patternLabel(s.playback.require),
+    cycle: (s) => ({ ...s, playback: { ...s.playback, require: "" } }),
+    text: { get: (s) => s.playback.require, set: (s, v) => ({ ...s, playback: { ...s.playback, require: v } }) },
+  },
+  {
+    id: "playback.prefer",
+    section: "Sources",
+    group: "How one is picked",
+    label: "Prefer sources matching",
+    description: "Matching sources are tried first. OK types, Left clears",
+    getValue: (s) => patternLabel(s.playback.prefer),
+    cycle: (s) => ({ ...s, playback: { ...s.playback, prefer: "" } }),
+    text: { get: (s) => s.playback.prefer, set: (s, v) => ({ ...s, playback: { ...s.playback, prefer: v } }) },
   },
   {
     id: "home.reminders",
     section: "Home screen",
+    group: "Features",
     label: "Reminders",
     description: "The card, the bell's count and the greeting; nothing is deleted",
     getValue: (s) => (s.home.reminders ? "On" : "Off"),
@@ -640,6 +712,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "home.homeAlerts",
     section: "Home screen",
+    group: "Features",
     label: "Home notifications",
     description: "A notice when something at home changes (SmartThings)",
     getValue: (s) => (s.home.homeAlerts ? "On" : "Off"),
@@ -647,40 +720,10 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     cycle: (s) => ({ ...s, home: { ...s.home, homeAlerts: !s.home.homeAlerts } }),
   },
   {
-    id: "home.spokenReplies",
-    section: "Home screen",
-    label: "Spoken replies",
-    description: "Answers to voice questions are read aloud; Blue switches it",
-    getValue: (s) => (s.home.spokenReplies ? "On" : "Off"),
-    on: (s) => s.home.spokenReplies,
-    cycle: (s) => ({ ...s, home: { ...s.home, spokenReplies: !s.home.spokenReplies } }),
-  },
-  {
-    id: "home.listenOnFocus",
-    section: "Home screen",
-    label: "Listen on focus",
-    description: "The microphone opens when focus reaches the assistant",
-    getValue: (s) => (s.home.listenOnFocus ? "On" : "Off"),
-    on: (s) => s.home.listenOnFocus,
-    cycle: (s) => ({ ...s, home: { ...s.home, listenOnFocus: !s.home.listenOnFocus } }),
-  },
-  {
-    id: "home.button",
-    only: "android",
-    section: "Home screen",
-    label: "Home button",
-    description: "Opens Secretary; hold it for the device's own home. OK opens the switch: Accessibility, Secretary",
-    getValue: () => (androidInfo()?.home ? "Secretary" : "The device's own home"),
-    on: () => androidInfo()?.home === true,
-    cycle: (s) => {
-      void askAndroid("accessibility").catch(() => {});
-      return s;
-    },
-  },
-  {
     id: "home.otherApps",
     only: "android",
     section: "Home screen",
+    group: "Features",
     label: "Continue watching from other apps",
     description: "What was left halfway in the apps that share it with the TV",
     getValue: (s) => (!s.home.otherApps ? "Off" : androidInfo()?.watching ? "On" : "Needs your permission · OK asks"),
@@ -692,9 +735,44 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     },
   },
   {
+    id: "home.spokenReplies",
+    section: "Home screen",
+    group: "Features",
+    label: "Spoken replies",
+    description: "Answers to voice questions are read aloud; Blue switches it",
+    getValue: (s) => (s.home.spokenReplies ? "On" : "Off"),
+    on: (s) => s.home.spokenReplies,
+    cycle: (s) => ({ ...s, home: { ...s.home, spokenReplies: !s.home.spokenReplies } }),
+  },
+  {
+    id: "home.listenOnFocus",
+    section: "Home screen",
+    group: "Features",
+    label: "Listen on focus",
+    description: "The microphone opens when focus reaches the assistant",
+    getValue: (s) => (s.home.listenOnFocus ? "On" : "Off"),
+    on: (s) => s.home.listenOnFocus,
+    cycle: (s) => ({ ...s, home: { ...s.home, listenOnFocus: !s.home.listenOnFocus } }),
+  },
+  {
+    id: "home.button",
+    only: "android",
+    section: "Home screen",
+    group: "Home button",
+    label: "Home button",
+    description: "Opens Secretary; hold it for the device's own home. OK opens the switch: Accessibility, Secretary",
+    getValue: () => (androidInfo()?.home ? "Secretary" : "The device's own home"),
+    on: () => androidInfo()?.home === true,
+    cycle: (s) => {
+      void askAndroid("accessibility").catch(() => {});
+      return s;
+    },
+  },
+  {
     id: "home.returnHome",
     only: "tizen",
     section: "Home screen",
+    group: "Home button",
     label: "Come back after an app",
     description: "Home pressed in an app opened from Secretary, or closing it, brings Secretary back. In Secretary, Home opens Smart Hub",
     getValue: (s) => (s.home.returnHome ? "On" : "Off"),
@@ -702,17 +780,29 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     cycle: (s) => ({ ...s, home: { ...s.home, returnHome: !s.home.returnHome } }),
   },
   {
-    id: "general.dim",
+    id: "home.appsAs",
+    section: "Home screen",
+    group: "Apps",
+    label: "Your TV's apps",
+    description: "One card among the others, or a shelf below them",
+    getValue: (s) => APPS_PLACE_LABEL[s.home.appsAs],
+    choices: (s) => ({ items: APPS_PLACES.map((p) => APPS_PLACE_LABEL[p]), at: APPS_PLACES.indexOf(s.home.appsAs) }),
+    cycle: (s, dir) => ({ ...s, home: { ...s.home, appsAs: cycleOption(APPS_PLACES, s.home.appsAs, dir) } }),
+  },
+  {
+    id: "general.language",
     section: "Appearance",
-    label: "Dim",
-    description: "Darker screens for a dark room, never the film. Automatic follows the room's light sensor, else 22:00 to 07:00",
-    getValue: (s) => DIM_LABEL[s.general.dim],
-    choices: (s) => ({ items: DIM_ORDER.map((d) => DIM_LABEL[d]), at: DIM_ORDER.indexOf(s.general.dim) }),
-    cycle: (s, dir) => ({ ...s, general: { ...s.general, dim: cycleOption(DIM_ORDER, s.general.dim, dir) } }),
+    label: "Language",
+    description: "Secretary's own texts; titles follow your addons",
+    ownWords: true,
+    getValue: (s) => (s.general.language === "auto" ? tr("Automatic ({name})", { name: LANG_NAME[automaticLang()] }) : LANG_NAME[s.general.language]),
+    choices: (s) => ({ items: LANGUAGE_CHOICES.map((c) => (c === "auto" ? tr("Automatic") : LANG_NAME[c])), at: LANGUAGE_CHOICES.indexOf(s.general.language) }),
+    cycle: (s, dir) => ({ ...s, general: { ...s.general, language: cycleOption(LANGUAGE_CHOICES, s.general.language, dir) } }),
   },
   {
     id: "general.accentTheme",
     section: "Appearance",
+    group: "Colours",
     label: "Accent colour",
     description: "Focus, the Play button, progress bars and badges",
     getValue: (s) => (ACCENT_THEMES[s.general.accentTheme] ?? ACCENT_THEMES.ember).label,
@@ -726,18 +816,22 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     }),
   },
   {
-    id: "general.language",
+    id: "domotics.moodBackground",
     section: "Appearance",
-    label: "Language",
-    description: "Secretary's own texts; titles follow your addons",
-    ownWords: true,
-    getValue: (s) => (s.general.language === "auto" ? tr("Automatic ({name})", { name: LANG_NAME[automaticLang()] }) : LANG_NAME[s.general.language]),
-    choices: (s) => ({ items: LANGUAGE_CHOICES.map((c) => (c === "auto" ? tr("Automatic") : LANG_NAME[c])), at: LANGUAGE_CHOICES.indexOf(s.general.language) }),
-    cycle: (s, dir) => ({ ...s, general: { ...s.general, language: cycleOption(LANGUAGE_CHOICES, s.general.language, dir) } }),
+    group: "Colours",
+    label: "Poster colour",
+    description: "The background takes the colour of the poster in focus",
+    getValue: (s) => (s.domotics.moodBackground ? "On" : "Off"),
+    on: (s) => s.domotics.moodBackground,
+    cycle: (s) => ({
+      ...s,
+      domotics: { ...s.domotics, moodBackground: !s.domotics.moodBackground },
+    }),
   },
   {
     id: "general.typeStyle",
     section: "Appearance",
+    group: "Fonts",
     label: "Type style",
     description: "The faces of titles, numbers and buttons",
     getValue: (s) => TYPE_STYLES[s.general.typeStyle].label,
@@ -747,6 +841,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "general.displayFont",
     section: "Appearance",
+    group: "Fonts",
     label: "Font",
     description: "The face of titles and numbers; the type style says where it shows",
     getValue: (s) => DISPLAY_FONTS[s.general.displayFont].label,
@@ -756,6 +851,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "general.textSize",
     section: "Appearance",
+    group: "Fonts",
     label: "Text size",
     description: "Every text on screen; Large is 15% bigger",
     getValue: (s) => TEXT_SIZES[s.general.textSize].label,
@@ -763,17 +859,9 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     cycle: (s, dir) => ({ ...s, general: { ...s.general, textSize: cycleOption(TEXT_SIZE_ORDER, s.general.textSize, dir) } }),
   },
   {
-    id: "general.reduceMotion",
-    section: "Appearance",
-    label: "Reduce motion",
-    description: "No push-in on focused cards, no movement when one opens",
-    getValue: (s) => (s.general.reduceMotion ? "On" : "Off"),
-    on: (s) => s.general.reduceMotion,
-    cycle: (s) => ({ ...s, general: { ...s.general, reduceMotion: !s.general.reduceMotion } }),
-  },
-  {
     id: "general.clockFormat",
     section: "Appearance",
+    group: "Clock and movement",
     label: "Clock format",
     description: "The time in the header",
     getValue: (s) => (s.general.clockFormat === "24h" ? "24-hour (21:45)" : "12-hour (9:45 PM)"),
@@ -784,8 +872,19 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     }),
   },
   {
+    id: "general.reduceMotion",
+    section: "Appearance",
+    group: "Clock and movement",
+    label: "Reduce motion",
+    description: "No push-in on focused cards, no movement when one opens",
+    getValue: (s) => (s.general.reduceMotion ? "On" : "Off"),
+    on: (s) => s.general.reduceMotion,
+    cycle: (s) => ({ ...s, general: { ...s.general, reduceMotion: !s.general.reduceMotion } }),
+  },
+  {
     id: "general.bootAnimation",
     section: "Appearance",
+    group: "Clock and movement",
     label: "Boot animation",
     description: "What shows while Secretary starts",
     getValue: (s) =>
@@ -804,20 +903,9 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     }),
   },
   {
-    id: "domotics.moodBackground",
-    section: "Appearance",
-    label: "Poster colour",
-    description: "The background takes the colour of the poster in focus",
-    getValue: (s) => (s.domotics.moodBackground ? "On" : "Off"),
-    on: (s) => s.domotics.moodBackground,
-    cycle: (s) => ({
-      ...s,
-      domotics: { ...s.domotics, moodBackground: !s.domotics.moodBackground },
-    }),
-  },
-  {
     id: "collections.cardShape",
     section: "Appearance",
+    group: "Collections",
     label: "Collection cards",
     description: "Nuvio collection rows; a long OK on a row sets that row",
     getValue: (s) => CARD_SHAPE_LABELS[s.collections.cardShape],
@@ -826,6 +914,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "collections.cardSize",
     section: "Appearance",
+    group: "Collections",
     label: "Collection card size",
     description: "Compact fits more cards on screen",
     getValue: (s) => CARD_SIZE_LABELS[s.collections.cardSize],
@@ -834,6 +923,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "collections.folderView",
     section: "Appearance",
+    group: "Collections",
     label: "Folder view",
     description: "How a folder opens; its View button sets that folder",
     getValue: (s) => FOLDER_VIEW_LABELS[s.collections.folderView],
@@ -842,47 +932,53 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "collections.tabStyle",
     section: "Appearance",
+    group: "Collections",
     label: "Folder tabs",
     description: "How a folder's catalogs are picked",
     getValue: (s) => TAB_STYLE_LABELS[s.collections.tabStyle],
     cycle: (s, dir) => ({ ...s, collections: { ...s.collections, tabStyle: cycleOption(["auto", ...TAB_STYLES] as const, s.collections.tabStyle, dir) } }),
   },
   {
-    id: "playback.require",
-    section: "Advanced",
-    label: "Autoplay only matching",
-    description: "Only matching sources autoplay. OK types, Left clears",
-    getValue: (s) => patternLabel(s.playback.require),
-    cycle: (s) => ({ ...s, playback: { ...s.playback, require: "" } }),
-    text: { get: (s) => s.playback.require, set: (s, v) => ({ ...s, playback: { ...s.playback, require: v } }) },
+    id: "general.dim",
+    section: "Appearance",
+    group: "Night",
+    label: "Dim",
+    description: "Darker screens for a dark room, never the film. Automatic follows the room's light sensor, else 22:00 to 07:00",
+    getValue: (s) => DIM_LABEL[s.general.dim],
+    choices: (s) => ({ items: DIM_ORDER.map((d) => DIM_LABEL[d]), at: DIM_ORDER.indexOf(s.general.dim) }),
+    cycle: (s, dir) => ({ ...s, general: { ...s.general, dim: cycleOption(DIM_ORDER, s.general.dim, dir) } }),
   },
   {
-    id: "playback.prefer",
-    section: "Advanced",
-    label: "Prefer sources matching",
-    description: "Matching sources are tried first. OK types, Left clears",
-    getValue: (s) => patternLabel(s.playback.prefer),
-    cycle: (s) => ({ ...s, playback: { ...s.playback, prefer: "" } }),
-    text: { get: (s) => s.playback.prefer, set: (s, v) => ({ ...s, playback: { ...s.playback, prefer: v } }) },
+    id: "domotics.cinemaAutoDim",
+    section: "Automation",
+    group: "Films",
+    label: "Movie lights",
+    description: "Your movie scene on Play, its restore scene after",
+    getValue: (s) => (s.domotics.cinemaAutoDim ? "On" : "Off"),
+    on: (s) => s.domotics.cinemaAutoDim,
+    cycle: (s) => ({
+      ...s,
+      domotics: { ...s.domotics, cinemaAutoDim: !s.domotics.cinemaAutoDim },
+    }),
   },
 ];
 
 /**
- * When a TV build has no transcription or speech key, Settings › Home screen turns those voice switches off and says
- * why; null when the build has the key (or off the TV, where `voice` is omitted).
+ * Why a line does nothing on this TV, in place of what it does: the voice switches of a build without a transcription or
+ * speech key, the movie lights without SmartThings. Null when it works (or off the TV, where `has` says nothing).
  */
-export function voiceSettingNote(
-  id: string,
-  voice?: { listen: boolean; speak: boolean },
-): { sub: string; value: string } | null {
+export function settingNote(id: string, has: { voice?: { listen: boolean; speak: boolean }; smartThings?: boolean }): { sub: string; value: string } | null {
   if (isAndroid() && (id === "home.listenOnFocus" || id === "home.spokenReplies")) {
     return { sub: "Voice is not in the Android version yet", value: "Off" };
   }
-  if (id === "home.listenOnFocus" && voice?.listen === false) {
+  if (id === "home.listenOnFocus" && has.voice?.listen === false) {
     return { sub: "Voice is off: add NEST_GEMINI_API_KEY or NEST_GROQ_API_KEY in .env.tizen", value: "Needs a key" };
   }
-  if (id === "home.spokenReplies" && voice?.speak === false) {
+  if (id === "home.spokenReplies" && has.voice?.speak === false) {
     return { sub: "Spoken replies are off: add NEST_GEMINI_API_KEY in .env.tizen", value: "Needs a key" };
+  }
+  if (id === "domotics.cinemaAutoDim" && has.smartThings === false) {
+    return { sub: "Lights need SmartThings on this TV.", value: "Needs SmartThings" };
   }
   return null;
 }

@@ -28,7 +28,7 @@ same screen.
   home showing an answer and the full chat, the home with the mood strip open under the lights button (`launcher/src/mood-strip.tsx`; OK on the lights button opens
   it on the other home screens too), the Mood panel (`launcher/src/mood.tsx`: Cinema, Music, Dining, Off and the routines
   chosen to show, as a list of their icons beside a preview of what the focused one does, the active one marked), and
-  the mood editor in Settings › SmartThings; the one search
+  the mood editor in Settings › Automation; the one search
   (`launcher/src/search.tsx`), empty on its recent searches, with results and with no catalog answering (its error state), on fixture titles that answer after a
   short wait (type with the panel's keys); then the catalog pages Secretary opens inside itself: the catalog home
   (`catalog-kit/src/ui/Home.tsx`) for Cinema, Shows and Anime, a film page (with its cast) and a show page
@@ -41,13 +41,13 @@ room, on a fake SmartThings that switches after a short wait): each category is 
   style, text size, Reduce motion) and the toolbar's switches are the same values, so a change in either shows in both. Up from a title page's buttons expands the header. The home also shows with All apps open, with the TV's apps on their shelf in place of their card, with a row of 22 cards and as a
   child's. After Settings come the player's options, the control centre, the player itself (`ui/PlayerView.tsx`, on a TV that only counts, `packages/design/src/player.ts`: with the intro's
   pill, the next episode's card, and in a party; Up opens its options, Space pauses), a film page with sources of every kind, a
-  saga's timeline, the app's own sagas (OK goes to the next), a collection's folder, the profile page, the picker and Watch together, then Settings › Phones, the search while a phone types, the phone app itself, which runs apart
+  saga's timeline, the app's own sagas (OK goes to the next), a collection's folder, the profile page, the picker and Watch together, then Settings › Accounts, the search while a phone types, the phone app itself, which runs apart
   (`docs/phone.md`, "Trying it out"), and the sign-in, on a made-up code. The screens speak the language picked in Settings ›
   Appearance there, the fixtures' own words of Secretary included. The data is fixtures
   (`packages/design/src/fixtures.ts`, typed against the screens' props, so `pnpm typecheck` catches drift), and the
   artwork is drawn on canvases at boot (`art.ts`): no network, no keys, no real titles.
 
-"Settings · updates" finds a made-up release and downloads it at a pace that can be read (`packages/design/src/updates.ts`).
+"Settings · system" finds a made-up release and downloads it at a pace that can be read (`packages/design/src/updates.ts`).
 
 The toolbar switches the theme (Night, Daylight), the wallpaper tint, the accent (the four of Settings › Appearance), the
 font (Grotesk, Condensed, Geometric), the type style (Studio, Classic, Bold) and the text size (Normal, Large), the glass mode (fake, flat, live), the safe-area

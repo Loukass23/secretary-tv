@@ -37,8 +37,8 @@ import { HEADER_ITEMS, headerButtons, Home as NestHome, type TileMenu } from "@s
 import { MoodPanel } from "@secretary/launcher/src/mood.tsx";
 import { activeMood, allMoods, setActiveMood } from "@secretary/launcher/src/moods.ts";
 import { setLightFx } from "@secretary/launcher/src/light-fx.ts";
-import { accountsTab } from "@secretary/launcher/src/accounts-settings.tsx";
-import { smartThingsTab } from "@secretary/launcher/src/smartthings-settings.tsx";
+import { accountsPart } from "@secretary/launcher/src/accounts-settings.tsx";
+import { smartThingsPart } from "@secretary/launcher/src/smartthings-settings.tsx";
 import type { HostHeader } from "@secretary/catalog-kit/src/host.ts";
 
 
@@ -57,10 +57,10 @@ import YoutubeApp, { type Place } from "@secretary/launcher/src/youtube/app.tsx"
 import { cardRows, halfwayVideoItem, youtubeCard } from "@secretary/launcher/src/youtube/card-rows.ts";
 import { isGoing } from "@secretary/launcher/src/youtube/library.ts";
 import { videoMenu } from "@secretary/launcher/src/youtube/menu.ts";
-import { youtubeTab } from "@secretary/launcher/src/youtube/settings.tsx";
+import { youtubePart } from "@secretary/launcher/src/youtube/settings.tsx";
 import { setPhoneState } from "@secretary/launcher/src/phone.ts";
-import { phonesTab } from "@secretary/launcher/src/phone-settings.tsx";
-import { updatesTab } from "@secretary/launcher/src/updates-settings.tsx";
+import { phonesPart } from "@secretary/launcher/src/phone-settings.tsx";
+import { updatesPart } from "@secretary/launcher/src/updates-settings.tsx";
 import { updatesFixture } from "../updates.ts";
 import { fakePlayer, youtubeFixture, youtubeLibrary, youtubeNewest, youtubeVideos } from "../youtube.ts";
 import { allAppsFixture, ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, childRow, FOLDER_FIXTURE, folderAnswer, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, longRow, nestColumns, playerPage, RECENT_SEARCHES, sagaFixture, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, shelfFixture, smartThingsFixture } from "../fixtures.ts";
@@ -90,11 +90,11 @@ export const SCREENS = [
   "Search · results",
   "Search · offline",
   "Settings",
+  "Settings · picture",
+  "Settings · sources",
   "Settings · home screen",
-  "Settings · apps",
   "Settings · appearance",
-  "Settings · SmartThings",
-  "Settings · updates",
+  "Settings · automation",
   "Player · paused",
   "YouTube",
   "YouTube · new",
@@ -104,7 +104,7 @@ export const SCREENS = [
   "YouTube · import",
   "YouTube · channel",
   "YouTube · player",
-  "Settings · YouTube",
+  "Settings · accounts",
   "Player · options",
   "Control centre",
   "Player · intro",
@@ -117,7 +117,7 @@ export const SCREENS = [
   "Profile",
   "Who's watching",
   "Watch together",
-  "Settings · phones",
+  "Settings · system",
   "Search · phone here",
   "Phone app",
   "Sign in",
@@ -125,14 +125,14 @@ export const SCREENS = [
 
 /** Settings' look rows, shared with the toolbar: a change in either shows in both (catalog-kit applyLook). */
 type Look = DashboardSettings["general"];
-const SETTINGS_TABS: Record<string, SettingTab | "SmartThings" | "YouTube" | "Updates" | "Phones"> = {
-  "Settings · phones": "Phones",
-  "Settings · updates": "Updates",
-  "Settings · YouTube": "YouTube",
-  "Settings · SmartThings": "SmartThings",
+const SETTINGS_TABS: Record<string, SettingTab> = {
+  "Settings · picture": "Picture and sound",
+  "Settings · sources": "Sources",
   "Settings · home screen": "Home screen",
-  "Settings · apps": "Apps",
   "Settings · appearance": "Appearance",
+  "Settings · automation": "Automation",
+  "Settings · accounts": "Accounts",
+  "Settings · system": "System",
 };
 
 /** The avatar's menu, as app.tsx has it; of the themes, the longest line. */
@@ -142,7 +142,7 @@ const CATALOG: Record<string, CatalogType> = { Cinema: "movie", Shows: "series",
 export function ScreensPage(props: PageProps & { art: Art; screen: number; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
   const name = SCREENS[props.screen] ?? SCREENS[0];
   const type = CATALOG[name];
-  if (name.startsWith("Settings")) return <SettingsPage key={name} tab={SETTINGS_TABS[name] ?? "Watching"} look={props.look} onLook={props.onLook} />;
+  if (name.startsWith("Settings")) return <SettingsPage key={name} tab={SETTINGS_TABS[name] ?? "Playback"} look={props.look} onLook={props.onLook} />;
   if (name.startsWith("Search")) return <SearchPage key={name} {...props} results={name !== "Search"} offline={name === "Search · offline"} phone={name === "Search · phone here"} />;
   if (name === "Phone app") return <PhoneApp />;
   if (name.startsWith("YouTube")) return <YoutubePage key={name} {...props} name={name} />;
@@ -674,13 +674,13 @@ function SearchPage({ mode, theme, backdrop, art, results, offline, phone }: Pag
  * Watching, the others on Home screen's feature switches, the Apps picker and Appearance. Changes live in this page
  * only, except the look (accent, type style, text size, Reduce motion), which goes to the toolbar and the page.
  */
-function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" | "YouTube" | "Updates" | "Phones"; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
+function SettingsPage({ tab, look, onLook }: { tab: SettingTab; look: Omit<Look, "bootAnimation" | "clockFormat" | "language">; onLook(g: Look): void }) {
   // The language is the workbench's own (main.tsx follows it): picking one here turns the page into it.
   const [own, setSettings] = useState<DashboardSettings>(() => ({ ...SETTINGS_FIXTURE, general: { ...SETTINGS_FIXTURE.general, language: loadSettings().general.language } }));
-  // Settings › SmartThings, as Secretary adds it, on the fixture home (its switches redraw this page).
+  // Settings › Automation as Secretary fills it, on the fixture home (its switches redraw this page).
   const [, setRev] = useState(0);
   const devices = useMemo(() => LIGHT_DEVICES.map((d) => ({ ...d })), []);
-  const st = smartThingsTab(smartThingsFixture(devices, () => setRev((n) => n + 1)));
+  const st = smartThingsPart(smartThingsFixture(devices, () => setRev((n) => n + 1)));
   const updates = useMemo(updatesFixture, []);
   useMemo(() => phoneFixture(true), []);
   const settings = { ...own, general: { ...own.general, ...look } };
@@ -694,7 +694,7 @@ function SettingsPage({ tab, look, onLook }: { tab: SettingTab | "SmartThings" |
       }}
       header={HEADER}
       apps={SETTINGS_APPS.map((a) => (a.note ? { ...a, note: tr(a.note) } : a))}
-      hostTabs={[st, youtubeTab(youtubeLibrary(false)), accountsTab(), phonesTab(), updatesTab(updates)]}
+      parts={[youtubePart(youtubeLibrary(false)), st, accountsPart(), phonesPart(), updatesPart(updates)]}
       initialTab={tab}
       onSearch={noop}
       onOpenNest={noop}
@@ -843,7 +843,7 @@ const withSources: StreamClient = { get: async () => SOURCES, watch: (_i, _h, _t
 /** Detail on fixture data. `fetch` is stubbed while it is mounted: "Detail slim" gets its synopsis from the network, "offline" never does. */
 function DetailScreen({ variant, art }: { variant: string; art: Art }) {
   const series = variant.startsWith("Show page");
-  // Spoiler protection as Settings › Watching sets it: Off on the plain show page.
+  // Spoiler protection as Settings › Playback sets it: Off on the plain show page.
   const spoilers = variant === "Show page · blur" ? "blur" : variant === "Show page · hide" ? "hide" : "off";
   const sources = variant === "Film page · sources";
   const slim = variant !== "Film page" && !sources && !series;

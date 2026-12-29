@@ -53,8 +53,11 @@ import {
 } from "./lib/settings.ts";
 import { type AddonRowDef, addonRowDefs, nextPage } from "./lib/addons.ts";
 import { addons, addonStore, debrids, loadDebrid, playable, pluginHost, pluginsActive, pluginStore, publishStatus } from "./lib/plugins.ts";
+import { keptForLast } from "./lib/picture.ts";
+import { rankSources } from "./lib/rules.ts";
 import { matchPref, prefOf } from "./lib/sourcepref.ts";
-import { isDead } from "./player/session.ts";
+import { viewerRules } from "./lib/viewerrules.ts";
+import { isDead, sourcePrefs } from "./player/session.ts";
 import { createPluginStreamClient, parseStreamInfo, type Stream } from "./lib/streams.ts";
 import { safeToCheck } from "./lib/verify.ts";
 import { type TitleAction, titleMenu } from "./lib/titlemenu.ts";
@@ -79,7 +82,7 @@ export interface CatalogConfig {
   /** Open this folder of the profile's collections first. */
   folder?: { collectionId: string; folderId: string };
   /** Open the Hub first, on this tab (embedded: Nest's Settings button), and Settings on this category. */
-  hub?: { tab: OverlayTab; category?: string };
+  hub?: { tab: OverlayTab; category?: import("./lib/settings.ts").SettingTab };
 }
 
 /** What Secretary gives the catalog it hosts. The catalog plays in Secretary's page too (AVPlay and the player). */
@@ -94,10 +97,12 @@ export interface EmbeddedHost {
   person?: import("@secretary/tv-kit/src/glass/Header.tsx").HeaderPerson;
   /** Secretary's header, which title pages draw collapsed to the clock (host.ts). Absent: the clock alone. */
   header?: import("./host.ts").HostHeader;
-  /** The TV's apps, for Settings › Apps to pick which the app shelf shows (`settings.home.hiddenApps`). */
+  /** The TV's apps, for Settings › Home screen to pick which the app shelf shows (`settings.home.hiddenApps`). */
   apps?: readonly import("./host.ts").HostApp[];
   /** Categories Secretary adds to Settings (SmartThings), after Home screen. */
-  settingsTabs?: readonly import("./host.ts").HostSettingsTab[];
+  settingsParts?: readonly import("./host.ts").HostSettingsPart[];
+  /** Whether SmartThings is set up on this TV: without it Settings says what the lights need. */
+  smartThings?: boolean;
   /** Whether this TV build has keys for voice input and spoken replies (Settings › Home screen). */
   voice?: import("./host.ts").HostVoice;
   /** True while Secretary's bottom Assistant Dock or full-screen Conversation owns remote focus. */
@@ -516,6 +521,20 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
     setView({ name: "player", itemType, title: { ...meta, catalogType: itemType }, episode, streams, start, together: true });
   };
 
+  /**
+   * The next episode's sources in the order they are tried: the same kind of release as the one that just played
+   * (lib/sourcepref.ts), then as Play on its page would try them. A kind Settings keeps for last goes on only if the
+   * viewer picked it by hand for this title.
+   */
+  const nextOrder = (title: Title, found: Stream[], playing: Stream | undefined): Stream[] => {
+    const own = sourcePrefs.recall(title.id);
+    const skip = (s: Stream) => isDead(s) || (!(own && !own.auto) && keptForLast(s, settings.picture));
+    const same = settings.playback.rememberSource && playing ? found[matchPref(prefOf(playing, Date.now()), found, skip)] : undefined;
+    if (same) console.info("[autoplay] next episode: the same release as before");
+    const ranked = rankSources(found, viewerRules(settings.playback, settings.picture, { providerOrder: pluginStore.providerOrder(), isDead, title: { name: title.name, year: title.year } }));
+    return same ? [same, ...ranked.filter((s) => s !== same)] : ranked;
+  };
+
   const joinParty = (raw: string) => {
     const code = normalizeCode(raw);
     if (!code) return island.push({ key: "party", text: tr('"{code}" is not a party code', { code: raw.trim() }), level: "error" });
@@ -725,7 +744,8 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
         onUpdateSettings={setSettings}
         header={embedded.header}
         apps={embedded.apps}
-        hostTabs={embedded.settingsTabs}
+        parts={embedded.settingsParts}
+        smartThings={embedded.smartThings}
         voice={embedded.voice}
         initialTab={hub?.category}
         onSearch={() => embedded.onSearch?.()}
@@ -779,6 +799,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
           spoilerProtection={settings.playback.spoilerProtection}
           startAfter={settings.playback.startAfter}
           limits={settings.playback}
+          picture={settings.picture}
           remember={settings.playback.rememberSource}
           sheetOrder={settings.playback.sheetOrder}
           onPlay={(title, episode, found, start, manual) => {
@@ -851,8 +872,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
             void streams
               .get(next.id, fileHintFor(next), streamType(view.itemType))
               .then((found) => {
-                const same = settings.playback.rememberSource && playing ? matchPref(prefOf(playing, Date.now()), found, isDead) : -1;
-                const first = found[same >= 0 ? same : 0];
+                const [first] = nextOrder(view.title, found, playing);
                 if (first && safeToCheck(Boolean(loadDebrid().torboxAhead))(first)) return streams.warm(first.url);
               })
               .catch(() => {})
@@ -885,15 +905,13 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
               return;
             }
             // The next episode starts with the same kind of release as the one that just played (lib/sourcepref.ts).
-            const same = settings.playback.rememberSource && playing ? matchPref(prefOf(playing, Date.now()), found, isDead) : -1;
-            if (same >= 0) console.info("[autoplay] next episode: the same release as before");
             mark("ok");
             setView({
               name: "player",
               itemType: view.itemType,
               title: view.title,
               episode: next,
-              streams: same > 0 ? [found[same], ...found.filter((_, i) => i !== same)] : found,
+              streams: nextOrder(view.title, found, playing),
               start: 0,
             });
           }}

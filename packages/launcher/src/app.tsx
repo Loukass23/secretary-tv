@@ -82,7 +82,7 @@ import { cardRows, halfwayVideoItem, youtubeCard } from "./youtube/card-rows.ts"
 import { youtubeNow } from "./youtube/keep.ts";
 import type { Seen } from "./youtube/library.ts";
 import { videoMenu } from "./youtube/menu.ts";
-import { youtubeTab } from "./youtube/settings.tsx";
+import { youtubePart } from "./youtube/settings.tsx";
 import { applyLook, loadSettings, onSettings, saveHome } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { dismiss, loadDismissed, saveDismissed } from "./dismissed.ts";
 import { loadRowLooks, ROW_SHAPE_LABEL, type RowShape, rowShape, saveRowLooks, stepShape } from "./row-look.ts";
@@ -161,11 +161,11 @@ import { lightCount, lightsOnLabel } from "./light-count.ts";
 import { MoodPanel } from "./mood.tsx";
 import { activeMood, allMoods, mainMoods, type Mood, setActiveMood } from "./moods.ts";
 import { readTvPicture } from "./picture-mode.ts";
-import { ACCOUNTS_TAB, accountsTab, simkl, startTrackers } from "./accounts-settings.tsx";
+import { accountsPart, simkl, startTrackers } from "./accounts-settings.tsx";
 import { connectMdblist } from "./mdblist-account.tsx";
-import { settled, SMARTTHINGS_TAB, smartThingsTab } from "./smartthings-settings.tsx";
+import { settled, smartThingsPart } from "./smartthings-settings.tsx";
 import { notePlaying } from "./updates.ts";
-import { updatesTab } from "./updates-settings.tsx";
+import { updatesPart } from "./updates-settings.tsx";
 import type { PanelHeader } from "./panel-header.tsx";
 import { WatchTogether } from "./party.tsx";
 import { ProfilePage } from "./profile.tsx";
@@ -173,7 +173,7 @@ import { dimLevel } from "./dim.ts";
 import { listOthers, loadOthersOff, mergeGoing, openOther, otherEpisode, othersShown, othersWithout, type OtherTitle, saveOthersOff } from "./other-apps.ts";
 import { ownerMark } from "@secretary/phone/src/relay/protocol.ts";
 import { mayOpen, type PhoneHost, phoneChanged, startPhone } from "./phone.ts";
-import { phonesTab } from "./phone-settings.tsx";
+import { phonesPart } from "./phone-settings.tsx";
 import { saverItems, sendSaver } from "./saver.ts";
 import { listInputs, openInput } from "./tv-inputs.ts";
 import { allApps, APP_ORDER_KEY, APPS_ACROSS, CARD_ACROSS, loadAppOrder, moveApp, orderApps, type ShelfItem, shelfItems, type TvInput } from "./shelf.ts";
@@ -569,7 +569,7 @@ export function App() {
   const speakTimer = useRef<ReturnType<typeof setTimeout>>();
   const [devices, setDevices] = useState<StDevice[]>([]);
   const [scenes, setScenes] = useState<StScene[]>([]);
-  // The rooms of the homes the lights are in, for Settings › SmartThings: read once per set of homes.
+  // The rooms of the homes the lights are in, for Settings › Automation: read once per set of homes.
   const [stRooms, setStRooms] = useState<StRoom[]>([]);
   const homesKey = [...new Set(devices.map((d) => d.locationId).filter((l): l is string => Boolean(l)))].sort().join(",");
   useEffect(() => {
@@ -583,7 +583,7 @@ export function App() {
       live = false;
     };
   }, [homesKey]);
-  // Switches made in Settings › SmartThings count at once until a poll confirms them.
+  // Switches made in Settings › Automation count at once until a poll confirms them.
   useEffect(() => settled(devices), [devices]);
   const lux = useMemo(() => roomLux(devices), [devices]);
   const theme = useMemo(() => themeFor(themePref, new Date().getHours(), lux), [themePref, time, lux]);
@@ -1751,19 +1751,20 @@ export function App() {
     assistantOpen: extAssistant !== null,
     onAssistant: kids ? undefined : openExternalAssistant,
     onContext: setCatalogCtx,
-    // Settings › SmartThings: the effects, routines and lights the Mood panel's moods are built from.
-    // Settings › Accounts: the watch trackers (Simkl). Settings › Updates: new versions of Secretary.
-    settingsTabs: [
+    // What Secretary adds to Settings: YouTube to Playback; the effects, routines and lights the Mood panel's moods are
+    // built from to Automation; the watch trackers and the phones to Accounts; new versions of Secretary to System.
+    settingsParts: [
+      ...(kids ? [] : [youtubePart(youtubeNow().lib)]),
       ...(homeConfigured()
-        ? [smartThingsTab({ devices, scenes, rooms: stRooms, command: (id, c) => home.command(id, c), onChange: () => pollHomeSoon() })]
+        ? [smartThingsPart({ devices, scenes, rooms: stRooms, command: (id, c) => home.command(id, c), onChange: () => pollHomeSoon() })]
         : []),
-      ...(kids ? [] : [youtubeTab(youtubeNow().lib)]),
-      accountsTab(),
-      ...(PHONE_URL ? [phonesTab()] : []),
-      updatesTab(),
+      accountsPart(),
+      ...(PHONE_URL ? [phonesPart()] : []),
+      updatesPart(),
     ],
+    smartThings: homeConfigured(),
     voice: VOICE_KEYS,
-    // Settings › Apps lists what the Apps card could show; the TV's own settings have their place in the profile menu.
+    // Settings › Home screen lists what the Apps card could show; the TV's own settings have their place in the profile menu.
     apps: appsOnCard(apps, [], OWN_PLACES).map((a) => ({
       id: a.id,
       name: a.name.replace(/^Secretary\s+/, ""),
@@ -3213,8 +3214,8 @@ export function App() {
           }}
           accounts={[
             { label: "Nuvio", value: me ? tr("Watching as {name}", { name: me.name }) : tr("Not signed in"), run: () => runMenu(0) },
-            { label: "Simkl", value: simkl()?.signedIn() ? tr("Connected") : tr("Not connected"), run: () => browse({ type: "movie", hub: { tab: "settings", category: ACCOUNTS_TAB } }) },
-            { label: "SmartThings", value: homeConfigured() ? tr("Connected") : tr("Not set up"), run: () => browse({ type: "movie", hub: { tab: "settings", category: SMARTTHINGS_TAB } }) },
+            { label: "Simkl", value: simkl()?.signedIn() ? tr("Connected") : tr("Not connected"), run: () => browse({ type: "movie", hub: { tab: "settings", category: "Accounts" } }) },
+            { label: "SmartThings", value: homeConfigured() ? tr("Connected") : tr("Not set up"), run: () => browse({ type: "movie", hub: { tab: "settings", category: "Automation" } }) },
           ]}
           recent={continueItems.slice(0, 12).map((e) => ({ poster: posterUrl(e.title), title: e.title.name, open: () => playTitle(e.type, e.title, false) }))}
           onJoinRoom={(code) =>
@@ -3246,7 +3247,7 @@ export function App() {
           active={extAssistant === null}
           onAssistant={openExternalAssistant}
           onMood={applyMood}
-          onSetup={() => browse({ type: "movie", hub: { tab: "settings", category: SMARTTHINGS_TAB } })}
+          onSetup={() => browse({ type: "movie", hub: { tab: "settings", category: "Automation" } })}
           onClose={() => setView("home")}
         />
       ) : view === "search" ? (

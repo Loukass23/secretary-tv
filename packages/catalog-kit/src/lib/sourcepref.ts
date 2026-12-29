@@ -112,7 +112,7 @@ const compare = (a: readonly number[], b: readonly number[]) => {
 export function matchPref(
   pref: SourcePref,
   candidates: readonly Stream[],
-  /** Sources that failed recently (lib/deadlinks.ts) are never the match: the next closest is. */
+  /** Sources that failed recently (lib/deadlinks.ts), or that Settings keeps for last, are never the match: the next closest is. */
   isDead: (s: Stream) => boolean = () => false,
 ): number {
   let best = -1;
@@ -158,12 +158,12 @@ export function createSourcePrefs(kv: KV, now: () => number = Date.now) {
     );
 
   return {
-    /** The viewer's pick for this title: their own from the sheet first, else an automatic one that played. */
-    recall(id: string): SourcePref | null {
+    /** The viewer's pick for this title: their own from the sheet first, else an automatic one that played (`auto`). */
+    recall(id: string): (SourcePref & { auto?: true }) | null {
       const t = load();
       const k = titleKey(id);
-      for (const p of [t.manual[k], t.auto[k]]) if (p && fresh(p)) return p;
-      return null;
+      if (t.manual[k] && fresh(t.manual[k])) return t.manual[k];
+      return t.auto[k] && fresh(t.auto[k]) ? { ...t.auto[k], auto: true } : null;
     },
     remember(kind: "manual" | "auto", id: string, s: Stream): void {
       const t = load();

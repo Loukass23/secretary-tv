@@ -53,7 +53,7 @@ Put `SECRETARY_TV_LAUNCHER_ID=ScrtLaunch` in `.env.tizen` to make it permanent. 
 `<id>.Launcher`, so a deploy updates the installed app in place and keeps its data. Uninstalling it removes it cleanly;
 nothing else on the TV was touched.
 
-After that first install, new versions come from Settings › Updates on the TV (`releases.md`).
+After that first install, new versions come from Settings › System on the TV (`releases.md`).
 
 ## Autorun (you do this in the TV's own settings)
 
@@ -199,7 +199,7 @@ again goes to the assistant; it fades out while a card is open or the assistant 
   banner, on a Samsung TV its icon and name (YouTube and Workspace with their own icons, `src/app-icons.ts`).
 - **A long OK** on an app opens its menu: Move (Up and Down too in the card), Hide from the home, App details (Android), and
   the way to the other place, card or shelf. In All apps, "First of the apps" puts one there. The order is the profile's
-  (`nest.appOrder`, `src/home-prefs.ts`); what is hidden is the TV's (Settings › Apps).
+  (`nest.appOrder`, `src/home-prefs.ts`); what is hidden is the TV's (Settings › Home screen).
 - The `apps` card key stands for both, so taking them off, putting them back (Add to home) and the family manager's switch work either
   way. A child's profile has none.
 - The tiles are flat: a frosted surface each would be eight more layers to blend under every move.
@@ -358,14 +358,32 @@ the next category, Down goes into its lines, and only the lines around focus are
 
 | Tab | What is in it |
 | --- | --- |
-| Watching | Resume from Continue watching, spoiler protection (off by default: the still and synopsis of unwatched episodes are blurred, titles stay readable), skipping intros, the pause panel, Up next, audio and subtitle languages, movie lights |
-| Sources | How a source is picked (start after, remember my source, file sizes, list order), then the repositories, debrid keys and addons |
-| Home screen | Secretary's feature switches (below) |
-| Apps | One line per app the shelf could show; OK hides or shows it |
-| Appearance | Accent colour, language (`docs/language.md`), clock, boot animation, poster colour and the collection looks |
-| SmartThings (Secretary's, when set up) | Light effects, routines and lights (`launcher/src/smartthings-settings.tsx`) |
-| Accounts (Secretary's) | Simkl and AniList: connect from the phone, sync now, disconnect (`launcher/src/accounts-settings.tsx`, `docs/simkl.md`, `docs/anilist.md`) |
-| Advanced | The autoplay patterns and "Restore default settings" (a second OK confirms) |
+| Playback | Resume from Continue watching, skipping intros, Up next, the pause panel, spoiler protection (off by default: the still and synopsis of unwatched episodes are bands, titles stay readable); audio and subtitle languages; how YouTube videos play |
+| Picture and sound | What the TV can do, and which sources go first for it (below) |
+| Sources | How a source is picked (start after, remember my source, file sizes, list order, the autoplay patterns), then the repositories, debrid keys and addons |
+| Home screen | Secretary's feature switches (below), the Home button, and the TV's apps: as a card or a shelf, then one line per app that OK hides or shows |
+| Appearance | Language first (`docs/language.md`), then colours, fonts, clock and movement, the collection looks, dimming |
+| Automation | Movie lights, then with SmartThings set up its light effects, moods, routines and lights (`launcher/src/smartthings-settings.tsx`); without it, what is missing |
+| Accounts | Who is asked at start, the watch trackers and YouTube (`launcher/src/accounts-settings.tsx`, `docs/simkl.md`, `docs/anilist.md`), then the phones (`docs/phone.md`) |
+| System | New versions (`docs/releases.md`), what the TV can do, and "Restore default settings" (a second OK confirms) |
+
+Lines under one heading are a `group` (`SettingItemDef.group`, `HostSettingRow.group`): the heading shows over the first of them, takes no
+focus, and scrolls with the list. What Secretary knows and the catalog does not (YouTube, SmartThings, accounts, phones, updates) comes as
+`HostSettingsPart`s (`catalog-kit/src/host.ts`), each naming the tab its lines go to, after the tab's own.
+
+**Picture and sound** (`catalog-kit/src/lib/picture.ts`) is kept for the TV, like the lights, not for the profile. All of it orders sources and
+hides none; the preview beside each line is the ranking itself at work on five made-up copies of a film.
+
+- **HDR**: Prefer puts it first among sources of the best resolution. Avoid tries it only when there is nothing else in the viewer's language.
+- **Dolby Vision**: on Automatic, a source that has nothing under it (no HDR10) goes last where the TV has no Dolby Vision, as its colours come
+  out wrong; no Samsung TV has it. A source says so itself, or is from a disc, where HDR10 is always there. Avoid puts every Dolby Vision
+  source last.
+- **Highest quality**: Automatic is what the TV shows; 1080p keeps 4K for last, for a slow connection; 4K counts it whatever the device says.
+- **Sound**: surround or stereo first among sources with the same picture.
+- **Match the film's frame rate** (Android, `docs/android.md`).
+
+What Settings keeps for last is not taken up again from an earlier title or episode either (`lib/sourcepref.ts`), unless the viewer picked it by
+hand. The next episode is ranked by the same rules as Play (`lib/viewerrules.ts`).
 
 Secretary's own preferences are the `home` section of the same settings (`sectv:settings:v1`), read by the launcher
 through `launcher/src/features.ts` and kept in step with `onSettings`:
@@ -443,7 +461,7 @@ last 8 turns in memory with no server call:
   Severance · Sci-Fi").
 - **Title questions** ("what's this about?", "is it any good?", "who's in this?", "catch me up", "what's the next
   episode about?") answer about the focused card or tile from catalog metadata (`packages/assistant/src/title-qa.ts`),
-  even without Gemini, and strip unwatched episode synopses beforehand whenever Settings › Watching › Spoiler protection
+  even without Gemini, and strip unwatched episode synopses beforehand whenever Settings › Playback › Spoiler protection
   is Blur or Hide.
 - **The weather** ("what's the weather", "what's the weather tomorrow", "is it cold tonight", "do I need an umbrella") is
   answered from the forecast (now, the next hours and tomorrow), with no Gemini call.
