@@ -83,6 +83,12 @@ function sizeIn(text: string): string | undefined {
   return n && `${n.replace(",", ".")} ${unit.toUpperCase()}B`;
 }
 
+/** "12.3 GB" or "700 MB" in GB; null for no size. */
+export function gbIn(size: string | undefined): number | null {
+  const [, n, unit] = /(\d+(?:\.\d+)?)\s*(GB|MB)/i.exec(size ?? "") ?? [];
+  return n ? Number(n) / (unit.toUpperCase() === "MB" ? 1024 : 1) : null;
+}
+
 /** "12.3 GB" from a byte count, as the providers' text writes it. */
 const sizeOf = (bytes: number) =>
   bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;

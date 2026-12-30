@@ -220,6 +220,23 @@ test("host: providers in parallel, torrents through debrid in the user's order, 
   assert.deepEqual(checked, ["pm:1", "tb:1"]);
 });
 
+test("host: a provider is still searching until its checked torrents are in the list", async () => {
+  const f = fakeFetch({ [`${REPO}/manifest.json`]: json(MANIFEST), [`${REPO}/providers/alpha.js`]: () => new Response(ALPHA), "https://api.example/movie/603": json({ ok: true }) });
+  const store = createPluginStore({ kv: memoryKv(), fetch: f, defaults: [REPO] });
+  await store.refresh();
+  const host = createPluginHost({
+    store,
+    runner: inlineRunner(f),
+    target: async () => ({ tmdbId: "603", mediaType: "movie", season: null, episode: null }),
+    debrid: () => [{ id: "tb", label: "tb", checkCached: async (h) => (await new Promise((r) => setTimeout(r, 30)), log.push("checked"), new Set(h)), resolve: async () => null }],
+  });
+  const log: string[] = [];
+  let listed = 0;
+  await host.find("tt0133093", "movie", undefined, { onStatus: (s) => log.push(s[0].state), onUpdate: (u) => void (listed ||= u.streams.length) });
+  assert.deepEqual(log, ["searching", "checked", "ok"]);
+  assert.ok(listed > 1);
+});
+
 test("host: a provider that never answers is cut at its deadline; the others still count", async () => {
   const kv = memoryKv();
   const manifest = { scrapers: [

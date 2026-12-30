@@ -316,6 +316,21 @@ export function createPluginHost({
     // result can already hold cached torrents. Providers that answer close together share one check.
     const cachedBy = new Map<string, DebridId>();
     const checked = new Set<string>();
+    /** Of those, the ones the debrid services have answered for. */
+    const settled = new Set<string>();
+    // A provider has answered once its sources are in the list: Play waits for the source it remembers while the provider is
+    // still searching, and would start another one between its answer and the check.
+    const answers = new Map<number, Pick<ProviderStatus, "state" | "count" | "ms">>();
+    const say = () => {
+      let some = false;
+      for (const [i, a] of answers) {
+        if (found[i].some((it) => checked.has(it.key) && !settled.has(it.key))) continue;
+        status[i] = { ...status[i], ...a };
+        answers.delete(i);
+        some = true;
+      }
+      if (some) onStatus?.(status.slice());
+    };
     let pending: string[] = [];
     let checkTimer: ReturnType<typeof setTimeout> | undefined;
     let checking: Promise<void> = Promise.resolve();
@@ -326,6 +341,8 @@ export function createPluginHost({
       pending = [];
       checking = checking.then(async () => {
         for (const [h, svc] of await checkTorrents(batch)) cachedBy.set(h, svc);
+        for (const h of batch) settled.add(h);
+        say();
         snapshot(false);
       });
     };
@@ -341,6 +358,7 @@ export function createPluginHost({
             : strict && hashLink(it) ? [it.key] : [],
       );
       for (const h of fresh) checked.add(h);
+      say();
       if (!fresh.length) return snapshot(false);
       pending.push(...fresh);
       checkTimer ??= setTimeout(runCheck, CHECK_DEBOUNCE_MS);
@@ -358,11 +376,11 @@ export function createPluginHost({
           const it = toItem(r, job.name);
           return it ? [{ ...it, provider: job.id }] : [];
         });
-        status[i] = { ...status[i], state: found[i].length ? "ok" : "empty", count: found[i].length, ms: now() - t0 };
+        answers.set(i, { state: found[i].length ? "ok" : "empty", count: found[i].length, ms: now() - t0 });
       } catch (err) {
         status[i] = { ...status[i], state: "error", ms: now() - t0, error: String((err as Error).message ?? err) };
+        onStatus?.(status.slice());
       }
-      onStatus?.(status.slice());
       answered(i);
     };
     const work = async () => {

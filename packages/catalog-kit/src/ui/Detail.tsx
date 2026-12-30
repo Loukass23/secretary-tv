@@ -64,6 +64,7 @@ import { ago, failureLabel } from "../lib/failures.ts";
 import { sizeLabel } from "../lib/say.ts";
 import { onPluginStatus, pluginStore, pluginsActive, shortName } from "../lib/plugins.ts";
 import { rankSources, type Rules } from "../lib/rules.ts";
+import { linkMbps, loadFor, runtimeMin, tooHeavy } from "../lib/speed.ts";
 import { matchPref } from "../lib/sourcepref.ts";
 import { type MenuLine, stepTitleMenu, type TitleAction, titleMenu } from "../lib/titlemenu.ts";
 import { parseStreamInfo, type Stream, type StreamClient } from "../lib/streams.ts";
@@ -72,7 +73,7 @@ import { type CatalogType, isSeries, streamType, type Title, type Video } from "
 import { cancelPreload, deadLinks, preload, prepareAheadEnabled, sourcePrefs } from "../player/session.ts";
 import { HeroLayers, TitleMark, useBase, useHeroArt, useLogo } from "./art.tsx";
 import { island } from "./Island.tsx";
-import { applyFilters, type Filter, filterChips, filterLabel, focusable, hiddenBy, isVerified, type SheetOrder, sheetRows, sourceLanguages } from "./sheet.ts";
+import { applyFilters, type Filter, filterChips, filterLabel, focusable, heavyNote, hiddenBy, isVerified, type SheetOrder, sheetRows, sourceLanguages } from "./sheet.ts";
 import "./detail.css";
 import "./party.css";
 
@@ -634,20 +635,24 @@ export function Detail({
   // Sources that failed recently get a mark in the sheet with when and why (lib/deadlinks.ts, lib/failures.ts).
   const failedOf = useMemo(() => deadLinks.snapshot(), [sourcesOpen, shown, visit]);
   const parsedStreams = useMemo(() => (ready ? ready.map(parseStreamInfo) : []), [ready]);
-  // What autoplay prefers (lib/rules.ts): no recent failure, inside the size limits, best resolution, provider order.
+  // What autoplay prefers (lib/rules.ts): no recent failure, not too heavy for the connection, inside the size limits, best resolution, provider order.
   // Built once per change, not per key press: ranking parses every source, and each failure lookup reads storage.
   const providerOrder = pluginStore.providerOrder().join(",");
+  // The connection's speed holds for a visit, or the source prepared ahead could change as its own speed comes in: only the
+  // first one ever measured counts at once.
+  const link = useMemo(linkMbps, [title.id, visit, sourcesOpen, linkMbps() == null]);
   const rules = useMemo<Rules>(() => {
     return viewerRules(limits, picture, {
       providerOrder: providerOrder ? providerOrder.split(",") : [],
       isDead: (s) => failedOf(s) != null,
       title: { name: title.name, year: title.year },
+      load: loadFor(runtimeMin(meta.runtime), series, link),
     });
-  }, [title.name, title.year, limits?.maxSizeGb, limits?.minSizeGb, limits?.require, limits?.prefer, limits?.audioLangs, limits?.subLangs, picture, providerOrder, failedOf]);
+  }, [title.name, title.year, meta.runtime, series, link, limits?.maxSizeGb, limits?.minSizeGb, limits?.require, limits?.prefer, limits?.audioLangs, limits?.subLangs, picture, providerOrder, failedOf]);
   // The viewer's source from last time (lib/sourcepref.ts), read again when the sources change or the page is back.
   const pref = useMemo(() => (remember ? sourcePrefs.recall(title.id) : null), [remember, title.id, ready, sourcesOpen, visit]);
   const { previous, bestIdx, best } = useMemo(() => {
-    const prefIn = (list: Stream[] | null) => (pref && list ? matchPref(pref, list, (s) => rules.isDead?.(s) || Boolean(pref.auto && picture && keptForLast(s, picture))) : -1);
+    const prefIn = (list: Stream[] | null) => (pref && list ? matchPref(pref, list, (s) => rules.isDead?.(s) || Boolean(pref.auto && ((picture && keptForLast(s, picture)) || tooHeavy(s, rules.load)))) : -1);
     const pickIn = (list: Stream[]) => plannedIndex(list, rules, list[prefIn(list)]);
     return {
       // The same kind of release as last time, if this list has one: it goes first, marked in the sheet.
@@ -660,8 +665,8 @@ export function Detail({
   const topParsed = parsedStreams[bestIdx];
   // The sheet's lines (ui/sheet.ts): grouped by quality with the best first, or in the providers' order.
   const sheetItems = useMemo(
-    () => (shown ? sheetRows(shown, { best, order: sheetOrder, isLow: (s) => failedOf(s) != null }) : []),
-    [shown, best, sheetOrder, failedOf, lang],
+    () => (shown ? sheetRows(shown, { best, order: sheetOrder, isLow: (s) => failedOf(s) != null, heavy: (s) => tooHeavy(s, rules.load) }) : []),
+    [shown, best, sheetOrder, failedOf, rules, lang],
   );
   const rowsAt = useMemo(() => focusable(sheetItems), [sheetItems]);
 
@@ -1388,7 +1393,7 @@ export function Detail({
                                 ? `⚠ ${tr("Failed {when}", { when: ago(Date.now() - failed.at) })} · ${failureLabel(failed.reason)}`
                                 : st === previous
                                   ? `★ ${tr("Your previous choice")} · ${tags}`
-                                  : tags
+                                  : heavyNote(tooHeavy(st, rules.load)) + tags
                           }
                           meta={st.notice ? tr("Notice") : p.size ? sizeLabel(p.size) : tr("Cached")}
                           color={st === best ? "var(--sg-accent)" : undefined}

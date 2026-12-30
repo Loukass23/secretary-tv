@@ -15,6 +15,7 @@ import { atEnd, cardAt, type Countdown, countdownSec, durationWatch, prefetchAt,
 import { checkFailure, failureLabel, failureReason, worthProbing } from "../lib/failures.ts";
 import { checkSource, createVerifier, safeToCheck } from "../lib/verify.ts";
 import { sizeLabel } from "../lib/say.ts";
+import { loadFor, tooHeavy } from "../lib/speed.ts";
 import { parseStreamInfo, type Stream } from "../lib/streams.ts";
 import type { CatalogType, Title, Video } from "../lib/types.ts";
 import { createHtml5Player } from "../player/html5.ts";
@@ -506,6 +507,11 @@ export function PlayerView({
     else if (a === "sources") openSources();
     else if (a === "picture") menuPick("top", { id: "aspect", label: tr("Picture") }, 1);
   };
+  /** Too heavy for the connection, by the file's own length: this title's sources all run about as long. */
+  const heavy = useMemo(() => {
+    const load = loadFor(Math.round(time.dur / 60) || null, type !== "movie");
+    return (s: Stream) => tooHeavy(s, load);
+  }, [sourcesOpen]);
   /** Sources from the pause menu: the sheet opens at once and fills when the search answers (usually from its cache). */
   const openSources = () => {
     if (!findSources) return;
@@ -1104,6 +1110,7 @@ export function PlayerView({
           heading={episode ? `${episodeLabel(episode)} ${episodeName(episode.name)}` : title.name}
           order={sheetOrder}
           isLow={(s) => deadLinks.get(s) != null}
+          heavy={heavy}
           onPick={switchSource}
           onClose={() => setSourcesOpen(false)}
         />

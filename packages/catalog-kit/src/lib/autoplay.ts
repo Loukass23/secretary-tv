@@ -1,6 +1,7 @@
 import { tr } from "@secretary/tv-kit";
 import type { ProviderStatus } from "@secretary/plugins";
 import { inLimits, inScope, pickIndex, devicePlays, type Rules, soundSure, suits } from "./rules.ts";
+import { tooHeavy } from "./speed.ts";
 import { parseStreamInfo, type Stream } from "./streams.ts";
 
 /** Settings › Playback "Start playing after": how long Play may wait for slower providers. */
@@ -62,7 +63,7 @@ export function plannedIndex(list: readonly Stream[], rules: Rules = {}, remembe
  * search is over); a remembered source plays as soon as it is there, whether or not the search is over; a finished
  * search plays its best; a remembered source is waited for while its provider is still searching; once the wait from
  * the setting has run out the best so far plays; before that, only a source nothing can beat (4K, inside the size
- * limits) starts early, unless the setting waits for every provider. "Best" is the first of lib/rules.ts rankSources.
+ * limits, not too heavy for the connection) starts early, unless the setting waits for every provider. "Best" is the first of lib/rules.ts rankSources.
  */
 export function decide({ candidates, status, done, elapsedMs, waitMs, remembered, rules = {} }: DecideInput): Decision {
   if (!candidates.length) return done ? { none: "no sources" } : { wait: "nothing found yet" };
@@ -85,6 +86,6 @@ export function decide({ candidates, status, done, elapsedMs, waitMs, remembered
   // "When every provider has answered" means exactly that, even with a 4K source in hand.
   if (waitMs == null) return { wait: "waiting for every provider" };
   const top = candidates[best];
-  if (scoped && isTop(top, rules) && inLimits(top, rules) && !rules.isDead?.(top)) return { go: best, reason: "a source at the best resolution is here" };
+  if (scoped && isTop(top, rules) && inLimits(top, rules) && !tooHeavy(top, rules.load) && !rules.isDead?.(top)) return { go: best, reason: "a source at the best resolution is here" };
   return { wait: "waiting for a better source" };
 }

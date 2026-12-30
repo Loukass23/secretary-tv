@@ -12,6 +12,7 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | Player | `Player.kt`, and `catalog-kit/src/player/android.ts` on the page's side |
 | The screen at the film's frame rate | `ScreenRate.kt`, and `FilmReaders.kt`, which reads the rate of a Matroska film |
 | The screen kept on | `Awake.kt`, for films and YouTube |
+| The connection's speed | `Speed.kt`; `catalog-kit/src/lib/speed.ts` keeps it |
 | What the device, screen and sound output play | `Device.kt`, read by `catalog-kit/src/lib/device.ts` |
 | Earphone buttons | `Buttons.kt` |
 | YouTube's player, in a WebView without the bridge | `YoutubeView.kt`, and `launcher/src/youtube/player.ts` on the page's side (`docs/youtube.md`) |
@@ -128,6 +129,14 @@ which by HDMI also turns the projector and the receiver off. Until December 2026
 that is over, closed or behind another app lets go at once. `adb shell "dumpsys window | grep mHoldScreenWindow"` names the
 window that keeps the screen on, or `null`. Look with the inspector detached: Chromium keeps the screen on by itself for as long
 as one is attached.
+
+## The connection's speed
+
+`Speed.kt` counts the bytes of a source while the buffer fills, from its first byte, and says the speed once that took 3
+seconds (or 24 MB came sooner), then each time there is twice as much to go by. Once the buffer is full nothing is
+counted: the film is then read no faster than it plays. ExoPlayer's own `BandwidthMeter` is of no use for this, as it divides
+by the whole time a connection was open. A title page prepares its film ahead, so there is often a speed before Play. What
+is done with it is in `plugins.md`, "Too heavy for the connection".
 
 ## The sound track
 

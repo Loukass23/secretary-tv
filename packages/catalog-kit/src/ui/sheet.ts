@@ -24,12 +24,13 @@ function sectionOf(s: Stream): (typeof SECTIONS)[number] {
 
 /**
  * The sheet's lines. Grouped: "Best for this TV" with the source autoplay would start, then a section per quality with
- * its count ("4K HDR · 12"), the largest file first in each, sizes the source does not say after, and sources that
- * failed recently or are provider messages last. Provider order: the list as it is, with no headers.
+ * its count ("4K HDR · 12"), the largest file first in each, sizes the source does not say after, then those too heavy for
+ * the connection (`heavy` gives their rate, lib/speed.ts) from the lightest, and sources that failed recently or are
+ * provider messages last. Provider order: the list as it is, with no headers.
  */
 export function sheetRows(
   streams: readonly Stream[],
-  { best, order = "grouped", isLow = () => false }: { best?: Stream; order?: SheetOrder; isLow?: (s: Stream) => boolean },
+  { best, order = "grouped", isLow = () => false, heavy = () => null }: { best?: Stream; order?: SheetOrder; isLow?: (s: Stream) => boolean; heavy?: (s: Stream) => number | null },
 ): SheetItem[] {
   const key = (s: Stream, i: number) => `${i}:${s.url}`;
   const indexed = streams.map((s, i) => ({ s, i }));
@@ -43,14 +44,18 @@ export function sheetRows(
   for (const section of SECTIONS) {
     const rows = indexed
       .filter(({ s }) => s !== best && sectionOf(s) === section)
-      .map((x) => ({ ...x, gb: sizeGb(x.s), low: isLow(x.s) || Boolean(x.s.notice) }))
-      .sort((a, b) => Number(a.low) - Number(b.low) || (b.gb ?? -1) - (a.gb ?? -1) || a.i - b.i);
+      .map((x) => ({ ...x, gb: sizeGb(x.s), low: isLow(x.s) || Boolean(x.s.notice), heavy: heavy(x.s) ?? 0 }))
+      .sort((a, b) => Number(a.low) - Number(b.low) || a.heavy - b.heavy || (b.gb ?? -1) - (a.gb ?? -1) || a.i - b.i);
     if (!rows.length) continue;
     items.push({ kind: "header", key: `h:${section}`, label: `${tr(section)} · ${rows.length}` });
     for (const { s, i } of rows) items.push({ kind: "row", key: key(s, i), stream: s, best: false });
   }
   return items;
 }
+
+/** What the sheet says before a source's tags when the connection cannot take it. */
+export const heavyNote = (mbps: number | null | undefined) =>
+  mbps ? `${tr("Too heavy for your connection · {n} Mb/s", { n: Math.round(mbps) })} · ` : "";
 
 /** The positions in `items` that can take focus (the sources, not the headers). */
 export const focusable = (items: readonly SheetItem[]) =>

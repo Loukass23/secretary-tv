@@ -1,5 +1,6 @@
 import { type AndroidEvent, onAndroid, postAndroid } from "@secretary/tv-kit";
 import { loadSettings } from "../lib/settings.ts";
+import { noteSpeed } from "../lib/speed.ts";
 import { PREPARE_ADAPTIVE_TIMEOUT_MS, PREPARE_TIMEOUT_MS } from "./avplay.ts";
 import { type AspectMode, audioTracks } from "./tracks.ts";
 import type { PlayerEvents, TvPlayer } from "./types.ts";
@@ -102,6 +103,8 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
         return starting?.later(Number(e.ms));
       case "time":
         return tell();
+      case "speed":
+        return noteSpeed(token, Number(e.mbps));
       case "buffering":
         if (started) events.onBuffering(e.on === true);
         return;

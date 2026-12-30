@@ -1119,6 +1119,7 @@ export const FR: Texts = {
   Audio: "Audio",
   "Auto-picked": "Choisie d'office",
   "Your previous choice": "Choix précédent",
+  "Too heavy for your connection · {n} Mb/s": "Trop lourde pour votre connexion · {n} Mb/s",
   "ⓘ A message from the provider, not a film": "ⓘ Un message du fournisseur, pas un film",
   Notice: "Message",
   Cached: "En cache",

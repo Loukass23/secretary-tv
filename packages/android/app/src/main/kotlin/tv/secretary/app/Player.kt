@@ -54,6 +54,7 @@ class Player(
     private var started = false
     private var aspect = "fit"
     private var video = VideoSize.UNKNOWN
+    private var speed: Speed? = null
     /** A link that drops pauses a film as pulled earphones do, but not while the screen gets over a change of rate. */
     private val rate = ScreenRate(activity, main) { steady -> exo?.setHandleAudioBecomingNoisy(steady) }
 
@@ -110,7 +111,9 @@ class Player(
         release()
         token = asked
         aspect = "fit"
-        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+        val measure = Speed { send(event("speed").put("mbps", it)) }
+        speed = measure
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setTransferListener(measure)
         val selector = DefaultTrackSelector(activity).apply {
             // Bluetooth earphones connected or left during a film change what the output takes: choose the track again.
             setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
@@ -153,6 +156,7 @@ class Player(
         rate.stopWaiting()
         exo?.release()
         exo = null
+        speed = null
         buttons.off()
         started = false
         ready = false
@@ -186,6 +190,7 @@ class Player(
     private val tick = object : Runnable {
         override fun run() {
             val p = exo ?: return
+            speed?.look()
             if (p.isPlaying) event("time").put("pos", p.currentPosition).put("dur", duration(p)).also(send)
             main.postDelayed(this, TICK_MS)
         }
@@ -226,6 +231,10 @@ class Player(
             if (playWhenReady) started = true
             if (started && !hidden) buttons.on(playWhenReady, p.currentPosition)
             send(event("wanted").put("on", playWhenReady))
+        }
+
+        override fun onIsLoadingChanged(isLoading: Boolean) {
+            if (current) speed?.filling(isLoading)
         }
 
         override fun onTracksChanged(tracks: Tracks) {

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SHEET_START, type SheetNav, stepSheet } from "../lib/playersources.ts";
 import { sizeLabel } from "../lib/say.ts";
 import { parseStreamInfo, type Stream } from "../lib/streams.ts";
-import { applyFilters, type Filter, filterChips, filterLabel, focusable, hiddenBy, isVerified, type SheetOrder, sheetRows, sourceLanguages } from "./sheet.ts";
+import { applyFilters, type Filter, filterChips, filterLabel, focusable, heavyNote, hiddenBy, isVerified, type SheetOrder, sheetRows, sourceLanguages } from "./sheet.ts";
 import "./player.css";
 
 const SHEET = { x: 1060, y: 60, w: 800, h: 960 };
@@ -28,13 +28,15 @@ export interface PlayerSourcesProps {
   order?: SheetOrder;
   /** Recently failed sources go last in their section (lib/deadlinks.ts). */
   isLow?: (s: Stream) => boolean;
+  /** The rate of a source too heavy for the connection (lib/speed.ts): those go after the others, and say so. */
+  heavy?: (s: Stream) => number | null;
   /** Takes the keys (false in the design workbench). */
   live?: boolean;
   onPick(s: Stream): void;
   onClose(): void;
 }
 
-export function PlayerSources({ streams, playing, heading, order = "grouped", isLow, live = true, onPick, onClose }: PlayerSourcesProps) {
+export function PlayerSources({ streams, playing, heading, order = "grouped", isLow, heavy, live = true, onPick, onClose }: PlayerSourcesProps) {
   const list = Array.isArray(streams) ? streams : null;
   const [filters, setFilters] = useState<ReadonlySet<Filter>>(new Set());
   const [nav, setNav] = useState<SheetNav>(SHEET_START);
@@ -45,7 +47,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
   const chips = useMemo(() => (list ? filterChips(list, langOf) : []), [list, langOf]);
   const { kept, hidden } = useMemo(() => (list ? applyFilters(list, filters, langOf) : { kept: [], hidden: 0 }), [list, filters, langOf]);
   const best = kept.find((s) => s === playing);
-  const items = useMemo(() => sheetRows(kept, { best, order, isLow }), [kept, best, order, isLow, currentLang()]);
+  const items = useMemo(() => sheetRows(kept, { best, order, isLow, heavy }), [kept, best, order, isLow, heavy, currentLang()]);
   const rowsAt = useMemo(() => focusable(items), [items]);
   const parsed = useMemo(() => new Map(kept.map((s) => [s, parseStreamInfo(s)])), [kept]);
 
@@ -157,7 +159,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
                     h={SOURCE_H}
                     frost={false}
                     title={p.cleanTitle}
-                    sub={st.notice ? tr("ⓘ A message from the provider, not a film") : st === playing ? `▶ ${tr("Playing now")} · ${tags}` : tags}
+                    sub={st.notice ? tr("ⓘ A message from the provider, not a film") : st === playing ? `▶ ${tr("Playing now")} · ${tags}` : heavyNote(heavy?.(st)) + tags}
                     meta={st.notice ? tr("Notice") : p.size ? sizeLabel(p.size) : tr("Cached")}
                     color={st === playing ? "var(--sg-accent)" : undefined}
                     focused={idx === focusedAt && nav.chip == null}

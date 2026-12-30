@@ -1,6 +1,7 @@
 import { tr } from "@secretary/tv-kit";
 import { type DeviceCaps, defaultCaps, namesSound, playsCodec, playsSound } from "@secretary/core";
-import { type ParsedStreamInfo, parseStreamInfo, type Stream } from "./streams.ts";
+import { type Load, tooHeavy } from "./speed.ts";
+import { gbIn, type ParsedStreamInfo, parseStreamInfo, type Stream } from "./streams.ts";
 import { titleMatch, type TitleRef } from "./titlematch.ts";
 
 /**
@@ -16,6 +17,8 @@ export interface Rules {
   /** In GB; null is no limit. */
   maxSizeGb?: number | null;
   minSizeGb?: number | null;
+  /** What the connection gives, where it was measured (speed.ts): sources too heavy for it go after the rest. */
+  load?: Load;
   /** Provider (scraper) ids, most wanted first; providers not listed come after, in their own order. */
   providerOrder?: readonly string[];
   /** Sources that failed recently (lib/deadlinks.ts) go after the rest. */
@@ -111,11 +114,7 @@ export const suits = (s: Stream, rules: Rules): boolean => {
 const TIER: Record<string, number> = { "4K": 4, "1080p": 3, "720p": 2, SD: 1 };
 
 /** "12.3 GB" or "700 MB" from a source's text, in GB; null when it does not say. */
-export function sizeGb(s: Stream): number | null {
-  const m = /(\d+(?:\.\d+)?)\s*(GB|MB)/i.exec(parseStreamInfo(s).size ?? "");
-  if (!m) return null;
-  return Number(m[1]) / (m[2].toUpperCase() === "MB" ? 1024 : 1);
-}
+export const sizeGb = (s: Stream): number | null => gbIn(parseStreamInfo(s).size);
 
 /**
  * The order autoplay tries sources in. Each step only breaks ties left by the one before:
@@ -127,6 +126,7 @@ export function sizeGb(s: Stream): number | null {
  * 5. the viewer's languages (langRank; only for providers that send `_meta`);
  * 5b. in a party, those that name a sound every TV plays (`sureSound`);
  * 5c. HDR, or Dolby Vision, after the rest where Settings avoids it;
+ * 5d. what the connection can take (`load`), then the lightest of what it cannot;
  * 6. inside the size limits (a source that does not say its size counts as inside);
  * 7. the best resolution, what the device cannot play last (`devicePlays`): a codec (AVPlay never prepares AV1 on the
  *    reference TV), Dolby Vision with no HDR10 under it where there is none, 4K where there is none (`uhd`), and on
@@ -137,7 +137,7 @@ export function sizeGb(s: Stream): number | null {
  * The first source is what autoplay plays; the rest are the failover queue.
  */
 export function rankSources<T extends Stream>(list: readonly T[], rules: Rules = {}): T[] {
-  const { maxSizeGb, minSizeGb, prefer, providerOrder = [], isDead = () => false, langs, title } = rules;
+  const { maxSizeGb, minSizeGb, prefer, providerOrder = [], isDead = () => false, langs, title, load } = rules;
   const keyed = list.map((s, i) => {
     const p = parseStreamInfo(s);
     const inSize = inLimits(s, { maxSizeGb, minSizeGb });
@@ -153,6 +153,7 @@ export function rankSources<T extends Stream>(list: readonly T[], rules: Rules =
         langRank(s, langs),
         soundSure(s, rules) ? 0 : 1,
         avoided(p, rules) ? 1 : 0,
+        tooHeavy(s, load) ?? 0,
         inSize ? 0 : 1,
         -(devicePlays(s, rules) ? TIER[p.resolution] : 0),
         hdrRank(p, rules),
