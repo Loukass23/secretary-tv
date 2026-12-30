@@ -45,11 +45,13 @@ import {
 } from "./lib/resume.ts";
 import {
   applyLook,
+  audioLangsOf,
   type DashboardSettings,
   loadSettings,
   onSettings,
   type OverlayTab,
   saveSettings,
+  subLangsOf,
 } from "./lib/settings.ts";
 import { type AddonRowDef, addonRowDefs, nextPage } from "./lib/addons.ts";
 import { addons, addonStore, debrids, loadDebrid, playable, pluginHost, pluginsActive, pluginStore, publishStatus } from "./lib/plugins.ts";
@@ -863,8 +865,8 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
           streams={view.streams}
           startSec={view.start}
           party={view.together ? party ?? undefined : undefined}
-          audioLangs={settings.playback.audioLangs}
-          subLangs={settings.playback.subLangs.length ? settings.playback.subLangs : settings.playback.audioLangs}
+          audioLangs={audioLangsOf(settings.playback)}
+          subLangs={subLangsOf(settings.playback)}
           room={playerRoom(settings.domotics.cinemaAutoDim)}
           onPrefetchNext={(next, playing) =>
             // Sources, and the link of the one Next will play (the same release when there is one), so moving on only

@@ -129,6 +129,13 @@ that is over, closed or behind another app lets go at once. `adb shell "dumpsys 
 window that keeps the screen on, or `null`. Look with the inspector detached: Chromium keeps the screen on by itself for as long
 as one is attached.
 
+## The sound track
+
+The page picks it as the film starts (`catalog-kit/src/player/tracks.ts`): the best one in the language of Settings › Playback,
+Automatic being the TV's own. France's French goes before Quebec's (by the track's name, or `fr-CA`), then the most channels
+and the best format; a described or commented track plays only when there is no other. A track picked by hand holds for the
+title and its next episodes, until Secretary closes. When a file has none in the language, its own default plays.
+
 ## The sound decoder
 
 `org.jellyfin.media3:media3-ffmpeg-decoder` is Media3's own FFmpeg extension, which Google publishes only as source, built

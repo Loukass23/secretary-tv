@@ -36,7 +36,7 @@ import { loadSettings } from "../lib/settings.ts";
 import { kidsMode } from "../lib/profilemode.ts";
 import type { Subtitle } from "../lib/addons.ts";
 import { chosenSubLang, type Cue, cueAt, DELAY_STEP, delayLabel, groupSubtitles, loadCues, MAX_DELAY, rememberSubLang, SUB_SIZES } from "../lib/subtitles.ts";
-import { ASPECT_LABEL, ASPECTS, chosenAudioLang, preferredAudio, rememberAudioLang, trackLabel } from "../player/tracks.ts";
+import { ASPECT_LABEL, ASPECTS, chosenAudio, preferredAudio, rememberAudio, trackLabel } from "../player/tracks.ts";
 import { HeroLayers, useBase, useHeroArt } from "./art.tsx";
 import "./player.css";
 
@@ -87,7 +87,7 @@ interface Props {
    * the end of an episode sends `next` from whoever may command.
    */
   party?: PartySession;
-  /** Settings › Playback audio languages, most wanted first: the track in the first of them plays. */
+  /** Settings › Playback audio languages, Automatic already read as the TV's, most wanted first: the first a file has plays. */
   audioLangs?: string[];
   /** Settings › Playback subtitle languages: listed first in the subtitle menu. */
   subLangs?: string[];
@@ -776,14 +776,14 @@ export function PlayerView({
   useKeys(!panelOpen && !menuOpen && !sourcesOpen, onKey);
 
   const pct = time.dur > 0 ? Math.min(1, time.pos / time.dur) : 0;
-  // Audio: the language the viewer chose last (this session), then the Settings list, plays by itself once there is a
-  // picture; a file with one track, or none listed, keeps its own.
+  // Audio: the kind of track the viewer picked for this title, then the best in the Settings languages, plays by itself once
+  // there is a picture; a file with one track, or none listed, keeps its own.
   useEffect(() => {
     const p = player.current;
     if (!started || !p?.audioTracks || !p.selectAudio) return;
     const tracks = p.audioTracks();
     if (tracks.length < 2) return;
-    const wanted = preferredAudio(tracks, [chosenAudioLang(), ...audioLangs].filter((l): l is string => Boolean(l)));
+    const wanted = preferredAudio(tracks, audioLangs, chosenAudio(title.id));
     if (wanted && wanted.index !== p.audioIndex?.()) p.selectAudio(wanted.index);
   }, [started]);
 
@@ -904,7 +904,7 @@ export function PlayerView({
     const p = player.current;
     if (page === "audio" && p?.selectAudio) {
       p.selectAudio(Number(row.id));
-      rememberAudioLang(p.audioTracks?.().find((t) => t.index === Number(row.id))?.lang ?? "");
+      rememberAudio(title.id, p.audioTracks?.().find((t) => t.index === Number(row.id)));
     } else if (page === "subs") {
       if (row.id === "sub-off") subsOff();
       else if (row.id === "sub-size") setSubSize((n) => (n + (dir || 1) + SUB_SIZES.length) % SUB_SIZES.length);

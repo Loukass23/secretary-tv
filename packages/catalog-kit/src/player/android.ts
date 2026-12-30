@@ -13,6 +13,8 @@ interface ShellTrack {
   index: number;
   /** BCP 47, "" when the file does not say. */
   language: string;
+  /** The track's name in the file, "" when it has none. */
+  label?: string;
   channels: number;
   /** A mime type. */
   codec: string;
@@ -175,7 +177,7 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
         tracks.map((t) => ({
           index: t.index,
           type: "AUDIO",
-          extra_info: JSON.stringify({ language: t.language.split("-")[0], fourCC: FOURCC[t.codec] ?? "", channels: t.channels }),
+          extra_info: JSON.stringify({ language: t.language, label: t.label ?? "", fourCC: FOURCC[t.codec] ?? "", channels: t.channels }),
         })),
       ),
     // The shell's own word first: with other earphones the track picked may not be the one that plays.
