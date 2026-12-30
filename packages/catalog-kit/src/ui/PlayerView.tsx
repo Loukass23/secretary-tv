@@ -329,7 +329,7 @@ export function PlayerView({
           // A provider's message is only played when the viewer picked it.
           if (i > 0 && s.notice) throw new SkipSource("a provider notice");
           setActiveIdx(i);
-          player.current?.stop();
+          player.current?.stop(true);
           player.current = null;
           let p: TvPlayer | null = null;
           try {
@@ -366,7 +366,7 @@ export function PlayerView({
             } else await p.start();
           } catch (err) {
             // A source that failed releases the one AVPlay, or the next source cannot open it.
-            if (p !== player.current) p?.stop();
+            if (p !== player.current) p?.stop(!cancelled.current);
             const raw = err instanceof Error ? err.message : String(err);
             if (p) whyNot = tr("This release does not play here: {why}", { why: failureLabel(failureReason(raw)) });
             if (!cancelled.current) {
@@ -541,7 +541,7 @@ export function PlayerView({
     console.info(`[player] switching source at ${Math.round(at)} s`);
     mark("ok");
     cancelled.current = true;
-    p.stop();
+    p.stop(true);
     player.current = null;
     onSwitchSource(switchedStreams(s, sourceList), at);
   };
@@ -574,7 +574,7 @@ export function PlayerView({
     movingOn.current = true;
     const dur = player.current?.duration() ?? time.dur;
     saveProgress(type, title, episode, dur, dur, next);
-    player.current?.stop();
+    player.current?.stop(true);
     player.current = null;
     setStarted(false);
     setStatus(tr("Up next: {name}", { name: `${episodeLabel(next)} ${episodeName(next.name)}` }));

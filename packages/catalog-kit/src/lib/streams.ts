@@ -59,21 +59,29 @@ const audioOf = (text: string): ParsedStreamInfo["audio"] =>
       ? "TRUEHD"
       : /\b(ddp|eac3|dd\+)\b/i.test(text)
         ? "DDP 5.1"
-        : /\b(?:(?:dd)?5\.1(?!\s*[GM]i?B)|ac3)\b/i.test(text)
+        : /\b(?:(?:dd)?5\.1(?!\s*[GM](?:i?B|i?o\b))|ac3)\b/i.test(text)
           ? "5.1"
           : /\baac\b/i.test(text)
             ? "AAC"
             : undefined;
 
-/** "5.1", and never the 5.1 of "5.1 GB" or of "15.1". */
-const SURROUND = /(?<!\d)[5-7]\.1(?!\d|\s*[GM]i?B)|\b(?:atmos|true-?hd|dts(?:-?(?:hd|x))?)\b/i;
-const STEREO = /(?<![\dv])[12]\.0(?!\d|\s*[GM]i?B)|\b(?:stereo|mono)\b/i;
+/** "5.1", and never the 5.1 of "5.1 GB", "5.1 Go" or of "15.1". */
+const SURROUND = /(?<!\d)[5-7]\.1(?!\d|\s*[GM](?:i?B|i?o\b))|\b(?:atmos|true-?hd|dts(?:-?(?:hd|x))?)\b/i;
+const STEREO = /(?<![\dv])[12]\.0(?!\d|\s*[GM](?:i?B|i?o\b))|\b(?:stereo|mono)\b/i;
 /** By the channels where they are named, else by the format: Dolby is surround as a rule, the light ones stereo. */
 const channelsOf = (text: string): ParsedStreamInfo["channels"] =>
   SURROUND.test(text) ? "surround" : STEREO.test(text) ? "stereo" : /\b(?:ddpa?|dd\+|e-?ac-?3|ac-?3)\b/i.test(text) ? "surround" : /\b(?:(?:he-?)?aac|opus|mp3)\b/i.test(text) ? "stereo" : undefined;
 
 /** A Dolby Vision release that has HDR10 under it says so, is taken from a disc (they always have), or names its profile. */
 const HDR_UNDER = /\bhdr|\b(?:remux|blu-?ray)\b|\b(?:dv|dovi)[ .]?p(?:rofile)?[ .]?[78]\b/i;
+
+/** A file size in a text: "12.3 GB", "14.5 GiB", or the French "102,0 Go". Never a bitrate ("88 Mb/s", "25 Mbps"). */
+const SIZE = /(\d+(?:[.,]\d+)?)\s*([GM])i?[Bo](?!\p{L}|\s*\/\s*s)/iu;
+/** The first size a text names, as "102.0 GB" whatever its units were called. */
+function sizeIn(text: string): string | undefined {
+  const [, n, unit] = SIZE.exec(text) ?? [];
+  return n && `${n.replace(",", ".")} ${unit.toUpperCase()}B`;
+}
 
 /** "12.3 GB" from a byte count, as the providers' text writes it. */
 const sizeOf = (bytes: number) =>
@@ -110,8 +118,7 @@ export function parseStreamInfo(stream: Stream): ParsedStreamInfo {
   if (/\.mp4\b|\bmp4\b/i.test(combined)) container = "MP4";
   else if (/\.mkv\b|\bmkv\b/i.test(combined)) container = "MKV";
 
-  const sizeMatch = combined.match(/(\d+(?:[.,]\d+)?\s*(?:GB|MB))/i);
-  const size = m?.sizeBytes ? sizeOf(m.sizeBytes) : sizeMatch ? sizeMatch[1].replace(",", ".").toUpperCase() : undefined;
+  const size = m?.sizeBytes ? sizeOf(m.sizeBytes) : sizeIn(combined);
 
   const badges: string[] = [resolution];
   if (hdr) badges.push(hdr);
