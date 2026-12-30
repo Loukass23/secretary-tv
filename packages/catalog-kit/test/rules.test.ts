@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decide } from "../src/lib/autoplay.ts";
 import { pickIndex, rankSources, sizeGb } from "../src/lib/rules.ts";
-import type { Stream } from "../src/lib/streams.ts";
+import { parseStreamInfo, type Stream } from "../src/lib/streams.ts";
 
 const s = (title: string, provider?: string): Stream => ({ name: title, title, url: `https://x.example/${title}`, provider });
 
@@ -10,6 +10,28 @@ test("sizes are read from the source's text", () => {
   assert.equal(sizeGb(s("Film.2160p 📦 48.5 GB")), 48.5);
   assert.equal(sizeGb(s("Film.720p 700 MB")), 700 / 1024);
   assert.equal(sizeGb(s("Film.1080p")), null);
+});
+
+test("a bitrate is not a size, and French sizes are read", () => {
+  assert.equal(sizeGb(s("Film.2160p 📶 88 Mb/s 💾 102,0 Go")), 102);
+  assert.equal(sizeGb(s("Film.2160p 88 MB / s • 60 GB")), 60);
+  assert.equal(sizeGb(s("Film.2160p 25 Mbps")), null);
+  assert.equal(sizeGb(s("Film.2160p 9,2 Mb/s")), null);
+  assert.equal(sizeGb(s("Film.720p 700 Mo")), 700 / 1024);
+  assert.equal(sizeGb(s("Film.2160p 14.5 GiB")), 14.5);
+  // A word that begins like a unit.
+  assert.equal(sizeGb(s("Film 2 Gods.1080p")), null);
+  assert.equal(sizeGb(s("Film 2 Goélands.1080p")), null);
+  assert.equal(sizeGb(s("Film.2160p.14GB_x265")), 14);
+  // What the limits do with it: a large film named by its bitrate first stays inside a smallest size.
+  const list = [s("A.2160p 6 GB"), s("B.2160p 88 Mb/s 102,0 Go")];
+  assert.deepEqual(rankSources(list, { minSizeGb: 8 }).map((x) => x.title[0]), ["B", "A"]);
+});
+
+test("a size of 5.1 in French units is not surround sound", () => {
+  assert.equal(parseStreamInfo(s("Film.1080p 5.1 Go")).channels, undefined);
+  assert.equal(parseStreamInfo(s("Film.1080p 5.1 Go")).audio, undefined);
+  assert.equal(parseStreamInfo(s("Film.1080p 5.1 Gold")).channels, "surround");
 });
 
 test("size limits are preferences: outside goes last, nothing is dropped", () => {

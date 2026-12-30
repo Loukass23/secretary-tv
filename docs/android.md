@@ -123,6 +123,10 @@ decoder, and a TV that says it takes stereo only leaves nothing to pass Dolby th
 - The page's process can be killed behind another app. It is started again when Secretary comes back, not at once, or it
   would take back the memory the other app just needed.
 - CDP screenshots squeeze some icons and tiles; `adb exec-out screencap -p` shows what is really on the screen.
+- **The film's surface stays hidden until Play** (`Player.kt`). ExoPlayer shows the first frame as soon as it is prepared, and
+  a title page prepares its film ahead: an HDR one switched a Shield's whole output to HDR behind the page, 65 s before Play
+  in one case, and back on leaving. The menus changed contrast each time. `adb logcat | grep "HDR: eotf"` shows the switch
+  on a Shield.
 - ExoPlayer's buffer is in the app's heap, so its size is taken from the heap's (`Player.kt`, `bufferBytes`).
 
 ## Checked
@@ -152,5 +156,18 @@ power-up); an update of the app; the screensaver; the shelf. Speed, rest and mem
 `performance.md`, "Secretary as the home". Three crashes in a row, holding Home on a child's profile and `home off` were
 tried on the emulator, whose own home is the older Android TV one.
 
-Not checked yet: long sessions, subtitles, next episode, 4K, HDR, Dolby Vision, passthrough, frame rate switching, casting
-from a phone with Secretary as the home, and the Shield.
+On an Nvidia Shield (Android 11, 4K HDR10 projector behind a receiver, 2026-12-29), before and after the film's surface was
+hidden until Play:
+
+| What | Before | After |
+| --- | --- | --- |
+| Output on a 4K HDR film's page, its film prepared | goes to HDR after 6 to 9 s | stays SDR (2 films, 7 openings of 14 to 33 s) |
+| Play to sound, film prepared | 0.11 and 0.14 s | 0.10 to 0.11 s, 3 times |
+| Play to HDR | already on | 0.15 to 0.16 s |
+
+Also there, after the change: pause, a skip, Home during a film, an episode without HDR, and another app over a prepared and
+over a playing episode, with the picture and the place kept each time. The screen stayed at 59.94 Hz under films of 23.976:
+frame rate switching does not work there yet.
+
+Not checked yet: long sessions, subtitles, next episode, Dolby Vision on a screen that has it, passthrough by ear, casting
+from a phone with Secretary as the home.

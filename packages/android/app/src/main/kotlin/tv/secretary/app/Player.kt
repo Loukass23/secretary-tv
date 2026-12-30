@@ -68,6 +68,7 @@ class Player(
         if (asked != token) return
         when (m.getString("op")) {
             "play" -> {
+                surface.visibility = View.VISIBLE
                 if (m.optBoolean("match", true)) matchFrameRate(p) else displayMode(0)
                 p.play()
             }
@@ -103,7 +104,8 @@ class Player(
             .build()
         exo = p
         p.addListener(Events(p, asked))
-        surface.visibility = View.VISIBLE
+        // The surface stays hidden until Play. ExoPlayer shows the first frame as soon as it is prepared, and an HDR one
+        // switches the whole screen to HDR behind the page. Without a surface it still prepares, on one of its own.
         p.setVideoSurfaceView(surface)
         p.setMediaItem(MediaItem.fromUri(url), at)
         p.prepare()
