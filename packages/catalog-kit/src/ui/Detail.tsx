@@ -58,12 +58,12 @@ import { aboutFacts, creditLines, type EpisodeLook, episodeLook, episodePanel, e
 import { css } from "../lib/spoilerbands.ts";
 import { bandedStill, BLANK, readableStill, stillBands } from "./stillbands.ts";
 import type { ProviderStatus } from "@secretary/plugins";
-import { decide, type StartAfter, waitMs } from "../lib/autoplay.ts";
+import { decide, plannedIndex, type StartAfter, waitMs } from "../lib/autoplay.ts";
 import { partyRules, partySources } from "../lib/party.ts";
 import { ago, failureLabel } from "../lib/failures.ts";
 import { sizeLabel } from "../lib/say.ts";
 import { onPluginStatus, pluginStore, pluginsActive, shortName } from "../lib/plugins.ts";
-import { pickIndex, rankSources, type Rules } from "../lib/rules.ts";
+import { rankSources, type Rules } from "../lib/rules.ts";
 import { matchPref } from "../lib/sourcepref.ts";
 import { type MenuLine, stepTitleMenu, type TitleAction, titleMenu } from "../lib/titlemenu.ts";
 import { parseStreamInfo, type Stream, type StreamClient } from "../lib/streams.ts";
@@ -407,6 +407,8 @@ export function Detail({
   /** The viewer has moved focus: the page no longer puts it on the up-next episode by itself. */
   const moved = useRef(false);
   const [saved, setSaved] = useState<boolean>(() => inLibrary(type, title.id));
+  /** Counts the times the page comes to the front: in the player, a source may have been picked by hand or have failed. */
+  const [visit, setVisit] = useState(0);
   const [clockText, setClockText] = useState(() => formatClock(clockFormat));
   // The page shows itself once, whole: a veil in the page's base colour stays until the details, the art and its frost
   // are in (or REVEAL_CAP_MS has passed), then fades out. What comes later fades in on its own, never snaps.
@@ -516,6 +518,7 @@ export function Detail({
       setWatched(isTitleWatched(title.id));
       setEpWatched(watchedEpisodes(title.id));
       setSaved(inLibrary(type, title.id));
+      setVisit((n) => n + 1);
     }
   }, [active, title.id]);
 
@@ -629,7 +632,7 @@ export function Detail({
   }, [listed, tabId, filters, langOf]);
   const parsedShown = useMemo(() => new Map((shown ?? []).map((s) => [s, parseStreamInfo(s)])), [shown]);
   // Sources that failed recently get a mark in the sheet with when and why (lib/deadlinks.ts, lib/failures.ts).
-  const failedOf = useMemo(() => deadLinks.snapshot(), [sourcesOpen, shown]);
+  const failedOf = useMemo(() => deadLinks.snapshot(), [sourcesOpen, shown, visit]);
   const parsedStreams = useMemo(() => (ready ? ready.map(parseStreamInfo) : []), [ready]);
   // What autoplay prefers (lib/rules.ts): no recent failure, inside the size limits, best resolution, provider order.
   // Built once per change, not per key press: ranking parses every source, and each failure lookup reads storage.
@@ -641,14 +644,11 @@ export function Detail({
       title: { name: title.name, year: title.year },
     });
   }, [title.name, title.year, limits?.maxSizeGb, limits?.minSizeGb, limits?.require, limits?.prefer, limits?.audioLangs, limits?.subLangs, picture, providerOrder, failedOf]);
-  // The viewer's source from last time (lib/sourcepref.ts), read again when the sources change.
-  const pref = useMemo(() => (remember ? sourcePrefs.recall(title.id) : null), [remember, title.id, ready, sourcesOpen]);
+  // The viewer's source from last time (lib/sourcepref.ts), read again when the sources change or the page is back.
+  const pref = useMemo(() => (remember ? sourcePrefs.recall(title.id) : null), [remember, title.id, ready, sourcesOpen, visit]);
   const { previous, bestIdx, best } = useMemo(() => {
     const prefIn = (list: Stream[] | null) => (pref && list ? matchPref(pref, list, (s) => rules.isDead?.(s) || Boolean(pref.auto && picture && keptForLast(s, picture))) : -1);
-    const pickIn = (list: Stream[]) => {
-      const at = prefIn(list);
-      return at >= 0 ? at : pickIndex(list, rules);
-    };
+    const pickIn = (list: Stream[]) => plannedIndex(list, rules, list[prefIn(list)]);
     return {
       // The same kind of release as last time, if this list has one: it goes first, marked in the sheet.
       previous: listed ? listed[prefIn(listed)] : undefined,
@@ -728,7 +728,7 @@ export function Detail({
     play(pending.episode, pending.from, listed[d.go], listed);
   }, [pending, active, listed, found, pluginStatus, tick]);
 
-  // The top source's link is resolved, and optionally prepared, while the viewer reads.
+  // The link of the source Play would start is resolved, and optionally prepared, while the viewer reads.
   useEffect(() => {
     if (!active || !ready) return;
     const top = ready[bestIdx];
@@ -737,7 +737,7 @@ export function Detail({
       if (prepareAheadEnabled()) preload(top.url, startSec);
     }, PRELOAD_DWELL_MS);
     return () => clearTimeout(t);
-  }, [active, ready, startSec]);
+  }, [active, ready, bestIdx, startSec]);
 
   // Leaving the page for anything but the player releases a prepared decoder.
   useEffect(() => () => void (document.documentElement.classList.contains("avplay") || cancelPreload()), []);

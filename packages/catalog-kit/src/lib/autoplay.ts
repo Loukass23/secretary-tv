@@ -29,7 +29,7 @@ export interface DecideInput {
   elapsedMs: number;
   /** From the setting: null waits for every provider. */
   waitMs: number | null;
-  /** A source the viewer chose before for this title (phase 3); played as soon as it is found. */
+  /** The source closest to the viewer's from last time (lib/sourcepref.ts); played as soon as it is found. */
   remembered?: { url: string; provider?: string };
   /** What the pick prefers (lib/rules.ts): recent failures last, size limits, provider order. */
   rules?: Rules;
@@ -39,22 +39,41 @@ export interface DecideInput {
 export type Decision = { go: number; reason: string } | { wait: string } | { none: string } | { sheet: string };
 
 /**
+ * Where the remembered source is in `list`, or -1 when autoplay may not start it: Require leaves it out, or, in a party
+ * (`sureSound`), not every TV plays it with a sound it names.
+ */
+function rememberedIndex(list: readonly Stream[], rules: Rules, remembered: { url: string } | undefined): number {
+  const at = remembered ? list.findIndex((s) => s.url === remembered.url) : -1;
+  if (at < 0 || !inScope(list[at], rules)) return -1;
+  return !rules.sureSound || (devicePlays(list[at], rules) && soundSure(list[at], rules)) ? at : -1;
+}
+
+/**
+ * Index in `list` of the source Play starts: the remembered one when autoplay may start it, else the best (the first of
+ * lib/rules.ts rankSources); -1 for an empty list. The title page shows and prepares this one, so that Play finds it ready.
+ */
+export function plannedIndex(list: readonly Stream[], rules: Rules = {}, remembered?: { url: string }): number {
+  const at = rememberedIndex(list, rules, remembered);
+  return at >= 0 ? at : pickIndex(list, rules);
+}
+
+/**
  * Whether autoplay can start now, and with which source. In order: nothing found yet waits (or gives up once the
- * search is over); a finished search plays its best; a remembered source plays as soon as it is there, and is waited
- * for while its provider is still searching; once the wait from the setting has run out the best so far plays;
- * before that, only a source nothing can beat (4K, inside the size limits) starts early, unless the setting waits for
- * every provider. "Best" is the first of lib/rules.ts rankSources.
+ * search is over); a remembered source plays as soon as it is there, whether or not the search is over; a finished
+ * search plays its best; a remembered source is waited for while its provider is still searching; once the wait from
+ * the setting has run out the best so far plays; before that, only a source nothing can beat (4K, inside the size
+ * limits) starts early, unless the setting waits for every provider. "Best" is the first of lib/rules.ts rankSources.
  */
 export function decide({ candidates, status, done, elapsedMs, waitMs, remembered, rules = {} }: DecideInput): Decision {
   if (!candidates.length) return done ? { none: "no sources" } : { wait: "nothing found yet" };
+  const at = rememberedIndex(candidates, rules, remembered);
+  if (at >= 0) return { go: at, reason: "the remembered source is here" };
   const best = pickIndex(candidates, rules);
   // The ranking puts sources that match Require first: when even the first does not, none does.
   const scoped = inScope(candidates[best], rules);
   if (done) return scoped ? { go: best, reason: "every provider answered" } : { sheet: "nothing autoplay may pick" };
   const waitOver = waitMs != null && elapsedMs >= waitMs;
   if (remembered) {
-    const at = candidates.findIndex((s) => s.url === remembered.url);
-    if (at >= 0) return { go: at, reason: "the remembered source is here" };
     const searching = status.some((p) => p.id === remembered.provider && p.state === "searching");
     if (searching && !waitOver) return { wait: "the remembered source's provider is still searching" };
   }
