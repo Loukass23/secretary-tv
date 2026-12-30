@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
@@ -58,8 +60,9 @@ class MainActivity : Activity() {
             key("keydown", code)
             key("keyup", code)
         }
-        player = Player(this, root, surface, buttons) { send(it) }
-        youtube = YoutubeView(this, root) { send(it) }
+        val awake = Awake(this, Handler(Looper.getMainLooper()))
+        player = Player(this, root, surface, buttons, awake) { send(it) }
+        youtube = YoutubeView(this, root, awake) { send(it) }
         updates = Updates(this) { send(it) }
         addWeb()
         setContentView(root)

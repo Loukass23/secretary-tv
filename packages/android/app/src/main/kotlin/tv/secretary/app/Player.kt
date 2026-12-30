@@ -11,7 +11,6 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.SurfaceView
 import android.view.View
-import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -43,6 +42,7 @@ class Player(
     private val root: FrameLayout,
     private val surface: SurfaceView,
     private val buttons: Buttons,
+    private val awake: Awake,
     private val send: (JSONObject) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -101,6 +101,7 @@ class Player(
         if (!rate.waiting) return
         rate.stopWaiting()
         started = true
+        awake.paused()
         send(event("playing").put("pos", p.currentPosition).put("dur", duration(p)))
         send(event("wanted").put("on", false))
     }
@@ -157,7 +158,7 @@ class Player(
         ready = false
         video = VideoSize.UNKNOWN
         surface.visibility = View.GONE
-        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        awake.off()
     }
 
     /** Another app took the screen: the decoder is given back, the place in the film kept, and it returns paused. */
@@ -168,6 +169,7 @@ class Player(
         p.pause()
         p.stop()
         buttons.off()
+        awake.off()
     }
 
     fun show() {
@@ -176,7 +178,9 @@ class Player(
         hidden = false
         val p = exo ?: return
         p.prepare()
-        if (started) buttons.on(p.playWhenReady, p.currentPosition)
+        if (!started) return
+        buttons.on(p.playWhenReady, p.currentPosition)
+        awake.paused()
     }
 
     private val tick = object : Runnable {
@@ -211,8 +215,8 @@ class Player(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!current) return
-            val keep = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-            if (isPlaying) activity.window.addFlags(keep) else activity.window.clearFlags(keep)
+            val open = p.playbackState == androidx.media3.common.Player.STATE_READY || p.playbackState == androidx.media3.common.Player.STATE_BUFFERING
+            if (isPlaying) awake.playing() else if (started && open && !hidden) awake.paused() else awake.off()
             if (isPlaying) send(event("playing").put("pos", p.currentPosition).put("dur", duration(p)))
         }
 

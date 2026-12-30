@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -20,7 +19,10 @@ import org.json.JSONObject
 import org.json.JSONTokener
 
 private const val POLL_MS = 250L
+/** What YouTube's player says it does. */
 private const val PLAYING = 1
+private const val PAUSED = 2
+private const val BUFFERING = 3
 private const val READ = "JSON.stringify(window.secretaryState||null)"
 
 /**
@@ -28,7 +30,7 @@ private const val READ = "JSON.stringify(window.secretaryState||null)"
  * It shows pages that are not Secretary's, so it has no bridge to the device: the shell reads the page's state and hands it
  * commands (launcher/src/youtube/player.ts, `shellLink`).
  */
-class YoutubeView(private val activity: Activity, private val root: FrameLayout, private val send: (JSONObject) -> Unit) {
+class YoutubeView(private val activity: Activity, private val root: FrameLayout, private val awake: Awake, private val send: (JSONObject) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private var web: WebView? = null
     private var loaded = false
@@ -110,7 +112,11 @@ class YoutubeView(private val activity: Activity, private val root: FrameLayout,
                 // The answer is a JSON string that holds JSON.
                 val state = (JSONTokener(raw ?: "null").nextValue() as? String)?.let { JSONTokener(it).nextValue() } as? JSONObject
                 if (web === w && state != null) {
-                    awake(state.optInt("state") == PLAYING)
+                    when (state.optInt("state")) {
+                        PLAYING -> awake.playing()
+                        PAUSED, BUFFERING -> awake.paused()
+                        else -> awake.off()
+                    }
                     send(JSONObject().put("t", "ytpage").put("state", state))
                 }
             }
@@ -118,17 +124,12 @@ class YoutubeView(private val activity: Activity, private val root: FrameLayout,
         }
     }
 
-    private fun awake(on: Boolean) {
-        val keep = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        if (on) activity.window.addFlags(keep) else activity.window.clearFlags(keep)
-    }
-
     /** Another app took the screen: the video stops there, and stays paused when Secretary is back. */
     fun hide() {
         val w = web ?: return
         command("{yt:1,op:'pause'}")
         main.removeCallbacks(poll)
-        awake(false)
+        awake.off()
         w.onPause()
     }
 
@@ -144,7 +145,7 @@ class YoutubeView(private val activity: Activity, private val root: FrameLayout,
         loaded = false
         val w = web ?: return
         web = null
-        awake(false)
+        awake.off()
         root.removeView(w)
         w.destroy()
     }

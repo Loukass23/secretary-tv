@@ -11,6 +11,7 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | Window, remote, keyboard, page | `MainActivity.kt` |
 | Player | `Player.kt`, and `catalog-kit/src/player/android.ts` on the page's side |
 | The screen at the film's frame rate | `ScreenRate.kt`, and `FilmReaders.kt`, which reads the rate of a Matroska film |
+| The screen kept on | `Awake.kt`, for films and YouTube |
 | What the device, screen and sound output play | `Device.kt`, read by `catalog-kit/src/lib/device.ts` |
 | Earphone buttons | `Buttons.kt` |
 | YouTube's player, in a WebView without the bridge | `YoutubeView.kt`, and `launcher/src/youtube/player.ts` on the page's side (`docs/youtube.md`) |
@@ -118,6 +119,15 @@ size whose rate is a multiple of the film's (`ScreenRate.kt`), and for the scree
 - **For a minute after a change a dropped link does not pause the film.** Android announces it as it does pulled earphones.
 
 `adb shell "dumpsys display | grep mActiveModeId"` says which mode is on, and `adb logcat -s Secretary` what was asked for.
+
+## Screen and sleep
+
+A film or a YouTube video that plays keeps the screen on, and so does one that is paused, for 30 minutes (`Awake.kt`). Only then
+does the device start its own count: on a Shield with its usual settings the screensaver comes 5 minutes later and sleep 20,
+which by HDMI also turns the projector and the receiver off. Until December 2026 the count began with the pause. A film
+that is over, closed or behind another app lets go at once. `adb shell "dumpsys window | grep mHoldScreenWindow"` names the
+window that keeps the screen on, or `null`. Look with the inspector detached: Chromium keeps the screen on by itself for as long
+as one is attached.
 
 ## The sound decoder
 
