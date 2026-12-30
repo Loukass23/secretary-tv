@@ -74,6 +74,44 @@ test("android player: Play asks for the film's own rate, unless Settings says no
   delete (globalThis as { localStorage?: unknown }).localStorage;
 });
 
+test("android player: a film waits for the screen's rate without being taken for a dead source", async () => {
+  const s = shell();
+  const { player } = make();
+  const loaded = player.load("https://example.com/a.mkv", 0);
+  s.emit("ready", ready);
+  await loaded;
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const started = player.start();
+    s.emit("hold", { ms: 23_000 });
+    mock.timers.tick(32_000);
+    s.emit("playing", { pos: 0 });
+    await started;
+    assert.equal(player.isPlaying(), true);
+    // Without a word from the shell, or once its time is over too, the source is given up.
+    player.stop();
+    const again = player.load("https://example.com/b.mkv", 0);
+    s.emit("ready", ready);
+    await again;
+    const late = assert.rejects(player.start(), /no first frame/);
+    s.emit("hold", { ms: 5_000 });
+    mock.timers.tick(15_000);
+    await late;
+  } finally {
+    mock.timers.reset();
+  }
+  player.stop();
+});
+
+test("android player: the screen keeps the film's rate only when another film follows", async () => {
+  const a = await playing();
+  a.player.stop(true);
+  assert.equal(a.s.sent.at(-1)?.next, true);
+  const b = await playing();
+  b.player.stop();
+  assert.deepEqual([b.s.sent.at(-1)?.op, b.s.sent.at(-1)?.next], ["close", undefined]);
+});
+
 test("android player: a source with no sound this output can play fails, so the next one runs", async () => {
   const s = shell();
   const { player } = make();

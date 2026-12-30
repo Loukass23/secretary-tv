@@ -5,7 +5,6 @@ package tv.secretary.app
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
-import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -30,7 +29,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -56,6 +54,8 @@ class Player(
     private var started = false
     private var aspect = "fit"
     private var video = VideoSize.UNKNOWN
+    /** A link that drops pauses a film as pulled earphones do, but not while the screen gets over a change of rate. */
+    private val rate = ScreenRate(activity, main) { steady -> exo?.setHandleAudioBecomingNoisy(steady) }
 
     init {
         root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) root.post(::place) }
@@ -69,22 +69,44 @@ class Player(
         when (m.getString("op")) {
             "play" -> {
                 surface.visibility = View.VISIBLE
-                if (m.optBoolean("match", true)) matchFrameRate(p) else displayMode(0)
-                p.play()
+                if (!rate.waiting) play(p, m.optBoolean("match", true))
             }
-            "pause" -> p.pause()
+            "pause" -> {
+                stopWaiting()
+                p.pause()
+            }
             "seek" -> p.seekTo(m.getLong("at"))
             "audio" -> selectAudio(p, m.getInt("index"))
             "aspect" -> {
                 aspect = m.getString("mode")
                 place()
             }
-            "close" -> close()
+            "close" -> {
+                release()
+                rate.back(next = m.optBoolean("next"))
+            }
         }
     }
 
+    /** The film waits for the screen, and the page for the film: it takes a source without a picture for a dead one. */
+    private fun play(p: ExoPlayer, match: Boolean) {
+        val fps = if (match && Device.mayMatchRate(activity)) p.videoFormat?.frameRate ?: 0f else 0f
+        val wait = rate.give(fps) { p.play() }
+        if (wait > 0) send(event("hold").put("ms", wait))
+    }
+
+    /** A pause, or another app, before the film began: for the page it has, and is paused. */
+    private fun stopWaiting() {
+        val p = exo ?: return
+        if (!rate.waiting) return
+        rate.stopWaiting()
+        started = true
+        send(event("playing").put("pos", p.currentPosition).put("dur", duration(p)))
+        send(event("wanted").put("on", false))
+    }
+
     private fun open(asked: Int, url: String, at: Long) {
-        close()
+        release()
         token = asked
         aspect = "fit"
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
@@ -96,11 +118,13 @@ class Player(
         val renderers = DefaultRenderersFactory(activity).setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val p = ExoPlayer.Builder(activity, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(activity, http)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(activity, http), FilmReaders))
             .setTrackSelector(selector)
             .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(bufferBytes()).build())
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-            .setHandleAudioBecomingNoisy(true)
+            .setHandleAudioBecomingNoisy(rate.steady)
+            // ScreenRate's doing, or nobody's when Settings says so.
+            .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
             .build()
         exo = p
         p.addListener(Events(p, asked))
@@ -119,7 +143,13 @@ class Player(
     }
 
     fun close() {
+        release()
+        rate.back(next = false)
+    }
+
+    private fun release() {
         main.removeCallbacks(tick)
+        rate.stopWaiting()
         exo?.release()
         exo = null
         buttons.off()
@@ -128,19 +158,20 @@ class Player(
         video = VideoSize.UNKNOWN
         surface.visibility = View.GONE
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        displayMode(0)
     }
 
     /** Another app took the screen: the decoder is given back, the place in the film kept, and it returns paused. */
     fun hide() {
         val p = exo ?: return
         hidden = true
+        stopWaiting()
         p.pause()
         p.stop()
         buttons.off()
     }
 
     fun show() {
+        rate.shown()
         if (!hidden) return
         hidden = false
         val p = exo ?: return
@@ -243,28 +274,5 @@ class Player(
             else -> (h * ratio).roundToInt() to h
         }
         surface.layoutParams = FrameLayout.LayoutParams(vw, vh, Gravity.CENTER)
-    }
-
-    /** The display mode of the same size whose rate is a multiple of the film's, so 24 frames a second do not judder. */
-    @Suppress("DEPRECATION")
-    private fun matchFrameRate(p: ExoPlayer) {
-        val rate = p.videoFormat?.frameRate ?: return
-        if (rate <= 0) return
-        if (!Device.mayMatchRate(activity)) return
-        val display = activity.windowManager.defaultDisplay
-        val now = display.mode
-        fun off(hz: Float) = (hz / rate).let { abs(it - max(1, it.roundToInt())) }
-        if (off(now.refreshRate) < 0.002f) return
-        val best = display.supportedModes
-            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight && off(it.refreshRate) < 0.002f }
-            .maxByOrNull { it.refreshRate } ?: return
-        displayMode(best.modeId)
-    }
-
-    private fun displayMode(id: Int) {
-        val a = activity.window.attributes
-        if (a.preferredDisplayModeId == id) return
-        a.preferredDisplayModeId = id
-        activity.window.attributes = a
     }
 }

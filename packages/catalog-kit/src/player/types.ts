@@ -33,6 +33,9 @@ export interface TvPlayer {
   silentSubtitles?(on: boolean): void;
   aspect?(): AspectMode;
   setAspect?(mode: AspectMode): void;
-  /** Stops and releases the decoder. Safe to call at any time, more than once. */
-  stop(): void;
+  /**
+   * Stops and releases the decoder. Safe to call at any time, more than once. `next`: another film follows at once, so an
+   * Android device keeps the screen at this one's frame rate.
+   */
+  stop(next?: boolean): void;
 }

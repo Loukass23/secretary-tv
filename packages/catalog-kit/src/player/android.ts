@@ -44,21 +44,26 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
   let aspect: AspectMode = "fit";
   let failed: string | null = null;
   let loading: { ok(): void; no(e: Error): void } | null = null;
-  let starting: { ok(): void; no(e: Error): void } | null = null;
+  let starting: { ok(): void; no(e: Error): void; later(ms: number): void } | null = null;
   let settle: ReturnType<typeof setTimeout> | null = null;
 
   const op = (name: string, fields: Record<string, unknown> = {}) => postAndroid("player", { op: name, token, ...fields });
 
   /** A promise the shell's events settle, or the clock. */
-  const waiting = (ms: number, late: string, set: (w: { ok(): void; no(e: Error): void } | null) => void) =>
+  const waiting = (ms: number, late: string, set: (w: { ok(): void; no(e: Error): void; later(ms: number): void } | null) => void) =>
     new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => end(() => reject(new Error(late))), ms);
+      const over = () => end(() => reject(new Error(late)));
+      let timer = setTimeout(over, ms);
       const end = (then: () => void) => {
         clearTimeout(timer);
         set(null);
         then();
       };
-      set({ ok: () => end(resolve), no: (e) => end(() => reject(e)) });
+      const later = (more: number) => {
+        clearTimeout(timer);
+        timer = setTimeout(over, ms + more);
+      };
+      set({ ok: () => end(resolve), no: (e) => end(() => reject(e)), later });
     });
 
   const fail = (message: string) => {
@@ -90,6 +95,9 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
       case "playing":
         starting?.ok();
         return tell();
+      case "hold":
+        // The screen changes to the film's rate first (ScreenRate.kt), and that is no fault of the source.
+        return starting?.later(Number(e.ms));
       case "time":
         return tell();
       case "buffering":
@@ -181,11 +189,11 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
       aspect = mode;
       op("aspect", { mode });
     },
-    stop() {
+    stop(next = false) {
       off();
       if (settle) clearTimeout(settle);
       settle = null;
-      if (token) op("close");
+      if (token) op("close", next ? { next } : {});
       token = 0;
       ready = started = playing = false;
       loading?.no(new Error("superseded"));

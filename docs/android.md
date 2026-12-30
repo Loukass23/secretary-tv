@@ -10,6 +10,7 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | --- | --- |
 | Window, remote, keyboard, page | `MainActivity.kt` |
 | Player | `Player.kt`, and `catalog-kit/src/player/android.ts` on the page's side |
+| The screen at the film's frame rate | `ScreenRate.kt`, and `FilmReaders.kt`, which reads the rate of a Matroska film |
 | What the device, screen and sound output play | `Device.kt`, read by `catalog-kit/src/lib/device.ts` |
 | Earphone buttons | `Buttons.kt` |
 | YouTube's player, in a WebView without the bridge | `YoutubeView.kt`, and `launcher/src/youtube/player.ts` on the page's side (`docs/youtube.md`) |
@@ -87,14 +88,36 @@ node ../tv-kit/scripts/android.mjs home on --on shield    # and home off, which 
   remote's, while a film is on screen.
 - **Sources whose sound the device cannot play go last** (`soundCaps`, `playsSound` in core/caps.ts), as far as their names
   say. With FFmpeg in, that is none of the usual formats. The order on a Samsung TV does not look at sound.
-- **Frame rate:** the screen switches to the film's rate when a film starts. From Android 12 on that follows the device's
-  own "Match content frame rate" setting: only "Always" switches. Settings › Picture and sound turns it off for Secretary alone, and says
-  when it is Android's setting that holds it back (`matchRate` in `Device.kt`).
+- **Frame rate:** the screen switches to the film's rate at Play, and the film starts two seconds after it has (below). From
+  Android 12 on that follows the device's own "Match content frame rate" setting: only "Always" switches. Settings › Picture
+  and sound turns it off for Secretary alone, and says when it is Android's setting that holds it back (`matchRate` in
+  `Device.kt`).
 - **Seeking** does not reopen the source, as it must with AVPlay.
 - **Sound routing through SmartThings** at the start of a film is a Samsung matter and does not run.
 - **The picture mode button** shows only with SmartThings set up: it is the TV's mode, not the device's.
 - **No CH+/CH- or colour keys** on these remotes. Search, Home, the theme (profile menu) and the picture mode are all on
   screen as well.
+
+## Frame rate
+
+A film of 23.976 frames a second judders on a screen at 59.94 Hz, so at Play the window asks for the display mode of the same
+size whose rate is a multiple of the film's (`ScreenRate.kt`), and for the screen's own again on leaving.
+
+- **Media3 (1.11.2) fills in `Format.frameRate` for MP4 alone.** For a Matroska file it stayed unset, and until December 2026
+  the screen never changed for one. The file does say how long a frame lasts (`DefaultDuration`): `FilmReaders.kt` puts it in
+  the format. A film that does not say its rate, as in a transport stream, plays at the screen's own.
+- **The nearest multiple wins, not the highest rate.** 24.000 Hz is within a thousandth of 23.976 and drops or repeats a frame
+  every 42 s; it is taken only where there is no 23.976 Hz. 25 frames a second get 50 Hz, 29.97 stay at 59.94.
+- **A change turns a projector black**, and may drop the HDMI link for an instant, with the screen at its own rate for a second.
+  The film waits until the mode has held for 2 s, 8 s at most. The page is told (`hold`), or it would take the source for a
+  dead one after ten seconds. HDR made no black of its own there, so there was nothing to gain by joining the two.
+- **Changes keep 15 s apart.** One made while the projector was still taking the last sent the receiver into dropping the link
+  every 7 s, for 30 to 48 s, and once left the projector without a picture. So leaving a film in its first seconds gives the
+  screen its rate back a little later, and a film started right after another waits for its turn.
+- **The next episode, another source and the next one to try keep the rate** (`stop(true)` on the page's side), for 30 s at most.
+- **For a minute after a change a dropped link does not pause the film.** Android announces it as it does pulled earphones.
+
+`adb shell "dumpsys display | grep mActiveModeId"` says which mode is on, and `adb logcat -s Secretary` what was asked for.
 
 ## The sound decoder
 
@@ -166,8 +189,22 @@ hidden until Play:
 | Play to HDR | already on | 0.15 to 0.16 s |
 
 Also there, after the change: pause, a skip, Home during a film, an episode without HDR, and another app over a prepared and
-over a playing episode, with the picture and the place kept each time. The screen stayed at 59.94 Hz under films of 23.976:
-frame rate switching does not work there yet.
+over a playing episode, with the picture and the place kept each time.
 
-Not checked yet: long sessions, subtitles, next episode, Dolby Vision on a screen that has it, passthrough by ear, casting
-from a phone with Secretary as the home.
+The frame rate on the same Shield (2026-12-29 and 30), its own rate being 59.94 Hz, with test files and one film:
+
+| What | Result |
+| --- | --- |
+| Before: Matroska files of 23.976 and 25 | 59.94 Hz throughout |
+| 23.976, 24, 25, 50 | 23.976, 24, 50, 50 Hz, and 59.94 again on leaving |
+| 29.97, and a file that does not say its rate | 59.94 Hz, no wait |
+| Play to the new mode, then to the film | 0.4 to 1.9 s, once 3.1 s, then 2 s |
+| Play to the picture on the projector, by eye | 11 s for a rate change, none for HDR alone; under 10 s on leaving |
+| A film right after another | no change, starts at once |
+| A film 3 s after leaving one | starts after 14.5 s, one change |
+| Leaving 6 s after a change | own rate back 15 s after it, one change, no HDCP error |
+| A 4K HDR film with TrueHD, from the home card | 23.976 Hz, HDR and sound through, 59.94 Hz on leaving |
+
+Not checked yet: long sessions, subtitles, the next episode (keeping the rate was tried with test files only), a link that
+drops during a film with sound, the frame rate on a Chromecast, Dolby Vision on a screen that has it, passthrough by ear,
+casting from a phone with Secretary as the home.
