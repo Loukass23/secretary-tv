@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type MenuPage, startMenu, stepMenu, windowRows } from "../src/lib/playermenu.ts";
+import { menuAt, type MenuPage, stepMenu, windowRows } from "../src/lib/playermenu.ts";
 import { audioTracks, preferredAudio } from "../src/player/tracks.ts";
 
 const pages: Record<string, MenuPage> = {
@@ -11,7 +11,7 @@ const pages: Record<string, MenuPage> = {
 const pageOf = (id: string) => pages[id];
 
 test("Up and Down stop at the ends; Enter opens a page on the row in use; Back returns to the row that opened it", () => {
-  let s = startMenu();
+  let s = menuAt("top", pageOf);
   s = stepMenu(s, "Up", pageOf).state;
   assert.equal(s.row, 0);
   s = stepMenu(s, "Down", pageOf).state;
@@ -27,7 +27,7 @@ test("Up and Down stop at the ends; Enter opens a page on the row in use; Back r
 
 test("on a row with a press of its own, Enter is that press and the arrows still step", () => {
   const top: MenuPage = { id: "top", title: "Options", rows: [{ id: "night", label: "Brightness", cycles: true, presses: true }] };
-  assert.deepEqual((["Left", "Enter", "Right"] as const).map((k) => stepMenu(startMenu(), k, () => top).pick?.dir), [-1, 0, 1]);
+  assert.deepEqual((["Left", "Enter", "Right"] as const).map((k) => stepMenu(menuAt("top", () => top), k, () => top).pick?.dir), [-1, 0, 1]);
 });
 
 test("Enter chooses a row; Left and Right only cycle a row that cycles", () => {
@@ -36,6 +36,13 @@ test("Enter chooses a row; Left and Right only cycle a row that cycles", () => {
   assert.equal(stepMenu({ stack: ["top"], row: 0 }, "Right", pageOf).pick, undefined);
   assert.equal(stepMenu({ stack: ["top"], row: 1 }, "Left", pageOf).pick?.dir, -1);
   assert.equal(stepMenu({ stack: ["top"], row: 1 }, "Enter", pageOf).pick?.dir, 1);
+});
+
+test("a button's list opens on the line in use, and Back from it closes it", () => {
+  const audio = menuAt("audio", pageOf);
+  assert.deepEqual(audio, { stack: ["audio"], row: 1 });
+  assert.equal(stepMenu(audio, "Back", pageOf).close, true);
+  assert.deepEqual(menuAt("none", pageOf), { stack: ["none"], row: 0 });
 });
 
 test("windowRows keeps the focused row inside a short window", () => {

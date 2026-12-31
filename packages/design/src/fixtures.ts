@@ -4,7 +4,6 @@ import type { HostApp } from "@secretary/catalog-kit/src/host.ts";
 import { type DashboardSettings, DEFAULT_SETTINGS } from "@secretary/catalog-kit/src/lib/settings.ts";
 import type { HomeRow, Title } from "@secretary/catalog-kit/src/lib/types.ts";
 import type { SearchResult } from "@secretary/launcher/src/apps.ts";
-import type { MenuPage } from "@secretary/catalog-kit/src/lib/playermenu.ts";
 import type { SagaDef } from "@secretary/catalog-kit/src/lib/sagas.ts";
 import type { NuvioFolder } from "@secretary/catalog-kit/src/ui/NuvioFolder.tsx";
 import type { Weather } from "@secretary/launcher/src/assistant.ts";
@@ -530,28 +529,4 @@ export const FOLDER_FIXTURE: Pick<FolderProps, "collection" | "folder" | "source
 export const folderAnswer = (art: Art, url: string) => {
   const from = Number(url.match(/list(\d)/)?.[1] ?? 0) * 3;
   return { metas: /skip=[1-9]/.test(url) ? [] : TITLES.map((_, k) => { const i = (from + k) % TITLES.length; return { id: `kitsu:${900000 + from * 100 + i}`, type: "movie", name: TITLES[i], releaseInfo: String(1990 + k * 3), imdbRating: "7.4", poster: art.posters[i], background: art.backgrounds[i % art.backgrounds.length] }; }) };
-};
-
-/** The player's options, as PlayerView builds them: a page of pages, a list with one in use, values that cycle. */
-const PLAYER_PAGES: Record<string, MenuPage> = {
-  top: { id: "top", title: "Options", rows: [
-    { id: "audio", label: "Audio", value: "English", go: "audio" },
-    { id: "subs", label: "Subtitles", value: "Off [subtitles]", go: "subs" },
-    { id: "picture", label: "Picture", value: "Fit", cycles: true },
-    { id: "night", label: "Brightness", value: "", cycles: true, presses: true },
-    { id: "room", label: "Room", go: "room" },
-    { id: "info", label: "Info", go: "info" },
-  ] },
-  room: { id: "room", title: "Room", rows: ["Lights off", "Lights soft", "Movie scene", "Back to normal"].map((label, i) => ({ id: `r${i}`, label })) },
-  audio: { id: "audio", title: "Audio", rows: [
-    { id: "a0", label: "English", value: "Dolby Digital 5.1", checked: true },
-    { id: "a1", label: "French", value: "AAC 2.0" },
-    { id: "a2", label: "English, with the director's comments over the whole film", value: "AAC 2.0" },
-  ] },
-  subs: { id: "subs", title: "Subtitles", rows: ["Off [subtitles]", "English", "French", "Spanish", "German", "Italian", "Dutch", "Danish", "Norwegian", "Swedish"].map((label, i) => ({ id: `s${i}`, label, checked: i === 0 })) },
-  info: { id: "info", title: "Info", rows: [], empty: "Nothing here" },
-};
-export const playerPage = (id: string): MenuPage | undefined => {
-  const page = PLAYER_PAGES[id];
-  return page && { ...page, title: tr(page.title), empty: page.empty && tr(page.empty), rows: page.rows.map((r) => ({ ...r, label: tr(r.label), value: r.value && tr(r.value) })) };
 };

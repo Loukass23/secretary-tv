@@ -1,28 +1,17 @@
 // The pause menu over paused video (PlayerView.tsx, lib/pausemenu.ts): the whole screen, with no box. A smoke layer of
 // flat stepped bands (no gradient, its own layer) darkens the frame; the title's logo sits large at the top left, and
-// what is playing, where it is and the row of buttons at the bottom left. It replaces the old pause card and the bare
-// progress bar while Settings › Playback › Pause panel is on. The video is a plane behind the page, so nothing here
+// what is playing, the timeline and the row of buttons at the bottom left (PlayerBar.tsx, the same two as over a film that
+// plays). It shows while Settings › Playback › Pause panel is on. The video is a plane behind the page, so nothing here
 // frosts (GlassRoot "flat"), and the buttons show focus by opacity and transform only (tv-kit Button).
 import { tr } from "@secretary/tv-kit";
-import { ButtonRow, GlassRoot, Progress } from "@secretary/tv-kit/src/glass/index.ts";
-import { type PauseAction, timeLeftLabel } from "../lib/pausemenu.ts";
+import { GlassRoot } from "@secretary/tv-kit/src/glass/index.ts";
+import { timeLeftLabel } from "../lib/pausemenu.ts";
+import { type BarAction, type BarFocus, clock } from "../lib/playerbar.ts";
+import { BarButtons, Timeline } from "./PlayerBar.tsx";
 import "./player.css";
 
-const LABEL: Record<PauseAction, string> = {
-  play: "Play",
-  restart: "Restart",
-  next: "Next episode",
-  subs: "Subtitles",
-  audio: "Audio",
-  sources: "Sources",
-  picture: "Picture",
-};
-
-const clock = (sec: number) => {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  return `${h ? `${h}:` : ""}${String(Math.floor((s % 3600) / 60)).padStart(h ? 2 : 1, "0")}:${String(s % 60).padStart(2, "0")}`;
-};
+/** Where a list over the buttons ends: above the timeline. */
+export const PAUSE_LIST_BOTTOM = 850;
 
 /** The smoke's bands, top to bottom: a little behind the logo, clear through the middle, darkest under the text. */
 const BANDS = [
@@ -63,15 +52,16 @@ export interface PauseMenuProps {
   endsAt?: string;
   pos: number;
   dur: number;
-  actions: readonly PauseAction[];
-  /** The focused button. */
-  at: number;
-  /** What a button says now: the subtitles shown, the picture's fit. */
-  values?: Partial<Record<PauseAction, string>>;
+  actions: readonly BarAction[];
+  focus: BarFocus;
+  /** The button whose list is open, or -1: the list takes the place of what is said over the timeline. */
+  open?: number;
+  /** The subtitles have gone to the top, over a list: the title makes room for them. */
+  noTitle?: boolean;
+  /** What a button says now: the subtitles shown. */
+  values?: Partial<Record<BarAction, string>>;
   /** The release's badges (4K, HDR, Atmos), small, beside the time. */
   badges?: readonly string[];
-  /** Draws its own smoke (the workbench); the player passes false and keeps a PauseSmoke mounted instead. */
-  smoke?: boolean;
 }
 
 export function PauseMenu({
@@ -85,31 +75,36 @@ export function PauseMenu({
   pos,
   dur,
   actions,
-  at,
-  values = {},
+  focus,
+  open = -1,
+  noTitle,
+  values,
   badges = [],
-  smoke = true,
 }: PauseMenuProps) {
-  const pct = dur > 0 ? Math.min(1, pos / dur) : 0;
   const left = timeLeftLabel(pos, dur);
   const line = [facts, runtime].filter(Boolean).join("  ·  ");
   return (
     <GlassRoot mode="flat" class="ply-pause-root">
-      {smoke && <PauseSmoke on />}
-      <div class="ply-pf-top">
-        <span class="ply-state">{tr("Paused")}</span>
-        {logo ? <img class="ply-pause-logo" src={logo} alt={name} /> : <h1 class="ply-pm-name">{name}</h1>}
-      </div>
+      {!noTitle && (
+        <div class="ply-pf-top">
+          <span class="ply-state">{tr("Paused")}</span>
+          {logo ? <img class="ply-pause-logo" src={logo} alt={name} /> : <h1 class="ply-pm-name">{name}</h1>}
+        </div>
+      )}
       <div class="ply-pf-info">
-        {episodeLine && <span class="ply-pf-ep">{episodeLine}</span>}
-        {line && <span class="ply-pf-facts">{line}</span>}
-        {synopsis && <p class="ply-pf-plot">{synopsis}</p>}
-        <Progress at={pct} />
+        {open < 0 && (
+          <>
+            {episodeLine && <span class="ply-pf-ep">{episodeLine}</span>}
+            {line && <span class="ply-pf-facts">{line}</span>}
+            {synopsis && <p class="ply-pf-plot">{synopsis}</p>}
+          </>
+        )}
+        <Timeline pos={pos} dur={dur} on={focus.area === "timeline"} />
         <div class="ply-pm-time">
           <span>
-            {clock(pos)} / {clock(dur)}
+            <b>{clock(pos)}</b> / {clock(dur)}
           </span>
-          {left && <b>{left}</b>}
+          {left && <span>{left}</span>}
           {endsAt && <span>{endsAt}</span>}
           {badges.map((b) => (
             <span key={b} class="ply-badge">
@@ -117,14 +112,7 @@ export function PauseMenu({
             </span>
           ))}
         </div>
-        <ButtonRow
-          items={actions.map((a) => ({
-            id: a,
-            label: values[a] ? `${tr(LABEL[a])} · ${values[a]}` : tr(LABEL[a]),
-            primary: a === "play",
-          }))}
-          focusIndex={at}
-        />
+        <BarButtons actions={actions} at={focus.area === "buttons" ? focus.i : -1} open={open} playing={false} values={values} />
       </div>
     </GlassRoot>
   );

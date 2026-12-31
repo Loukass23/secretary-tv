@@ -1,4 +1,4 @@
-// The sources sheet inside the player (lib/playersources.ts): the pause menu's Sources opens it over the paused video.
+// The sources sheet inside the player (lib/playersources.ts): the bar's Sources opens it, over the film that plays or is paused.
 // The same lines and chips as the title page's sheet (ui/sheet.ts, ui/Detail.tsx), on the player's smoked glass with no
 // frost (the video is a plane behind the page). Only the rows around focus are rendered; focus moves by transform.
 import { currentLang, keyName, tr, trn, windowOf } from "@secretary/tv-kit";
@@ -49,7 +49,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
   const rowsAt = useMemo(() => focusable(items), [items]);
   const parsed = useMemo(() => new Map(kept.map((s) => [s, parseStreamInfo(s)])), [kept]);
 
-  // The key handler reads the latest through a ref, like the options menu: the list changes under it.
+  // The key handler reads the latest through a ref, like the lists over the bar: the list changes under it.
   const latest = useRef({ nav, items, rowsAt, chips, onPick, onClose });
   latest.current = { nav, items, rowsAt, chips, onPick, onClose };
   useEffect(() => {

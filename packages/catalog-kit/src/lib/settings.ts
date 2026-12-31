@@ -971,7 +971,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     section: "Appearance",
     group: "Night",
     label: "Night brightness",
-    description: "In a film, it is in the player's options too (Up)",
+    description: "In a film, it is under Picture too (Down)",
     getValue: (s) => tr("{n}%", { n: s.night.level }),
     ownWords: true,
     meter: (s) => s.night.level / 100,

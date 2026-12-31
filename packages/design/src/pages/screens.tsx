@@ -2,21 +2,15 @@
 // (nest-nav.ts), and the catalog home (catalog-kit/src/ui/Home.tsx), which handles its own keys.
 import { loadSettings, onSettings, type DashboardSettings, DEFAULT_SETTINGS, type SettingTab } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { HubOverlay } from "@secretary/catalog-kit/src/ui/HubOverlay.tsx";
-import { PauseMenu } from "@secretary/catalog-kit/src/ui/PauseMenu.tsx";
 import type { VNode } from "preact";
 import { nightLayer } from "@secretary/catalog-kit/src/lib/night.ts";
-import { filmLevel, nightLines, nightNow, nightSaid, pressMode, pressNight } from "@secretary/catalog-kit/src/lib/nightswitch.ts";
-import { pauseActions, stepPause } from "@secretary/catalog-kit/src/lib/pausemenu.ts";
-import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
-import { endsAtLabel, shortSynopsis } from "@secretary/catalog-kit/src/lib/pausepanel.ts";
-import { PlayerSources } from "@secretary/catalog-kit/src/ui/PlayerSources.tsx";
-import { PlayerMenu } from "@secretary/catalog-kit/src/ui/PlayerMenu.tsx";
+import { filmLevel, nightNow, nightSaid, pressMode } from "@secretary/catalog-kit/src/lib/nightswitch.ts";
 import { ControlCentre, setNowPlaying } from "@secretary/catalog-kit/src/ui/ControlCentre.tsx";
 import { SagaTimeline } from "@secretary/catalog-kit/src/ui/SagaTimeline.tsx";
 import { PlayerView } from "@secretary/catalog-kit/src/ui/PlayerView.tsx";
 import { CURATED_SAGAS } from "@secretary/catalog-kit/src/lib/sagas.ts";
-import { ASPECT_LABEL, ASPECTS } from "@secretary/catalog-kit/src/player/tracks.ts";
-import { episodes, failOne, fakeParty, fakeTv, keepSegments, showTitle, SOURCES, videoAnswer } from "../player.ts";
+import { addons } from "@secretary/catalog-kit/src/lib/plugins.ts";
+import { captionsAnswer, episodes, failOne, fakeParty, fakeTv, keepSegments, press, showTitle, SOURCES, SUBTITLES, videoAnswer } from "../player.ts";
 import { NuvioFolder } from "@secretary/catalog-kit/src/ui/NuvioFolder.tsx";
 import { Profiles, SignIn } from "@secretary/launcher/src/account.tsx";
 import { ProfilePage } from "@secretary/launcher/src/profile.tsx";
@@ -66,7 +60,7 @@ import { phonesPart } from "@secretary/launcher/src/phone-settings.tsx";
 import { updatesPart } from "@secretary/launcher/src/updates-settings.tsx";
 import { updatesFixture } from "../updates.ts";
 import { fakePlayer, youtubeFixture, youtubeLibrary, youtubeNewest, youtubeVideos } from "../youtube.ts";
-import { allAppsFixture, ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, childRow, FOLDER_FIXTURE, folderAnswer, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, longRow, nestColumns, playerPage, RECENT_SEARCHES, sagaFixture, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, shelfFixture, smartThingsFixture } from "../fixtures.ts";
+import { allAppsFixture, ASK_ANSWER, ASK_IDLE, askConversationFixture, catalogRows, childRow, FOLDER_FIXTURE, folderAnswer, LIGHT_DEVICES, LIGHT_SCENES, LIGHTS_API, longRow, nestColumns, RECENT_SEARCHES, sagaFixture, searchFixture, searchOffline, SETTINGS_APPS, SETTINGS_FIXTURE, shelfFixture, smartThingsFixture } from "../fixtures.ts";
 
 /** Nest home is the row; Nest assistant has the assistant under the cards focused; Nest chat is the full-screen one. */
 /** Secretary's screens: its home (with the assistant and the chat), then the catalog pages it opens inside itself. */
@@ -100,6 +94,7 @@ export const SCREENS = [
   "Settings · appearance",
   "Settings · automation",
   "Player · paused",
+  "Player · paused, sound",
   "YouTube",
   "YouTube · new",
   "YouTube · search",
@@ -109,7 +104,8 @@ export const SCREENS = [
   "YouTube · channel",
   "YouTube · player",
   "Settings · accounts",
-  "Player · options",
+  "Player · buttons",
+  "Player · subtitles",
   "Control centre",
   "Player · intro",
   "Player · up next",
@@ -150,14 +146,13 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   if (name.startsWith("Search")) return <SearchPage key={name} {...props} results={name !== "Search"} offline={name === "Search · offline"} phone={name === "Search · phone here"} />;
   if (name === "Phone app") return <PhoneApp />;
   if (name.startsWith("YouTube")) return <YoutubePage key={name} {...props} name={name} />;
-  if (name === "Player · options" || name === "Control centre") return <OverVideo key={name} art={props.art} centre={name === "Control centre"} />;
-  if (name === "Player · intro" || name === "Player · up next" || name === "Player · together") return <Playing key={name} art={props.art} name={name} />;
+  if (name === "Control centre") return <OverVideo art={props.art} />;
+  if (name.startsWith("Player")) return <Playing key={name} art={props.art} name={name} />;
   if (name === "Timeline · our own") return <OwnSagas art={props.art} />;
   if (name === "Timeline") return <SagaTimeline collection={sagaFixture(props.art)} active onOpenTitle={noop} onStateChange={noop} onBack={noop} />;
   if (name === "Folder") return <Folder art={props.art} />;
   if (name === "Profile" || name === "Who's watching" || name === "Watch together" || name === "Sign in") return <People key={name} {...props} name={name} />;
   if (name === "Mood") return <Lights {...props} />;
-  if (name === "Player · paused") return <PausedPlayer art={props.art} />;
   if (name.includes("page")) return <DetailScreen key={name} variant={name} art={props.art} />;
   if (type) return <Catalog key={type} type={type} art={props.art} />;
   return <Nest key={name} {...props} nightSettings={(close) => <SettingsPage tab="Appearance" item="night.mode" onClose={close} look={props.look} onLook={props.onLook} />} start={HOME_START[name] ?? "row"} row={name === "Home · long row" ? longRow : name === "Home · child" ? childRow : nestColumns} child={name === "Home · child"} below={name === "Home · apps below"} />;
@@ -454,45 +449,54 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below, nightSetti
 
 const noop = () => {};
 
-/** What opens over a film: the player's options (OK opens a page, Back leaves it) and the control centre. */
-function OverVideo({ art, centre }: { art: Art; centre: boolean }) {
+/** The control centre over a film. */
+function OverVideo({ art }: { art: Art }) {
   const [settings, setSettings] = useState<DashboardSettings>(SETTINGS_FIXTURE);
   const night = useNight();
-  const said = useMemo(() => ({ title: "The Quiet Harbour", badges: ["4K", "HDR10"] }), []);
-  useMemo(() => setNowPlaying(centre ? said : null), [centre]);
+  useMemo(() => setNowPlaying({ title: "The Quiet Harbour", badges: ["4K", "HDR10"] }), []);
   useEffect(() => () => setNowPlaying(null), []);
-  const page = (id: string) => {
-    const p = playerPage(id);
-    const own = nightLines(night.settings.night, true).map((l) => ({ ...l, cycles: true, presses: l.meter != null }));
-    return p && { ...p, rows: p.rows.flatMap((r) => (r.id === "night" ? own : [r])) };
-  };
   return (
     <div class="player" style={{ position: "absolute", inset: 0, background: "#000" }}>
       <img src={art.backgrounds[2 % art.backgrounds.length]} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-      {centre ? <ControlCentre open settings={{ ...settings, night: night.settings.night }} clock="20:41" onChange={setSettings} onClose={noop} /> : <PlayerMenu open pageOf={page} heading="The Quiet Harbour · S1E3" onPick={(_, row, dir) => (row.id === "night.level" ? pressNight(dir, true) : row.id === "night.mode" && pressMode(dir || 1, true))} onClose={noop} />}
+      <ControlCentre open settings={{ ...settings, night: night.settings.night }} clock="20:41" onChange={setSettings} onClose={noop} />
       {night.layer(true)}
     </div>
   );
 }
 
+/** The presses that bring up what a player screen is there to show, once the film plays. */
+const PRESSES: Record<string, string[]> = {
+  "Player · paused": ["PlayPause"],
+  "Player · paused, sound": ["PlayPause", "Down", "Right", "Right", "Right", "Right", "Enter"],
+  "Player · buttons": ["Down"],
+  "Player · subtitles": ["Down", "Right", "Right", "Right", "Enter"],
+};
+
 /**
- * The player itself (catalog-kit ui/PlayerView.tsx) on a TV that only counts (../player.ts): with the intro's pill, with the
- * next episode's card, or in a party. Its keys are the TV's: Up opens the options, Space pauses.
+ * The player itself (catalog-kit ui/PlayerView.tsx) on a TV that only counts (../player.ts): with its buttons, a list over
+ * them, paused, with the intro's pill, with the next episode's card, or in a party. Its keys are the TV's: Down goes to the
+ * buttons, Space pauses.
  */
 function Playing({ art, name }: { art: Art; name: string }) {
   const [ready, setReady] = useState(false);
+  const night = useNight();
   const eps = useMemo(() => episodes(art), [art]);
   const start = name === "Player · up next" ? 3085 : name === "Player · intro" ? 89 : 1394;
   const party = useMemo(() => (name === "Player · together" ? fakeParty(eps[2].id, start) : undefined), [name]);
   useEffect(() => {
     const w = window as { webapis?: unknown };
     const real = window.fetch;
-    window.fetch = (async () => videoAnswer()) as typeof fetch;
+    const asked = addons.subtitles;
+    window.fetch = (async (url: unknown) => (String(url).endsWith(".srt") ? captionsAnswer() : videoAnswer())) as typeof fetch;
+    addons.subtitles = async () => SUBTITLES;
     w.webapis = fakeTv();
     keepSegments();
     setReady(true);
+    const stop = press(PRESSES[name] ?? []);
     return () => {
+      stop();
       window.fetch = real;
+      addons.subtitles = asked;
       delete w.webapis;
     };
   }, []);
@@ -518,6 +522,7 @@ function Playing({ art, name }: { art: Art; name: string }) {
           onPrefetchNext={noop}
         />
       )}
+      {night.layer(true)}
     </>
   );
 }
@@ -750,66 +755,6 @@ function SettingsPage({ tab, item, onClose = noop, look, onLook }: { tab: Settin
     <Said text={said} />
     {night.layer(false)}
     </>
-  );
-}
-
-/** Made-up sources for the player's sheet: documentation-only addresses, no real provider. */
-const PLAYER_SOURCES: Stream[] = [
-  { name: "Example 4K", title: "The.Quiet.Harbour.S01E03.2160p.WEB-DL.HDR10.HEVC.Atmos\n18.2 GB", url: "https://cdn.example.com/a.mkv" },
-  { name: "Example 4K", title: "The.Quiet.Harbour.S01E03.2160p.WEB-DL.HEVC\n14.1 GB", url: "https://cdn.example.com/b.mkv" },
-  { name: "Example 1080p", title: "The.Quiet.Harbour.S01E03.1080p.WEB-DL.x264\n3.4 GB", url: "https://cdn.example.com/c.mp4" },
-  { name: "Example 1080p", title: "The.Quiet.Harbour.S01E03.1080p.WEB-DL.HEVC.MULTI\n2.1 GB", url: "https://cdn.example.com/d.mkv" },
-  { name: "Example 720p", title: "The.Quiet.Harbour.S01E03.720p.WEB-DL.x264\n1.2 GB", url: "https://cdn.example.com/e.mp4" },
-];
-
-/**
- * The pause menu (catalog-kit ui/PauseMenu.tsx) over a paused frame: a fixture still stands in for the video plane.
- * Left and Right move along the buttons; OK on Picture steps its fit, OK on Sources opens the player's sources sheet
- * (Back closes it, OK on a source closes it as switching would).
- */
-function PausedPlayer({ art }: { art: Art }) {
-  const actions = pauseActions({ next: true, picture: true, sources: true });
-  const [at, setAt] = useState(0);
-  const [aspect, setAspect] = useState(0);
-  const [sheet, setSheet] = useState(false);
-  useKeys(!sheet, (key) => {
-    const step = stepPause(at, actions.length, key);
-    if (!step) return false;
-    if ("at" in step) return void setAt(step.at);
-    if (actions[step.run] === "picture") setAspect((a) => (a + 1) % 3);
-    if (actions[step.run] === "sources") setSheet(true);
-  });
-  return (
-    <div class="player" style={{ position: "absolute", inset: 0, background: "#000" }}>
-      <img src={art.backgrounds[1 % art.backgrounds.length]} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-      {!sheet && (
-        <PauseMenu
-          name="The Quiet Harbour"
-          episodeLine="S1E3 · A Door in the Fog"
-          facts={`2024  ·  ${ratingLabel("8.1")}  ·  Drama, Mystery`}
-          runtime="52 min"
-          synopsis={shortSynopsis(
-            "The fog rolls in for a week and the ferry stops running. Ines finds a door in the old lighthouse that was bricked up before she was born, and her brother will not say why. In town, the harbour master starts keeping a list of the people who walk out into the fog and come back.",
-          )}
-          endsAt={endsAtLabel(1394, 3120, new Date())}
-          pos={1394}
-          dur={3120}
-          actions={actions}
-          at={at}
-          values={{ subs: tr("English"), picture: tr(ASPECT_LABEL[ASPECTS[aspect]]) }}
-          badges={["4K", "HDR10", "Atmos"]}
-        />
-      )}
-      {sheet && (
-        <PlayerSources
-          streams={PLAYER_SOURCES}
-          playing={PLAYER_SOURCES[0]}
-          heading="S1E3 A Door in the Fog"
-          onPick={() => setSheet(false)}
-          onClose={() => setSheet(false)}
-        />
-      )}
-    </div>
   );
 }
 

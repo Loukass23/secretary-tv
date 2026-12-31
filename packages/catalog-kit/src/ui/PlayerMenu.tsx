@@ -1,44 +1,51 @@
 import { keyName, tr } from "@secretary/tv-kit";
 import { Glass, GlassRoot, MENU, MenuLines } from "@secretary/tv-kit/src/glass/index.ts";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { type MenuKey, menuAt, type MenuPage, type MenuRow, openingRow, startMenu, stepMenu, TOP_PAGE, windowRows } from "../lib/playermenu.ts";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { type MenuKey, menuAt, type MenuPage, type MenuRow, type MenuState, stepMenu, windowRows } from "../lib/playermenu.ts";
 
 const W = 620;
-const HEAD_H = 120;
-const SHOWN = 8;
+const HEAD_H = 88;
+/** Six, so that the subtitles have their place over the list, whatever their size (player.css `.ply-cap`). */
+const SHOWN = 6;
+/** As far from the screen's edges as the bar. */
+const EDGE = 80;
 const MENU_KEYS = new Set(["Up", "Down", "Left", "Right", "Enter", "Back"]);
 
 /**
- * The player's options (Up opens it): one smoked glass panel on the right, a list of pages (Audio, Picture, Room, Info).
- * It takes every key while open, like the control centre: Up and Down move, OK opens a page or chooses, Left and Right
- * cycle a value, Back goes up a page and then closes. The video plays on behind it; the panel is flat glass with no frost.
+ * The list a button of the player's bar opens (Subtitles, Sound, Picture, More), just above it: one smoked glass panel that
+ * grows up from `bottom`. It takes every key while open: Up and Down move, OK opens a page or chooses, Left and Right cycle a
+ * value, Back goes up a page and then closes. The video plays on behind it; the panel is flat glass with no frost.
  */
 export function PlayerMenu({
   open,
   pageOf,
-  heading,
   onPick,
   onClose,
-  start = TOP_PAGE,
+  start,
+  x,
+  bottom,
 }: {
-  /** The page it opens on (the pause menu's Subtitles or Audio); Back from there closes it. */
-  start?: string;
+  /** The page it opens on; Back from there closes it. */
+  start: string;
   open: boolean;
+  /** The button's left edge, and where the list ends over the bar. */
+  x: number;
+  bottom: number;
   pageOf(id: string): MenuPage | undefined;
-  heading: string;
   onPick(page: string, row: MenuRow, dir: -1 | 0 | 1): void;
   onClose(): void;
 }) {
-  const [nav, setNav] = useState(startMenu);
+  const [nav, setNav] = useState<MenuState>({ stack: [start], row: 0 });
   const navRef = useRef(nav);
   navRef.current = nav;
   // The props change under the key handler (a pick checks another row), so it reads the latest through a ref.
   const latest = useRef({ pageOf, onPick, onClose });
   latest.current = { pageOf, onPick, onClose };
 
-  useEffect(() => {
+  // Before it is painted, or it would come up with the lines of the list before it.
+  useLayoutEffect(() => {
     if (open) setNav(menuAt(start, pageOf));
-  }, [open]);
+  }, [open, start]);
 
   useEffect(() => {
     if (!open) return;
@@ -63,11 +70,8 @@ export function PlayerMenu({
   const h = HEAD_H + Math.max(1, win.rows.length) * MENU.step + MENU.pad;
   return (
     <GlassRoot mode="flat" class="pm-root">
-      <Glass x={1920 - 80 - W} y={60} w={W} h={h} frost={false} class={`pm${open ? " is-open" : ""}`}>
-        <div class="pm-head">
-          <span class="pm-title">{page?.title ?? ""}</span>
-          <span class="pm-sub">{heading}</span>
-        </div>
+      <Glass x={Math.max(EDGE, Math.min(1920 - EDGE - W, x))} y={bottom - h} w={W} h={h} frost={false} class={`pm${open ? " is-open" : ""}`}>
+        <span class="pm-title">{page?.title ?? ""}</span>
         <MenuLines
           top={HEAD_H}
           lines={win.rows.map((row) => ({ id: row.id, label: row.label, picked: row.checked, meter: row.meter, value: row.go ? `${row.value ?? ""} ›` : row.value }))}
@@ -78,5 +82,3 @@ export function PlayerMenu({
     </GlassRoot>
   );
 }
-
-export { openingRow };
