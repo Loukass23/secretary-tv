@@ -54,6 +54,8 @@ class Player(
     private var started = false
     private var aspect = "fit"
     private var video = VideoSize.UNKNOWN
+    /** Louder voices and softer loud scenes: the page says so with each source, and when the viewer changes them. */
+    private val voices = Voices()
     /** A link that drops pauses a film as pulled earphones do, but not while the screen gets over a change of rate. */
     private val rate = ScreenRate(activity, main) { steady -> exo?.setHandleAudioBecomingNoisy(steady) }
 
@@ -63,7 +65,11 @@ class Player(
 
     fun handle(m: JSONObject) {
         val asked = m.getInt("token")
-        if (m.getString("op") == "open") return open(asked, m.getString("url"), m.getLong("at"))
+        if (m.getString("op") == "open") {
+            voices.level = m.optInt("voices").coerceIn(0, 2)
+            voices.softer = m.optBoolean("softer")
+            return open(asked, m.getString("url"), m.getLong("at"))
+        }
         val p = exo ?: return
         if (asked != token) return
         when (m.getString("op")) {
@@ -77,6 +83,7 @@ class Player(
             }
             "seek" -> p.seekTo(m.getLong("at"))
             "audio" -> selectAudio(p, m.getInt("index"))
+            "sound" -> sound(p, m.optInt("voices").coerceIn(0, 2), m.optBoolean("softer"))
             "aspect" -> {
                 aspect = m.getString("mode")
                 place()
@@ -115,7 +122,7 @@ class Player(
             setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
         }
         // The device's own decoders and passthrough first; FFmpeg's sound decoder for what they do not take.
-        val renderers = DefaultRenderersFactory(activity).setEnableDecoderFallback(true)
+        val renderers = voices.renderers(activity).setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val p = ExoPlayer.Builder(activity, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(activity, http), FilmReaders))
@@ -259,6 +266,19 @@ class Player(
         val g = audioGroups(p).getOrNull(index) ?: return
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
+    }
+
+    /**
+     * The change is heard at once, but for Dolby and DTS, which go to a receiver as they are only while nothing is on: the
+     * player then has to choose again who plays the track. It does when what it chooses by changes, so a limit no track comes near goes
+     * up or down by one.
+     */
+    private fun sound(p: ExoPlayer, level: Int, softer: Boolean) {
+        val before = voices.on
+        voices.level = level
+        voices.softer = softer
+        if (voices.on == before) return
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setMaxAudioBitrate(Int.MAX_VALUE - if (voices.on) 1 else 0).build()
     }
 
     /** Fit keeps the whole picture, Fill covers the screen and crops, Stretch pulls it to the screen. */

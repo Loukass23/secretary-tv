@@ -25,7 +25,7 @@ any of it, and without SmartThings on the TV there is no Home card and no moods.
 
 | Split TV & AI sound | Playback (`AVPlay`) with a Bluetooth speakerphone | Turning on a Bluetooth speaker makes Samsung Tizen switch global Sound Output to Bluetooth, which would otherwise send `AVPlay` films there too. While AI replies route straight to the Bluetooth sink via `HTMLAudioElement.setSinkId`, starting `AVPlay` runs `ensureTvSoundForMedia` (`soundOutputScene("tv", scenes)` matching `"TV Speaker"` / `"TV Sound"`, else `samsungvd.soundFrom` `setSoundFrom(0, "TV Speaker")`) so movies stay on the TV speakers; closing `AVPlay` runs an optional `"Bluetooth Speaker"` / `"AI Speaker"` routine (`restoreAiSoundAfterMedia`) if the TV dropped the Bluetooth link. |
 
-| Picture mode | Secretary: Red on the remote, the Picture button in the top bar, a mood that sets one, or Ask ("eco mode") | Flips the TV between two favourite picture modes (Dynamic and Eco by default, `nest.pictureModes` in local storage to change them). It reads and sets the mode on the TV itself (`picture-mode.ts`), and falls back to SmartThings where the TV has no such API. The first press always switches to the other mode of the pair, even after the remote changed it. The button's icon is a sun on Dynamic, a moon on Eco. |
+| Picture mode | Secretary: Red on the remote, the Picture button in the top bar, a mood that sets one, or Ask ("eco mode") | Flips the TV between two favourite picture modes (Dynamic and Eco by default, `nest.pictureModes` in local storage to change them). It reads and sets the mode on the TV itself (`tvpicture.ts` in catalog-kit), and falls back to SmartThings where the TV has no such API. The first press always switches to the other mode of the pair, even after the remote changed it. The button's icon is a sun on Dynamic, a moon on Eco. |
 
 
 **On the TV itself (checked 2026-11-27 on the reference 43" Crystal UHD, firmware 3.5.1).** Samsung's
@@ -35,7 +35,8 @@ Secretary within two seconds (checked by running the "TV Eco" and "TV Dynamic" s
 remote and the SmartThings app do). `getItemDataList("picturemode")` lists every mode, each name several times, once per
 kind of source (the high 16 bits of the value: 65536 is the TV's own apps, where Secretary runs), and
 `setItemValue("picturemode", String(value))` sets one and returns `true`; reading again then gives the new mode.
-`picture-mode.ts` sets the entry of the current source's kind. Each call is synchronous and costs about 16 ms on this
+`tvpicture.ts` (catalog-kit) sets the entry of the current source's kind, for the header, the moods and the player's Picture › Colour style, which
+goes through that kind's modes. Each call is synchronous and costs about 16 ms on this
 TV, so Secretary reads it on load, when it comes back to the screen (`visibilitychange`) or gets the window back
 (`focus`, after the TV's own menu), every 30 s with the clock, after each change and at each press, never per frame.
 Other probes: `webapis.avinfo.getBacklight` and `getBrightness` answer "Permission denied" (partner privilege);

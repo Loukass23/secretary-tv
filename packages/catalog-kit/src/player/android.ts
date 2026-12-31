@@ -1,4 +1,5 @@
 import { type AndroidEvent, onAndroid, postAndroid } from "@secretary/tv-kit";
+import { VOICES } from "../lib/picture.ts";
 import { loadSettings } from "../lib/settings.ts";
 import { PREPARE_ADAPTIVE_TIMEOUT_MS, PREPARE_TIMEOUT_MS } from "./avplay.ts";
 import { type AspectMode, audioTracks } from "./tracks.ts";
@@ -120,6 +121,12 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
   };
   let off = onAndroid("player", onEvent);
 
+  /** What the viewer wants of the sound, for the shell to do (Voices.kt). */
+  const wanted = () => {
+    const { voices, softer } = loadSettings().picture;
+    return { voices: VOICES.indexOf(voices), softer };
+  };
+
   const setPlaying = (on: boolean) => {
     playing = on;
     // The shell gives the screen the film's rate as it starts, unless Settings › Picture and sound says not to.
@@ -143,7 +150,7 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
       dur = 0;
       const adaptive = /\.(m3u8|mpd)$/i.test(url.split("?")[0]);
       const done = waiting(adaptive ? PREPARE_ADAPTIVE_TIMEOUT_MS : PREPARE_TIMEOUT_MS, "prepare timed out", (w) => (loading = w));
-      op("open", { url, at: Math.round(startSec * 1000) });
+      op("open", { url, at: Math.round(startSec * 1000), ...wanted() });
       return done;
     },
     async start() {
@@ -184,6 +191,7 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
       pick = index;
       op("audio", { index });
     },
+    soundChanged: () => op("sound", wanted()),
     aspect: () => aspect,
     setAspect(mode) {
       aspect = mode;

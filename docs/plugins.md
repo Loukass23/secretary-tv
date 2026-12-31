@@ -221,7 +221,9 @@ One bar at the bottom of the screen, the same while the film plays and while it 
 
 - **The buttons:** Pause or Play, Restart, Next episode, Subtitles, Sound, Picture, Sources, More (the room and what plays;
   Info alone without a room). Subtitles, Sound, Picture and More open a list just over their button (`ui/PlayerMenu.tsx`).
-  A child's Picture has the fit alone. In a party only those four are there, and Up opens the party's panel.
+  Under the tracks, Sound has louder voices and softer loud scenes on an Android box (`android.md`). Picture has the fit, night mode's two lines, and on a
+  Samsung TV its colour style: the TV's own picture modes (`smartthings.md`), for the whole TV and beyond the film.
+  A child's Sound has the tracks alone, and its Picture the fit. In a party only those four are there, and Up opens the party's panel.
 - **A held Left or Right** goes 10 s a step, then 30 s after 8 repeats and 60 s after 20.
 - **It goes by itself** after 4 s, or 15 s on the buttons, but not under an open list. Skipping shows it slim, without the
   buttons. The skip pill, the Up next card and the subtitles make room for it; with a list open the subtitles stand at the

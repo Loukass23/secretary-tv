@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currentPicture, parsePictureSet, readTvPicture, setTvPicture, type TvSettings } from "../src/picture-mode.ts";
+import { readTvPicture, setTvPicture, tvPictures, type TvSettings } from "@secretary/catalog-kit/src/lib/tvpicture.ts";
+import { currentPicture, parsePictureSet } from "../src/picture-mode.ts";
 
 /** The reference TV's settings API, as probed (docs/smartthings.md): each name listed per kind of source. */
 function fakeTv(start = 65536) {
@@ -47,6 +48,17 @@ test("the TV's own reading, and setting a mode picks the entry for the current k
   };
   assert.equal(readTvPicture(broken), undefined);
   assert.equal(setTvPicture("Eco", broken), false);
+});
+
+test("the modes to choose from are those of the current kind of source, each once; none where the TV does not say", () => {
+  const tv = fakeTv();
+  assert.deepEqual(tvPictures(tv.s), { now: "Dynamic", all: ["Dynamic", "Standard", "Eco"] });
+  tv.remote(65552);
+  assert.equal(tvPictures(tv.s)?.now, "Eco");
+  tv.remote(655360);
+  assert.equal(tvPictures(tv.s), null, "one mode is no choice");
+  assert.equal(tvPictures(null), null);
+  assert.equal(tvPictures({ getItemValue: () => null, getItemDataList: () => null, setItemValue: () => false }), null);
 });
 
 test("which mode to trust: the TV's reading, else the newer of SmartThings' report and Secretary's last set", () => {

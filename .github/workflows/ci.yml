@@ -60,6 +60,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Samsung: the package's page, then the one-file page of a release. Both check budget.json.
       - run: node ../tv-kit/scripts/tizen.mjs build page
+      - run: node ../tv-kit/scripts/android.mjs test
       - run: node ../tv-kit/scripts/android.mjs build package --release --debug-key
       - run: node packages/tv-kit/scripts/check-release.mjs packages/launcher/dist-page packages/android/app/build/outputs/apk/release/app-release.apk
         working-directory: .

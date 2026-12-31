@@ -22,6 +22,9 @@ android {
 
     buildFeatures { buildConfig = true }
 
+    // Media3's own classes ask Android a thing or two on their way, which on a computer answers nothing.
+    testOptions { unitTests.isReturnDefaultValues = true }
+
     signingConfigs {
         if (!keyFile.isNullOrBlank()) {
             create("own") {
@@ -50,4 +53,6 @@ dependencies {
     // Media3's FFmpeg sound decoder, built by the Jellyfin project (GPL-3.0; Google publishes no build): Dolby, DTS and
     // TrueHD where neither the output nor the device takes them. No build for the Media3 above yet: docs/android.md.
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
+    // What needs no Android runs on a computer: `android.mjs test`.
+    testImplementation("junit:junit:4.13.2")
 }

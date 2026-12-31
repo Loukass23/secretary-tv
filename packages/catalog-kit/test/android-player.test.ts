@@ -6,6 +6,7 @@ import type { Stream } from "../src/lib/streams.ts";
 import { probeCaps, playsUhd, soundCaps } from "../src/lib/device.ts";
 import { decide } from "../src/lib/autoplay.ts";
 import { pickIndex, rankSources } from "../src/lib/rules.ts";
+import { pressSound, soundLines } from "../src/lib/soundswitch.ts";
 import type { PlayerEvents } from "../src/player/types.ts";
 
 type Msg = Record<string, unknown> & { op?: string; token?: number };
@@ -49,7 +50,7 @@ test("android player: opens at the resume point, prepares without playing, then 
   const s = shell();
   const { player } = make();
   const loaded = player.load("https://example.com/a.mkv", 60);
-  assert.deepEqual({ ...s.sent[0], token: 0 }, { m: "player", op: "open", token: 0, url: "https://example.com/a.mkv", at: 60_000 });
+  assert.deepEqual({ ...s.sent[0], token: 0 }, { m: "player", op: "open", token: 0, url: "https://example.com/a.mkv", at: 60_000, voices: 0, softer: false });
   s.emit("ready", ready);
   await loaded;
   assert.equal(player.isPlaying(), false);
@@ -144,6 +145,29 @@ test("android player: errors reject before the picture and are reported after it
   assert.equal(c.log.at(-1), "error IO_NETWORK_CONNECTION_FAILED");
   assert.equal(c.player.isPlaying(), false);
   c.player.stop();
+});
+
+test("android player: louder voices and softer loud scenes go with each source, and at once when they change", async () => {
+  const kept = globalThis.localStorage;
+  const data = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) } });
+  try {
+    const { player, s } = await playing();
+    const told = () => s.sent.filter((m) => m.op === "sound").map((m) => [m.voices, m.softer]);
+    for (const [id, dir] of [["voices", 1], ["voices", 1], ["softer", 1], ["voices", 1], ["voices", -1]] as const) {
+      assert.equal(pressSound(id, dir), true);
+      player.soundChanged!();
+    }
+    assert.deepEqual(told(), [[1, false], [2, false], [2, true], [0, true], [2, true]]);
+    assert.equal(pressSound("3", 1), false, "a track is none of its lines");
+    assert.deepEqual(soundLines().map((r) => [r.id, r.value]), [["voices", "Strong"], ["softer", "On"]]);
+    void player.load("https://example.com/b.mkv", 0).catch(() => {});
+    const { voices, softer } = s.sent.at(-1)!;
+    assert.deepEqual([voices, softer], [2, true], "the next film has them from its first second");
+    player.stop();
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: kept });
+  }
 });
 
 test("android player: rapid seeks go out as one, and late positions do not pull the shown one back", async () => {

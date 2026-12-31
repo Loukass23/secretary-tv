@@ -6,7 +6,7 @@ import { START_AFTER, type StartAfter, startAfterLabel } from "./autoplay.ts";
 import type { SheetOrder } from "../ui/sheet.ts";
 import { patternLabel, SIZE_STEPS_GB, sizeLabel } from "./rules.ts";
 import { cycleMode, DEFAULT_NIGHT, FOLLOWS, NIGHT_LEVELS, NIGHT_MODES, nightFromDim, nightOf, type NightSettings, WARMTHS } from "./night.ts";
-import { DEFAULT_PICTURE, DV_CHOICES, HDR_CHOICES, pictureOf, type PictureSettings, QUALITIES, SOUND_CHOICES } from "./picture.ts";
+import { DEFAULT_PICTURE, DV_CHOICES, HDR_CHOICES, pictureOf, type PictureSettings, QUALITIES, SOUND_CHOICES, VOICES } from "./picture.ts";
 import { type Countdown, COUNTDOWNS, countdownLabel } from "./upnext.ts";
 import { automaticLang, LANG_NAME, LANGUAGE_CHOICES, type LanguageChoice } from "./language.ts";
 import {
@@ -523,6 +523,7 @@ function cycleOption<T>(list: readonly T[], current: T, dir: 1 | -1): T {
 const HDR_LABEL = { auto: "Automatic", prefer: "Prefer", avoid: "Avoid" } as const;
 const QUALITY_LABEL = { auto: "Automatic", "4k": "4K", "1080p": "1080p" } as const;
 const SOUND_LABEL = { auto: "Automatic", surround: "Surround first", stereo: "Stereo first" } as const;
+export const VOICES_LABEL = { off: "Off", on: "On", strong: "Strong [voices]" } as const;
 
 export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
@@ -646,6 +647,26 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     getValue: (s) => SOUND_LABEL[s.picture.sound],
     choices: (s) => ({ items: SOUND_CHOICES.map((x) => SOUND_LABEL[x]), at: SOUND_CHOICES.indexOf(s.picture.sound) }),
     cycle: (s, dir) => ({ ...s, picture: { ...s.picture, sound: cycleOption(SOUND_CHOICES, s.picture.sound, dir) } }),
+  },
+  {
+    id: "picture.voices",
+    only: "android",
+    section: "Picture and sound",
+    label: "Louder voices",
+    description: "Over the music and the noise. Dolby and DTS then go out as plain 5.1 or 7.1",
+    getValue: (s) => VOICES_LABEL[s.picture.voices],
+    choices: (s) => ({ items: VOICES.map((x) => VOICES_LABEL[x]), at: VOICES.indexOf(s.picture.voices) }),
+    cycle: (s, dir) => ({ ...s, picture: { ...s.picture, voices: cycleOption(VOICES, s.picture.voices, dir) } }),
+  },
+  {
+    id: "picture.softer",
+    only: "android",
+    section: "Picture and sound",
+    label: "Softer loud scenes",
+    description: "And quiet ones louder, for the evening. Dolby and DTS then go out as plain 5.1 or 7.1",
+    getValue: (s) => (s.picture.softer ? "On" : "Off"),
+    on: (s) => s.picture.softer,
+    cycle: (s) => ({ ...s, picture: { ...s.picture, softer: !s.picture.softer } }),
   },
   {
     id: "playback.startAfter",
