@@ -310,15 +310,16 @@ class Player(
 
     /**
      * The change is heard at once, but for Dolby and DTS, which go to a receiver as they are only while nothing is on: the
-     * player then has to choose again who plays the track. It does when what it chooses by changes, so a limit no track comes near goes
-     * up or down by one.
+     * player then has to choose again who plays the track. It does when what it chooses by changes, so a limit no track comes near
+     * goes to its other value, whichever it has: a film may have been opened with something on.
      */
     private fun sound(p: ExoPlayer, level: Int, softer: Boolean) {
         val before = voices.on
         voices.level = level
         voices.softer = softer
         if (voices.on == before) return
-        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setMaxAudioBitrate(Int.MAX_VALUE - if (voices.on) 1 else 0).build()
+        val now = p.trackSelectionParameters
+        p.trackSelectionParameters = now.buildUpon().setMaxAudioBitrate(if (now.maxAudioBitrate == Int.MAX_VALUE) Int.MAX_VALUE - 1 else Int.MAX_VALUE).build()
     }
 
     /** Fit keeps the whole picture, Fill covers the screen and crops, Stretch pulls it to the screen. */
