@@ -126,7 +126,9 @@ the same way. The reason is logged as `[autoplay] source N of M: <reason>` for `
 ### Too heavy for the connection
 
 On Android TV the player measures how fast each source comes in (`docs/android.md`, "The connection's speed"), and
-`catalog-kit/src/lib/speed.ts` keeps the last five for the device. The middle one is the connection's speed.
+`catalog-kit/src/lib/speed.ts` keeps the last five for the device. The lowest but one is the connection's speed: one slow
+server does not count, but speeds go from 54 to 124 Mb/s between files on the same Shield. With the middle one (115), a file
+of 88 Mb/s came first in the list and stopped every 4 to 7 seconds (January 2027).
 
 - **A source's rate** is what its text says ("88 Mb/s"), else its size over the title's length. A film's rate is an average,
   so a source is too heavy when 1.3 times its rate is more than the speed: at 80 Mb/s, above about 66 GB for a film of 155

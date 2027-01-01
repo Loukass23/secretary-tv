@@ -3,7 +3,7 @@ import { VOICES } from "../lib/picture.ts";
 import { loadSettings } from "../lib/settings.ts";
 import { noteSpeed } from "../lib/speed.ts";
 import { PREPARE_ADAPTIVE_TIMEOUT_MS, PREPARE_TIMEOUT_MS } from "./avplay.ts";
-import { type AspectMode, audioTracks } from "./tracks.ts";
+import { type AspectMode, audioTracks, preferredAudio, type SoundWish } from "./tracks.ts";
 import type { PlayerEvents, TvPlayer } from "./types.ts";
 
 const FIRST_FRAME_TIMEOUT_MS = 10_000;
@@ -45,6 +45,7 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
   let dur = 0;
   let tracks: ShellTrack[] = [];
   let pick: number | null = null;
+  let wish: SoundWish | undefined;
   let aspect: AspectMode = "fit";
   let failed: string | null = null;
   let loading: { ok(): void; no(e: Error): void } | null = null;
@@ -80,19 +81,35 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
 
   const tell = () => events.onTime(pos, dur);
 
+  const listed = () =>
+    audioTracks(
+      tracks.map((t) => ({
+        index: t.index,
+        type: "AUDIO",
+        extra_info: JSON.stringify({ language: t.language, label: t.label ?? "", fourCC: FOURCC[t.codec] ?? "", channels: t.channels }),
+      })),
+    );
+  const select = (index: number) => {
+    pick = index;
+    op("audio", { index });
+  };
+
   const onEvent = (e: AndroidEvent) => {
     if (e.token !== token || !token) return;
     if (typeof e.dur === "number" && e.dur > 0) dur = e.dur / 1000;
     // Until a seek has gone out, the shown position is the viewer's target.
     if (typeof e.pos === "number" && settle == null) pos = e.pos / 1000;
     switch (e.e) {
-      case "ready":
+      case "ready": {
         ready = true;
         tracks = e.audio as ShellTrack[];
         // The same rule as AVPlay's: a picture whose sound cannot play is a failed source, so the next one runs.
-        if (tracks.length) loading?.ok();
-        else loading?.no(new Error("no playable audio track"));
-        return;
+        if (!tracks.length) return loading?.no(new Error("no playable audio track"));
+        // The shell took one in the language asked for; which of them is for tracks.ts to say. Now, as nothing plays yet.
+        const best = wish && preferredAudio(listed(), wish.langs, wish.chosen);
+        if (best && !tracks.find((t) => t.index === best.index)?.on) select(best.index);
+        return loading?.ok();
+      }
       case "audio":
         tracks = e.audio as ShellTrack[];
         return;
@@ -139,7 +156,7 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
   };
 
   return {
-    load(url, startSec) {
+    load(url, startSec, sound) {
       off();
       off = onAndroid("player", onEvent);
       if (settle) clearTimeout(settle);
@@ -151,11 +168,13 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
       failed = null;
       tracks = [];
       pick = null;
+      wish = sound;
       pos = startSec;
       dur = 0;
       const adaptive = /\.(m3u8|mpd)$/i.test(url.split("?")[0]);
       const done = waiting(adaptive ? PREPARE_ADAPTIVE_TIMEOUT_MS : PREPARE_TIMEOUT_MS, "prepare timed out", (w) => (loading = w));
-      op("open", { url, at: Math.round(startSec * 1000), ...wanted() });
+      const langs = sound && [...new Set([...(sound.chosen ? [sound.chosen.lang] : []), ...sound.langs])];
+      op("open", { url, at: Math.round(startSec * 1000), ...(langs?.length ? { langs } : {}), ...wanted() });
       return done;
     },
     async start() {
@@ -182,20 +201,10 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
     },
     position: () => pos,
     duration: () => dur,
-    audioTracks: () =>
-      audioTracks(
-        tracks.map((t) => ({
-          index: t.index,
-          type: "AUDIO",
-          extra_info: JSON.stringify({ language: t.language, label: t.label ?? "", fourCC: FOURCC[t.codec] ?? "", channels: t.channels }),
-        })),
-      ),
+    audioTracks: listed,
     // The shell's own word first: with other earphones the track picked may not be the one that plays.
     audioIndex: () => tracks.find((t) => t.on)?.index ?? pick ?? tracks[0]?.index ?? -1,
-    selectAudio(index) {
-      pick = index;
-      op("audio", { index });
-    },
+    selectAudio: select,
     soundChanged: () => op("sound", wanted()),
     aspect: () => aspect,
     setAspect(mode) {

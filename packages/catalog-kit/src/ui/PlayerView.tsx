@@ -41,7 +41,7 @@ import { loadSettings } from "../lib/settings.ts";
 import { kidsMode } from "../lib/profilemode.ts";
 import type { Subtitle } from "../lib/addons.ts";
 import { chosenSubLang, type Cue, cueAt, DELAY_STEP, delayLabel, groupSubtitles, loadCues, MAX_DELAY, rememberSubLang, SUB_SIZES } from "../lib/subtitles.ts";
-import { ASPECT_LABEL, ASPECTS, chosenAudio, preferredAudio, rememberAudio, trackLabel } from "../player/tracks.ts";
+import { ASPECT_LABEL, ASPECTS, chosenAudio, preferredAudio, rememberAudio, soundWish, trackLabel } from "../player/tracks.ts";
 import { HeroLayers, lastArt, useBase, useHeroArt } from "./art.tsx";
 import "./player.css";
 
@@ -359,7 +359,7 @@ export function PlayerView({
               if (checked.verdict !== "ok") throw new SkipSource(checkFailure(checked));
               p = makePlayer(events);
               if (!p) throw new Error("no TV player here");
-              await p.load(checked.url, startSec);
+              await p.load(checked.url, startSec, soundWish(title.id, audioLangs));
             }
             // Back while it loaded: it must not start playing behind the page.
             if (cancelled.current) throw new Error("cancelled");
@@ -432,7 +432,7 @@ export function PlayerView({
           setStatus(tr("Trying the built-in player…"));
           const p = createHtml5Player(host.current!, events);
           player.current = p;
-          await p.load(await playable(streams[0].url), startSec);
+          await p.load(await playable(streams[0].url), startSec, soundWish(title.id, audioLangs));
           await p.start();
         } catch (err) {
           console.warn("[player] html5 fallback failed", err);
@@ -804,7 +804,7 @@ export function PlayerView({
   useKeys(!panelOpen && !menuOpen && !sourcesOpen, onKey);
 
   // Audio: the kind of track the viewer picked for this title, then the best in the Settings languages, plays by itself once
-  // there is a picture; a file with one track, or none listed, keeps its own.
+  // there is a picture, where the player could not start with it (Samsung's); a file with one track, or none listed, keeps its own.
   useEffect(() => {
     const p = player.current;
     if (!started || !p?.audioTracks || !p.selectAudio) return;

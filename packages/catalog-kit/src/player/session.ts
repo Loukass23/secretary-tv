@@ -6,6 +6,7 @@ import { createSourcePrefs } from "../lib/sourcepref.ts";
 import { playable } from "../lib/plugins.ts";
 import { createAndroidPlayer } from "./android.ts";
 import { createAvplayPlayer } from "./avplay.ts";
+import type { SoundWish } from "./tracks.ts";
 import type { PlayerEvents, TvPlayer } from "./types.ts";
 import { webapis } from "./webapis.ts";
 
@@ -50,14 +51,14 @@ interface Preloaded {
 let pre: Preloaded | null = null;
 
 /** Opens and prepares `url` behind the detail page. The decoder is held until used or cancelled. */
-export function preload(url: string, startSec: number): void {
+export function preload(url: string, startSec: number, sound?: SoundWish): void {
   if (pre?.url === url && pre.startSec === startSec) return;
   cancelPreload();
   const events = noopEvents();
   const player = makePlayer(events);
   if (!player) return;
   // A plugin torrent becomes a link here, so preparing ahead also covers the debrid round trip.
-  const ready = playable(url).then((link) => player.load(link, startSec));
+  const ready = playable(url).then((link) => player.load(link, startSec, sound));
   const entry: Preloaded = { url, startSec, player, events, ready };
   pre = entry;
   ready.catch(() => {
