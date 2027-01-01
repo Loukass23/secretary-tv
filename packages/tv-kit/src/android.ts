@@ -19,6 +19,8 @@ export interface AndroidInfo {
   lowRam: boolean;
   /** Secretary is the device's home: its Home button opens it (HomeService.kt). */
   home?: boolean;
+  /** It is switched on as the home, but Android does not run its service: Home opens the device's own (HomeRepair.kt). */
+  homeStuck?: boolean;
   /** It may read what was left halfway in other apps (WatchNext.kt). */
   watching?: boolean;
   /** It understands speech for other apps (Speech.kt). */

@@ -9,10 +9,14 @@
     <!-- Settings › Updates installs a release over this one (Updates.kt); the viewer allows it once in the device's settings. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- The Home button is looked after once the device is up (HomeRepair.kt). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Talking to Secretary through the remote (Speech.kt): asked for the first time it listens. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- The remote's microphone button, while Secretary is on the screen (MicButton.kt). Never asked for, and nobody can
-         give it on the device itself: `android.mjs mic on` does, from a computer. One setting is changed with it. -->
+         give it on the device itself: `android.mjs mic on` does, from a computer, and `home on`, for the Home button to come
+         back after a bad start (HomeState.kt, swap). On a Shield the device's assistant is connected anew with it after a
+         start (VoiceRepair.kt). Those three settings are all that is changed with it. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -102,6 +106,42 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/home_service" />
         </service>
+        <!-- The same under another name: one of the two is on at a time (HomeState.kt, swap). -->
+        <service
+            android:name=".HomeServiceAgain"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:process=":home">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_service" />
+        </service>
+        <!-- Once the device is up, after the other apps (priority), when it has less to do; and after an update. -->
+        <receiver
+            android:name=".HomeStart"
+            android:exported="false">
+            <intent-filter android:priority="-900">
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".HomeRepair"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":home" />
+        <service
+            android:name=".VoiceRepair"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":home" />
 
         <!-- The device's screensaver, once picked (android.mjs home on). -->
         <service

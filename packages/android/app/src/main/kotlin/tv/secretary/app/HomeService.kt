@@ -17,7 +17,7 @@ import android.view.accessibility.AccessibilityEvent
  * Holding Home opens it on purpose. It sees the remote's keys and which window opened, never what is on the screen, and
  * runs in a process of its own: the system waits for it at every key.
  */
-class HomeService : AccessibilityService() {
+open class HomeService : AccessibilityService() {
     private val ui = Handler(Looper.getMainLooper())
     private var stock: ComponentName? = null
     /** The viewer asked for the device's own home: it stays until Home is pressed again. */
@@ -27,8 +27,8 @@ class HomeService : AccessibilityService() {
     override fun onServiceConnected() {
         stock = HomeState.stock(this)
         // At start-up the device's home may be up before this service is, with no window left to see opening. Later (the
-        // switch, an update of the app) nothing comes up over what is playing.
-        if (SystemClock.elapsedRealtime() < START_MS) ui.postDelayed({ if (!asked) show() }, 1_000)
+        // switch, an update of the app, a repair) nothing comes up over what is playing.
+        if (!HomeRepair.mended && SystemClock.elapsedRealtime() < START_MS) ui.postDelayed({ if (!asked) show() }, 1_000)
     }
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
@@ -84,3 +84,6 @@ class HomeService : AccessibilityService() {
         const val START_MS = 180_000L
     }
 }
+
+/** The same service under a second name, for when Android has given up on the first (HomeState.swap). */
+class HomeServiceAgain : HomeService()

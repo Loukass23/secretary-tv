@@ -194,6 +194,7 @@ export const FR: Texts = {
   "Home button": "Bouton Accueil",
   "Opens Secretary; hold it for the device's own home. OK opens the switch: Accessibility, Secretary": "Ouvre Secretary ; long : accueil d'origine. OK : Accessibilité",
   "The device's own home": "L'accueil de l'appareil",
+  "On, but not running · OK, then switch it on": "Activé, mais arrêté · OK, puis activez-le",
   "Continue watching from other apps": "Reprendre depuis d'autres applis",
   "What was left halfway in the apps that share it with the TV": "Ce qui est commencé dans les applis qui le partagent avec la TV",
   "Needs your permission · OK asks": "Il faut votre accord · OK pour demander",

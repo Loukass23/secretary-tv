@@ -148,6 +148,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun info(): String = Device.info(this@MainActivity)
             .put("home", HomeState.on(this@MainActivity))
+            .put("homeStuck", HomeState.stuck(this@MainActivity))
             .put("watching", WatchNext.allowed(this@MainActivity))
             .put("speech", Speech.there(this@MainActivity))
             .put("micButton", MicButton.may(this@MainActivity))
@@ -171,7 +172,13 @@ class MainActivity : Activity() {
             "settings" -> reply(m) { JSONArray().also { open(Intent(Settings.ACTION_SETTINGS)) } }
             "details" -> reply(m) { JSONArray().also { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", m.getString("app"), null))) } }
             // Where the Home button is switched on and off (HomeService).
-            "accessibility" -> reply(m) { JSONArray().also { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }
+            "accessibility" -> thread {
+                reply(m) {
+                    // The switch of the other name is there a second or so later.
+                    if (HomeState.stuck(this)) HomeState.swap(this, 5_000)
+                    JSONArray().also { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                }
+            }
             "watching" -> thread { reply(m) { WatchNext.list(this) } }
             "resume" -> reply(m) { JSONArray().also { open(WatchNext.intent(m.getString("key"))) } }
             "allow-watching" -> requestPermissions(arrayOf(WatchNext.PERMISSION), 1)
@@ -261,6 +268,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         MicButton.take(this)
+        HomeRepair.check(this)
         updates.show()
     }
 
