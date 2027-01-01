@@ -42,6 +42,9 @@ declare const __TV_TARGET__: string | undefined;
 export const isAndroid = (): boolean =>
   typeof __TV_TARGET__ !== "undefined" ? __TV_TARGET__ === "android" : typeof scope.SecretaryAndroid?.post === "function";
 
+/** A build for Samsung TVs, which leaves out what only Android shows. False in tests and the workbench: they know both. */
+export const isSamsungBuild = (): boolean => typeof __TV_TARGET__ !== "undefined" && __TV_TARGET__ !== "android";
+
 /** What the shell knows of the device; null off Android. Read anew each time: earphones or a receiver change it. */
 export function androidInfo(): AndroidInfo | null {
   try {
