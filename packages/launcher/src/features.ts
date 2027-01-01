@@ -20,3 +20,14 @@ export const speaksReply = (prefs: Pick<HomePrefs, "spokenReplies">, spoken: boo
  */
 export const mayListen = (prefs: Pick<HomePrefs, "listenOnFocus">, auto: boolean, hasKey = true): boolean =>
   hasKey && (!auto || prefs.listenOnFocus);
+
+/**
+ * Where a press of the microphone goes, or the assistant's focus (`auto`): the room microphone's recording, the remote of
+ * an Android device that understands speech (`hears`), the TV keyboard without either, or nowhere. A child has no
+ * assistant: what is said goes to the search, which finds what the profile may show. A remote is never opened by focus.
+ */
+export function listenWay(prefs: Pick<HomePrefs, "listenOnFocus">, o: { auto: boolean; kids: boolean; hears: boolean; hasKey: boolean }): "room" | "remote" | "search" | "keyboard" | null {
+  if (o.hears) return o.auto ? null : o.kids ? "search" : "remote";
+  if (o.kids) return null;
+  return mayListen(prefs, o.auto, o.hasKey) ? "room" : o.auto ? null : "keyboard";
+}

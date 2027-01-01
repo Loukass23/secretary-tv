@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { followUpChips, statusForInteraction, tailorAssistant } from "../src/assistant-context.ts";
 import { clampConversation, type ConversationFocus, dockItemCount, stepConversation, stepDock } from "../src/conversation-nav.ts";
 import type { AssistantTurn } from "../src/assistant.ts";
@@ -126,4 +127,12 @@ test("stepDock walks Speak, tailored chips and Conversation, and leaves on Up", 
   assert.equal(stepDock(3, "Right", 3), 4);
   assert.equal(stepDock(4, "Right", 3), 4);
   assert.equal(stepDock(2, "Up", 3), "leave");
+});
+
+test("the assistant shows over a film and over a YouTube video, where the rest of Secretary hides", () => {
+  const css = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  // Every rule that hides what is not the player has to spare it: it listened there unseen once.
+  assert.match(css("../../catalog-kit/src/ui/player.css"), /html\.avplay \.nest-conv, html\.avplay \.nest-conv \* \{ visibility: visible; \}/);
+  const hides = css("../src/youtube/youtube.css").split("\n").filter((l) => l.startsWith("html.yt-behind") && l.includes("visibility: hidden"));
+  assert.ok(hides.length > 0 && hides.every((l) => l.includes(":not(.nest-conv)")));
 });

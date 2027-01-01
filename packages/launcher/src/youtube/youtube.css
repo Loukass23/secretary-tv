@@ -6,7 +6,7 @@
 .yt-app.is-watching > .yt-host { visibility: visible; }
 /* On Android the video is behind the page, so everything of the page but the controls lets it through. */
 html.yt-behind, html.yt-behind body, html.yt-behind .sg-root, html.yt-behind .yt-host { background: transparent !important; }
-html.yt-behind .sg-root > :not(.yt-app):not(.nest-toast):not(.nest-dim) { visibility: hidden; }
+html.yt-behind .sg-root > :not(.yt-app):not(.nest-toast):not(.nest-dim):not(.nest-conv) { visibility: hidden; }
 
 .yt-row { position: absolute; width: 1760px; }
 .yt-row > .sg-row-label { max-width: 1500px; overflow: hidden; text-overflow: ellipsis; }

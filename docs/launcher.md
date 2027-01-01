@@ -442,10 +442,14 @@ out of scope, and so are its small grey text, large soft shadows and all-white s
 
 - **Secretary conversation & dock** (`src/conversation.tsx`, `src/conversation-nav.ts`, `src/assistant-context.ts`): full-screen mode is a scrollable multi-turn chat thread (scrolled by `transform` only) that keeps every turn, renders recommended media titles (`turn.results`) inline as selectable `MediaTile` poster rows right beneath each answer, and offers context-aware follow-up chips (`Play the first one`, `Something lighter`, `Add first to My List`, etc.) at the bottom so every turn can be driven by voice or the remote. The compact bottom dock stays available across home and catalog browsing screens (`CatalogHome`, `Detail`, `Folder`, `Timeline`, `Mood`) and adapts its badge, prompt hint and suggestion chips to the page and focused title.
 
+- **One ball, which opens into a line** (`VoiceWave.tsx`, `wave.ts`): to listen or to speak it parts into a row of dots, which
+  rise into bars with the voice, from the middle outwards, and close into the ball again. Blue for the viewer, warm for
+  Secretary. Flat, and never thinner than a dot: the three hairlines and the glossy ball it had until January 2027 came out as
+  dashes and a big white disc on a Shield with a projector.
 - **The wave follows the voice.** While the room microphone records, each frame's level drives it (`record(onLevel)`);
   while a spoken reply plays, a loudness envelope worked out from the WAV before playback does (`envelope()` in
   `src/voice.ts`, 50 ms steps), so the audio never goes through Web Audio and `setSinkId` still picks the speakerphone.
-  `setWaveLevel()` writes each ribbon's `scaleY` and the orb's pulse straight to the DOM (no Preact render), with fast syllabic attack (`visualRms`, 42 ms frames, noise-gated `levelOf`) and smooth release, plus distinct sky-blue listening and warm amber speaking ribbons/orbs (`VoiceWave.tsx`, `glass.css`).
+  `setWaveLevel()` writes each bar's place and height straight to the DOM (no Preact render), with fast syllabic attack (`visualRms`, 42 ms frames, noise-gated `levelOf`) and smooth release, plus a colour for each of the two (`glass.css`).
 
 
 - **Answers take the stage**: titles from a watch prompt replace the apps and reminders on the right, four posters
@@ -554,6 +558,8 @@ profile is what makes the microphone appear.
 - **Fallbacks**: without `NEST_GEMINI_API_KEY` or `NEST_GROQ_API_KEY`, or if the TV gives the app no microphone, auto-listen
   is off and OK or the mic key opens the TV keyboard instead.
 - **Privilege**: `http://tizen.org/privilege/mediacapture` in `tizen/config.xml.tpl`.
+- **On Android** none of this runs: the device's speech service listens through the remote (`docs/android.md`, "Mic button").
+  `listenWay()` (`src/features.ts`) says which of the two it is, or the keyboard, or the search for a child.
 
 ### Checking a TV
 
@@ -602,8 +608,8 @@ A profile the family manager marked as a child's (`docs/nuvio-cloud.md`, "Home s
 - **Lists, search and title pages** come from the addon on the profile's own Secretary Edge address and from no other,
   even when the profile has more. A title it does not know has no page text. Streams come from every source as before.
 - **Not there:** the day's titles and genre rows, the catalogs' own rows, "More like this", story timelines, Recommend me,
-  the assistant and the microphone, YouTube, Apps, reminders, Watch together, Settings, the control centre and night mode's
-  controls (the TV's night mode itself applies).
+  the assistant (the mic button of an Android remote opens the search instead), YouTube, Apps, reminders, Watch together,
+  Settings, the control centre and night mode's controls (the TV's night mode itself applies).
 - **The way out** is the avatar, which opens "Who's watching?" without Sign out and Add account. They come back once
   another profile is picked. When a child's session ends, that screen opens too, and Back does not leave it.
 - **It fails closed:** a profile new to this TV shows nothing until its settings are read, and says so when

@@ -65,7 +65,7 @@ interface Props {
   /** The line of that category it opens on, by its id (lib/settings.ts); the tabs without one. */
   initialItem?: string;
   /** The search keys: Secretary's one search. */
-  onSearch(): void;
+  onSearch(voice?: boolean): void;
   /** Gives the screen back to Secretary's home (CH+). */
   onOpenNest(): void;
   onClose(): void;
@@ -307,7 +307,7 @@ export function HubOverlay({ active, activeType = "movie", settings, onUpdateSet
 
   useKeys(active, (key) => {
     // CH-, Search and the voice key: Secretary's search.
-    if (key === "ChannelDown" || key === "Search" || key === "SearchVoice") return onSearch();
+    if (key === "ChannelDown" || key === "Search" || key === "SearchVoice") return onSearch(key === "SearchVoice");
     if (key === "ChannelUp") {
       getTvInputBridge()?.close();
       return onOpenNest();

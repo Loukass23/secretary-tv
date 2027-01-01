@@ -23,8 +23,9 @@ import type { StreamClient } from "@secretary/catalog-kit/src/lib/streams.ts";
 import type { Title } from "@secretary/catalog-kit/src/lib/types.ts";
 import "@secretary/catalog-kit/src/style.css";
 import { stepTitleMenu, titleMenu } from "@secretary/catalog-kit/src/lib/titlemenu.ts";
-import { tr, useKeys, useLanguage, useButtonHold, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
+import { currentLang, tr, useKeys, useLanguage, useButtonHold, useOkHold, type Focus as GridFocus } from "@secretary/tv-kit";
 import { Glass, GlassRoot, glowImage, TINTS } from "@secretary/tv-kit/src/glass/index.ts";
+import { setWaveLevel } from "@secretary/tv-kit/src/glass/VoiceWave.tsx";
 import { type CardStyle, openStyleMenu, type StyleMenu, stepStyleMenu } from "@secretary/launcher/src/card-style.ts";
 import { applyOrder, keepOrder, moveKey } from "@secretary/catalog-kit/src/lib/home/order.ts";
 import { expands, ownAt, type OwnLine, type RowColumn, rowLayout, targetAt } from "@secretary/launcher/src/cards.tsx";
@@ -39,9 +40,10 @@ import { smartThingsPart } from "@secretary/launcher/src/smartthings-settings.ts
 import type { HostHeader } from "@secretary/catalog-kit/src/host.ts";
 
 
+import { fakeSpeech, SENTENCE, speakSlowly, TITLE_SAID } from "../speech.ts";
 import { type ConversationFocus, dockItemCount, stepConversation } from "@secretary/launcher/src/conversation-nav.ts";
 import { AssistantDock, ConversationOverlay } from "@secretary/launcher/src/conversation.tsx";
-import { tailorAssistant } from "@secretary/launcher/src/assistant-context.ts";
+import { statusForInteraction, tailorAssistant } from "@secretary/launcher/src/assistant-context.ts";
 
 import { ABOVE, enter, type Focus, HEADER_LIGHTS, HEADER_NIGHT, HEADER_PROFILE, type Layout, leave, step } from "@secretary/launcher/src/nest-nav.ts";
 
@@ -122,6 +124,9 @@ export const SCREENS = [
   "Search · phone here",
   "Phone app",
   "Sign in",
+  "Home · speaking",
+  "Player · speaking",
+  "Search · speaking",
 ] as const;
 
 /** Settings' look rows, shared with the toolbar: a change in either shows in both (catalog-kit applyLook). */
@@ -144,10 +149,11 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   const name = SCREENS[props.screen] ?? SCREENS[0];
   const type = CATALOG[name];
   if (name.startsWith("Settings")) return <SettingsPage key={name} tab={SETTINGS_TABS[name] ?? "Playback"} look={props.look} onLook={props.onLook} />;
-  if (name.startsWith("Search")) return <SearchPage key={name} {...props} results={name !== "Search"} offline={name === "Search · offline"} phone={name === "Search · phone here"} />;
+  if (name.startsWith("Search")) return <SearchPage key={name} {...props} results={name !== "Search" && name !== "Search · speaking"} offline={name === "Search · offline"} phone={name === "Search · phone here"} speaking={name === "Search · speaking"} />;
   if (name === "Phone app") return <PhoneApp />;
   if (name.startsWith("YouTube")) return <YoutubePage key={name} {...props} name={name} />;
   if (name === "Control centre") return <OverVideo art={props.art} />;
+  if (name === "Player · speaking") return <SpeakingOverFilm key={name} {...props} />;
   if (name.startsWith("Player")) return <Playing key={name} art={props.art} name={name} />;
   if (name === "Timeline · our own") return <OwnSagas art={props.art} />;
   if (name === "Timeline") return <SagaTimeline collection={sagaFixture(props.art)} active onOpenTitle={noop} onStateChange={noop} onBack={noop} />;
@@ -156,7 +162,80 @@ export function ScreensPage(props: PageProps & { art: Art; screen: number; look:
   if (name === "Mood") return <Lights {...props} />;
   if (name.includes("page")) return <DetailScreen key={name} variant={name} art={props.art} />;
   if (type) return <Catalog key={type} type={type} art={props.art} />;
-  return <Nest key={name} {...props} nightSettings={(close) => <SettingsPage tab="Appearance" item="night.mode" onClose={close} look={props.look} onLook={props.onLook} />} start={HOME_START[name] ?? "row"} row={name === "Home · long row" ? longRow : name === "Home · child" ? childRow : nestColumns} child={name === "Home · child"} below={name === "Home · apps below"} />;
+  return <Nest key={name} {...props} nightSettings={(close) => <SettingsPage tab="Appearance" item="night.mode" onClose={close} look={props.look} onLook={props.onLook} />} start={HOME_START[name] ?? "row"} row={name === "Home · long row" ? longRow : name === "Home · child" ? childRow : nestColumns} child={name === "Home · child"} below={name === "Home · apps below"} speaking={name === "Home · speaking"} />;
+}
+
+/** What the assistant shows while an Android remote listens (launcher app.tsx, `hearRemote`), from a make-believe voice. */
+function useSpeaking(on: boolean) {
+  const [now, setNow] = useState({ phase: "off" as "off" | "opening" | "listening" | "asking", said: "", loud: false });
+  const lang = useLanguage();
+  useEffect(() => {
+    if (!on) return;
+    let stop = () => {};
+    let again: ReturnType<typeof setTimeout>;
+    const start = () => {
+      setNow({ phase: "opening", said: "", loud: false });
+      stop = speakSlowly(SENTENCE[lang], (what, text, level) => {
+        if (what === "level") return setWaveLevel(level), setNow((n) => (n.loud ? n : { ...n, loud: true }));
+        if (what === "ready") return setNow({ phase: "listening", said: "", loud: false });
+        if (what === "words") return setNow({ phase: "listening", said: text, loud: true });
+        setWaveLevel(null);
+        setNow({ phase: "asking", said: text, loud: false });
+        again = setTimeout(start, 3500);
+      });
+    };
+    start();
+    return () => {
+      stop();
+      clearTimeout(again);
+      setWaveLevel(null);
+      setNow({ phase: "off", said: "", loud: false });
+    };
+  }, [on, lang]);
+  const listening = now.phase === "opening" || now.phase === "listening";
+  const asking = now.phase === "asking";
+  return {
+    listening,
+    asking,
+    said: listening ? now.said : "",
+    prompt: asking ? now.said : undefined,
+    wave: listening ? ("listening" as const) : asking ? ("thinking" as const) : ("idle" as const),
+    status: statusForInteraction({ listening, opening: now.phase === "opening", hearing: now.loud, transcribing: false, asking, speaking: false }),
+  };
+}
+
+const REMOTE_MIC = { hasMic: true, roomMic: false, bluetooth: false };
+
+/** The microphone key over a film: it waits, the assistant listens over it, and Back (Escape) lets it go on. F6 is the key. */
+function SpeakingOverFilm({ art, mode, theme }: PageProps & { art: Art }) {
+  const [open, setOpen] = useState(true);
+  const talk = useSpeaking(open);
+  useKeys(open, (key) => key === "Back" && setOpen(false));
+  return (
+    <>
+      <Playing art={art} name="Player · speaking" onVoice={() => setOpen(true)} talking={open} />
+      {open && <div style={{ position: "absolute", inset: 0, zIndex: 80, pointerEvents: "none" }}>
+        <GlassRoot mode={mode} class={theme === "day" ? "nest sg-day" : "nest"}>
+          <ConversationOverlay
+            open
+            turns={[]}
+            wave={talk.wave}
+            status={talk.status}
+            listening={talk.listening}
+            asking={talk.asking}
+            said={talk.said}
+            pendingPrompt={talk.prompt}
+            tailored={tailorAssistant({ screen: "home", userName: "Robin", hasContinue: true }, null)}
+            focus={{ zone: "controls", i: 0 }}
+            audio={REMOTE_MIC}
+            speakOn
+            canSpeak
+            canListen
+          />
+        </GlassRoot>
+      </div>}
+    </>
+  );
 }
 
 const NO_APPS: ShelfItem[] = [];
@@ -177,7 +256,7 @@ function useNight(say: (text: string) => void = noop, onHold: () => void = noop)
   return { settings, moon, press: () => hold.down(), layer };
 }
 
-function Nest({ mode, theme, backdrop, art, start, row, child, below, nightSettings: settingsPage }: PageProps & { nightSettings(close: () => void): VNode; art: Art; start: HomeStart; row: typeof nestColumns; child: boolean; below: boolean }) {
+function Nest({ mode, theme, backdrop, art, start, row, child, below, speaking, nightSettings: settingsPage }: PageProps & { nightSettings(close: () => void): VNode; art: Art; start: HomeStart; row: typeof nestColumns; child: boolean; below: boolean; speaking: boolean }) {
   // The card styles live in this page only: the TV keeps its own (nest.cardStyles).
   const [styles, setStyles] = useState<Record<string, CardStyle>>({});
   const [styleMenu, setStyleMenu] = useState<StyleMenu | null>(null);
@@ -191,6 +270,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below, nightSetti
     const t = setInterval(() => setTurn((n) => n + 1), 6000);
     return () => clearInterval(t);
   }, []);
+  const talk = useSpeaking(speaking);
   const [said, setSaid] = useToast();
   // The YouTube card's videos and the titles in progress: their menus (a long OK on a tile of an opened card) act on them.
   const lib = useMemo(() => youtubeLibrary(false, art), [art]);
@@ -416,17 +496,17 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below, nightSetti
         marks={!child}
       />
       {!child && <AssistantDock
-        wave={(answered ? ASK_ANSWER : ASK_IDLE).wave}
-        status={(answered ? ASK_ANSWER : ASK_IDLE).status}
+        wave={speaking ? talk.wave : (answered ? ASK_ANSWER : ASK_IDLE).wave}
+        status={speaking ? talk.said || talk.status : (answered ? ASK_ANSWER : ASK_IDLE).status}
         reply={(answered ? ASK_ANSWER : ASK_IDLE).reply}
         tailored={tailorAssistant({ screen: "home", card: columns[focus.col ?? 0]?.key, userName: "Robin", hasContinue: true }, chatTurns[chatTurns.length - 1])}
         focused={focus.area === "ask"}
         focusIndex={focus.area === "ask" ? focus.i : 0}
         compact={openCol >= 0 || shelf.length > 0}
-        hidden={focus.area === "chat" || openCol >= 0}
-        listening={start === "ask"}
+        hidden={focus.area === "chat" || (openCol >= 0 && talk.wave === "idle")}
+        listening={start === "ask" || talk.listening}
         canListen
-        audio={{ hasMic: true, roomMic: true, bluetooth: true }}
+        audio={speaking ? REMOTE_MIC : { hasMic: true, roomMic: true, bluetooth: true }}
       />}
       <ConversationOverlay
         open={focus.area === "chat"}
@@ -479,7 +559,7 @@ const PRESSES: Record<string, string[]> = {
  * them, paused, with the intro's pill, with the next episode's card, or in a party. Its keys are the TV's: Down goes to the
  * buttons, Space pauses.
  */
-function Playing({ art, name }: { art: Art; name: string }) {
+function Playing({ art, name, onVoice, talking }: { art: Art; name: string; onVoice?(): void; talking?: boolean }) {
   const [ready, setReady] = useState(false);
   const night = useNight();
   const eps = useMemo(() => episodes(art), [art]);
@@ -522,6 +602,8 @@ function Playing({ art, name }: { art: Art; name: string }) {
           room={{ lights: true, scenes: true, softLights: noop, darkLights: noop, movieScene: noop, restoreScene: noop }}
           findSources={async () => SOURCES}
           onSwitchSource={noop}
+          onVoice={onVoice}
+          talking={talking}
           onExit={noop}
           onNext={() => new Promise(noop)}
           onPrefetchNext={noop}
@@ -690,13 +772,15 @@ const Said = ({ text }: { text: string }) =>
  * results" with a query typed, "Search · offline" with no catalog answering (the error state). Type with the keyboard's
  * letters or the panel's keys; the results follow.
  */
-function SearchPage({ mode, theme, backdrop, art, results, offline, phone }: PageProps & { art: Art; results: boolean; offline: boolean; phone: boolean }) {
+function SearchPage({ mode, theme, backdrop, art, results, offline, phone, speaking }: PageProps & { art: Art; results: boolean; offline: boolean; phone: boolean; speaking: boolean }) {
   const find = useMemo(() => (offline ? searchOffline : searchFixture(art)), [art, offline]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     localStorage.setItem("sectv:recent-searches:v1", JSON.stringify(RECENT_SEARCHES));
     phoneFixture(phone);
+    const away = speaking ? fakeSpeech(() => TITLE_SAID[currentLang()]) : undefined;
     setReady(true);
+    return away;
   }, []);
   if (!ready) return null;
   return (
@@ -707,6 +791,7 @@ function SearchPage({ mode, theme, backdrop, art, results, offline, phone }: Pag
         buttons={headerButtons(undefined, true, 2)}
         find={find}
         initialQuery={offline ? "harbour" : results ? "the" : ""}
+        voice={speaking}
         onOpen={noop}
         onHeader={noop}
         onClose={noop}

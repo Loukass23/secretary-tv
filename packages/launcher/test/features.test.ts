@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_SETTINGS, settingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { appsOnCard } from "../src/apps.ts";
-import { alertsShown, mayListen, remindersShown, speaksReply } from "../src/features.ts";
+import { alertsShown, listenWay, mayListen, remindersShown, speaksReply } from "../src/features.ts";
 
 const on = DEFAULT_SETTINGS.home;
 
@@ -35,6 +35,22 @@ test("features: listening on focus off waits for OK or mic; without a voice key,
   assert.equal(mayListen({ listenOnFocus: false }, false), true);
   assert.equal(mayListen(on, true, false), false);
   assert.equal(mayListen(on, false, false), false);
+});
+
+test("features: the microphone key goes to the assistant, and on a child's profile never further than the search", () => {
+  const tv = { auto: false, kids: false, hears: false, hasKey: true };
+  assert.equal(listenWay(on, tv), "room");
+  assert.equal(listenWay(on, { ...tv, auto: true }), "room");
+  assert.equal(listenWay({ listenOnFocus: false }, { ...tv, auto: true }), null);
+  assert.equal(listenWay(on, { ...tv, hasKey: false }), "keyboard");
+  assert.equal(listenWay(on, { ...tv, kids: true }), null);
+  // An Android remote: needs no key, and is never opened by focus alone.
+  assert.equal(listenWay(on, { ...tv, hears: true, hasKey: false }), "remote");
+  assert.equal(listenWay(on, { ...tv, hears: true, auto: true }), null);
+  for (const hasKey of [true, false]) {
+    assert.equal(listenWay(on, { auto: false, kids: true, hears: true, hasKey }), "search");
+    assert.equal(listenWay(on, { auto: true, kids: true, hears: true, hasKey }), null);
+  }
 });
 
 test("Settings › Home screen says why voice or spoken replies are off without a key", () => {

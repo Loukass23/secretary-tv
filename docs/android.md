@@ -18,6 +18,7 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | YouTube's player, in a WebView without the bridge | `YoutubeView.kt`, and `launcher/src/youtube/player.ts` on the page's side (`docs/youtube.md`) |
 | Other apps | `Apps.kt`, read by `launcher/src/apps.ts` |
 | The Home button | `HomeService.kt`, `HomeState.kt`, and `launcher/src/home-button.ts` on the page's side |
+| The mic button, and what is said into the remote | `MicButton.kt`, `Speech.kt`, and `launcher/src/speech.ts` on the page's side |
 | Continue watching from other apps | `WatchNext.kt`, read by `launcher/src/other-apps.ts` |
 | Screensaver | `Screensaver.kt`; `launcher/src/saver.ts` says what it shows |
 | Updates | `Updates.kt`, and `launcher/src/updates.ts` on the page's side (`releases.md`) |
@@ -78,10 +79,42 @@ node ../tv-kit/scripts/android.mjs home on --on shield    # and home off, which 
 - `adb shell input keyevent HOME` does not pass the service: it opens the device's home, and Secretary comes over it. To
   press the key as a remote does, use `adb shell uinput -` with a virtual one.
 
+## Mic button
+
+```bash
+node ../tv-kit/scripts/android.mjs mic on --on shield    # and mic off, which gives the button back
+```
+
+| Where | What the button does |
+| --- | --- |
+| Home, title pages, folders, Mood | Secretary's assistant listens |
+| The profile page, Watch together's first screen | The home comes back and its assistant listens |
+| A film, an episode, a YouTube video | It pauses, the assistant listens over it, and it goes on when that is closed if it was playing |
+| Secretary's search, YouTube's, the name of a group | What is said lands in the field |
+| Settings, the rest of YouTube | Opens the search of that place and listens |
+| A child's profile | Opens the search and listens: it finds what the profile may show. Nothing during a film |
+| Watch together, during the film | Nothing: the film is not this viewer's to hold up |
+| Any other app | The device's own assistant, as before |
+
+- **Android gives the button to one app**, the one in its `assistant` setting, before any app or accessibility service sees the
+  key (`PhoneWindowManager`, `KEYCODE_ASSIST`). So `HomeService` cannot catch it, as it does Home. Secretary puts itself in
+  that setting when it comes on the screen and puts back what was there when it leaves. Changing it once from a computer
+  would not last: Android writes Google's assistant back into it at every start.
+- **`mic on` gives two permissions:** the microphone, and `WRITE_SECURE_SETTINGS`, which lets an app change any protected
+  setting. Secretary changes `assistant` and nothing else with it. Only a computer can give it, so an installed release leaves
+  the button alone. Talking still works there: OK on the assistant listens, and Android asks about the microphone once.
+- **If Secretary is killed while on the screen**, the setting still names it. The next press puts it back and opens the
+  device's assistant.
+- **The device's speech service does the listening** (`SpeechRecognizer`; Google's, on these devices, so what is said goes to
+  Google). It is the one that can open a remote's microphone, it needs no key, and it tells the words as they are said.
+  `getUserMedia` and the keys of `.env.tizen` are for Samsung TVs. The page's language is the one it listens in.
+- **It takes a moment to open**: about 0.1 s, and 0.75 s when Google's process has to start first. What is said before that is
+  lost, so the page says "One moment…" until it is open.
+- **Spoken replies** work as on a Samsung TV, and need `NEST_GEMINI_API_KEY`.
+
 ## What differs from a Samsung TV
 
-- **Voice is not there yet.** These remotes keep their microphone for Google's assistant. The assistant is typed to; the
-  microphone on Google's keyboard dictates.
+- **The microphone is never opened by focus alone**, only by its button or OK: the remote's would open at every pass.
 - **4K sources go last** when the device has no 4K output or decoder, as the Chromecast HD (`playsUhd`). Its best is then
   1080p, which also starts without waiting for slower providers.
 - **Sound** follows the output in use, asked anew each time. Dolby, DTS and TrueHD go through untouched to a receiver or TV
@@ -261,6 +294,28 @@ The frame rate on the same Shield (2026-12-29 and 30), its own rate being 59.94 
 | Leaving 6 s after a change | own rate back 15 s after it, one change, no HDCP error |
 | A 4K HDR film with TrueHD, from the home card | 23.976 Hz, HDR and sound through, 59.94 Hz on leaving |
 
-Not checked yet: long sessions, subtitles, the next episode (keeping the rate was tried with test files only), a link that
+The mic button on the same Shield (2027-01-01), with a small app made for it, in French:
+
+| What | Result |
+| --- | --- |
+| The button, with the setting changed | opens that app, not Google's assistant, 3 times of 3 |
+| Press to an open microphone | 0.08 to 0.11 s, 0.76 s the first time |
+| The first press, whose first words came before the microphone was open | nothing understood |
+| "Je voudrais rechercher un film", "qu'as-tu à me proposer comme série" | understood whole, 0.1 s after the last word |
+| OK instead of the button | the same |
+| Google's assistant, the setting put back | hears and answers as before |
+
+**After a restart this Shield drops services for good.** It gives each process ten seconds to start, and under the load of
+starting up both Google's voice service and `HomeService` took longer (`am_process_start_timeout` in `logcat -b events`).
+Android then leaves them unbound: Google's assistant opens and hears nothing, and Home opens the device's own home. To bind
+`HomeService` again, close Secretary first (`am force-stop`), then run `home on`: the other way round it stays stuck.
+
+Secretary itself there the same night, with the real remote: the home twice in a row, the search, and a film that waited and
+went on after Back. The setting was Secretary's on its screen and Google's again in the YouTube app. The first build had the
+assistant listen unseen over a film: `html.avplay` (`player.css`) and `html.yt-behind` (`youtube.css`) hide all but the
+player, so whatever opens over one has to be let through there. The workbench does not apply those two rules.
+
+Not checked yet: the mic button on a child's profile, over a YouTube video, after Secretary was killed on the screen, and on
+a Chromecast; spoken replies on Android; long sessions, subtitles, the next episode (keeping the rate was tried with test files only), a link that
 drops during a film with sound, the frame rate on a Chromecast, Dolby Vision on a screen that has it, passthrough by ear,
 casting from a phone with Secretary as the home.

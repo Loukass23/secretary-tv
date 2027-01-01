@@ -789,6 +789,8 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
   },
   {
     id: "home.listenOnFocus",
+    // A remote's microphone is opened by its button or by OK: not at every pass.
+    only: "tizen",
     section: "Home screen",
     group: "Features",
     label: "Listen on focus",
@@ -810,6 +812,17 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
       void askAndroid("accessibility").catch(() => {});
       return s;
     },
+  },
+  {
+    id: "home.mic",
+    only: "android",
+    section: "Home screen",
+    group: "Home button",
+    label: "Mic button",
+    description: "Who the remote's microphone button talks to while Secretary is on the screen. OK on the assistant always talks to Secretary",
+    getValue: () => (!androidInfo()?.speech ? "No voice on this device" : androidInfo()?.micButton ? "Secretary" : "The device's assistant"),
+    on: () => androidInfo()?.micButton === true,
+    cycle: (s) => s,
   },
   {
     id: "home.returnHome",
@@ -1074,9 +1087,6 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
  * speech key, the movie lights without SmartThings. Null when it works (or off the TV, where `has` says nothing).
  */
 export function settingNote(id: string, has: { voice?: { listen: boolean; speak: boolean }; smartThings?: boolean }): { sub: string; value: string } | null {
-  if (isAndroid() && (id === "home.listenOnFocus" || id === "home.spokenReplies")) {
-    return { sub: "Voice is not in the Android version yet", value: "Off" };
-  }
   if (id === "home.listenOnFocus" && has.voice?.listen === false) {
     return { sub: "Voice is off: add NEST_GEMINI_API_KEY or NEST_GROQ_API_KEY in .env.tizen", value: "Needs a key" };
   }

@@ -10,6 +10,7 @@ import { ratingLabel } from "@secretary/catalog-kit/src/lib/cinemeta.ts";
 import { PHONE_URL } from "./config.ts";
 import { badgeFor, posterUrl, type SearchResult } from "./apps.ts";
 import { HEADER_ORDER } from "./home.tsx";
+import { parseWatchIntent } from "@secretary/assistant";
 import { liveSearch, type LiveSearchState } from "@secretary/assistant/src/live-search.ts";
 import { HEADER_PROFILE, HEADER_SEARCH } from "./nest-nav.ts";
 import { PANEL, SearchKeyboard, useTyping } from "./keyboard.tsx";
@@ -34,6 +35,8 @@ export interface SearchScreenProps {
   /** One search request; abort it when `signal` fires. */
   find(query: string, signal: AbortSignal): Promise<readonly SearchResult[]>;
   initialQuery?: string;
+  /** Opened with the microphone key: it listens at once. */
+  voice?: boolean;
   /** Each change of the typed text, so the next visit opens on it. */
   onQuery?(text: string): void;
   /** OK on a result. */
@@ -44,13 +47,22 @@ export interface SearchScreenProps {
   onClose(): void;
 }
 
+/** "Mets Pat Patrouille" searches for Pat Patrouille; what names no title is searched as it was said. */
+const titleSaid = (said: string) => (parseWatchIntent(said)?.term ?? said).replace(/[.?!]+$/, "").trim();
+
 const EMPTY: LiveSearchState<SearchResult> = { query: "", results: [], answered: "", searching: false, failed: false };
 
-export function SearchScreen({ time, person, buttons, find, initialQuery = "", onQuery, onOpen, onHeader, onClose }: SearchScreenProps) {
+export function SearchScreen({ time, person, buttons, find, initialQuery = "", voice = false, onQuery, onOpen, onHeader, onClose }: SearchScreenProps) {
   // Done on the phone: on to what was found.
   const toResults = useRef(() => {});
   // In English: the phone has its own words for what a field is for (tv-kit typing.ts).
-  const { text, setText, ime, tvKeyboard } = useTyping(initialQuery, "Search films, shows and anime", true, () => toResults.current());
+  // All said: on to what was found, once it is there.
+  const [going, setGoing] = useState(false);
+  const { text, setText, ime, mic, speak } = useTyping(initialQuery, "Search films, shows and anime", true, () => toResults.current(), {
+    said: () => setGoing(true),
+    words: titleSaid,
+  });
+  useEffect(() => void (voice && speak()), []);
   const [found, setFound] = useState<LiveSearchState<SearchResult>>(EMPTY);
   const [focus, setFocus] = useState<SearchFocus>(START);
   const [recent, setRecent] = useState<string[]>(RECENT_SEARCHES.load);
@@ -73,6 +85,11 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
   const showRecent = !text.trim() && recent.length > 0;
   const results = text.trim() ? found.results : [];
   toResults.current = () => results.length > 0 && setFocus({ area: "results", i: 0 });
+  useEffect(() => {
+    if (!going || found.searching || found.answered !== text.trim()) return;
+    setGoing(false);
+    toResults.current();
+  }, [going, found, text]);
   const lens: SearchLens = {
     results: results.length,
     recent: showRecent ? recent.length + 1 : 0,
@@ -89,9 +106,11 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
   const remember = (term: string) => setRecent((list) => RECENT_SEARCHES.add(list, term));
 
   useKeys(true, (key) => {
+    // Back to the remote: the results wait for nobody any more.
+    setGoing(false);
     if (key === "ChannelUp") return void onClose();
     if (key === "ChannelDown" || key === "Search") return void setFocus({ area: "keys", ...lastKey.current });
-    if (key === "SearchVoice") return void tvKeyboard();
+    if (key === "SearchVoice") return void speak();
     if (key === "Back") {
       if (backFrom(focus) === "keys") return void setFocus({ area: "keys", ...lastKey.current });
       return void onClose();
@@ -184,7 +203,7 @@ export function SearchScreen({ time, person, buttons, find, initialQuery = "", o
         </Scroller>
       )}
 
-      <SearchKeyboard text={text} ime={ime} hint={tr("Type a title")} focus={focus} />
+      <SearchKeyboard text={text} ime={ime} mic={mic} hint={tr("Type a title")} focus={focus} />
     </>
   );
 }
