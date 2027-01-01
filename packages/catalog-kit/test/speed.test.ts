@@ -16,7 +16,7 @@ const film = ["102.0 GB", "95 GB", "73 GB", "37.4 GB", "12.9 GB"].map((gb) => s(
 const names = (list: readonly Stream[]) => list.map((x) => x.title.split(" ")[1]);
 const wifi = loadFor(155, false, 80);
 
-test("the connection's speed is the middle of the last five sources, each counted once", () => {
+test("the connection's speed is the lowest but one of the last five sources, each counted once", () => {
   assert.equal(linkMbps(), null);
   assert.equal(loadFor(155, false), undefined);
   noteSpeed(1, 80);
@@ -28,11 +28,24 @@ test("the connection's speed is the middle of the last five sources, each counte
   noteSpeed(5, 0);
   noteSpeed(5, Number.NaN);
   assert.equal(linkMbps(), 85);
-  // Kept for the next start; a cable plugged in counts after three films.
+  // Kept for the next start; a cable plugged in counts after four films.
   forgetSpeeds();
   assert.equal(linkMbps(), 85);
   for (const from of [1, 2, 3]) noteSpeed(from, 400);
+  assert.equal(linkMbps(), 100);
+  noteSpeed(4, 400);
   assert.equal(linkMbps(), 400);
+});
+
+test("speeds that differ from file to file: the largest file waits at the end, as it stalled at the middle speed", () => {
+  // A Shield's, one night. The file of 88 Mb/s came at 54 to 60 and stopped every few seconds; one of 67 played through.
+  const remux = (mbps: number) => s(`Film.2160p.REMUX.mkv ${mbps} Mb/s`);
+  for (const [from, mbps] of [71.8, 115.3, 124.4, 107.5, 120.6].entries()) noteSpeed(10 + from, mbps);
+  assert.equal(linkMbps(), 107.5);
+  assert.deepEqual([88, 67].map((n) => tooHeavy(remux(n), loadFor(155, false))), [88, null]);
+  for (const [from, mbps] of [99, 59.7, 97.3, 99.6].entries()) noteSpeed(20 + from, mbps);
+  assert.equal(linkMbps(), 97.3);
+  assert.deepEqual([88, 80, 67].map((n) => tooHeavy(remux(n), loadFor(155, false))), [88, 80, null]);
 });
 
 test("a title's length is read however it is written", () => {

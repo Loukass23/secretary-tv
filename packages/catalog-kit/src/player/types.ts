@@ -1,4 +1,4 @@
-import type { AspectMode, AudioTrackInfo } from "./tracks.ts";
+import type { AspectMode, AudioTrackInfo, SoundWish } from "./tracks.ts";
 
 export interface PlayerEvents {
   onTime(posSec: number, durSec: number): void;
@@ -16,7 +16,8 @@ export interface PlayerEvents {
  * resolves at the first frame.
  */
 export interface TvPlayer {
-  load(url: string, startSec: number): Promise<void>;
+  /** `sound`: the track to start with, for the players that can tell before the film plays (Android's). */
+  load(url: string, startSec: number, sound?: SoundWish): Promise<void>;
   start(): Promise<void>;
   toggle(): void;
   isPlaying(): boolean;

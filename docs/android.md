@@ -146,7 +146,9 @@ is left out as well: it came at 20 to 36 Mb/s there.
 
 ## The sound track
 
-The page picks it as the film starts (`catalog-kit/src/player/tracks.ts`): the best one in the language of Settings › Playback,
+The page tells the languages wanted as it opens a source, so that ExoPlayer does not fill its buffer with the file's default
+track, and picks which one once it knows them, before the film plays. Picked after the first picture, as it was, a film began
+with 2 to 5 seconds of English on a Shield. The pick (`catalog-kit/src/player/tracks.ts`): the best one in the language of Settings › Playback,
 Automatic being the TV's own. France's French goes before Quebec's (by the track's name, or `fr-CA`), then the most channels
 and the best format; a described or commented track plays only when there is no other. A track picked by hand holds for the
 title and its next episodes, until Secretary closes. When a file has none in the language, its own default plays.

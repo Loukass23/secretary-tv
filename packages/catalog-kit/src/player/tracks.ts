@@ -129,4 +129,11 @@ export function preferredAudio(tracks: readonly AudioTrackInfo[], langs: readonl
 export type AudioChoice = Pick<AudioTrackInfo, "lang" | "kind">;
 let choice: (AudioChoice & { title: string }) | null = null;
 export const chosenAudio = (title: string): AudioChoice | null => (choice?.title === title ? choice : null);
+/** What the viewer wants to hear of a title: known before the film is open, so that it starts with it. */
+export interface SoundWish {
+  /** Most wanted first. */
+  langs: readonly string[];
+  chosen?: AudioChoice | null;
+}
+export const soundWish = (title: string, langs: readonly string[]): SoundWish => ({ langs, chosen: chosenAudio(title) });
 export const rememberAudio = (title: string, t: AudioChoice | undefined): void => void (choice = t?.lang ? { title, lang: t.lang, kind: t.kind } : null);

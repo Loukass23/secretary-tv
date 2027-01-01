@@ -7,7 +7,10 @@ import { releaseKey } from "./sourcepref.ts";
 import { gbIn, type ParsedStreamInfo, parseStreamInfo, type Stream } from "./streams.ts";
 
 const KEY = "sectv.speed.v1";
-/** The last sources measured, one speed each. The middle one counts: one slow server says nothing of the connection. */
+/**
+ * The last sources measured, one speed each. The lowest but one counts: one slow server says nothing of the connection, but
+ * speeds go from one to two between files, and a film that waits for data is worse than a lighter one.
+ */
 const KEPT = 5;
 /** A film's rate is an average, and its busy scenes ask for more. */
 const ROOM = 1.3;
@@ -29,7 +32,7 @@ export function noteSpeed(from: number, mbps: number): void {
 export function linkMbps(): number | null {
   if (!maybeAndroid) return null;
   const sorted = [...known()].sort((a, b) => a - b);
-  return sorted.length ? sorted[(sorted.length - 1) >> 1] : null;
+  return sorted[Math.min(1, (sorted.length - 1) >> 1)] ?? null;
 }
 
 /** For the tests. */

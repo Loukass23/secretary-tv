@@ -68,7 +68,7 @@ class Player(
 
     fun handle(m: JSONObject) {
         val asked = m.getInt("token")
-        if (m.getString("op") == "open") return open(asked, m.getString("url"), m.getLong("at"))
+        if (m.getString("op") == "open") return open(asked, m.getString("url"), m.getLong("at"), m.optJSONArray("langs"))
         val p = exo ?: return
         if (asked != token) return
         when (m.getString("op")) {
@@ -111,7 +111,7 @@ class Player(
         send(event("wanted").put("on", false))
     }
 
-    private fun open(asked: Int, url: String, at: Long) {
+    private fun open(asked: Int, url: String, at: Long, langs: JSONArray?) {
         release()
         token = asked
         aspect = "fit"
@@ -121,6 +121,8 @@ class Player(
         val selector = DefaultTrackSelector(activity).apply {
             // Bluetooth earphones connected or left during a film change what the output takes: choose the track again.
             setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
+            // Before the file is read, or its own default would fill the buffer, and be heard until the page's pick is in.
+            if (langs != null) setParameters(buildUponParameters().setPreferredAudioLanguages(*Array(langs.length(), langs::getString)))
         }
         // The device's own decoders and passthrough first; FFmpeg's sound decoder for what they do not take.
         val renderers = DefaultRenderersFactory(activity).setEnableDecoderFallback(true)
