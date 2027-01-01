@@ -30,8 +30,9 @@ export interface DecideInput {
   elapsedMs: number;
   /** From the setting: null waits for every provider. */
   waitMs: number | null;
-  /** The source closest to the viewer's from last time (lib/sourcepref.ts); played as soon as it is found. */
-  remembered?: { url: string; provider?: string };
+  /** The source closest to the viewer's from last time (lib/sourcepref.ts); played as soon as it is found, or, when it is another
+   *  release (`other`), once its provider has answered: the very one may be a moment behind. */
+  remembered?: { url: string; provider?: string; other?: boolean };
   /** What the pick prefers (lib/rules.ts): recent failures last, size limits, provider order. */
   rules?: Rules;
 }
@@ -68,16 +69,14 @@ export function plannedIndex(list: readonly Stream[], rules: Rules = {}, remembe
 export function decide({ candidates, status, done, elapsedMs, waitMs, remembered, rules = {} }: DecideInput): Decision {
   if (!candidates.length) return done ? { none: "no sources" } : { wait: "nothing found yet" };
   const at = rememberedIndex(candidates, rules, remembered);
-  if (at >= 0) return { go: at, reason: "the remembered source is here" };
+  const waitOver = waitMs != null && elapsedMs >= waitMs;
+  const searching = !done && !waitOver && status.some((p) => p.id === remembered?.provider && p.state === "searching");
+  if (at >= 0 && !(searching && remembered?.other)) return { go: at, reason: "the remembered source is here" };
   const best = pickIndex(candidates, rules);
   // The ranking puts sources that match Require first: when even the first does not, none does.
   const scoped = inScope(candidates[best], rules);
   if (done) return scoped ? { go: best, reason: "every provider answered" } : { sheet: "nothing autoplay may pick" };
-  const waitOver = waitMs != null && elapsedMs >= waitMs;
-  if (remembered) {
-    const searching = status.some((p) => p.id === remembered.provider && p.state === "searching");
-    if (searching && !waitOver) return { wait: "the remembered source's provider is still searching" };
-  }
+  if (searching) return { wait: "the remembered source's provider is still searching" };
   if (waitOver) {
     return scoped
       ? { go: best, reason: `waited ${Math.round(elapsedMs / 100) / 10} s` }

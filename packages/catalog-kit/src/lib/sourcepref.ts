@@ -142,6 +142,10 @@ export function matchPref(
   return best;
 }
 
+/** `s` is the very kind of release remembered, not only another one in the same languages from the same provider. */
+export const sameRelease = (pref: SourcePref, s: Stream): boolean =>
+  (pref.group != null && s.group === pref.group) || (s.provider === pref.provider && fingerprint(s) === pref.fingerprint);
+
 export function createSourcePrefs(kv: KV, now: () => number = Date.now) {
   /** A time in the future or zero (a TV that booted with a wrong clock) still counts; only old entries expire. */
   const fresh = (p: SourcePref) => p.at <= 0 || p.at > now() || now() - p.at < PREF_TTL_MS;

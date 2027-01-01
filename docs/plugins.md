@@ -162,8 +162,10 @@ Ties go to the closest:
 Provider notices and sources that failed recently are never the match. The match plays first ("[autoplay] … remembered"
 in the logs), unless "Autoplay only matching" leaves it out; to start a party it must also be one that every TV plays, with
 a sound it names. While its provider is still searching, Play waits for it within the wait. A provider counts as searching
-until its torrents' debrid check is back and they are in the list: before that, a resume from the home could start another. The sheet marks it "★ Your
-previous choice". On Next, the next episode starts with the same kind of release as the one that just played.
+until its torrents' debrid check is back and they are in the list: before that, a resume from the home could start another.
+A match that shares only the provider and the audio waits too: on a Shield, a 1080p file in the same languages came into the
+list a moment before the 4K one picked by hand, and played in its place. It plays once the provider has answered without
+better, or the wait is over. The sheet marks the match "★ Your previous choice". On Next, the next episode starts with the same kind of release as the one that just played.
 
 On the reference TV, picking the 3rd source of Better Call Saul S1E1 by hand made Play on S1E2 start the same kind of
 release ("source 1 of 22: remembered"). Resuming from Continue Watching waited for that source's provider, then played

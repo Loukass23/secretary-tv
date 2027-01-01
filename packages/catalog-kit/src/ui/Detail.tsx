@@ -65,7 +65,7 @@ import { sizeLabel } from "../lib/say.ts";
 import { onPluginStatus, pluginStore, pluginsActive, shortName } from "../lib/plugins.ts";
 import { rankSources, type Rules } from "../lib/rules.ts";
 import { linkMbps, loadFor, runtimeMin, tooHeavy } from "../lib/speed.ts";
-import { matchPref } from "../lib/sourcepref.ts";
+import { matchPref, sameRelease } from "../lib/sourcepref.ts";
 import { type MenuLine, stepTitleMenu, type TitleAction, titleMenu } from "../lib/titlemenu.ts";
 import { parseStreamInfo, type Stream, type StreamClient } from "../lib/streams.ts";
 import { kindFor, typeLabel } from "../lib/animeguard.ts";
@@ -696,7 +696,7 @@ export function Detail({
       waitMs: waitMs(startAfter),
       rules: pending.together ? partyRules(rules) : rules,
       // Played as soon as it is found; while its provider still searches, waited for within the wait.
-      remembered: pref ? { url: previous?.url ?? "", provider: pref.provider } : undefined,
+      remembered: pref ? { url: previous?.url ?? "", provider: pref.provider, other: previous && !sameRelease(pref, previous) } : undefined,
     });
     if ("wait" in d) {
       // Each new reason once, for cdp.mjs logs.
