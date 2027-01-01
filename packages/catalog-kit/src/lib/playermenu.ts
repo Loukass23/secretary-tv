@@ -16,6 +16,8 @@ export interface MenuRow {
   go?: string;
   /** Left and Right change the value in place (a cycle), as well as Enter. */
   cycles?: boolean;
+  /** Said under the lines while this one is under the remote. */
+  note?: string;
   /** Enter is a press of its own (direction 0), not a step to the right: brightness, where it turns night mode on or off. */
   presses?: boolean;
 }

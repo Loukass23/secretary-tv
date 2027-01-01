@@ -1,4 +1,4 @@
-import { androidInfo, askAndroid, type BootAnimationMode, isAndroid, postAndroid, readJson, tr, writeJson } from "@secretary/tv-kit";
+import { androidInfo, askAndroid, type BootAnimationMode, isAndroid, maybeAndroid, postAndroid, readJson, tr, writeJson } from "@secretary/tv-kit";
 import { applyFont, applyType, isDisplayFont, isTextSize, isTypeStyle } from "@secretary/tv-kit/src/glass/type.ts";
 import { type AccentName, ACCENTS, DISPLAY_FONTS, type DisplayFont, TEXT_SIZES, type TextSize, TYPE_STYLES, type TypeStyle } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { onOwner, readMine, storeFor, currentOwner, writeMine } from "./owner.ts";
@@ -6,7 +6,7 @@ import { START_AFTER, type StartAfter, startAfterLabel } from "./autoplay.ts";
 import type { SheetOrder } from "../ui/sheet.ts";
 import { patternLabel, SIZE_STEPS_GB, sizeLabel } from "./rules.ts";
 import { cycleMode, DEFAULT_NIGHT, FOLLOWS, NIGHT_LEVELS, NIGHT_MODES, nightFromDim, nightOf, type NightSettings, WARMTHS } from "./night.ts";
-import { DEFAULT_PICTURE, DV_CHOICES, HDR_CHOICES, pictureOf, type PictureSettings, QUALITIES, SOUND_CHOICES } from "./picture.ts";
+import { DEFAULT_PICTURE, DV_CHOICES, HDR_CHOICES, pictureOf, type PictureSettings, QUALITIES, SOUND_CHOICES, VOICES } from "./picture.ts";
 import { type Countdown, COUNTDOWNS, countdownLabel } from "./upnext.ts";
 import { automaticLang, LANG_NAME, LANGUAGE_CHOICES, type LanguageChoice } from "./language.ts";
 import {
@@ -523,6 +523,31 @@ function cycleOption<T>(list: readonly T[], current: T, dir: 1 | -1): T {
 const HDR_LABEL = { auto: "Automatic", prefer: "Prefer", avoid: "Avoid" } as const;
 const QUALITY_LABEL = { auto: "Automatic", "4k": "4K", "1080p": "1080p" } as const;
 const SOUND_LABEL = { auto: "Automatic", surround: "Surround first", stereo: "Stereo first" } as const;
+export const VOICES_LABEL = { off: "Off", on: "On", strong: "Strong [voices]" } as const;
+
+/** The hand on the sound itself (soundswitch.ts), which only the Android shell has: a Samsung build carries none of it. */
+const SOUND_ITEMS: readonly SettingItemDef[] = !maybeAndroid ? [] : [
+  {
+    id: "picture.voices",
+    only: "android",
+    section: "Picture and sound",
+    label: "Louder voices",
+    description: "Over the music and the noise. Dolby and DTS then go out as plain 5.1 or 7.1",
+    getValue: (s) => VOICES_LABEL[s.picture.voices],
+    choices: (s) => ({ items: VOICES.map((x) => VOICES_LABEL[x]), at: VOICES.indexOf(s.picture.voices) }),
+    cycle: (s, dir) => ({ ...s, picture: { ...s.picture, voices: cycleOption(VOICES, s.picture.voices, dir) } }),
+  },
+  {
+    id: "picture.softer",
+    only: "android",
+    section: "Picture and sound",
+    label: "Softer loud scenes",
+    description: "And quiet ones louder, for the evening. Dolby and DTS then go out as plain 5.1 or 7.1",
+    getValue: (s) => (s.picture.softer ? "On" : "Off"),
+    on: (s) => s.picture.softer,
+    cycle: (s) => ({ ...s, picture: { ...s.picture, softer: !s.picture.softer } }),
+  },
+];
 
 export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
@@ -647,6 +672,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     choices: (s) => ({ items: SOUND_CHOICES.map((x) => SOUND_LABEL[x]), at: SOUND_CHOICES.indexOf(s.picture.sound) }),
     cycle: (s, dir) => ({ ...s, picture: { ...s.picture, sound: cycleOption(SOUND_CHOICES, s.picture.sound, dir) } }),
   },
+  ...SOUND_ITEMS,
   {
     id: "playback.startAfter",
     section: "Sources",

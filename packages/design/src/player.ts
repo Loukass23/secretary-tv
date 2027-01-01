@@ -6,19 +6,66 @@ import type { Subtitle } from "@secretary/catalog-kit/src/lib/addons.ts";
 import { noteSpeed } from "@secretary/catalog-kit/src/lib/speed.ts";
 import type { Stream } from "@secretary/catalog-kit/src/lib/streams.ts";
 import type { Title, Video } from "@secretary/catalog-kit/src/lib/types.ts";
+import type { TvSettings } from "@secretary/catalog-kit/src/lib/tvpicture.ts";
 import type { AvplayListener, AvplayState, AvplayTrack, Webapis } from "@secretary/catalog-kit/src/player/webapis.ts";
 import type { Art } from "./art.ts";
 
 const DUR = 3120;
 const track = (index: number, language: string, fourCC: string, channels: string): AvplayTrack => ({ index, type: "AUDIO", extra_info: JSON.stringify({ language, fourCC, channels }) });
 
+/** The TV's own picture modes, as its settings tell them (docs/smartthings.md); the last is another source's. */
+function fakePictures(): TvSettings {
+  const modes = ["Dynamic", "Standard", "Eco", "Movie"].map((osdName, i) => ({ osdName, value: 65536 + i })).concat({ osdName: "Game", value: 327680 });
+  let now = modes[1];
+  return {
+    getItemValue: () => now,
+    getItemDataList: () => modes,
+    setItemValue: (_id, value) => ((now = modes.find((m) => String(m.value) === value) ?? now), true),
+  };
+}
+
+type ShellWindow = { SecretaryAndroid?: { info(): string; post(m: string): void }; __secretaryAndroid?: (e: Record<string, unknown>) => void };
+/** An Android box in place of the Samsung TV: its shell, which counts seconds as well (packages/android, Player.kt). The answer takes it away. */
+export function fakeShell(): () => void {
+  const w = window as ShellWindow;
+  let [at, token]: [number, unknown] = [0, 0];
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const tell = (e: string, more: object = {}) => w.__secretaryAndroid?.({ t: "player", token, e, pos: at * 1000, dur: DUR * 1000, ...more });
+  const audio = [["fr", "audio/true-hd", 8], ["en", "audio/eac3", 6], ["en", "audio/mp4a-latm", 2]].map(([language, codec, channels], index) => ({ index, language, codec, channels, on: index === 0 }));
+  const stop = () => clearInterval(timer);
+  w.SecretaryAndroid = {
+    info: () => JSON.stringify({ model: "Example", sdk: 34, lowRam: false, caps: ["4k", "hdr10"] }),
+    post(text) {
+      const m = JSON.parse(text) as { m: string; op?: string; token?: unknown; at?: number };
+      if (m.m !== "player") return;
+      if (m.op === "open") {
+        [at, token] = [(m.at ?? 0) / 1000, m.token];
+        setTimeout(() => tell("ready", { audio }), 60);
+      } else if (m.op === "play") {
+        stop();
+        timer = setInterval(() => ((at = Math.min(DUR, at + 0.5)), tell("time")), 500);
+        setTimeout(() => (tell("wanted", { on: true }), tell("playing")), 60);
+      } else if (m.op === "pause") {
+        stop();
+        tell("wanted", { on: false });
+      } else if (m.op === "seek") at = (m.at ?? 0) / 1000;
+      else if (m.op === "close") stop();
+    },
+  };
+  return () => {
+    stop();
+    delete w.SecretaryAndroid;
+  };
+}
+
 /** What the TV gives the page, counting seconds in place of playing; put on the page while a player screen is up. */
-export function fakeTv(): Webapis {
+export function fakeTv(): Webapis & { settings: TvSettings } {
   let [state, at]: [AvplayState, number] = ["NONE", 0];
   let said: AvplayListener = {};
   let timer: ReturnType<typeof setInterval> | undefined;
   const tick = () => said.oncurrentplaytime?.(at * 1000);
   return {
+    settings: fakePictures(),
     avplay: {
       open: () => void (state = "IDLE"),
       close: () => void (state = "NONE"),

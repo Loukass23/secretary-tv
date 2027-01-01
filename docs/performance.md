@@ -1335,4 +1335,4 @@ About 2% fewer frames and one more long one per walk. The TV gives a page no cou
 the eye to say.
 
 **The player's one bar, with the pause, track and source choices** (2027-01-01): 323.4 KB gzip for Samsung (320.9 for Android), so `budget.json`
-went from 323 to 325 KB. The player's sound and picture settings, still to be merged, bring it to 323.9 KB. Not measured on a TV yet.
+went from 323 to 325 KB. The player's sound and picture settings then bring it to 324.0 KB (321.8). Not measured on a TV yet.

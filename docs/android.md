@@ -164,6 +164,23 @@ decoder, and a TV that says it takes stereo only leaves nothing to pass Dolby th
 - It is GPL-3.0, this repository MIT. The released APK is therefore passed on under the GPL as a whole, with its licence and
   sources named beside it (`packages/android/LICENSE-APK.md`).
 
+## Louder voices
+
+The player's Sound, and Settings › Picture and sound, have two lines of their own on an Android box (`Voices.kt`, `VoiceMix.kt`), off at
+first and kept for the device:
+
+- **Louder voices**, On or Strong: the centre channel is raised by 3 or 4 dB and the others lowered by 3 or 6. In stereo there is no such
+  channel, so what both sides share is raised around 1.5 kHz, where speech is, by as much.
+- **Softer loud scenes:** everything is raised by 6 dB, and what is louder than the knee (-26 dB) let through at a third, so that a
+  blast ends up some 10 dB lower. Room noise below -50 dB is raised less, and silence not at all. The volume follows the scene, not each sound.
+- **Nothing is cut off.** The sound is worked on a millisecond at a time and leaves one later, so the volume is down before a peak comes.
+- **Dolby and DTS are decoded here while either is on**, by FFmpeg, since nothing can be done to them on their way to a receiver. It then gets
+  plain sound of as many channels: 5.1 or 7.1, without Atmos' or DTS:X's own positions. Off, they go out untouched again. For the player to choose
+  anew, one of its limits that no track comes near changes by one (`Player.kt`, `sound`).
+- **A change** is heard at once where the sound was decoded already, as with AAC or with stereo out. With Dolby or DTS the track starts again.
+
+`node ../tv-kit/scripts/android.mjs test` runs the sound's own tests on a computer, without a device; CI does as well.
+
 ## Things learned
 
 - The page is at `file://` with `allowUniversalAccessFromFileURLs`, deprecated but working. Checked on Android 14

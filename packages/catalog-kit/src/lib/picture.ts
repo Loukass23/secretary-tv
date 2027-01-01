@@ -1,6 +1,7 @@
 // Settings › Picture and sound (docs/launcher.md): how the viewer wants sources picked by their picture and sound, on top of
 // what the TV can play (device.ts). Kept for the TV, not the profile: the screen and the speakers are the same for everyone.
-// All of it only orders sources; nothing is ever hidden.
+// All of it only orders sources; nothing is ever hidden. But for the voices and the loud scenes: those are the sound itself, which
+// the Android shell changes as it plays, from here or from the player's Sound.
 import type { DeviceCaps } from "@secretary/core";
 import { deviceCapSet, playsUhd, soundCaps } from "./device.ts";
 import type { Rules } from "./rules.ts";
@@ -10,6 +11,8 @@ export const HDR_CHOICES = ["auto", "prefer", "avoid"] as const;
 export const DV_CHOICES = ["auto", "avoid"] as const;
 export const QUALITIES = ["auto", "4k", "1080p"] as const;
 export const SOUND_CHOICES = ["auto", "surround", "stereo"] as const;
+/** Louder voices: its place in the list is what the Android shell is told (Voices.kt). */
+export const VOICES = ["off", "on", "strong"] as const;
 
 export interface PictureSettings {
   hdr: (typeof HDR_CHOICES)[number];
@@ -19,9 +22,13 @@ export interface PictureSettings {
   sound: (typeof SOUND_CHOICES)[number];
   /** On Android: the screen takes the film's own rate (Player.kt), where Android's own setting allows it. */
   matchFrameRate: boolean;
+  /** On Android: the voices against the music and the noise (Voices.kt). */
+  voices: (typeof VOICES)[number];
+  /** On Android: loud scenes brought down and quiet ones up. */
+  softer: boolean;
 }
 
-export const DEFAULT_PICTURE: PictureSettings = { hdr: "auto", dolbyVision: "auto", quality: "auto", sound: "auto", matchFrameRate: true };
+export const DEFAULT_PICTURE: PictureSettings = { hdr: "auto", dolbyVision: "auto", quality: "auto", sound: "auto", matchFrameRate: true, voices: "off", softer: false };
 
 /** What was saved, each field that makes no sense back at its default. */
 export function pictureOf(v: unknown): PictureSettings {
@@ -33,6 +40,8 @@ export function pictureOf(v: unknown): PictureSettings {
     quality: one(QUALITIES, p.quality),
     sound: one(SOUND_CHOICES, p.sound),
     matchFrameRate: p.matchFrameRate !== false,
+    voices: one(VOICES, p.voices),
+    softer: p.softer === true,
   };
 }
 

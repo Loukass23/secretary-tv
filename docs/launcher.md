@@ -359,7 +359,7 @@ the next category, Down goes into its lines, and only the lines around focus are
 | Tab | What is in it |
 | --- | --- |
 | Playback | Resume from Continue watching, skipping intros, Up next, the pause panel, spoiler protection (off by default: the still and synopsis of unwatched episodes are bands, titles stay readable); audio and subtitle languages; how YouTube videos play |
-| Picture and sound | What the TV can do, and which sources go first for it (below) |
+| Picture and sound | What the TV can do, and which sources go first for it (below); on an Android box, louder voices and softer loud scenes (`docs/android.md`) |
 | Sources | How a source is picked (start after, remember my source, file sizes, list order, the autoplay patterns), then the repositories, debrid keys and addons |
 | Home screen | Secretary's feature switches (below), the Home button, and the TV's apps: as a card or a shelf, then one line per app that OK hides or shows |
 | Appearance | Language first (`docs/language.md`), then colours, fonts, clock and movement, the collection looks, night mode (below) |

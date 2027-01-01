@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Android TV pipeline, the counterpart of tizen.mjs. Run from packages/launcher:
-//   node ../tv-kit/scripts/android.mjs <key|build|package|install|launch|debug|deploy...|home on|home off> [--on <device>]
+//   node ../tv-kit/scripts/android.mjs <key|build|package|test|install|launch|debug|deploy...|home on|home off> [--on <device>]
 // Setup is in docs/android.md. The APK carries the owner's API keys, as the .wgt does: never share it. With --release it
 // carries none (docs/releases.md); with --debug-key it is signed with a throwaway key, to see that it builds (CI).
 import { execFileSync, spawnSync } from "node:child_process";
@@ -136,6 +136,13 @@ function pack() {
   console.log(`\npackaged ${APK}`);
 }
 
+/** The shell's own tests, which need no device (packages/android/app/src/test). */
+function test() {
+  const [cmd, args] = WIN ? ["cmd.exe", ["/c", join(SHELL, "gradlew.bat")]] : ["./gradlew", []];
+  run(cmd, [...args, ":app:testDebugUnitTest", "--console=plain", "-q"], { cwd: SHELL, env: { ...process.env, ANDROID_HOME: sdk(), JAVA_HOME: jdk() } });
+  console.log("\nthe shell's tests pass");
+}
+
 const install = () => run(adbPath(), ["-s", serial(), "install", "-r", APK]);
 const launch = () => run(adbPath(), ["-s", serial(), "shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`]);
 
@@ -200,6 +207,7 @@ const commands = {
   key,
   build,
   package: pack,
+  test,
   install,
   launch,
   debug,
