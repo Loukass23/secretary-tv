@@ -132,11 +132,17 @@ as one is attached.
 
 ## The connection's speed
 
-`Speed.kt` counts the bytes of a source while the buffer fills, from its first byte, and says the speed once that took 3
-seconds (or 24 MB came sooner), then each time there is twice as much to go by. Once the buffer is full nothing is
-counted: the film is then read no faster than it plays. ExoPlayer's own `BandwidthMeter` is of no use for this, as it divides
-by the whole time a connection was open. A title page prepares its film ahead, so there is often a speed before Play. What
-is done with it is in `plugins.md`, "Too heavy for the connection".
+`Speed.kt` counts the bytes of a source while the buffer fills, and within each request from a second after its first byte to
+its last. It says the speed once 8 MB came (or 4 MB in a second or more), then each time there is twice as much to go by, and
+writes it in the log (`adb logcat -s Secretary`). Once the buffer is full nothing is counted: the film is then read no faster
+than it plays. ExoPlayer's own `BandwidthMeter` is of no use for this, as it divides by the whole time a connection was open. A
+title page prepares its film ahead, so there is often a speed before Play. What is done with it is in `plugins.md`, "Too heavy
+for the connection".
+
+The time a server takes to answer is not the connection's: a film opens with several requests (its head, its index, the place to
+start from). Counted from the first byte of the first one to the last byte of the last, as the first version did, a Shield that
+takes 85 to 115 Mb/s was told 10 to 39, and a film of 22 GB gave way to one of 4.5 GB (January 2027). A request's first second
+is left out as well: it came at 20 to 36 Mb/s there.
 
 ## The sound track
 
