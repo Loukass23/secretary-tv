@@ -1,7 +1,7 @@
 import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import type { AvplayTrack } from "./webapis.ts";
 
-/** One audio track as the options menu lists it. */
+/** One audio track as the player's Sound lists it. */
 export interface AudioTrackInfo {
   /** AVPlay's track index, what selectAudio takes. */
   index: number;

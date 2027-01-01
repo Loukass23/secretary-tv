@@ -412,7 +412,7 @@ that was on carries over, without the tint and without films.
   full one, one with an A), and a notice says what was set and until when, as automatic by day looks like off. The bar under it says the screen
   is dark now. OK held opens Settings on night mode's lines, and Back returns (`tv-kit/src/use-hold.ts` `useButtonHold`).
 - **The brightness** is a slider for Left and Right, 20% to 90% in Settings › Appearance, and up to 100%, which is off for now, in the player's
-  options (Up) and the control centre (a held CH+), where OK on it is on or off. Those two have the mode under it.
+  Picture (Down) and the control centre (a held CH+), where OK on it is on or off. Those two have the mode under it.
   `lib/nightswitch.ts` is the one hand for all of them. If films were left out, darkening from there takes them in.
 - **Automatic** goes by the hours (22:00 to 07:00 unless changed), or by the TV's light sensor through SmartThings (20 lux or less); without a
   sensor that follows the hours too. A press on the brightness meanwhile holds until the hours change next; a change of mode forgets it.

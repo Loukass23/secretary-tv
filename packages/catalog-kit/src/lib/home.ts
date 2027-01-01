@@ -67,7 +67,7 @@ export const playbackLights = {
 };
 
 /**
- * What the player's options menu offers for the room, from Nest's grant: the side lights (only while Cinema auto-dim runs
+ * What the player's More offers for the room, from Nest's grant: the side lights (only while Cinema auto-dim runs
  * them, which also puts them back when playback ends) and the movie and restore scenes. Undefined without a grant.
  */
 export function playerRoom(autoDim: boolean, now = Date.now()): PlayerRoom | undefined {

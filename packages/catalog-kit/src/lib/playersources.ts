@@ -1,4 +1,4 @@
-// The sources sheet inside the player (ui/PlayerSources.tsx), opened by the pause menu's Sources: the title page's sheet
+// The sources sheet inside the player (ui/PlayerSources.tsx), opened by the bar's Sources: the title page's sheet
 // (ui/sheet.ts) over the paused video, where OK reopens the player on another source at the same second. Pure, so the
 // keys and the new source order are tested.
 import type { Stream } from "./streams.ts";

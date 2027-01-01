@@ -225,19 +225,30 @@ next episode.
 On the reference TV, Better Call Saul S1E1: after a jump to 5:55 the pill showed at 6:02, and one OK landed at 6:14,
 past the intro. The longest frame during the seek was 367 ms.
 
-## Pause panel
+## The player's bar
 
-Paused and left alone for 4 seconds (any key restarts the wait), the player shows what is playing in place of its
-controls (`lib/pausepanel.ts`):
-- "You're watching" and the title's logo, decoded before it shows; anime has no logo and shows its name;
-- the episode line;
-- year, runtime and rating;
-- three lines of the episode's synopsis, or the title's;
-- the progress bar.
+One bar at the bottom of the screen, the same while the film plays and while it is paused (`lib/playerbar.ts`,
+`ui/PlayerBar.tsx`): a timeline, and under it a row of buttons.
 
-OK resumes. Settings › Playback "Pause panel" turns it off. The data is what the app already has, so the panel lists no
-cast. On the reference TV, frames held 17 ms with none over 50 ms while it showed, and only its own smoked surface sat
-over the video.
+| The remote is on | Left, Right | OK | Up, Down | Back |
+| --- | --- | --- | --- | --- |
+| the timeline, playing | 10 s back or on | Pause | the buttons | leaves the film |
+| the timeline, paused | 10 s back or on | Play | Down: the buttons | leaves the film |
+| the buttons | along the row | runs it | Up: the timeline | playing: the bar goes; paused: the timeline |
+
+- **The buttons:** Pause or Play, Restart, Next episode, Subtitles, Sound, Picture, Sources, More (the room and what plays;
+  Info alone without a room). Subtitles, Sound, Picture and More open a list just over their button (`ui/PlayerMenu.tsx`).
+  A child's Picture has the fit alone. In a party only those four are there, and Up opens the party's panel.
+- **A held Left or Right** goes 10 s a step, then 30 s after 8 repeats and 60 s after 20.
+- **It goes by itself** after 4 s, or 15 s on the buttons, but not under an open list. Skipping shows it slim, without the
+  buttons. The skip pill, the Up next card and the subtitles make room for it; with a list open the subtitles stand at the
+  top, so that a change of their size or delay is seen.
+- **A pause** starts on the timeline, and so does the film when it goes on. With Settings › Playback "Pause panel" on (the
+  default), the whole screen says what is playing (`ui/PauseMenu.tsx`): the title's logo, decoded before it shows, or its
+  name; the episode, year, rating, genres and length; the synopsis; what is left and when it ends. Off, the bar shows alone.
+- **While paused** no intro is skipped and no next episode starts, wherever the viewer goes in the film.
+- **A jump while paused** shows the new picture on Android. On a Samsung TV the picture is dark until Play: AVPlay has to open
+  the source again there (`lessons.md`), and shows nothing before it plays.
 
 ## The island
 

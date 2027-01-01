@@ -141,6 +141,27 @@ test("seekBy waits for presses to settle, then reopens at the target and plays",
   assert.deepEqual(buffering, [true, false]);
 });
 
+test("a jump while paused stays paused: it prepares the source there, and Play starts it at once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fakeAvplay();
+  const { p, times } = await playing(f);
+  p.toggle();
+  f.calls.length = 0;
+  f.hold = true;
+  p.seekBy(30);
+  p.seekBy(30);
+  assert.equal(times.at(-1), 660, "the place shows before anything moves");
+  t.mock.timers.tick(SEEK_SETTLE_MS);
+  f.finishPrepare();
+  await flush();
+  assert.deepEqual(f.calls, ["stop", "close", "open", "idle seek 660000", "prepare"]);
+  assert.equal(p.isPlaying(), false);
+  assert.equal(p.position(), 660);
+  p.toggle();
+  assert.deepEqual(f.calls.slice(5), ["rect", "play"]);
+  assert.equal(p.isPlaying(), true);
+});
+
 test("rapid presses coalesce into one reopen at the last target, each shown at once", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const f = fakeAvplay();

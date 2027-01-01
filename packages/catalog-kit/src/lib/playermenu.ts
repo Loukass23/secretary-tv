@@ -1,4 +1,5 @@
-// The player's options menu as data and key rules, kept apart from ui/PlayerMenu.tsx so they can be tested.
+// The lists that open over the player's buttons (Subtitles, Sound, Picture, More) as data and key rules, kept apart from
+// ui/PlayerMenu.tsx so they can be tested.
 
 export interface MenuRow {
   id: string;
@@ -28,7 +29,7 @@ export interface MenuPage {
 }
 
 export interface MenuState {
-  /** The pages opened so far, the first being the top one. */
+  /** The pages opened so far, the first being the one its button opens. */
   stack: string[];
   row: number;
 }
@@ -42,15 +43,12 @@ export interface MenuStep {
   close?: boolean;
 }
 
-export const TOP_PAGE = "top";
-export const startMenu = (): MenuState => ({ stack: [TOP_PAGE], row: 0 });
-
 /** The row a page opens on: the one in use for a list of choices, the first otherwise. */
 export const openingRow = (page: MenuPage | undefined): number => Math.max(0, page?.rows.findIndex((r) => r.checked) ?? 0);
 
 /**
  * One key in the menu. Up and Down stop at the ends, Enter opens a page or chooses a row, Left and Right cycle a row that
- * allows it, Back goes up a page and closes from the top one.
+ * allows it, Back goes up a page and closes from the first one.
  */
 export function stepMenu(state: MenuState, key: MenuKey, pageOf: (id: string) => MenuPage | undefined): MenuStep {
   const id = state.stack[state.stack.length - 1];
@@ -96,6 +94,5 @@ export interface PlayerRoom {
   restoreScene(): void;
 }
 
-/** The menu opened straight on one page (the pause menu's Subtitles or Audio): Back from it closes the menu. */
-export const menuAt = (page: string, pageOf: (id: string) => MenuPage | undefined): MenuState =>
-  page === TOP_PAGE ? startMenu() : { stack: [page], row: openingRow(pageOf(page)) };
+/** A list just opened: Back from its page closes it. */
+export const menuAt = (page: string, pageOf: (id: string) => MenuPage | undefined): MenuState => ({ stack: [page], row: openingRow(pageOf(page)) });

@@ -336,7 +336,8 @@ Secretary looks a code up on its home screen, and its catalog joins the room.
 - Up (or Blue) opens the panel: reactions (OK sends one), the members with their state (the host's OK on one hands the
   host role over), and Close / Leave / End for everyone (host). Back closes the panel.
 - Back in the player leaves the party and the player. The room goes on; a host that leaves stays host for 30 s.
-- The skip pill, the Up next card and the pause panel are off in a party. At the end of an episode, a TV that may
+- The skip pill, the Up next card and the pause menu are off in a party. Up opens the party panel; Down goes to what is this TV's own:
+  Subtitles, Sound, Picture and More. At the end of an episode, a TV that may
   command looks up the next episode's sources and sends `next` with the torrent that is playing when it holds the season, else
   with a source picked as at the start (`nextSource`).
 - When the party closes (ended, expired, refused), the notice says why and the player plays on alone with the usual
