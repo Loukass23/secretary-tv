@@ -1333,3 +1333,6 @@ On a Samsung TV (TU50CU7025, 2023, Tizen 8, the same day), at 80% with the light
 
 About 2% fewer frames and one more long one per walk. The TV gives a page no count of film frames, so whether the film itself is as smooth is for
 the eye to say.
+
+**The player's one bar, with the pause, track and source choices** (2027-01-01): 323.4 KB gzip for Samsung (320.9 for Android), so `budget.json`
+went from 323 to 325 KB. The player's sound and picture settings then bring it to 324.0 KB (321.7). Not measured on a TV yet.

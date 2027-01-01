@@ -45,16 +45,19 @@ import {
 } from "./lib/resume.ts";
 import {
   applyLook,
+  audioLangsOf,
   type DashboardSettings,
   loadSettings,
   onSettings,
   type OverlayTab,
   saveSettings,
+  subLangsOf,
 } from "./lib/settings.ts";
 import { type AddonRowDef, addonRowDefs, nextPage } from "./lib/addons.ts";
 import { addons, addonStore, debrids, loadDebrid, playable, pluginHost, pluginsActive, pluginStore, publishStatus } from "./lib/plugins.ts";
 import { keptForLast } from "./lib/picture.ts";
 import { rankSources } from "./lib/rules.ts";
+import { loadFor, runtimeMin, tooHeavy } from "./lib/speed.ts";
 import { matchPref, prefOf } from "./lib/sourcepref.ts";
 import { viewerRules } from "./lib/viewerrules.ts";
 import { isDead, sourcePrefs } from "./player/session.ts";
@@ -523,15 +526,16 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
 
   /**
    * The next episode's sources in the order they are tried: the same kind of release as the one that just played
-   * (lib/sourcepref.ts), then as Play on its page would try them. A kind Settings keeps for last goes on only if the
-   * viewer picked it by hand for this title.
+   * (lib/sourcepref.ts), then as Play on its page would try them. A kind Settings keeps for last, or too heavy for the
+   * connection, goes on only if the viewer picked it by hand for this title.
    */
   const nextOrder = (title: Title, found: Stream[], playing: Stream | undefined): Stream[] => {
     const own = sourcePrefs.recall(title.id);
-    const skip = (s: Stream) => isDead(s) || (!(own && !own.auto) && keptForLast(s, settings.picture));
+    const load = loadFor(runtimeMin(title.runtime), true);
+    const skip = (s: Stream) => isDead(s) || (!(own && !own.auto) && (keptForLast(s, settings.picture) || Boolean(tooHeavy(s, load))));
     const same = settings.playback.rememberSource && playing ? found[matchPref(prefOf(playing, Date.now()), found, skip)] : undefined;
     if (same) console.info("[autoplay] next episode: the same release as before");
-    const ranked = rankSources(found, viewerRules(settings.playback, settings.picture, { providerOrder: pluginStore.providerOrder(), isDead, title: { name: title.name, year: title.year } }));
+    const ranked = rankSources(found, viewerRules(settings.playback, settings.picture, { providerOrder: pluginStore.providerOrder(), isDead, load, title: { name: title.name, year: title.year } }));
     return same ? [same, ...ranked.filter((s) => s !== same)] : ranked;
   };
 
@@ -863,8 +867,8 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
           streams={view.streams}
           startSec={view.start}
           party={view.together ? party ?? undefined : undefined}
-          audioLangs={settings.playback.audioLangs}
-          subLangs={settings.playback.subLangs.length ? settings.playback.subLangs : settings.playback.audioLangs}
+          audioLangs={audioLangsOf(settings.playback)}
+          subLangs={subLangsOf(settings.playback)}
           room={playerRoom(settings.domotics.cinemaAutoDim)}
           onPrefetchNext={(next, playing) =>
             // Sources, and the link of the one Next will play (the same release when there is one), so moving on only

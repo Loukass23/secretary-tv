@@ -55,7 +55,7 @@ test("android player: opens at the resume point, prepares without playing, then 
   await loaded;
   assert.equal(player.isPlaying(), false);
   assert.equal(player.duration(), 6000);
-  assert.deepEqual(player.audioTracks!().map((t) => [t.index, t.lang, t.label]), [[0, "en", "English · E-AC3 5.1"], [2, "fr", "French · TrueHD 5.1"]]);
+  assert.deepEqual(player.audioTracks!().map((t) => [t.index, t.lang, t.label]), [[0, "en", "English · E-AC3 5.1"], [2, "fr", "French · TrueHD 5.1 · VFQ"]]);
   const started = player.start();
   s.emit("playing", { pos: 60_000 });
   await started;

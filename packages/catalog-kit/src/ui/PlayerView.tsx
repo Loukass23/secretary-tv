@@ -15,6 +15,7 @@ import { atEnd, cardAt, type Countdown, countdownSec, durationWatch, prefetchAt,
 import { checkFailure, failureLabel, failureReason, worthProbing } from "../lib/failures.ts";
 import { checkSource, createVerifier, safeToCheck } from "../lib/verify.ts";
 import { sizeLabel } from "../lib/say.ts";
+import { loadFor, tooHeavy } from "../lib/speed.ts";
 import { parseStreamInfo, type Stream } from "../lib/streams.ts";
 import type { CatalogType, Title, Video } from "../lib/types.ts";
 import { createHtml5Player } from "../player/html5.ts";
@@ -40,8 +41,8 @@ import { loadSettings } from "../lib/settings.ts";
 import { kidsMode } from "../lib/profilemode.ts";
 import type { Subtitle } from "../lib/addons.ts";
 import { chosenSubLang, type Cue, cueAt, DELAY_STEP, delayLabel, groupSubtitles, loadCues, MAX_DELAY, rememberSubLang, SUB_SIZES } from "../lib/subtitles.ts";
-import { ASPECT_LABEL, ASPECTS, chosenAudioLang, preferredAudio, rememberAudioLang, trackLabel } from "../player/tracks.ts";
-import { HeroLayers, useBase, useHeroArt } from "./art.tsx";
+import { ASPECT_LABEL, ASPECTS, chosenAudio, preferredAudio, rememberAudio, trackLabel } from "../player/tracks.ts";
+import { HeroLayers, lastArt, useBase, useHeroArt } from "./art.tsx";
 import "./player.css";
 
 const MAX_SOURCES = 4;
@@ -91,7 +92,7 @@ interface Props {
    * the end of an episode sends `next` from whoever may command.
    */
   party?: PartySession;
-  /** Settings › Playback audio languages, most wanted first: the track in the first of them plays. */
+  /** Settings › Playback audio languages, Automatic already read as the TV's, most wanted first: the first a file has plays. */
   audioLangs?: string[];
   /** Settings › Playback subtitle languages: listed first in the subtitle menu. */
   subLangs?: string[];
@@ -230,8 +231,8 @@ export function PlayerView({
   const seekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const target = useRef<() => number>(() => 0);
   const base = useBase(type);
-  // The starting screen shows the title's art at once; it is only on screen until the first frame.
-  const hero = useHeroArt(title.id, backgroundUrl(title), !started, true);
+  // The starting screen shows the art of the page before it at once; it is only on screen until the first frame.
+  const hero = useHeroArt(title.id, lastArt.get(title.id) ?? backgroundUrl(title), !started, true);
   const heading = episode ? `${title.name} · ${episodeLabel(episode)} ${episodeName(episode.name)}` : title.name;
   const activeStreamInfo = useMemo(
     () => (streams[activeIdx] ? parseStreamInfo(streams[activeIdx]) : null),
@@ -529,6 +530,11 @@ export function PlayerView({
     else if (a === "sources") openSources();
     else openMenu(a);
   };
+  /** Too heavy for the connection, by the file's own length: this title's sources all run about as long. */
+  const heavy = useMemo(() => {
+    const load = loadFor(Math.round(time.dur / 60) || null, type !== "movie");
+    return (s: Stream) => tooHeavy(s, load);
+  }, [sourcesOpen]);
   /** Left and Right on the timeline, and the remote's own rewind keys. A held key goes further (lib/playerbar.ts). */
   const seekStepOf = (e?: KeyboardEvent) => seekStep((held.current = e?.repeat ? held.current + 1 : 0));
   // The list stands over its button, whose place is known once the bar has been drawn with it.
@@ -797,14 +803,14 @@ export function PlayerView({
   };
   useKeys(!panelOpen && !menuOpen && !sourcesOpen, onKey);
 
-  // Audio: the language the viewer chose last (this session), then the Settings list, plays by itself once there is a
-  // picture; a file with one track, or none listed, keeps its own.
+  // Audio: the kind of track the viewer picked for this title, then the best in the Settings languages, plays by itself once
+  // there is a picture; a file with one track, or none listed, keeps its own.
   useEffect(() => {
     const p = player.current;
     if (!started || !p?.audioTracks || !p.selectAudio) return;
     const tracks = p.audioTracks();
     if (tracks.length < 2) return;
-    const wanted = preferredAudio(tracks, [chosenAudioLang(), ...audioLangs].filter((l): l is string => Boolean(l)));
+    const wanted = preferredAudio(tracks, audioLangs, chosenAudio(title.id));
     if (wanted && wanted.index !== p.audioIndex?.()) p.selectAudio(wanted.index);
   }, [started]);
 
@@ -928,7 +934,7 @@ export function PlayerView({
     if (isAndroid() && page === "audio" && pressSound(row.id, dir || 1)) p?.soundChanged?.();
     else if (page === "audio" && p?.selectAudio) {
       p.selectAudio(Number(row.id));
-      rememberAudioLang(p.audioTracks?.().find((t) => t.index === Number(row.id))?.lang ?? "");
+      rememberAudio(title.id, p.audioTracks?.().find((t) => t.index === Number(row.id)));
     } else if (page === "subs") {
       if (row.id === "sub-off") subsOff();
       else if (row.id === "sub-size") setSubSize((n) => (n + (dir || 1) + SUB_SIZES.length) % SUB_SIZES.length);
@@ -1125,6 +1131,7 @@ export function PlayerView({
           heading={episode ? `${episodeLabel(episode)} ${episodeName(episode.name)}` : title.name}
           order={sheetOrder}
           isLow={(s) => deadLinks.get(s) != null}
+          heavy={heavy}
           onPick={switchSource}
           onClose={() => setSourcesOpen(false)}
         />

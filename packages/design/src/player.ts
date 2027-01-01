@@ -3,6 +3,7 @@
 import type { PartySession, PartyView } from "@secretary/catalog-kit/src/lib/party.ts";
 import { deadLinks } from "@secretary/catalog-kit/src/player/session.ts";
 import type { Subtitle } from "@secretary/catalog-kit/src/lib/addons.ts";
+import { noteSpeed } from "@secretary/catalog-kit/src/lib/speed.ts";
 import type { Stream } from "@secretary/catalog-kit/src/lib/streams.ts";
 import type { Title, Video } from "@secretary/catalog-kit/src/lib/types.ts";
 import type { TvSettings } from "@secretary/catalog-kit/src/lib/tvpicture.ts";
@@ -127,6 +128,13 @@ export const SOURCES: Stream[] = [
   { name: "Example", title: "The.Quiet.Harbour.DVDRip\n700 MB", url: "https://cdn.example.com/f.avi", provider: "two" },
   { name: "Configure this addon", title: "", url: "https://example.com/configure", provider: "two", notice: true },
 ];
+/** What the connection of `slowLink` cannot take of a film of 170 minutes, and the largest file that it can. */
+export const HEAVY: Stream[] = [
+  { name: "Example 4K", title: "The.Quiet.Harbour.2160p.BluRay.REMUX.HDR10.HEVC.TrueHD.7.1\n96.4 GB", url: "https://cdn.example.com/g.mkv", provider: "one" },
+  { name: "Example 4K", title: "The.Quiet.Harbour.2160p.BluRay.REMUX.HDR10.HEVC.MULTI\n78 Mb/s · 92,8 Go", url: "https://cdn.example.com/h.mkv", provider: "two" },
+  { name: "Example 4K", title: "The.Quiet.Harbour.2160p.BluRay.HDR10.HEVC.MULTI\n37.4 GB", url: "https://cdn.example.com/i.mkv", provider: "one" },
+];
+export const slowLink = () => noteSpeed(0, 80);
 export const failOne = () => deadLinks.mark(SOURCES[2], "server refused (403)");
 
 export const episodes = (art: Art): Video[] =>

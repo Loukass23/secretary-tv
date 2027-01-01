@@ -1,4 +1,4 @@
-import { androidInfo, askAndroid, type BootAnimationMode, isAndroid, isSamsungBuild, postAndroid, readJson, tr, writeJson } from "@secretary/tv-kit";
+import { androidInfo, askAndroid, type BootAnimationMode, isAndroid, maybeAndroid, postAndroid, readJson, tr, writeJson } from "@secretary/tv-kit";
 import { applyFont, applyType, isDisplayFont, isTextSize, isTypeStyle } from "@secretary/tv-kit/src/glass/type.ts";
 import { type AccentName, ACCENTS, DISPLAY_FONTS, type DisplayFont, TEXT_SIZES, type TextSize, TYPE_STYLES, type TypeStyle } from "@secretary/tv-kit/src/glass/tokens.ts";
 import { onOwner, readMine, storeFor, currentOwner, writeMine } from "./owner.ts";
@@ -526,7 +526,7 @@ const SOUND_LABEL = { auto: "Automatic", surround: "Surround first", stereo: "St
 export const VOICES_LABEL = { off: "Off", on: "On", strong: "Strong [voices]" } as const;
 
 /** The hand on the sound itself (soundswitch.ts), which only the Android shell has: a Samsung build carries none of it. */
-const SOUND_ITEMS: readonly SettingItemDef[] = isSamsungBuild() ? [] : [
+const SOUND_ITEMS: readonly SettingItemDef[] = !maybeAndroid ? [] : [
   {
     id: "picture.voices",
     only: "android",
@@ -604,7 +604,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     section: "Playback",
     group: "Languages",
     label: "Audio language",
-    description: "Sources in this language go first",
+    description: "Sources in this language go first, and its sound plays",
     getValue: (s) =>
       s.playback.audioLangs.length ? languageLabel(s.playback.audioLangs[0]) : tr("Automatic ({name})", { name: tr(languageLabel(systemLang())) }),
     cycle: (s, dir) => {
