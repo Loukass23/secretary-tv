@@ -32,6 +32,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val TICK_MS = 250L
+/** How long the page may keep the title's art over a film that plays without a picture yet. */
+private const val PICTURE_MS = 3_000L
 
 /**
  * ExoPlayer behind the page. One source at a time: the page names each `open` with a token, and every event carries the
@@ -52,6 +54,8 @@ class Player(
     private var hidden = false
     /** Play was asked for: until then the source is only being prepared, ahead of the viewer's Play. */
     private var started = false
+    /** The film's picture is on the screen. The surface is black before that, so the page still shows the title's art. */
+    private var seen = false
     private var aspect = "fit"
     private var video = VideoSize.UNKNOWN
     private var speed: Speed? = null
@@ -153,12 +157,14 @@ class Player(
 
     private fun release() {
         main.removeCallbacks(tick)
+        main.removeCallbacks(unseen)
         rate.stopWaiting()
         exo?.release()
         exo = null
         speed = null
         buttons.off()
         started = false
+        seen = false
         ready = false
         video = VideoSize.UNKNOWN
         surface.visibility = View.GONE
@@ -196,6 +202,16 @@ class Player(
         }
     }
 
+    /** The page takes the title's art away on this word. */
+    private fun tellPlaying(p: ExoPlayer) {
+        main.removeCallbacks(unseen)
+        seen = true
+        send(event("playing").put("pos", p.currentPosition).put("dur", duration(p)))
+    }
+
+    /** Waits while the film plays without a picture. None came: sound alone, or a picture this device cannot show. */
+    private val unseen = Runnable { exo?.let(::tellPlaying) }
+
     private fun event(e: String) = JSONObject().put("t", "player").put("token", token).put("e", e)
     private fun duration(p: ExoPlayer) = if (p.duration == C.TIME_UNSET) 0 else p.duration
 
@@ -222,7 +238,14 @@ class Player(
             if (!current) return
             val open = p.playbackState == androidx.media3.common.Player.STATE_READY || p.playbackState == androidx.media3.common.Player.STATE_BUFFERING
             if (isPlaying) awake.playing() else if (started && open && !hidden) awake.paused() else awake.off()
-            if (isPlaying) send(event("playing").put("pos", p.currentPosition).put("dur", duration(p)))
+            if (isPlaying && seen) tellPlaying(p)
+            else if (isPlaying && !main.hasCallbacks(unseen)) main.postDelayed(unseen, PICTURE_MS)
+        }
+
+        override fun onRenderedFirstFrame() {
+            if (!current || surface.visibility != View.VISIBLE) return
+            seen = true
+            if (main.hasCallbacks(unseen)) tellPlaying(p)
         }
 
         // Also when Android pauses it: earphones gone, or another app took the sound.
@@ -230,6 +253,8 @@ class Player(
             if (!current) return
             if (playWhenReady) started = true
             if (started && !hidden) buttons.on(playWhenReady, p.currentPosition)
+            // Paused before the picture came: the page has its film, and it is paused.
+            if (!playWhenReady && main.hasCallbacks(unseen)) tellPlaying(p)
             send(event("wanted").put("on", playWhenReady))
         }
 

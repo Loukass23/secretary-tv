@@ -89,6 +89,11 @@ export interface HeroArt {
  */
 /** Art already shown on this page: a screen that takes over for the same title (the player after its page) starts with it on, not fading in from black. */
 const shownArt = new Set<string>();
+/**
+ * The art each title last had on the screen, by its id. The player starts on it: the title page may show another picture
+ * than the catalog's (lib/fanart.ts), and one not loaded yet would leave the start of a film dark.
+ */
+export const lastArt = new Map<string, string>();
 
 export function useHeroArt(
   id: string | undefined,
@@ -118,6 +123,7 @@ export function useHeroArt(
     let rest: ReturnType<typeof setTimeout> | undefined;
     // Details arriving with another backdrop for a title already shown keep the shown art, and its frost with it.
     const shownSrc = slots[front]?.id === id ? slots[front]!.src : null;
+    if (shownSrc) lastArt.set(id, shownSrc);
     const t = setTimeout(
       () => {
         if (!shownSrc) {
@@ -126,6 +132,7 @@ export function useHeroArt(
             ([, r]) => {
               if (!live) return;
               shownArt.add(src);
+              lastArt.set(id, src);
               const back = 1 - front;
               const slot: Slot = { id, src, read: r };
               setSlots((s) => (back === 0 ? [slot, s[1]] : [s[0], slot]));

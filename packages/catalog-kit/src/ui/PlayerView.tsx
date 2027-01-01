@@ -38,7 +38,7 @@ import { kidsMode } from "../lib/profilemode.ts";
 import type { Subtitle } from "../lib/addons.ts";
 import { chosenSubLang, type Cue, cueAt, DELAY_STEP, delayLabel, groupSubtitles, loadCues, MAX_DELAY, rememberSubLang, SUB_SIZES } from "../lib/subtitles.ts";
 import { ASPECT_LABEL, ASPECTS, chosenAudio, preferredAudio, rememberAudio, trackLabel } from "../player/tracks.ts";
-import { HeroLayers, useBase, useHeroArt } from "./art.tsx";
+import { HeroLayers, lastArt, useBase, useHeroArt } from "./art.tsx";
 import "./player.css";
 
 const MAX_SOURCES = 4;
@@ -230,8 +230,8 @@ export function PlayerView({
   const seekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const target = useRef<() => number>(() => 0);
   const base = useBase(type);
-  // The starting screen shows the title's art at once; it is only on screen until the first frame.
-  const hero = useHeroArt(title.id, backgroundUrl(title), !started, true);
+  // The starting screen shows the art of the page before it at once; it is only on screen until the first frame.
+  const hero = useHeroArt(title.id, lastArt.get(title.id) ?? backgroundUrl(title), !started, true);
   const heading = episode ? `${title.name} · ${episodeLabel(episode)} ${episodeName(episode.name)}` : title.name;
   const activeStreamInfo = useMemo(
     () => (streams[activeIdx] ? parseStreamInfo(streams[activeIdx]) : null),

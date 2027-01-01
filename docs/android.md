@@ -182,6 +182,11 @@ decoder, and a TV that says it takes stereo only leaves nothing to pass Dolby th
   a title page prepares its film ahead: an HDR one switched a Shield's whole output to HDR behind the page, 65 s before Play
   in one case, and back on leaving. The menus changed contrast each time. `adb logcat | grep "HDR: eotf"` shows the switch
   on a Shield.
+- **"playing" is said with the first frame on the screen** (`Player.kt`), as the page takes the title's art away on that word.
+  ExoPlayer plays a little before that, over a black surface: 0.24 to 0.48 s of a test film on an emulator. The word comes after
+  3 s all the same, for sound alone. No art can cover the black of a change of rate (above): the projector has no signal then.
+- **The player starts on the picture the title page shows** (`lastArt` in `catalog-kit/src/ui/art.tsx`), which may not be the
+  catalog's. Loading that one instead left the start dark while it came, 2 s in a test, and then changed the picture.
 - ExoPlayer's buffer is in the app's heap, so its size is taken from the heap's (`Player.kt`, `bufferBytes`).
 
 ## Checked
