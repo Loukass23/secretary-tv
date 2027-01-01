@@ -67,7 +67,8 @@ function useRested(on: boolean): boolean {
 /**
  * The assistant at the bottom of the screens. At rest it is a ball and nothing more: it says nothing while the remote
  * moves. Once the remote has rested on something, it opens and suggests what to ask about it; the next key closes it.
- * While it listens, thinks or answers it is open with what it is doing; with the remote on it, its bar takes its place.
+ * While it listens, thinks or answers it is open with what it is doing, and the ball has gone up into the wave's: there is
+ * one at a time. With the remote on it, its bar takes its place.
  */
 export function AssistantDock({ wave, status, reply, tailored, focused, focusIndex, compact, hidden, listening, canListen, audio }: AssistantDockProps) {
   const busy = wave !== "idle";
@@ -76,8 +77,8 @@ export function AssistantDock({ wave, status, reply, tailored, focused, focusInd
   const working = busy || !!status;
   const open = (useRested(!focused && !hidden && !working) || working) && !focused;
   // What it says is set as it opens and stays while it closes: only its own work changes it in between.
-  const said = useRef({ open: false, badge: "", line: "" });
-  if (open && (working || !said.current.open)) said.current = { open, badge: tailored.badge, line: status || (busy && reply ? reply : tailored.hint) };
+  const said = useRef({ open: false, badge: "", line: "", busy });
+  if (open && (working || !said.current.open)) said.current = { open, badge: tailored.badge, line: status || (busy && reply ? reply : tailored.hint), busy };
   said.current.open = open;
 
   return (
@@ -85,10 +86,10 @@ export function AssistantDock({ wave, status, reply, tailored, focused, focusInd
       <div class={`nest-dock-wave${active ? " is-shown" : ""}`}>
         <VoiceWave x={0} y={0} w={1920} h={84} state={wave} />
       </div>
-      <div class={`nest-dock-tell${open ? " is-open" : ""}${focused ? " is-out" : ""}`}>
+      <div class={`nest-dock-tell${open ? " is-open" : ""}${busy ? " is-busy" : ""}${focused ? " is-out" : ""}`}>
         <i class="nest-dock-plate" />
         <Orb cls="nest-dock-orb" cool={listening} />
-        <div class="nest-dock-words">
+        <div class={`nest-dock-words${said.current.busy ? " is-alone" : ""}`}>
           <span class="nest-dock-badge">{said.current.badge}</span>
           <span class={`nest-dock-line${busy ? " is-live" : ""}`}>{said.current.line}</span>
           {audio.bluetooth && <span class="nest-dock-bt">BT</span>}
@@ -118,6 +119,8 @@ export interface ConversationOverlayProps {
   status: string;
   listening: boolean;
   asking: boolean;
+  /** What is understood so far, while it is being said. */
+  said?: string;
   pendingPrompt?: string;
   tailored: TailoredAssistant;
   focus: ConversationFocus;
@@ -127,7 +130,7 @@ export interface ConversationOverlayProps {
   canListen: boolean;
 }
 
-export function ConversationOverlay({ open, turns, wave, status, listening, asking, pendingPrompt, tailored, focus, audio, speakOn, canSpeak, canListen }: ConversationOverlayProps) {
+export function ConversationOverlay({ open, turns, wave, status, listening, asking, said, pendingPrompt, tailored, focus, audio, speakOn, canSpeak, canListen }: ConversationOverlayProps) {
   const scrollInner = useRef<HTMLDivElement>(null);
   const [scrollY, setScrollY] = useState(0);
 
@@ -151,7 +154,7 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
     const lastTurn = el.querySelector<HTMLElement>(".nest-turn:last-child");
     const lastTop = lastTurn && lastTurn.offsetHeight <= THREAD_H ? lastTurn.offsetTop : maxScroll;
     setScrollY(Math.max(0, Math.min(maxScroll, lastTop)));
-  }, [open, turns.length, asking, listening, pendingPrompt, focus.zone, focus.row]);
+  }, [open, turns.length, asking, listening, said, pendingPrompt, focus.zone, focus.row]);
 
   if (!open) return null;
   const chips = tailored.chatChips;
@@ -170,7 +173,7 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
 
       <div class="sg-clip nest-conv-thread">
         <div ref={scrollInner} class="nest-conv-scroll" style={{ transform: `translate3d(0, -${scrollY}px, 0)` }}>
-          {turns.length === 0 && !asking && (
+          {turns.length === 0 && !asking && !said && (
             <div class="nest-msg nest-msg-bot">
               <Orb cls="nest-msg-avatar" />
               <div class="nest-msg-bubble"><p>{tailored.welcome}</p></div>
@@ -228,17 +231,19 @@ export function ConversationOverlay({ open, turns, wave, status, listening, aski
             );
           })}
 
-          {asking && (
+          {(asking || said) && (
             <div class="nest-turn is-pending">
-              {pendingPrompt && (
+              {(pendingPrompt ?? said) && (
                 <div class="nest-msg nest-msg-you">
-                  <div class="nest-msg-bubble is-you"><b>{pendingPrompt}</b></div>
+                  <div class="nest-msg-bubble is-you"><b>{pendingPrompt ?? said}</b></div>
                 </div>
               )}
-              <div class="nest-msg nest-msg-bot">
-                <Orb cls="nest-msg-avatar" />
-                <div class="nest-msg-bubble is-thinking"><p>{status || tr("Thinking…")}</p></div>
-              </div>
+              {asking && (
+                <div class="nest-msg nest-msg-bot">
+                  <Orb cls="nest-msg-avatar" />
+                  <div class="nest-msg-bubble is-thinking"><p>{status || tr("Thinking…")}</p></div>
+                </div>
+              )}
             </div>
           )}
         </div>

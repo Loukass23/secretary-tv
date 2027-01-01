@@ -2,6 +2,7 @@
 // channel's page, the choice of its group and the player. A screen left for another keeps its place, so Back comes down on the
 // video it was opened from.
 import { currentLang, isAndroid, tr, useKeys } from "@secretary/tv-kit";
+import { waiting } from "@secretary/catalog-kit/src/lib/waits.ts";
 import { MENU, Menu } from "@secretary/tv-kit/src/glass/index.ts";
 import type { FeedRow, Subscription, Video } from "@secretary/youtube";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -45,6 +46,10 @@ export interface YoutubeAppProps {
   onWatching(on: boolean): void;
   flash(msg: string): void;
   onClose(): void;
+  /** The microphone key over a video, which waits meanwhile: Secretary's assistant. Absent where the device hears nothing. */
+  onVoice?(): void;
+  /** The assistant is over YouTube and has the remote. */
+  talking?: boolean;
   /** The workbench's make-believe YouTube and player. */
   api?: YoutubeApi;
   link?: (host: HTMLElement) => OpenLink;
@@ -122,7 +127,7 @@ export default function YoutubeApp(props: YoutubeAppProps) {
 /** The part under the remote on the tabs shows once the remote rests: going past one does not build it. */
 const TAB_REST_MS = 180;
 
-function Screens({ lib, header, news, videos, feed, open, onApp, onWatching, flash, onClose, api: given, plays, player }: YoutubeAppProps & { plays: boolean; player: PlayerHandle }) {
+function Screens({ lib, header, news, videos, feed, open, onApp, onWatching, flash, onClose, onVoice, talking = false, api: given, plays, player }: YoutubeAppProps & { plays: boolean; player: PlayerHandle }) {
   const api = useMemo(() => given ?? networkApi(), [given]);
   const n = useRef(0);
   // A video or a channel opened from Secretary's home has no part under it: Back goes home from there.
@@ -205,7 +210,7 @@ function Screens({ lib, header, news, videos, feed, open, onApp, onWatching, fla
     setMenu(null);
     run(lines[menu.at]);
   });
-  useKeys(!menu && !top && onTabs !== null, (key) => {
+  useKeys(!menu && !talking && !top && onTabs !== null, (key) => {
     if (!onTabs || ph.key(key)) return;
     if (key === "Back") return back();
     if (key === "Up") return ph.enter();
@@ -216,6 +221,25 @@ function Screens({ lib, header, news, videos, feed, open, onApp, onWatching, fla
     if (next) setOnTabs(next);
   });
 
+  // The microphone key: over a video it is the assistant's, and the video waits for it; elsewhere it searches YouTube, but
+  // for the parts that have a field of their own.
+  const [asks, setAsks] = useState(0);
+  const waits = useMemo(waiting, []);
+  useEffect(() => {
+    const p = player.now();
+    if (!talking && p && waits.release(p.isPlaying())) p.play();
+  }, [talking]);
+  useKeys(Boolean(onVoice) && !menu && !talking, (key) => {
+    if (key !== "SearchVoice" || top?.place.on === "group" || (!top && tab === "search" && !onTabs)) return false;
+    if (!watching) {
+      into("search");
+      return setAsks((n) => n + 1);
+    }
+    const p = player.now();
+    if (waits.hold(p?.isPlaying() ?? false)) p?.pause();
+    onVoice?.();
+  });
+
   const part = { ...act, up: () => setOnTabs(now.current.tab) };
   return (
     <>
@@ -224,7 +248,7 @@ function Screens({ lib, header, news, videos, feed, open, onApp, onWatching, fla
           {ph.view}
           <TabLine tab={onTabs ?? tab} focused={onTabs !== null && ph.head === null} />
           {built.map((t) => {
-            const active = t === tab && !top && !menu && onTabs === null;
+            const active = t === tab && !top && !menu && !talking && onTabs === null;
             return (
               <div key={t} class="yt-screen" style={t === tab ? undefined : { display: "none" }}>
                 {t === "home" ? (
@@ -232,7 +256,7 @@ function Screens({ lib, header, news, videos, feed, open, onApp, onWatching, fla
                 ) : t === "channels" ? (
                   <Channels {...part} active={active} videos={videos} bring={() => go({ on: "import" })} />
                 ) : (
-                  <YoutubeSearch {...part} active={active} initial={open?.on === "search" ? open.text : undefined} />
+                  <YoutubeSearch {...part} active={active} initial={open?.on === "search" ? open.text : undefined} voice={asks} />
                 )}
               </div>
             );
@@ -240,7 +264,7 @@ function Screens({ lib, header, news, videos, feed, open, onApp, onWatching, fla
         </div>
       )}
       {stack.map(({ key, place }) => {
-        const active = key === top.key && !menu;
+        const active = key === top.key && !menu && !talking;
         return (
           <div key={key} class="yt-screen" style={key === top.key ? undefined : { display: "none" }}>
             {place.on === "channel" ? (

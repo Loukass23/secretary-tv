@@ -1,7 +1,7 @@
 // Remote keys. Back arrives as keyCode 10009 (and also as tizenhwkey); only the
 // keydown is used, repeats and presses inside 250 ms are dropped, and it is
 // re-sent as Escape so every view closes on one key (docs/lessons.md, Input).
-import { askAndroid, isAndroid, onAndroid, postAndroid } from "./android.ts";
+import { askAndroid, isAndroid, maybeAndroid, onAndroid, postAndroid } from "./android.ts";
 import { offerField, type Offered } from "./typing.ts";
 
 export const BACK_KEYCODE = 10009;
@@ -157,8 +157,8 @@ const FIELD_ID = "tv-keyboard-field";
 /** Keys that end a typing session from the TV keyboard or the remote. */
 const DONE_KEYS = new Set([IME_DONE_KEYCODE, 13]);
 const CANCEL_KEYS = new Set([IME_CANCEL_KEYCODE, 27, BACK_KEYCODE]);
-/** CH+ and CH- leave the keyboard and still reach the app (Nest, Search). */
-const PASS_KEYS = new Set([427, 428]);
+/** CH+ and CH- leave the keyboard and still reach the app (Nest, Search), and so does Android's mic button: it listens. */
+const PASS_KEYS = new Set(maybeAndroid ? [427, 428, 10225] : [427, 428]);
 
 export function createTvInputBridge(doc: Document = document): TvInputBridge {
   type Session = { opened: string; text: string; callbacks: TvImeCallbacks; offered?: Offered };

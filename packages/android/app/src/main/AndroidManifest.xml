@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Add a permission only with the feature that uses it. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Continue watching from the device's other apps (WatchNext.kt): asked for when the viewer turns it on. -->
@@ -8,9 +9,18 @@
     <!-- Settings › Updates installs a release over this one (Updates.kt); the viewer allows it once in the device's settings. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Talking to Secretary through the remote (Speech.kt): asked for the first time it listens. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The remote's microphone button, while Secretary is on the screen (MicButton.kt). Never asked for, and nobody can
+         give it on the device itself: `android.mjs mic on` does, from a computer. One setting is changed with it. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- RECORD_AUDIO would ask for one, and a TV's is in its remote. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- The Apps card lists the TV's apps (Apps.kt). -->
     <queries>
@@ -22,6 +32,13 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- The device's speech service, and its own assistant. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.ASSIST" />
         </intent>
     </queries>
 
@@ -44,6 +61,21 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- What the remote's microphone button opens while it is Secretary's; switched on by MicButton.kt. -->
+        <activity
+            android:name=".MicActivity"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 

@@ -3,6 +3,7 @@ package tv.secretary.app
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var youtube: YoutubeView
     private lateinit var buttons: Buttons
     private lateinit var updates: Updates
+    private lateinit var speech: Speech
     private var typing = false
     private var visible = false
     /** The page's process was killed while another app was in front: the page starts again when Secretary is back. */
@@ -64,6 +66,7 @@ class MainActivity : Activity() {
         player = Player(this, root, surface, buttons, awake) { send(it) }
         youtube = YoutubeView(this, root, awake) { send(it) }
         updates = Updates(this) { send(it) }
+        speech = Speech(this) { send(it) }
         addWeb()
         setContentView(root)
         window.insetsController?.apply {
@@ -146,6 +149,8 @@ class MainActivity : Activity() {
         fun info(): String = Device.info(this@MainActivity)
             .put("home", HomeState.on(this@MainActivity))
             .put("watching", WatchNext.allowed(this@MainActivity))
+            .put("speech", Speech.there(this@MainActivity))
+            .put("micButton", MicButton.may(this@MainActivity))
             .toString()
 
         @JavascriptInterface
@@ -172,6 +177,7 @@ class MainActivity : Activity() {
             "allow-watching" -> requestPermissions(arrayOf(WatchNext.PERMISSION), 1)
             "saver" -> Screensaver.save(this, m.getJSONArray("items"))
             "update" -> updates.install(m)
+            "speech" -> speech.handle(m)
             "kids" -> HomeState.setKids(this, m.getBoolean("on"))
             "youtube" -> reply(m) {
                 val uri = Uri.Builder().scheme("https").authority("www.youtube.com").path("watch").appendQueryParameter("v", m.getString("video")).build()
@@ -223,7 +229,14 @@ class MainActivity : Activity() {
     )
 
     override fun onRequestPermissionsResult(code: Int, asked: Array<out String>, results: IntArray) {
-        send(JSONObject().put("t", "watching"))
+        if (code == Speech.ASK) speech.allowed(results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        else send(JSONObject().put("t", "watching"))
+    }
+
+    /** The remote's microphone button (MicButton.kt), under the name a Samsung remote's has. */
+    fun mic() {
+        key("keydown", MIC)
+        key("keyup", MIC)
     }
 
     // Home was pressed (HomeService): from another app, or from a film or a title page here.
@@ -235,6 +248,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         visible = true
+        front = this
         if (gone) {
             gone = false
             addWeb()
@@ -246,11 +260,15 @@ class MainActivity : Activity() {
     // Not onStart: a TV's settings are a panel over the app, which never stops behind them.
     override fun onResume() {
         super.onResume()
+        MicButton.take(this)
         updates.show()
     }
 
     override fun onStop() {
         visible = false
+        front = null
+        speech.close()
+        MicButton.giveBack(this)
         player.hide()
         youtube.hide()
         if (!gone) web.onPause()
@@ -271,6 +289,11 @@ class MainActivity : Activity() {
 
     companion object {
         const val HOME = "tv.secretary.app.HOME"
+        private const val MIC = 10225
+
+        /** Secretary while it is on the screen, for the microphone button. */
+        var front: MainActivity? = null
+            private set
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private val NAMES = mapOf(37 to "ArrowLeft", 38 to "ArrowUp", 39 to "ArrowRight", 40 to "ArrowDown", 13 to "Enter")
         private val KEYS = mapOf(

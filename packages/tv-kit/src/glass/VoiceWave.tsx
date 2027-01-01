@@ -117,8 +117,6 @@ export function VoiceWave({ x, y, w, h, state }: { x: number; y: number; w: numb
   const orbBox = { width: `${h}px`, height: `${h}px`, left: `calc(50% - ${h / 2}px)` };
   return (
     <div ref={root} class={`sg-wave is-${state}`} style={{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }}>
-      <span class="sg-wave-orb sg-wave-orb-warm" style={{ backgroundImage: WAVE_ORB, ...orbBox }} />
-      <span class="sg-wave-orb sg-wave-orb-cool" style={{ backgroundImage: WAVE_ORB_LISTEN, ...orbBox }} />
       {[ROOM, NEST].map((set, s) => (
         <span key={s} class={`sg-wave-set sg-wave-${s ? "nest" : "room"}`} style={{ transformOrigin: "50% 50%" }}>
           {set.map((bg, i) => (
@@ -128,6 +126,9 @@ export function VoiceWave({ x, y, w, h, state }: { x: number; y: number; w: numb
           ))}
         </span>
       ))}
+      {/* Over the ribbons, which draw out from behind it: one thing, a ball that opens into a line. */}
+      <span class="sg-wave-orb sg-wave-orb-warm" style={{ backgroundImage: WAVE_ORB, ...orbBox }} />
+      <span class="sg-wave-orb sg-wave-orb-cool" style={{ backgroundImage: WAVE_ORB_LISTEN, ...orbBox }} />
     </div>
   );
 }

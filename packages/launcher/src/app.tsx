@@ -1,4 +1,4 @@
-import { exitApp, getTvInputBridge, isAndroid, onAndroid, tr, trn, useButtonHold, useKeys, useLanguage, useOkHold } from "@secretary/tv-kit";
+import { exitApp, getTvInputBridge, isAndroid, maybeAndroid, onAndroid, tr, trn, useButtonHold, useKeys, useLanguage, useOkHold } from "@secretary/tv-kit";
 import { artColour, artPalette, type Backdrop, backdropFor, Glass, GlassRoot, glowImage, HoldPill, homeMood, type IconName, type Palette, setWaveLevel, TINTS, useFocusRing } from "@secretary/tv-kit/src/glass/index.ts";
 import { avatarCatalog, avatarImage, listProfiles, type Profile, pullCollections } from "@secretary/nuvio";
 import { readJson, writeJson } from "@secretary/tv-kit";
@@ -43,7 +43,7 @@ import { allHalfway, CONTINUE_KEY, type ContinueTab, follow, type Halfway, tabbe
 import { localBrain, localReminders, NestError } from "./brain.ts";
 import { accounts, askWho, cloud, partyApi, signInSkipped, skipSignIn } from "./cloud.ts";
 import { GEMINI_KEY, GROQ_KEY, HIDE, PHONE_URL, PINS, WEATHER_ENV, YOUTUBE_APP_ID, YOUTUBE_PLAYER_URL } from "./config.ts";
-import { alertsShown, mayListen, remindersShown, speaksReply } from "./features.ts";
+import { alertsShown, listenWay, remindersShown, speaksReply } from "./features.ts";
 import { applyOrder, keepOrder, loadOrder, moveKey, saveOrder } from "@secretary/catalog-kit/src/lib/home/order.ts";
 import { type CardStyle, collapsedShape, loadCardStyles, openStyleMenu, saveCardStyles, styleable, type StyleMenu, stepStyleMenu, styleFor } from "./card-style.ts";
 import { COVER_EVERY_MS, COVER_TURN_KEY, coverPicks, oneEach } from "./card-covers.ts";
@@ -183,6 +183,7 @@ import { startFriends } from "./friends.ts";
 import { contentApp, partyErrorText, roomTitle } from "@secretary/party/src/client.ts";
 import { SearchScreen } from "./search.tsx";
 import { applyLanguage } from "./language.ts";
+import { canHear, hear, type Hearing, whyNot } from "./speech.ts";
 import { getAudioRouteState, play, record, refreshAudioDevices, stopPlayback, watchAudioDevices, type AudioRouteState, type Recording } from "./voice.ts";
 import { cachedWeather, refreshWeather } from "./weather.ts";
 import { HOME_EN, homeAction, homeAlerts, pictureTv, roomLux, type StDevice, type StRoom, type StScene } from "@secretary/smartthings";
@@ -191,8 +192,12 @@ import { AssistantUnavailable, discoverCatalog, dueLabel, findCatalogs, type Foc
 const EXIT_WINDOW_MS = 2000;
 const REMINDER_TOAST_MS = 6000;
 const THEME_KEY = "nest.theme";
-/** No voice on Android yet (docs/android.md): the assistant is typed to. */
-const VOICE_KEYS = { listen: !isAndroid() && Boolean(GEMINI_KEY || GROQ_KEY), speak: !isAndroid() && Boolean(GEMINI_KEY) };
+/** On Android the device's own speech service listens through the remote (speech.ts): no key, and nothing is recorded here. */
+const HEARS = maybeAndroid && canHear();
+/** An Android device without a speech service is typed to. */
+const CAN_LISTEN = HEARS || !isAndroid();
+const VOICE_KEYS = { listen: HEARS || (CAN_LISTEN && Boolean(GEMINI_KEY || GROQ_KEY)), speak: CAN_LISTEN && Boolean(GEMINI_KEY) };
+const REMOTE_MIC: AudioRouteState = { hasMic: true, roomMic: false, bluetooth: false };
 /** Open-Meteo updates every 15 min; the header has no need to be fresher than half an hour. */
 const WEATHER_POLL_MS = 30 * 60_000;
 /** Answers and home alerts in the Recent row, newest first. */
@@ -512,6 +517,8 @@ export function App() {
   });
   /** What the search screen opens with (the assistant's and the CDP scripts' searches). */
   const [query, setQuery] = useState("");
+  /** The search was opened with the microphone key. */
+  const [searchVoice, setSearchVoice] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   /** The sound system's state just asked for, shown until SmartThings reports it (a few seconds at most). */
   const [soundSet, setSoundSet] = useState<boolean | null>(null);
@@ -529,6 +536,10 @@ export function App() {
   const [listening, setListening] = useState(false);
   const [answered, setAnswered] = useState(false);
   const [hearing, setHearing] = useState(false);
+  /** The remote's microphone is not open yet. */
+  const [micOpening, setMicOpening] = useState(false);
+  /** What is understood so far, while it is being said. */
+  const [said, setSaid] = useState("");
   const [transcribing, setTranscribing] = useState(false);
   const [speakingAudio, setSpeakingAudio] = useState(false);
   const [pendingPrompt, setPendingPrompt] = useState<string | undefined>();
@@ -566,8 +577,8 @@ export function App() {
   const [alerts, setAlerts] = useState<{ text: string; name?: string; at: number }[]>([]);
   const [themePref, setThemePref] = useState<ThemePref>(loadThemePref);
   const speakReplies = prefs.spokenReplies;
-  /** The clip being recorded from the room microphone. */
-  const recording = useRef<Recording | null>(null);
+  /** The clip being recorded from the room microphone, or what is being said into an Android remote. */
+  const recording = useRef<Recording | Hearing | null>(null);
   /** The microphone is being opened: a second press waits for it. */
   const opening = useRef(false);
   /** Auto-listen pauses when no microphone is connected, cleared automatically on `devicechange` or manual retry. */
@@ -769,8 +780,9 @@ export function App() {
   }, [isPlayingMedia]);
 
   /** The one search (search.tsx), from the header, the Search key and CH-, here and inside the catalog; with no query, on the last one typed. */
-  const openSearch = (q = "") => {
-    setQuery(q.trim() ? q : lastSearch);
+  const openSearch = (q = "", voice = false) => {
+    setQuery(voice || q.trim() ? q : lastSearch);
+    setSearchVoice(voice);
     setSearchFrom(null);
     setView("search");
   };
@@ -918,9 +930,12 @@ export function App() {
    * early. Without a transcription key, or when no microphone is connected, manual presses fall back to the TV keyboard.
    */
   const listen = async (auto = false) => {
-    if (kidsMode()) return;
-    if (!mayListen(prefsRef.current, auto, VOICE_KEYS.listen)) return auto ? undefined : openAsk();
+    const way = listenWay(prefsRef.current, { auto, kids: kidsMode(), hears: HEARS, hasKey: VOICE_KEYS.listen });
+    if (!way) return;
+    if (way === "search") return openSearch("", true);
+    if (way === "keyboard") return openAsk();
     if (recording.current) return recording.current.stop();
+    if (HEARS && way === "remote") return hearRemote();
     if (opening.current) return;
     if (auto && keyboardOnly.current) return;
     let rec: Recording;
@@ -961,6 +976,30 @@ export function App() {
     } finally {
       setTranscribing(false);
       setAsking(false);
+    }
+    if (words) await send(words, true);
+  };
+
+  /** The same through an Android remote: the words show as they are said, and there is no clip to understand afterwards. */
+  const hearRemote = async () => {
+    stopPlayback();
+    const h = hear({ onReady: () => setMicOpening(false), onLevel: onWave, onWords: setSaid });
+    recording.current = h;
+    setMicOpening(true);
+    setListening(true);
+    let words: string | null = null;
+    try {
+      words = await h.done;
+      if (!words && !h.cancelled) flash(tr("Couldn't hear anything"));
+    } catch (e) {
+      flash(whyNot(e));
+    }
+    if (recording.current === h) {
+      recording.current = null;
+      setListening(false);
+      setMicOpening(false);
+      setHearing(false);
+      setSaid("");
     }
     if (words) await send(words, true);
   };
@@ -1583,10 +1622,10 @@ export function App() {
     else setView("home");
   };
   /** The catalog's search keys and buttons (and a title page's header) open Secretary's one search in its place. */
-  const searchFromCatalog = (q = "") => {
+  const searchFromCatalog = (q = "", voice = false) => {
     const from = catalog;
     setCatalog(null);
-    openSearch(q);
+    openSearch(q, voice);
     setSearchFrom(from);
   };
   /** The catalog screen Settings was opened from (the header's settings button), to come back to with Back. */
@@ -2418,7 +2457,7 @@ export function App() {
   useEffect(() => {
     if (!autoListenActive) return;
     const t = setTimeout(() => {
-      if (mayListen(prefs, true, VOICE_KEYS.listen) && !recording.current && !keyboardOnly.current) void listen(true);
+      if (listenWay(prefs, { auto: true, kids: false, hears: HEARS, hasKey: VOICE_KEYS.listen }) && !recording.current && !keyboardOnly.current) void listen(true);
     }, 180);
     return () => {
       clearTimeout(t);
@@ -2433,7 +2472,7 @@ export function App() {
       resultRows: turnsWithResults.map((t) => Math.min(MAX_INLINE_RESULTS, t.results!.length)),
       chips: tailored.chatChips.length,
       // Without voice one button is left, and listen() opens the keyboard for it.
-      controls: isAndroid() ? 1 : VOICE_KEYS.speak ? 3 : 2,
+      controls: !CAN_LISTEN ? 1 : VOICE_KEYS.speak ? 3 : 2,
     }),
     [turnsWithResults, tailored.chatChips.length],
   );
@@ -2701,6 +2740,13 @@ export function App() {
     }
     openHit(hit);
   };
+
+  // The microphone key where nothing else answers it: the assistant is on the home screen.
+  useKeys(HEARS && (view === "profile" || view === "party"), (key) => {
+    if (key !== "SearchVoice") return false;
+    setView("home");
+    void listen();
+  });
 
   // Remote keys for the full-screen Conversation view (works identically over Home, Catalog, Detail and Mood).
   useKeys(chatOpen, (key) => {
@@ -3172,6 +3218,7 @@ export function App() {
   const wave = waveState({ listening, asking, answered });
   const liveStatus = statusForInteraction({
     listening,
+    opening: micOpening,
     hearing,
     transcribing,
     asking,
@@ -3288,6 +3335,7 @@ export function App() {
           buttons={headerButtons(pictureMode, soundOn, openReminders, moodKey, moon)}
           find={findTitles}
           initialQuery={query}
+          voice={searchVoice}
           onQuery={(q) => (lastSearch = q)}
           onOpen={(hit) => {
             setSearchFrom(null);
@@ -3347,6 +3395,8 @@ export function App() {
           playerUrl={YOUTUBE_PLAYER_URL}
           onApp={(id) => launchYoutube(id && watchPayload(id))}
           onWatching={setYoutubeOn}
+          onVoice={HEARS ? () => openExternalAssistant("voice") : undefined}
+          talking={extAssistant !== null}
           flash={flash}
           onClose={() => setView("home")}
         />
@@ -3354,7 +3404,7 @@ export function App() {
       {showAssistantBar && (
         <AssistantDock
           wave={wave}
-          status={liveStatus}
+          status={said || liveStatus}
           reply={lastAnswer?.reply ?? ""}
           tailored={tailored}
           focused={dockFocused}
@@ -3362,8 +3412,8 @@ export function App() {
           compact={view !== "home" || openCol >= 0 || shelf.length > 0}
           hidden={chatOpen || (view === "home" && openCol >= 0)}
           listening={listening}
-          canListen={!isAndroid()}
-          audio={audioRoute}
+          canListen={CAN_LISTEN}
+          audio={HEARS ? REMOTE_MIC : audioRoute}
         />
       )}
       <ConversationOverlay
@@ -3373,13 +3423,14 @@ export function App() {
         status={liveStatus}
         listening={listening}
         asking={asking}
+        said={said}
         pendingPrompt={pendingPrompt}
         tailored={tailored}
         focus={convFocus}
-        audio={audioRoute}
+        audio={HEARS ? REMOTE_MIC : audioRoute}
         speakOn={speakReplies}
         canSpeak={VOICE_KEYS.speak}
-        canListen={!isAndroid()}
+        canListen={CAN_LISTEN}
       />
       <HoldPill since={holdSince} />
       {toast && (

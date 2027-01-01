@@ -58,7 +58,7 @@ export function PlayerSources({ streams, playing, heading, order = "grouped", is
     if (!live) return;
     const onKey = (e: KeyboardEvent) => {
       const name = keyName(e);
-      if (!name || name === "ChannelUp") return;
+      if (!name || name === "ChannelUp" || name === "SearchVoice") return;
       e.stopImmediatePropagation();
       e.preventDefault();
       if (!SHEET_KEYS.has(name)) return;

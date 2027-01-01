@@ -51,7 +51,7 @@ export function PlayerMenu({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       const name = keyName(e);
-      if (!name || name === "ChannelUp") return;
+      if (!name || name === "ChannelUp" || name === "SearchVoice") return;
       e.stopImmediatePropagation();
       e.preventDefault();
       if (!MENU_KEYS.has(name)) return;

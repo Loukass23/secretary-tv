@@ -82,6 +82,7 @@ On Android TV (`docs/android.md`; ask the platform with `isAndroid()` from tv-ki
 
 ```bash
 node ../tv-kit/scripts/android.mjs deploy --on <device>   # and debug, as above
+node ../tv-kit/scripts/android.mjs mic on --on <device>   # the remote's mic button is Secretary's (and home on, the Home button)
 ```
 
 Releases and updates from the app (`docs/releases.md`): a key or address a build carries is one line in

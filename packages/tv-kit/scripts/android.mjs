@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Android TV pipeline, the counterpart of tizen.mjs. Run from packages/launcher:
-//   node ../tv-kit/scripts/android.mjs <key|build|package|install|launch|debug|deploy...|home on|home off> [--on <device>]
+//   node ../tv-kit/scripts/android.mjs <key|build|package|install|launch|debug|deploy...|home on|home off|mic on|mic off> [--on <device>]
 // Setup is in docs/android.md. The APK carries the owner's API keys, as the .wgt does: never share it. With --release it
 // carries none (docs/releases.md); with --debug-key it is signed with a throwaway key, to see that it builds (CI).
 import { execFileSync, spawnSync } from "node:child_process";
@@ -70,8 +70,9 @@ const adb = (...args) => execFileSync(adbPath(), args, { encoding: "utf8" });
 
 const at = argv.indexOf("--on");
 const wanted = at >= 0 ? argv.splice(at, 2)[1] : undefined;
-/** `home on` and `home off`: the word after it. */
-const how = argv.includes("home") ? argv.splice(argv.indexOf("home") + 1, 1)[0] : undefined;
+/** `home on`, `mic off`: the word after it. */
+const after = (name) => (argv.includes(name) ? argv.splice(argv.indexOf(name) + 1, 1)[0] : undefined);
+const how = { home: after("home"), mic: after("mic") };
 /** Functions keep their names, for `cdp.mjs profile`; larger and a little slower, so not for `walk` or for use. */
 const readable = flag("--readable");
 
@@ -188,6 +189,34 @@ function home(how) {
   console.log(on ? "Home opens Secretary. Hold it for the device's own home." : "Home is the device's own again.");
 }
 
+const MIC = `${PACKAGE}/.MicActivity`;
+const MAY_MIC = ["android.permission.RECORD_AUDIO", "android.permission.WRITE_SECURE_SETTINGS"];
+
+/**
+ * `mic on`: the remote's microphone button talks to Secretary while it is on the screen (MicButton.kt), and to the device's
+ * own assistant at any other time. It gives Secretary two permissions: the microphone, and the one to change protected
+ * settings, which only a computer can give and Secretary uses for that button alone. `mic off` takes both away and gives
+ * the button back.
+ */
+function mic(how) {
+  if (how !== "on" && how !== "off") throw new Error("mic on, or mic off");
+  const target = serial();
+  if (!adb("-s", target, "shell", `pm list packages ${PACKAGE}`).includes(PACKAGE)) throw new Error("Secretary is not installed there; run deploy first");
+  if (how === "on") for (const p of MAY_MIC) adb("-s", target, "shell", `pm grant ${PACKAGE} ${p}`);
+  else {
+    // The settings first: taking the microphone away closes Secretary.
+    for (const p of [...MAY_MIC].reverse()) {
+      adb("-s", target, "shell", `pm revoke ${PACKAGE} ${p}`);
+      const now = get(target, "secure", "assistant");
+      if (now === MIC || now === `${PACKAGE}/${PACKAGE}.MicActivity`) put(target, "secure", "assistant", get(target, "secure", "voice_interaction_service"));
+    }
+  }
+  const held = adb("-s", target, "shell", `dumpsys package ${PACKAGE}`);
+  const on = MAY_MIC.every((p) => held.includes(`${p}: granted=true`));
+  if (on !== (how === "on")) throw new Error("the device did not keep the change");
+  console.log(on ? "The microphone button is Secretary's while it is on the screen, from the next time it is opened." : "The microphone button is the device's own again.");
+}
+
 function debug() {
   const target = serial();
   const pid = adb("-s", target, "shell", `pidof ${PACKAGE} || true`).trim();
@@ -203,7 +232,8 @@ const commands = {
   install,
   launch,
   debug,
-  home: () => home(how),
+  home: () => home(how.home),
+  mic: () => mic(how.mic),
   deploy() {
     build();
     pack();

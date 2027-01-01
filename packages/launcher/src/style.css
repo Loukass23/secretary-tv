@@ -369,8 +369,8 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
   height: 44px;
   border-radius: 50%;
   background: center / 100% 100% no-repeat;
-  transition: transform var(--sg-open) var(--sg-ease);
-  will-change: transform;
+  transition: transform var(--sg-open) var(--sg-ease), opacity var(--sg-fade) var(--sg-ease);
+  will-change: transform, opacity;
 }
 .nest-dock-words {
   position: absolute;
@@ -387,6 +387,10 @@ html[data-sg-motion="reduced"] .lfx-stage *::after { animation: none !important;
 }
 .nest-dock-tell.is-open .nest-dock-plate { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .nest-dock-tell.is-open .nest-dock-orb { transform: translate3d(-606px, 0, 0) scale(0.82); }
+/* The wave is up: the ball rises into its ball and is gone until the wave is, and the words take its room. */
+.nest-dock-tell.is-busy .nest-dock-orb { opacity: 0; transform: translate3d(0, -82px, 0) scale(1.9); }
+.nest-dock-wrap.is-compact .nest-dock-tell.is-busy .nest-dock-orb { transform: translate3d(0, -107px, 0) scale(1.9); }
+.nest-dock-words.is-alone { left: 28px; }
 .nest-dock-tell.is-open .nest-dock-words { opacity: 1; visibility: visible; transition-delay: 120ms, 0s; }
 .nest-dock-badge {
   flex: none;

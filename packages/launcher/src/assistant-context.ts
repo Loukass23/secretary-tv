@@ -226,6 +226,7 @@ export function tailorAssistant(ctx: AssistantPageContext, activeTurn?: Assistan
   };
 }
 
-export function statusForInteraction(o: { listening: boolean; hearing: boolean; transcribing: boolean; asking: boolean; speaking: boolean }): string {
-  return o.listening ? (o.hearing ? tr("Hearing you…") : tr("Listening · speak now")) : o.transcribing ? tr("Transcribing…") : o.asking ? tr("Thinking…") : o.speaking ? tr("Speaking…") : "";
+/** `opening`: the microphone is not open yet, and what is said now would be lost. */
+export function statusForInteraction(o: { listening: boolean; opening?: boolean; hearing: boolean; transcribing: boolean; asking: boolean; speaking: boolean }): string {
+  return o.listening ? (o.opening ? tr("One moment…") : o.hearing ? tr("Hearing you…") : tr("Listening · speak now")) : o.transcribing ? tr("Transcribing…") : o.asking ? tr("Thinking…") : o.speaking ? tr("Speaking…") : "";
 }

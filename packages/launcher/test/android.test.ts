@@ -1,7 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { settingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
+import { DEFAULT_SETTINGS, settingItems, settingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { exitApp } from "@secretary/tv-kit";
 import { tizenHtml } from "../../tv-kit/src/vite.ts";
 import { launchApp, listApps, openYoutube, visibleApps } from "../src/apps.ts";
@@ -48,9 +48,24 @@ test("android: package names and any app name pass, still without the hidden one
   assert.deepEqual(visibleApps(raw, { pins: [], hide: [] }), []);
 });
 
-test("android: voice settings say so, and the picture button can be left out", () => {
+test("android: Settings says whose the mic button is, and has no listening by itself", () => {
+  const mic = (info: object) => {
+    g.SecretaryAndroid = { info: () => JSON.stringify(info), post() {} };
+    return settingItems("Home screen").find((i) => i.id === "home.mic")!.getValue(DEFAULT_SETTINGS);
+  };
+  assert.equal(mic({ speech: true, micButton: true }), "Secretary");
+  assert.equal(mic({ speech: true, micButton: false }), "The device's assistant");
+  assert.equal(mic({}), "No voice on this device");
+  assert.ok(!settingItems("Home screen").some((i) => i.id === "home.listenOnFocus"));
+  delete g.SecretaryAndroid;
+  assert.ok(!settingItems("Home screen").some((i) => i.id === "home.mic"));
+  assert.ok(settingItems("Home screen").some((i) => i.id === "home.listenOnFocus"));
+});
+
+test("android: voice settings say when a key is missing, and the picture button can be left out", () => {
   shell(() => ({}));
-  assert.match(settingNote("home.listenOnFocus", { voice: { listen: false, speak: false } })!.sub, /Android/);
+  assert.equal(settingNote("home.spokenReplies", { voice: { listen: true, speak: true } }), null);
+  assert.match(settingNote("home.spokenReplies", { voice: { listen: true, speak: false } })!.sub, /NEST_GEMINI_API_KEY/);
   assert.equal(settingNote("home.reminders", { voice: { listen: false, speak: false } }), null);
   assert.ok(headerItems(true).includes(HEADER_PICTURE));
   assert.deepEqual(headerItems(false).filter((i) => !headerItems(true, false).includes(i)), [HEADER_PICTURE]);

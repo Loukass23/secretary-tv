@@ -24,11 +24,14 @@ const recents = recentSearches("nest.youtube.recent");
 type Hit = { channel: Channel; video?: undefined } | { video: Video; channel?: undefined };
 const NOTHING: LiveSearchState<Hit> = { query: "", results: [], answered: "", searching: false, failed: false };
 
-export function YoutubeSearch({ active, lib, api, play, menu, channel, channelMenu, back, up, initial = "" }: TabProps & { initial?: string }) {
+export function YoutubeSearch({ active, lib, api, play, menu, channel, channelMenu, back, up, initial = "", voice = 0 }: TabProps & { initial?: string; /** Counts the presses of the microphone key on other parts: each one listens here. */ voice?: number }) {
   useLanguage();
   const seen = useSeen(lib, useLibrary(lib, active));
   const toResults = useRef(() => {});
-  const { text, setText, ime, tvKeyboard } = useTyping(initial, "Search YouTube", active, () => toResults.current());
+  // All said: on to what was found, once it is there.
+  const [going, setGoing] = useState(false);
+  const { text, setText, ime, mic, speak } = useTyping(initial, "Search YouTube", active, () => toResults.current(), { said: () => setGoing(true) });
+  useEffect(() => void (voice && speak()), [voice]);
   const [found, setFound] = useState(NOTHING);
   const [focus, setFocus] = useState<SearchFocus>(START);
   const [recent, setRecent] = useState(recents.load);
@@ -57,6 +60,11 @@ export function YoutubeSearch({ active, lib, api, play, menu, channel, channelMe
   const hits = q ? found.results : [];
   const showRecent = !q && recent.length > 0;
   toResults.current = () => hits.length > 0 && setFocus({ area: "results", i: 0 });
+  useEffect(() => {
+    if (!going || found.searching || found.answered !== q) return;
+    setGoing(false);
+    toResults.current();
+  }, [going, found, q]);
   const lens: SearchLens = { results: hits.length, cols: COLS, recent: showRecent ? recent.length + 1 : 0, buttons: 0, home: 0, lastKey: lastKey.current, lastResult: lastResult.current };
   useEffect(() => setFocus((f) => clamp(f, lens)), [lens.results, lens.recent]);
 
@@ -72,9 +80,10 @@ export function YoutubeSearch({ active, lib, api, play, menu, channel, channelMe
   };
   useOkHold(active && !!hit, start, () => (hit?.video ? menu(hit.video) : hit?.channel && channelMenu(hit.channel)));
   useKeys(active, (key, e) => {
+    setGoing(false);
     if (key === "Back" || key === "ChannelUp") return back();
     if (key === "ChannelDown" || key === "Search") return toKeys();
-    if (key === "SearchVoice") return tvKeyboard();
+    if (key === "SearchVoice") return speak();
     if (key === "PlayPause" || key === "Play") return video && start();
     if (key === "Enter") {
       const k = keyAt(focus);
@@ -134,7 +143,7 @@ export function YoutubeSearch({ active, lib, api, play, menu, channel, channelMe
           }}
         />
       )}
-      <SearchKeyboard text={text} ime={ime} hint={tr("Search YouTube")} focus={active ? focus : { area: "header", i: 0 }} />
+      <SearchKeyboard text={text} ime={ime} mic={mic} hint={tr("Search YouTube")} focus={active ? focus : { area: "header", i: 0 }} />
     </>
   );
 }

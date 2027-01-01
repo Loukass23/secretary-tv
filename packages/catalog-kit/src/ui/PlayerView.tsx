@@ -12,6 +12,7 @@ import { setNowPlaying } from "./ControlCentre.tsx";
 import { offerControls, playerChanged, type PlayerAct } from "../lib/playerremote.ts";
 import { creditsStart, pillAt, type Segment, segmentKey } from "../lib/skip.ts";
 import { atEnd, cardAt, type Countdown, countdownSec, durationWatch, prefetchAt, STABLE_MS, stepCard } from "../lib/upnext.ts";
+import { waiting } from "../lib/waits.ts";
 import { checkFailure, failureLabel, failureReason, worthProbing } from "../lib/failures.ts";
 import { checkSource, createVerifier, safeToCheck } from "../lib/verify.ts";
 import { sizeLabel } from "../lib/say.ts";
@@ -72,6 +73,10 @@ interface Props {
   /** Settings › Playback "Pause panel" (ui/PauseMenu.tsx); off, a pause shows the bar alone. */
   pausePanel?: boolean;
   onExit(): void;
+  /** The microphone key: Secretary's assistant opens over the film, which waits. Absent, the key does nothing here. */
+  onVoice?(): void;
+  /** The assistant is over the film and has the remote. */
+  talking?: boolean;
   /** Called when playback pauses (false) or resumes (true) after it has started: the room's lights follow it. */
   onPlayState?(playing: boolean): void;
   /**
@@ -125,6 +130,8 @@ export function PlayerView({
   autoSkip = false,
   pausePanel = true,
   onExit,
+  onVoice,
+  talking = false,
   onPlayState,
   onNext,
   onPrefetchNext,
@@ -796,7 +803,22 @@ export function PlayerView({
     showBar();
     p.seekBy(way * seekStepOf(e));
   };
-  useKeys(!panelOpen && !menuOpen && !sourcesOpen, onKey);
+  useKeys(!panelOpen && !menuOpen && !sourcesOpen && !talking, onKey);
+
+  // The microphone key, from a list of the bar too. In a party it is nobody's: the film is not this viewer's to hold up.
+  const waits = useMemo(waiting, []);
+  useKeys(Boolean(onVoice) && !together && !talking, (key) => {
+    const p = player.current;
+    if (key !== "SearchVoice" || !started || !p) return false;
+    setMenuOpen(false);
+    setSourcesOpen(false);
+    if (waits.hold(p.isPlaying())) togglePlay();
+    onVoice?.();
+  });
+  // The assistant is closed: the film goes on, if it was playing.
+  useEffect(() => {
+    if (!talking && player.current && waits.release(player.current.isPlaying())) togglePlay();
+  }, [talking]);
 
   // Audio: the kind of track the viewer picked for this title, then the best in the Settings languages, plays by itself once
   // there is a picture, where the player could not start with it (Samsung's); a file with one track, or none listed, keeps its own.

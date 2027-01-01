@@ -1,4 +1,4 @@
-import { type Focus, isTvImeOpen, mark, record, tr, useKeys, useLanguage } from "@secretary/tv-kit";
+import { type Focus, isAndroid, isTvImeOpen, mark, record, tr, useKeys, useLanguage } from "@secretary/tv-kit";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { animeImdbIds, kindFor, withoutAnime } from "./lib/animeguard.ts";
 import { kidsMode } from "./lib/profilemode.ts";
@@ -94,8 +94,8 @@ export interface EmbeddedHost {
   cloud?: import("@secretary/nuvio").NuvioClient;
   /** The root Back and CH+: give the screen back to Secretary's home. */
   onExit(): void;
-  /** The search keys and buttons: Secretary's one search (launcher/src/search.tsx) takes the screen. */
-  onSearch?(query?: string): void;
+  /** The search keys and buttons: Secretary's one search (launcher/src/search.tsx) takes the screen. `voice`: from the microphone key. */
+  onSearch?(query?: string, voice?: boolean): void;
   /** The person Secretary's header shows top left; the catalog home draws the same header (tv-kit Header). */
   person?: import("@secretary/tv-kit/src/glass/Header.tsx").HeaderPerson;
   /** Secretary's header, which title pages draw collapsed to the clock (host.ts). Absent: the clock alone. */
@@ -266,10 +266,17 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
       return true;
     }
     if (key === "ChannelDown" || key === "Search" || key === "SearchVoice") {
-      embedded.onSearch?.();
+      embedded.onSearch?.("", key === "SearchVoice");
       return true;
     }
     return false;
+  });
+
+  // A folder has no keys of its own for it.
+  useKeys(view.name === "folder" && !embedded.assistantOpen, (key) => {
+    if (key !== "SearchVoice") return false;
+    if (embedded.onAssistant) embedded.onAssistant("voice");
+    else embedded.onSearch?.("", true);
   });
 
   // Secretary's Watch together opened this on a room's title: join the room.
@@ -718,8 +725,8 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
           // A series' episode sources depend on the episode, so only movies look up on dwell.
           if (itemType === "movie") void streams.get(title.id, undefined, "movie").catch(() => {});
         }}
-        onOpenHub={(tab) => {
-          if (tab !== "settings") return embedded.onSearch?.();
+        onOpenHub={(tab, voice) => {
+          if (tab !== "settings") return embedded.onSearch?.("", voice);
           if (kids) return;
           setView({ name: "hub", tab });
         }}
@@ -753,7 +760,7 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
         voice={embedded.voice}
         initialTab={hub?.category}
         initialItem={hub?.item}
-        onSearch={() => embedded.onSearch?.()}
+        onSearch={(voice) => embedded.onSearch?.("", voice)}
         onOpenNest={openNest}
         onClose={goHome}
       />
@@ -920,6 +927,8 @@ export function CatalogApp({ type, heading, embedded, open, folder, hub }: Catal
               start: 0,
             });
           }}
+          onVoice={isAndroid() && embedded.voice?.listen && embedded.onAssistant ? () => embedded.onAssistant?.("voice") : undefined}
+          talking={embedded.assistantOpen}
           onExit={() => {
             if (view.together) {
               party?.leave();
