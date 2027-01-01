@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { menuAt, type MenuPage, stepMenu, windowRows } from "../src/lib/playermenu.ts";
-import { audioTracks, preferredAudio } from "../src/player/tracks.ts";
+import { audioTracks, chosenAudio, preferredAudio, rememberAudio, trackLabel } from "../src/player/tracks.ts";
 
 const pages: Record<string, MenuPage> = {
   top: { id: "top", title: "Options", rows: [{ id: "audio", label: "Audio", go: "audio" }, { id: "aspect", label: "Picture", cycles: true }, { id: "info", label: "Info", go: "info" }] },
@@ -63,4 +63,43 @@ test("audio tracks are named from the file, and a language list picks one", () =
   assert.deepEqual(t.map((x) => x.label), ["Japanese · AC3 5.1", "English · AAC stereo", "Track 3"]);
   assert.equal(preferredAudio(t, ["fr", "en"])?.index, 2);
   assert.equal(preferredAudio(t, ["fr"]), null);
+});
+
+/** Tracks as the Android shell lists them: language, name, format, channels. */
+const file = (...list: [string, string, string, number][]) =>
+  audioTracks(list.map(([language, label, fourCC, channels], index) => ({ index, type: "AUDIO", extra_info: JSON.stringify({ language, label, fourCC, channels }) })));
+
+test("a film whose own first track is English plays its best French one", () => {
+  const dune = file(["en", "", "truehd", 8], ["en", "", "eac3", 6], ["fr", "", "truehd", 8], ["fr", "", "eac3", 6], ["fr", "", "eac3", 6], ["en", "", "ac3", 6], ["en", "", "ac3", 6]);
+  assert.equal(preferredAudio(dune, ["fr"])?.index, 2);
+  assert.equal(preferredAudio(dune, []), null);
+  assert.equal(preferredAudio(dune, ["de", "en"])?.index, 0);
+});
+
+test("France's French goes before Quebec's whatever the sound; described or commented tracks play only when alone", () => {
+  const t = file(["fr", "Audiodescription VFF", "truehd", 8], ["fr-CA", "", "truehd", 8], ["fr", "VFF", "ac3", 6], ["fr", "VFF", "eac3", 6], ["fr", "Commentaires du réalisateur", "eac3", 6], ["fr", "", "truehd", 8]);
+  assert.deepEqual(t.map((x) => x.kind), ["Audio description", "VFQ", "VFF", "VFF", "Commentary", undefined]);
+  assert.equal(preferredAudio(t, ["fr"])?.index, 3);
+  assert.equal(preferredAudio(t.filter((x) => x.kind !== "VFF"), ["fr"])?.index, 5);
+  assert.equal(preferredAudio(t.slice(0, 2), ["fr"])?.index, 1);
+  assert.equal(preferredAudio(t.slice(0, 1), ["fr"])?.index, 0);
+  assert.equal(t[3].label, "French · E-AC3 5.1 · VFF");
+  assert.equal(trackLabel(t[3]), t[3].label);
+});
+
+test("a track whose language is missing is French when its name says so", () => {
+  assert.deepEqual(file(["", "VFF 5.1", "ac3", 6], ["und", "Français", "ac3", 6], ["", "Surround", "ac3", 6]).map((t) => t.lang), ["fr", "fr", ""]);
+});
+
+test("a track picked by hand holds for the title it was picked on, and no other", () => {
+  const t = file(["fr", "VFF", "truehd", 8], ["fr", "VFQ", "ac3", 6], ["en", "", "ac3", 6]);
+  rememberAudio("tt1", t[1]);
+  assert.equal(preferredAudio(t, ["fr"], chosenAudio("tt1"))?.index, 1);
+  assert.equal(preferredAudio(t, ["fr"], chosenAudio("tt2"))?.index, 0);
+  // The next episode has no such track: its language still counts.
+  rememberAudio("tt1", t[2]);
+  assert.equal(preferredAudio(file(["fr", "", "ac3", 6], ["en", "", "ac3", 6]), ["fr"], chosenAudio("tt1"))?.lang, "en");
+  assert.equal(preferredAudio(t.slice(0, 2), ["fr"], chosenAudio("tt1"))?.index, 0);
+  rememberAudio("tt1", undefined);
+  assert.equal(chosenAudio("tt1"), null);
 });

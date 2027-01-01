@@ -579,7 +579,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     section: "Playback",
     group: "Languages",
     label: "Audio language",
-    description: "Sources in this language go first",
+    description: "Sources in this language go first, and its sound plays",
     getValue: (s) =>
       s.playback.audioLangs.length ? languageLabel(s.playback.audioLangs[0]) : tr("Automatic ({name})", { name: tr(languageLabel(systemLang())) }),
     cycle: (s, dir) => {

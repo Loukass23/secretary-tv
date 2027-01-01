@@ -41,6 +41,26 @@ test("decide: one case per rule, in order", () => {
       { candidates: [s("1080p")], status: [st("p", "searching")], remembered: { url: "u", provider: "p" }, elapsedMs: 5000 },
       "go 0",
     ],
+    [
+      "another release from its provider does not stand in for it while that one still searches",
+      { candidates: [s("1080p")], status: [st("p", "searching")], remembered: { url: "https://x.example/1080p", provider: "p", other: true }, elapsedMs: 800 },
+      "wait",
+    ],
+    [
+      "it does once the provider has answered",
+      { candidates: [s("2160p"), s("1080p")], status: [st("p", "ok"), st("q", "searching")], remembered: { url: "https://x.example/1080p", provider: "p", other: true }, elapsedMs: 800 },
+      "go 1",
+    ],
+    [
+      "or once the wait is over",
+      { candidates: [s("2160p"), s("1080p")], status: [st("p", "searching")], remembered: { url: "https://x.example/1080p", provider: "p", other: true }, elapsedMs: 5000 },
+      "go 1",
+    ],
+    [
+      "the very release starts at once, its provider still searching or not",
+      { candidates: [s("2160p"), s("1080p")], status: [st("p", "searching")], remembered: { url: "https://x.example/1080p", provider: "p", other: false }, elapsedMs: 800 },
+      "go 1",
+    ],
     ["the wait run out plays the best so far", { candidates: [s("720p"), s("1080p")], elapsedMs: 5200 }, "go 1"],
     ["a 4K source starts early", { candidates: [s("1080p"), s("2160p")], elapsedMs: 300 }, "go 1"],
     ["below 4K waits inside the wait", { candidates: [s("1080p")], elapsedMs: 300 }, "wait"],

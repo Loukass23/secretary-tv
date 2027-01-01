@@ -11,7 +11,6 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.SurfaceView
 import android.view.View
-import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -33,6 +32,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val TICK_MS = 250L
+/** How long the page may keep the title's art over a film that plays without a picture yet. */
+private const val PICTURE_MS = 3_000L
 
 /**
  * ExoPlayer behind the page. One source at a time: the page names each `open` with a token, and every event carries the
@@ -43,6 +44,7 @@ class Player(
     private val root: FrameLayout,
     private val surface: SurfaceView,
     private val buttons: Buttons,
+    private val awake: Awake,
     private val send: (JSONObject) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -52,8 +54,11 @@ class Player(
     private var hidden = false
     /** Play was asked for: until then the source is only being prepared, ahead of the viewer's Play. */
     private var started = false
+    /** The film's picture is on the screen. The surface is black before that, so the page still shows the title's art. */
+    private var seen = false
     private var aspect = "fit"
     private var video = VideoSize.UNKNOWN
+    private var speed: Speed? = null
     /** A link that drops pauses a film as pulled earphones do, but not while the screen gets over a change of rate. */
     private val rate = ScreenRate(activity, main) { steady -> exo?.setHandleAudioBecomingNoisy(steady) }
 
@@ -101,6 +106,7 @@ class Player(
         if (!rate.waiting) return
         rate.stopWaiting()
         started = true
+        awake.paused()
         send(event("playing").put("pos", p.currentPosition).put("dur", duration(p)))
         send(event("wanted").put("on", false))
     }
@@ -109,7 +115,9 @@ class Player(
         release()
         token = asked
         aspect = "fit"
-        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+        val measure = Speed { send(event("speed").put("mbps", it)) }
+        speed = measure
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setTransferListener(measure)
         val selector = DefaultTrackSelector(activity).apply {
             // Bluetooth earphones connected or left during a film change what the output takes: choose the track again.
             setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
@@ -149,15 +157,18 @@ class Player(
 
     private fun release() {
         main.removeCallbacks(tick)
+        main.removeCallbacks(unseen)
         rate.stopWaiting()
         exo?.release()
         exo = null
+        speed = null
         buttons.off()
         started = false
+        seen = false
         ready = false
         video = VideoSize.UNKNOWN
         surface.visibility = View.GONE
-        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        awake.off()
     }
 
     /** Another app took the screen: the decoder is given back, the place in the film kept, and it returns paused. */
@@ -168,6 +179,7 @@ class Player(
         p.pause()
         p.stop()
         buttons.off()
+        awake.off()
     }
 
     fun show() {
@@ -176,16 +188,29 @@ class Player(
         hidden = false
         val p = exo ?: return
         p.prepare()
-        if (started) buttons.on(p.playWhenReady, p.currentPosition)
+        if (!started) return
+        buttons.on(p.playWhenReady, p.currentPosition)
+        awake.paused()
     }
 
     private val tick = object : Runnable {
         override fun run() {
             val p = exo ?: return
+            speed?.look()
             if (p.isPlaying) event("time").put("pos", p.currentPosition).put("dur", duration(p)).also(send)
             main.postDelayed(this, TICK_MS)
         }
     }
+
+    /** The page takes the title's art away on this word. */
+    private fun tellPlaying(p: ExoPlayer) {
+        main.removeCallbacks(unseen)
+        seen = true
+        send(event("playing").put("pos", p.currentPosition).put("dur", duration(p)))
+    }
+
+    /** Waits while the film plays without a picture. None came: sound alone, or a picture this device cannot show. */
+    private val unseen = Runnable { exo?.let(::tellPlaying) }
 
     private fun event(e: String) = JSONObject().put("t", "player").put("token", token).put("e", e)
     private fun duration(p: ExoPlayer) = if (p.duration == C.TIME_UNSET) 0 else p.duration
@@ -211,9 +236,16 @@ class Player(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!current) return
-            val keep = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-            if (isPlaying) activity.window.addFlags(keep) else activity.window.clearFlags(keep)
-            if (isPlaying) send(event("playing").put("pos", p.currentPosition).put("dur", duration(p)))
+            val open = p.playbackState == androidx.media3.common.Player.STATE_READY || p.playbackState == androidx.media3.common.Player.STATE_BUFFERING
+            if (isPlaying) awake.playing() else if (started && open && !hidden) awake.paused() else awake.off()
+            if (isPlaying && seen) tellPlaying(p)
+            else if (isPlaying && !main.hasCallbacks(unseen)) main.postDelayed(unseen, PICTURE_MS)
+        }
+
+        override fun onRenderedFirstFrame() {
+            if (!current || surface.visibility != View.VISIBLE) return
+            seen = true
+            if (main.hasCallbacks(unseen)) tellPlaying(p)
         }
 
         // Also when Android pauses it: earphones gone, or another app took the sound.
@@ -221,7 +253,13 @@ class Player(
             if (!current) return
             if (playWhenReady) started = true
             if (started && !hidden) buttons.on(playWhenReady, p.currentPosition)
+            // Paused before the picture came: the page has its film, and it is paused.
+            if (!playWhenReady && main.hasCallbacks(unseen)) tellPlaying(p)
             send(event("wanted").put("on", playWhenReady))
+        }
+
+        override fun onIsLoadingChanged(isLoading: Boolean) {
+            if (current) speed?.filling(isLoading)
         }
 
         override fun onTracksChanged(tracks: Tracks) {

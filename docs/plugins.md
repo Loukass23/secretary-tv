@@ -58,8 +58,9 @@ stored in `localStorage` under the keys `sectv.plugins` and `sectv.plugin.code:*
 The detail page shows each provider's progress while it waits, for example "Example Provider 15 · Anime Provider searching".
 The sources sheet is grouped by quality (`catalog-kit/src/ui/sheet.ts`). It starts with "Best for this TV", the source
 autoplay would start. Then come sections for 4K HDR, 4K, 1080p HDR, 1080p, 720p and Other, each headed with its count
-("4K HDR · 10"). Inside a section the largest file comes first, sizes the source does not give come after, and sources
-that failed recently or are provider messages come last. Headers never take focus. Settings › Playback "Sources list
+("4K HDR · 10"). Inside a section the largest file comes first, sizes the source does not give come after, then the files too
+heavy for the connection, from the lightest, marked "Too heavy for your connection · 88 Mb/s" (below), and sources that
+failed recently or are provider messages come last. Headers never take focus. Settings › Playback "Sources list
 order" switches back to the providers' own order, with no headers.
 
 Filter chips sit above the list: HDR off, MP4 only, Cached only, then Audio chips for up to three languages that some
@@ -99,20 +100,21 @@ breaks the ties left by the one before:
 2. sources that have not failed recently;
 3. sources matching "Prefer sources matching";
 4. HDR or Dolby Vision last, where Settings › Picture and sound avoids it;
-5. inside the size limits from "Largest file autoplay picks" and "Smallest file autoplay picks" (None, 2, 4, 8, 15 or
+5. what the connection can take, then the lightest of what it cannot ("Too heavy for the connection", below);
+6. inside the size limits from "Largest file autoplay picks" and "Smallest file autoplay picks" (None, 2, 4, 8, 15 or
    30 GB);
-6. the best resolution, what the TV cannot play last: AV1, Dolby Vision with no HDR10 under it, 4K where there is none
+7. the best resolution, what the TV cannot play last: AV1, Dolby Vision with no HDR10 under it, 4K where there is none
    or where Settings keeps it for last;
-7. HDR first, then surround or stereo first, where Settings › Picture and sound prefers it;
-8. the provider order from Settings › Sources, where Left and Right on a provider move it;
-9. the list's own order, which is the providers' own ranking.
+8. HDR first, then surround or stereo first, where Settings › Picture and sound prefers it;
+9. the provider order from Settings › Sources, where Left and Right on a provider move it;
+10. the list's own order, which is the providers' own ranking.
 
 The two patterns are typed with the TV keyboard (OK types, Left clears), for example `MULTI|DUAL` or `REMUX`. They are
 matched case-insensitively against a source's name and title; a pattern that is not a valid regular expression is
 ignored, and its row says so. Size limits and Prefer are preferences: a source outside them is tried after the others
 and still shows in the sheet. Require is the one hard rule, and only for autoplay. When no source matches it, or only
 provider messages were found, Play waits for every provider, then opens the sources sheet to pick from. A 4K source
-starts early only when it matches Require and is inside the limits. Every Play goes through this decision, whether or
+starts early only when it matches Require, is inside the limits and is not too heavy for the connection. Every Play goes through this decision, whether or
 not the search is over. The rest of the order is the failover queue. The source Play would start (`plannedIndex`: the
 remembered one, else the best) is also the "Will play" line, the sheet's "Auto-picked" row and what prepare-ahead
 prepares: a prepared player is only used for that very source, so any other pick makes Play wait for a new one. On the reference TV, The Matrix played
@@ -120,6 +122,20 @@ a 24.4 GB 4K release with no limit and a 4.0 GB 4K release with a 15 GB limit. W
 better-ranked sources to a MULTI 4K one, and with `zzzz` the sheet opened. While Play waits, the detail page says "Starting
 when a good source is found" with each provider's progress, and Back cancels. Continue Watching and Up Next cards start
 the same way. The reason is logged as `[autoplay] source N of M: <reason>` for `cdp.mjs logs`.
+
+### Too heavy for the connection
+
+On Android TV the player measures how fast each source comes in (`docs/android.md`, "The connection's speed"), and
+`catalog-kit/src/lib/speed.ts` keeps the last five for the device. The middle one is the connection's speed.
+
+- **A source's rate** is what its text says ("88 Mb/s"), else its size over the title's length. A film's rate is an average,
+  so a source is too heavy when 1.3 times its rate is more than the speed: at 80 Mb/s, above about 66 GB for a film of 155
+  minutes.
+- **It is only ever last, never hidden**, and one picked by hand is still what the title starts with next time. An automatic
+  pick that has become too heavy is not.
+- **What does not say counts as light enough**: no size, no length, an episode's source that names no episode (its size may be
+  the whole season's), and a rate no single film has (above 130 Mb/s in 4K, 50 in 1080p).
+- Before the first film it measured, and on a Samsung TV, whose player tells no speed, the order is as it was.
 
 ## Remembering the viewer's source
 
@@ -145,8 +161,11 @@ Ties go to the closest:
 
 Provider notices and sources that failed recently are never the match. The match plays first ("[autoplay] … remembered"
 in the logs), unless "Autoplay only matching" leaves it out; to start a party it must also be one that every TV plays, with
-a sound it names. While its provider is still searching, Play waits for it within the wait. The sheet marks it "★ Your
-previous choice". On Next, the next episode starts with the same kind of release as the one that just played.
+a sound it names. While its provider is still searching, Play waits for it within the wait. A provider counts as searching
+until its torrents' debrid check is back and they are in the list: before that, a resume from the home could start another.
+A match that shares only the provider and the audio waits too: on a Shield, a 1080p file in the same languages came into the
+list a moment before the 4K one picked by hand, and played in its place. It plays once the provider has answered without
+better, or the wait is over. The sheet marks the match "★ Your previous choice". On Next, the next episode starts with the same kind of release as the one that just played.
 
 On the reference TV, picking the 3rd source of Better Call Saul S1E1 by hand made Play on S1E2 start the same kind of
 release ("source 1 of 22: remembered"). Resuming from Continue Watching waited for that source's provider, then played

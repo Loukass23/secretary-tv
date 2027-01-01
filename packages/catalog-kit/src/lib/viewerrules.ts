@@ -12,7 +12,7 @@ const pattern = (src?: string) => {
   return p === "invalid" ? null : p;
 };
 
-export function viewerRules(limits: Limits | undefined, picture: PictureSettings | undefined, more: Pick<Rules, "title" | "isDead" | "providerOrder">): Rules {
+export function viewerRules(limits: Limits | undefined, picture: PictureSettings | undefined, more: Pick<Rules, "title" | "isDead" | "providerOrder" | "load">): Rules {
   // Automatic languages: the TV's for audio, and subtitles in the audio language.
   const langs = { audioLangs: limits?.audioLangs ?? [], subLangs: limits?.subLangs ?? [] };
   return {

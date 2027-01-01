@@ -42,6 +42,9 @@ declare const __TV_TARGET__: string | undefined;
 export const isAndroid = (): boolean =>
   typeof __TV_TARGET__ !== "undefined" ? __TV_TARGET__ === "android" : typeof scope.SecretaryAndroid?.post === "function";
 
+/** False in a Samsung TV's package alone: what only Android can use is left out there, and still tried by tests and the workbench. */
+export const maybeAndroid = typeof __TV_TARGET__ === "undefined" || __TV_TARGET__ === "android";
+
 /** What the shell knows of the device; null off Android. Read anew each time: earphones or a receiver change it. */
 export function androidInfo(): AndroidInfo | null {
   try {

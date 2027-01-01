@@ -10,7 +10,7 @@ import { SagaTimeline } from "@secretary/catalog-kit/src/ui/SagaTimeline.tsx";
 import { PlayerView } from "@secretary/catalog-kit/src/ui/PlayerView.tsx";
 import { CURATED_SAGAS } from "@secretary/catalog-kit/src/lib/sagas.ts";
 import { addons } from "@secretary/catalog-kit/src/lib/plugins.ts";
-import { captionsAnswer, episodes, failOne, fakeParty, fakeTv, keepSegments, press, showTitle, SOURCES, SUBTITLES, videoAnswer } from "../player.ts";
+import { captionsAnswer, episodes, failOne, fakeParty, fakeTv, HEAVY, keepSegments, press, showTitle, slowLink, SOURCES, SUBTITLES, videoAnswer } from "../player.ts";
 import { NuvioFolder } from "@secretary/catalog-kit/src/ui/NuvioFolder.tsx";
 import { Profiles, SignIn } from "@secretary/launcher/src/account.tsx";
 import { ProfilePage } from "@secretary/launcher/src/profile.tsx";
@@ -833,7 +833,8 @@ const HEADER: HostHeader = {
 const PANEL_HEADER = { ...HEADER, person: { name: "Alex", color: "#5a7dff" }, press: () => {} };
 
 const streams: StreamClient = { get: async () => [], watch: (_i, _h, _t, cb) => (cb([], true), () => {}), warm: async () => {} };
-const withSources: StreamClient = { get: async () => SOURCES, watch: (_i, _h, _t, cb) => (cb(SOURCES, true), () => {}), warm: async () => {} };
+const LISTED = [...HEAVY, ...SOURCES];
+const withSources: StreamClient = { get: async () => LISTED, watch: (_i, _h, _t, cb) => (cb(LISTED, true), () => {}), warm: async () => {} };
 
 /** Detail on fixture data. `fetch` is stubbed while it is mounted: "Detail slim" gets its synopsis from the network, "offline" never does. */
 function DetailScreen({ variant, art }: { variant: string; art: Art }) {
@@ -871,7 +872,10 @@ function DetailScreen({ variant, art }: { variant: string; art: Art }) {
   };
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (sources) failOne();
+    if (sources) {
+      failOne();
+      slowLink();
+    }
     if (series) localStorage.setItem("sectv.watched.episodes.v1", JSON.stringify({ tt0113277: ["1:1", "1:2"] }));
     const real = window.fetch;
     window.fetch = (async () =>

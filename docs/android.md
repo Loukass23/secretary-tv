@@ -11,6 +11,8 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | Window, remote, keyboard, page | `MainActivity.kt` |
 | Player | `Player.kt`, and `catalog-kit/src/player/android.ts` on the page's side |
 | The screen at the film's frame rate | `ScreenRate.kt`, and `FilmReaders.kt`, which reads the rate of a Matroska film |
+| The screen kept on | `Awake.kt`, for films and YouTube |
+| The connection's speed | `Speed.kt`; `catalog-kit/src/lib/speed.ts` keeps it |
 | What the device, screen and sound output play | `Device.kt`, read by `catalog-kit/src/lib/device.ts` |
 | Earphone buttons | `Buttons.kt` |
 | YouTube's player, in a WebView without the bridge | `YoutubeView.kt`, and `launcher/src/youtube/player.ts` on the page's side (`docs/youtube.md`) |
@@ -119,6 +121,36 @@ size whose rate is a multiple of the film's (`ScreenRate.kt`), and for the scree
 
 `adb shell "dumpsys display | grep mActiveModeId"` says which mode is on, and `adb logcat -s Secretary` what was asked for.
 
+## Screen and sleep
+
+A film or a YouTube video that plays keeps the screen on, and so does one that is paused, for 30 minutes (`Awake.kt`). Only then
+does the device start its own count: on a Shield with its usual settings the screensaver comes 5 minutes later and sleep 20,
+which by HDMI also turns the projector and the receiver off. Until December 2026 the count began with the pause. A film
+that is over, closed or behind another app lets go at once. `adb shell "dumpsys window | grep mHoldScreenWindow"` names the
+window that keeps the screen on, or `null`. Look with the inspector detached: Chromium keeps the screen on by itself for as long
+as one is attached.
+
+## The connection's speed
+
+`Speed.kt` counts the bytes of a source while the buffer fills, and within each request from a second after its first byte to
+its last. It says the speed once 8 MB came (or 4 MB in a second or more), then each time there is twice as much to go by, and
+writes it in the log (`adb logcat -s Secretary`). Once the buffer is full nothing is counted: the film is then read no faster
+than it plays. ExoPlayer's own `BandwidthMeter` is of no use for this, as it divides by the whole time a connection was open. A
+title page prepares its film ahead, so there is often a speed before Play. What is done with it is in `plugins.md`, "Too heavy
+for the connection".
+
+The time a server takes to answer is not the connection's: a film opens with several requests (its head, its index, the place to
+start from). Counted from the first byte of the first one to the last byte of the last, as the first version did, a Shield that
+takes 85 to 115 Mb/s was told 10 to 39, and a film of 22 GB gave way to one of 4.5 GB (January 2027). A request's first second
+is left out as well: it came at 20 to 36 Mb/s there.
+
+## The sound track
+
+The page picks it as the film starts (`catalog-kit/src/player/tracks.ts`): the best one in the language of Settings › Playback,
+Automatic being the TV's own. France's French goes before Quebec's (by the track's name, or `fr-CA`), then the most channels
+and the best format; a described or commented track plays only when there is no other. A track picked by hand holds for the
+title and its next episodes, until Secretary closes. When a file has none in the language, its own default plays.
+
 ## The sound decoder
 
 `org.jellyfin.media3:media3-ffmpeg-decoder` is Media3's own FFmpeg extension, which Google publishes only as source, built
@@ -150,6 +182,11 @@ decoder, and a TV that says it takes stereo only leaves nothing to pass Dolby th
   a title page prepares its film ahead: an HDR one switched a Shield's whole output to HDR behind the page, 65 s before Play
   in one case, and back on leaving. The menus changed contrast each time. `adb logcat | grep "HDR: eotf"` shows the switch
   on a Shield.
+- **"playing" is said with the first frame on the screen** (`Player.kt`), as the page takes the title's art away on that word.
+  ExoPlayer plays a little before that, over a black surface: 0.24 to 0.48 s of a test film on an emulator. The word comes after
+  3 s all the same, for sound alone. No art can cover the black of a change of rate (above): the projector has no signal then.
+- **The player starts on the picture the title page shows** (`lastArt` in `catalog-kit/src/ui/art.tsx`), which may not be the
+  catalog's. Loading that one instead left the start dark while it came, 2 s in a test, and then changed the picture.
 - ExoPlayer's buffer is in the app's heap, so its size is taken from the heap's (`Player.kt`, `bufferBytes`).
 
 ## Checked

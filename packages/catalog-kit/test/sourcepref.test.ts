@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { audioLanguages, createSourcePrefs, matchPref, PREF_TTL_MS, prefOf, releaseKey, titleKey } from "../src/lib/sourcepref.ts";
+import { audioLanguages, createSourcePrefs, matchPref, PREF_TTL_MS, prefOf, releaseKey, sameRelease, titleKey } from "../src/lib/sourcepref.ts";
 import type { Stream } from "../src/lib/streams.ts";
 
 const st = (name: string, title: string, extra: Partial<Stream> = {}): Stream => ({ name, title, url: `https://x.example/${name}/${title}`, ...extra });
@@ -46,6 +46,9 @@ test("matching: group wins, then provider and fingerprint, then provider and aud
   // Same provider and audio, other release details: still the viewer's kind of source.
   const sameVoice = st("⚡ [PM] 720p • 🇫🇷/🇬🇧 MULTI", "Show.S01E02.720p.HDTV-XYZ.mkv", { provider: "fast" });
   assert.equal(matchPref(pref, [next[0], sameVoice]), 1);
+  // Only a shared group or fingerprint makes it the very release (lib/autoplay.ts waits for that one).
+  assert.deepEqual([next[1], sameVoice, next[2]].map((x) => sameRelease(pref, x)), [true, false, false]);
+  assert.equal(sameRelease(grouped, withGroup[1]), true);
   // Notices are never the remembered source.
   assert.equal(matchPref(pref, [{ ...next[1], notice: true }]), -1);
 });

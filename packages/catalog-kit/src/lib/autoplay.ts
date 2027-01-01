@@ -1,6 +1,7 @@
 import { tr } from "@secretary/tv-kit";
 import type { ProviderStatus } from "@secretary/plugins";
 import { inLimits, inScope, pickIndex, devicePlays, type Rules, soundSure, suits } from "./rules.ts";
+import { tooHeavy } from "./speed.ts";
 import { parseStreamInfo, type Stream } from "./streams.ts";
 
 /** Settings › Playback "Start playing after": how long Play may wait for slower providers. */
@@ -29,8 +30,9 @@ export interface DecideInput {
   elapsedMs: number;
   /** From the setting: null waits for every provider. */
   waitMs: number | null;
-  /** The source closest to the viewer's from last time (lib/sourcepref.ts); played as soon as it is found. */
-  remembered?: { url: string; provider?: string };
+  /** The source closest to the viewer's from last time (lib/sourcepref.ts); played as soon as it is found, or, when it is another
+   *  release (`other`), once its provider has answered: the very one may be a moment behind. */
+  remembered?: { url: string; provider?: string; other?: boolean };
   /** What the pick prefers (lib/rules.ts): recent failures last, size limits, provider order. */
   rules?: Rules;
 }
@@ -62,21 +64,19 @@ export function plannedIndex(list: readonly Stream[], rules: Rules = {}, remembe
  * search is over); a remembered source plays as soon as it is there, whether or not the search is over; a finished
  * search plays its best; a remembered source is waited for while its provider is still searching; once the wait from
  * the setting has run out the best so far plays; before that, only a source nothing can beat (4K, inside the size
- * limits) starts early, unless the setting waits for every provider. "Best" is the first of lib/rules.ts rankSources.
+ * limits, not too heavy for the connection) starts early, unless the setting waits for every provider. "Best" is the first of lib/rules.ts rankSources.
  */
 export function decide({ candidates, status, done, elapsedMs, waitMs, remembered, rules = {} }: DecideInput): Decision {
   if (!candidates.length) return done ? { none: "no sources" } : { wait: "nothing found yet" };
   const at = rememberedIndex(candidates, rules, remembered);
-  if (at >= 0) return { go: at, reason: "the remembered source is here" };
+  const waitOver = waitMs != null && elapsedMs >= waitMs;
+  const searching = !done && !waitOver && status.some((p) => p.id === remembered?.provider && p.state === "searching");
+  if (at >= 0 && !(searching && remembered?.other)) return { go: at, reason: "the remembered source is here" };
   const best = pickIndex(candidates, rules);
   // The ranking puts sources that match Require first: when even the first does not, none does.
   const scoped = inScope(candidates[best], rules);
   if (done) return scoped ? { go: best, reason: "every provider answered" } : { sheet: "nothing autoplay may pick" };
-  const waitOver = waitMs != null && elapsedMs >= waitMs;
-  if (remembered) {
-    const searching = status.some((p) => p.id === remembered.provider && p.state === "searching");
-    if (searching && !waitOver) return { wait: "the remembered source's provider is still searching" };
-  }
+  if (searching) return { wait: "the remembered source's provider is still searching" };
   if (waitOver) {
     return scoped
       ? { go: best, reason: `waited ${Math.round(elapsedMs / 100) / 10} s` }
@@ -85,6 +85,6 @@ export function decide({ candidates, status, done, elapsedMs, waitMs, remembered
   // "When every provider has answered" means exactly that, even with a 4K source in hand.
   if (waitMs == null) return { wait: "waiting for every provider" };
   const top = candidates[best];
-  if (scoped && isTop(top, rules) && inLimits(top, rules) && !rules.isDead?.(top)) return { go: best, reason: "a source at the best resolution is here" };
+  if (scoped && isTop(top, rules) && inLimits(top, rules) && !tooHeavy(top, rules.load) && !rules.isDead?.(top)) return { go: best, reason: "a source at the best resolution is here" };
   return { wait: "waiting for a better source" };
 }
