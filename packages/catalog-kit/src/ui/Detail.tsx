@@ -48,7 +48,7 @@ import {
   toggleTitleWatched,
   watchedEpisodes,
 } from "../lib/resume.ts";
-import type { ClockFormat, SpoilerMode } from "../lib/settings.ts";
+import { audioLangsOf, type ClockFormat, type SpoilerMode } from "../lib/settings.ts";
 import { type Limits, viewerRules } from "../lib/viewerrules.ts";
 import { keptForLast, type PictureSettings } from "../lib/picture.ts";
 import type { HostHeader } from "../host.ts";
@@ -71,6 +71,7 @@ import { parseStreamInfo, type Stream, type StreamClient } from "../lib/streams.
 import { kindFor, typeLabel } from "../lib/animeguard.ts";
 import { type CatalogType, isSeries, streamType, type Title, type Video } from "../lib/types.ts";
 import { cancelPreload, deadLinks, preload, prepareAheadEnabled, sourcePrefs } from "../player/session.ts";
+import { soundWish } from "../player/tracks.ts";
 import { HeroLayers, TitleMark, useBase, useHeroArt, useLogo } from "./art.tsx";
 import { island } from "./Island.tsx";
 import { applyFilters, type Filter, filterChips, filterLabel, focusable, heavyNote, hiddenBy, isVerified, type SheetOrder, sheetRows, sourceLanguages } from "./sheet.ts";
@@ -739,7 +740,7 @@ export function Detail({
     const top = ready[bestIdx];
     const t = setTimeout(() => {
       void streams.warm(top.url);
-      if (prepareAheadEnabled()) preload(top.url, startSec);
+      if (prepareAheadEnabled()) preload(top.url, startSec, soundWish(title.id, audioLangsOf({ audioLangs: limits?.audioLangs ?? [] })));
     }, PRELOAD_DWELL_MS);
     return () => clearTimeout(t);
   }, [active, ready, bestIdx, startSec]);

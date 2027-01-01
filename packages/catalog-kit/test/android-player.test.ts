@@ -6,6 +6,7 @@ import type { Stream } from "../src/lib/streams.ts";
 import { probeCaps, playsUhd, soundCaps } from "../src/lib/device.ts";
 import { decide } from "../src/lib/autoplay.ts";
 import { pickIndex, rankSources } from "../src/lib/rules.ts";
+import type { SoundWish } from "../src/player/tracks.ts";
 import type { PlayerEvents } from "../src/player/types.ts";
 
 type Msg = Record<string, unknown> & { op?: string; token?: number };
@@ -61,6 +62,28 @@ test("android player: opens at the resume point, prepares without playing, then 
   assert.equal(player.isPlaying(), true);
   assert.deepEqual(s.ops(), ["open", "play"]);
   player.stop();
+});
+
+test("android player: a film starts with the track wanted, and not with its own default until the picture comes", async () => {
+  const audio = [track(0, "en", "audio/true-hd", true), track(1, "fr-ca"), { ...track(2, "fr"), label: "VFF" }];
+  const open = async (sound: SoundWish | undefined, on: number) => {
+    const s = shell();
+    const { player } = make();
+    const loaded = player.load("https://example.com/a.mkv", 0, sound);
+    s.emit("ready", { ...ready, audio: audio.map((t) => ({ ...t, on: t.index === on })) });
+    await loaded;
+    const told = s.sent.map((m) => (m.op === "open" ? m.langs : m.index));
+    player.stop();
+    return told;
+  };
+  // The shell takes a French one by itself, and the page sets which before Play.
+  assert.deepEqual(await open({ langs: ["fr"] }, 1), [["fr"], 2]);
+  assert.deepEqual(await open({ langs: ["fr"] }, 2), [["fr"]]);
+  // The one picked by hand for the title goes first.
+  assert.deepEqual(await open({ langs: ["fr"], chosen: { lang: "en" } }, 0), [["en", "fr"]]);
+  // No such language: the file's own default stays.
+  assert.deepEqual(await open({ langs: ["ja"] }, 0), [["ja"]]);
+  assert.deepEqual(await open(undefined, 0), [undefined]);
 });
 
 test("android player: Play asks for the film's own rate, unless Settings says not to", async () => {
