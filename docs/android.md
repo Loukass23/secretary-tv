@@ -293,6 +293,12 @@ starting up both Google's voice service and `HomeService` took longer (`am_proce
 Android then leaves them unbound: Google's assistant opens and hears nothing, and Home opens the device's own home. To bind
 `HomeService` again, close Secretary first (`am force-stop`), then run `home on`: the other way round it stays stuck.
 
-Not checked yet: the mic button in Secretary itself, and on a Chromecast; long sessions, subtitles, the next episode (keeping the rate was tried with test files only), a link that
+Secretary itself there the same night, with the real remote: the home twice in a row, the search, and a film that waited and
+went on after Back. The setting was Secretary's on its screen and Google's again in the YouTube app. The first build had the
+assistant listen unseen over a film: `html.avplay` (`player.css`) and `html.yt-behind` (`youtube.css`) hide all but the
+player, so whatever opens over one has to be let through there. The workbench does not apply those two rules.
+
+Not checked yet: the mic button on a child's profile, over a YouTube video, after Secretary was killed on the screen, and on
+a Chromecast; spoken replies on Android; long sessions, subtitles, the next episode (keeping the rate was tried with test files only), a link that
 drops during a film with sound, the frame rate on a Chromecast, Dolby Vision on a screen that has it, passthrough by ear,
 casting from a phone with Secretary as the home.

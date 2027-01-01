@@ -479,72 +479,33 @@
   will-change: transform;
 }
 
-/* --- voice wave (VoiceWave.tsx): ribbons drawn once, moved by transform only --- */
+/* --- the assistant's ball and its line (VoiceWave.tsx): the script places the bars, by transform; here the ball gives way to
+   them, by opacity and transform, and comes back --- */
 .sg-wave { position: absolute; pointer-events: none; }
 .sg-glass > .sg-wave { position: absolute; }
-.sg-wave-amp {
-  position: absolute;
-  inset: 0;
-  transform: scaleY(0.5);
-  opacity: 0.85;
-  transition: transform 600ms var(--sg-ease), opacity 600ms var(--sg-ease);
-  will-change: transform;
-}
-.sg-wave-amp i {
-  position: absolute;
-  inset: 0;
-  background: center / 100% 100% no-repeat;
-  animation: sgWave 2.6s ease-in-out infinite alternate;
-  will-change: transform;
-}
-.sg-wave-amp i.sg-wave-r1 { animation-duration: 1.9s; animation-delay: -0.7s; }
-.sg-wave-amp i.sg-wave-r2 { animation-duration: 3.3s; animation-delay: -1.9s; }
-@keyframes sgWave {
-  from { transform: translate3d(-4%, 0, 0) scaleY(0.88); }
-  to { transform: translate3d(4%, 0, 0) scaleY(1.12); }
-}
-/* At rest the ribbons draw in to the middle and fade, and the orb grows in their place (transform and opacity only). */
-.sg-wave.is-idle .sg-wave-amp i { animation-duration: 5s; }
-.sg-wave.is-idle .sg-wave-amp i.sg-wave-r1 { animation-duration: 3.8s; }
-.sg-wave.is-idle .sg-wave-amp i.sg-wave-r2 { animation-duration: 6.4s; }
+.sg-wave-bars { position: absolute; inset: 0; opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); }
+/* Round as a dot, when it is drawn at two fifths of its height. */
+.sg-wave-bar { position: absolute; border-radius: 6px / 9px; background: #ff7a1a; }
+.sg-wave.is-listening .sg-wave-bar { background: #2a9df4; }
+.sg-day .sg-wave-bar { background: #e2600c; }
+.sg-day .sg-wave.is-listening .sg-wave-bar { background: #0f7fd1; }
+.sg-wave:is(.is-listening, .is-speaking) .sg-wave-bars { opacity: 1; }
+/* Layers only while there is a line. */
+.sg-wave:is(.is-listening, .is-speaking) :is(.sg-wave-bar, .sg-wave-bars) { will-change: transform, opacity; }
 .sg-wave-orb {
   position: absolute;
-  top: 0;
   background: center / 100% 100% no-repeat;
   border-radius: 50%;
-  opacity: 0;
-  transform: scale(0.3);
-  transition: opacity 500ms var(--sg-ease), transform 600ms var(--sg-ease);
+  transition: opacity var(--sg-fade) var(--sg-ease), transform var(--sg-open) var(--sg-ease);
   will-change: transform, opacity;
 }
-.sg-wave:is(.is-idle, .is-thinking, .is-speaking) .sg-wave-orb-warm { opacity: 1; transform: scale(0.86); }
-.sg-wave:is(.is-idle, .is-thinking):not(.is-live) .sg-wave-orb-warm { opacity: 1; transform: scale(1); animation: sgOrb 3.8s ease-in-out 400ms infinite alternate; }
-.sg-wave.is-listening .sg-wave-orb-cool { opacity: 1; transform: scale(0.92); }
-.sg-wave.is-listening:not(.is-live) .sg-wave-orb-cool { animation: sgOrb 1.8s ease-in-out infinite alternate; }
-.sg-wave.is-thinking:not(.is-live) .sg-wave-orb-warm { animation-duration: 0.75s; }
+.sg-wave:is(.is-listening, .is-speaking) .sg-wave-orb { opacity: 0; transform: scale(0.25); }
+.sg-wave.is-idle .sg-wave-orb { animation: sgOrb 3.8s ease-in-out 400ms infinite alternate; }
+.sg-wave.is-thinking .sg-wave-orb { animation: sgOrb 0.6s ease-in-out infinite alternate; }
 @keyframes sgOrb {
   from { transform: scale(1); }
-  to { transform: scale(0.9); }
+  to { transform: scale(0.84); }
 }
-.sg-wave.is-idle:not(.is-live) .sg-wave-set { opacity: 0; transform: scale(0.08, 0.25); }
-.sg-wave.is-thinking:not(.is-live) .sg-wave-room { opacity: 0; transform: scale(0.1, 0.25); }
-.sg-wave.is-thinking:not(.is-live) .sg-wave-nest { opacity: 0.72; transform: scale(0.36, 0.55); }
-/* Hidden at rest, so they need not move. */
-.sg-wave.is-idle:not(.is-live) .sg-wave-amp i { animation-play-state: paused; }
-.sg-wave.is-listening .sg-wave-amp { transform: scaleY(0.32); opacity: 1; }
-.sg-wave.is-thinking .sg-wave-amp { transform: scaleY(0.65); opacity: 1; }
-.sg-wave.is-thinking .sg-wave-amp i { animation-duration: 0.9s; }
-.sg-wave.is-thinking .sg-wave-amp i.sg-wave-r1 { animation-duration: 0.7s; }
-.sg-wave.is-thinking .sg-wave-amp i.sg-wave-r2 { animation-duration: 1.1s; }
-.sg-wave.is-speaking .sg-wave-amp { transform: scaleY(0.85); opacity: 1; }
-/* Two ribbon sets: cool while the room speaks, warm while Nest answers. Swapped by opacity on their own layers. */
-.sg-wave-set { position: absolute; inset: 0; transition: opacity 500ms var(--sg-ease), transform 600ms var(--sg-ease); will-change: opacity, transform; }
-.sg-wave-nest { opacity: 0; }
-.sg-wave.is-speaking .sg-wave-nest { opacity: 1; }
-.sg-wave.is-speaking .sg-wave-room { opacity: 0; }
-/* A live voice (setWaveLevel): VoiceWave writes each ribbon's scaleY every frame, so no transition. */
-.sg-wave.is-live .sg-wave-amp, .sg-wave.is-live .sg-wave-orb { transition: opacity 280ms var(--sg-ease); animation: none; }
-.sg-wave.is-live .sg-wave-amp { opacity: 1; }
 
 /* --- glow: a pre-drawn soft blob behind the focused tile, moved and faded on its own layer --- */
 .sg-glow {
@@ -823,8 +784,7 @@
 html[data-sg-motion="reduced"] :is(.sg-btn, .sg-chip, .sg-app, .sg-tile, .sg-fab).is-focus,
 html[data-sg-motion="reduced"] .sg-user.is-focus .sg-avatar { transform: none; }
 html[data-sg-motion="reduced"] :is(.sg-btn, .sg-chip, .sg-app, .sg-tile, .sg-fab, .sg-avatar, .sg-tabs-run, .sg-scroll) { transition-property: opacity; }
-html[data-sg-motion="reduced"] .sg-wave-orb,
-html[data-sg-motion="reduced"] .sg-wave-set { transition-property: opacity; animation: none !important; }
+html[data-sg-motion="reduced"] .sg-wave-orb { transition-property: opacity; animation: none !important; }
 html[data-sg-motion="reduced"] .sg-sheen > i { animation-play-state: paused; }
 
 /* Tizen 8 (Chromium 108) has no color-mix(): plain inks there, always legible, instead of whatever is inherited. */

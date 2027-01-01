@@ -3410,7 +3410,8 @@ export function App() {
           focused={dockFocused}
           focusIndex={activeDockIndex}
           compact={view !== "home" || openCol >= 0 || shelf.length > 0}
-          hidden={chatOpen || (view === "home" && openCol >= 0)}
+          // An open card has the room to itself, but for what the assistant is doing just then.
+          hidden={chatOpen || (view === "home" && openCol >= 0 && wave === "idle")}
           listening={listening}
           canListen={CAN_LISTEN}
           audio={HEARS ? REMOTE_MIC : audioRoute}

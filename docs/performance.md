@@ -333,6 +333,11 @@ walk. "Live" drives the wave like a voice: `__sectv.wave()` with a random level 
 | 26 keys through the chips and 6 answer posters on the right | 17 ms | 17 ms | 33 ms | 0 |
 | 20 keys through the Recent row (3 answer cards) | 17 ms | 17 ms | 33-50 ms | 0 |
 
+**The ball that opens into bars** (January 2027) took the ribbons' place: one layer to each of 15 bars, and none while it is
+closed. On an Nvidia Shield (Android 11, WebView 159), listening through the remote with a made-up voice on the bars, 5.3 s:
+median and p95 17 ms, 2 of 319 frames over 50 ms (worst 167 ms; when they fell was not recorded). Not measured on a Samsung
+TV or a Chromecast HD yet. What follows is about the ribbons.
+
 The live wave costs nothing measurable: six ribbon layers, three of them at opacity 0, moved by transform. Ten walks in
 a row with the wave live kept the heap at 3-4 MB and the page at 146 elements. The first walk after a launch had 3
 frames over 50 ms (worst 117 ms) while the app icons decoded, as before. Asks on the TV took 0.3 s (weather, a

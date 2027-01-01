@@ -502,7 +502,7 @@ function Nest({ mode, theme, backdrop, art, start, row, child, below, speaking, 
         focused={focus.area === "ask"}
         focusIndex={focus.area === "ask" ? focus.i : 0}
         compact={openCol >= 0 || shelf.length > 0}
-        hidden={focus.area === "chat" || openCol >= 0}
+        hidden={focus.area === "chat" || (openCol >= 0 && talk.wave === "idle")}
         listening={start === "ask" || talk.listening}
         canListen
         audio={speaking ? REMOTE_MIC : { hasMic: true, roomMic: true, bluetooth: true }}
