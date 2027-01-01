@@ -2,6 +2,7 @@
 // a party's room with nobody in it but its fixtures. Nothing is fetched, opened or sent.
 import type { PartySession, PartyView } from "@secretary/catalog-kit/src/lib/party.ts";
 import { deadLinks } from "@secretary/catalog-kit/src/player/session.ts";
+import type { Subtitle } from "@secretary/catalog-kit/src/lib/addons.ts";
 import type { Stream } from "@secretary/catalog-kit/src/lib/streams.ts";
 import type { Title, Video } from "@secretary/catalog-kit/src/lib/types.ts";
 import type { AvplayListener, AvplayState, AvplayTrack, Webapis } from "@secretary/catalog-kit/src/player/webapis.ts";
@@ -48,6 +49,25 @@ export function fakeTv(): Webapis {
 
 /** An answer that lets a source through its check (catalog-kit lib/verify.ts): a video of eight gigabytes. */
 export const videoAnswer = () => new Response("", { status: 206, headers: { "content-type": "video/mp4", "content-range": "bytes 0-1023/8589934592" } });
+
+/** More languages than the list shows at once, French twice, and one that says nothing of its language. */
+export const SUBTITLES: Subtitle[] = ["fre", "fre", "eng", "spa", "ger", "ita", "dut", "por", "pol", "tur", "und"].map((lang, i) => ({ id: `s${i}`, url: `https://subs.example.com/${i}.srt`, lang, addon: "Example" }));
+/** One line that never ends, so a screen always has it. */
+export const captionsAnswer = () => new Response("1\n00:00:00,000 --> 02:00:00,000\nThe fog came in before the ferry did.\nNobody has seen it since.\n");
+
+const CODES: Record<string, number> = { Enter: 13, Left: 37, Up: 38, Right: 39, Down: 40, PlayPause: 10252 };
+/** Presses the remote's keys one after another, once the film plays; the answer calls it off. */
+export function press(keys: readonly string[]): () => void {
+  const left = [...keys];
+  const t = setInterval(() => {
+    if (!document.querySelector(".player") || document.querySelector(".ply-start")) return;
+    const key = left.shift();
+    if (!key) return clearInterval(t);
+    // `keyCode`, as a TV sends it: Chrome takes it, though the types do not know it.
+    window.dispatchEvent(new KeyboardEvent("keydown", { keyCode: CODES[key], bubbles: true, cancelable: true } as KeyboardEventInit));
+  }, 60);
+  return () => clearInterval(t);
+}
 
 const HASH = "0123456789abcdef0123456789abcdef01234567";
 /** One source of each kind the sheet tells apart: verified, by its audio, a loose match, a torrent, a failed one, a message. */

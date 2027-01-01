@@ -1,13 +1,13 @@
 import { mark, measure, tr, useKeys, useLanguage } from "@secretary/tv-kit";
 import { ButtonRow, Glass, GlassRoot, Progress } from "@secretary/tv-kit/src/glass/index.ts";
 import { LoadingScreen } from "./Loading.tsx";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SkipSource, tryInOrder } from "../lib/autopick.ts";
 import { backgroundUrl } from "../lib/cinemeta.ts";
 import { episodeCode, episodeLabel, episodeName } from "../lib/episodes.ts";
 import { addons, loadDebrid, playable } from "../lib/plugins.ts";
 import { reportPlayback, saveProgress } from "../lib/resume.ts";
-import { endsAtLabel, logoUrl, pauseFacts, pausePanelShown } from "../lib/pausepanel.ts";
+import { endsAtLabel, logoUrl, pauseFacts } from "../lib/pausepanel.ts";
 import { setNowPlaying } from "./ControlCentre.tsx";
 import { offerControls, playerChanged, type PlayerAct } from "../lib/playerremote.ts";
 import { creditsStart, pillAt, type Segment, segmentKey } from "../lib/skip.ts";
@@ -25,11 +25,13 @@ import { type PartySession, ROOM_SOURCE } from "../lib/party.ts";
 import { createFollower, type PartyPlayer } from "../lib/partyplay.ts";
 import { PartyOverlay, partyLine, usePartyView } from "./PartyOverlay.tsx";
 import { PlayerMenu } from "./PlayerMenu.tsx";
-import { PauseMenu, PauseSmoke } from "./PauseMenu.tsx";
+import { PAUSE_LIST_BOTTOM, PauseMenu, PauseSmoke } from "./PauseMenu.tsx";
+import { BAR, buttonLeft, PlayerBar } from "./PlayerBar.tsx";
 import { PlayerSources } from "./PlayerSources.tsx";
 import { switchedStreams } from "../lib/playersources.ts";
 import type { SheetOrder } from "./sheet.ts";
-import { type PauseAction, pauseActions, pauseMenuShown, stepPause } from "../lib/pausemenu.ts";
+import { pauseMenuShown } from "../lib/pausemenu.ts";
+import { BAR_MS, type BarAction, barActions, type BarFocus, BUTTONS_MS, ON_TIMELINE, seekStep, stepBar } from "../lib/playerbar.ts";
 import { type MenuPage, type MenuRow, type PlayerRoom } from "../lib/playermenu.ts";
 import { nightLines, pressMode, pressNight } from "../lib/nightswitch.ts";
 import { loadSettings } from "../lib/settings.ts";
@@ -41,9 +43,9 @@ import { HeroLayers, useBase, useHeroArt } from "./art.tsx";
 import "./player.css";
 
 const MAX_SOURCES = 4;
-const SEEK_SEC = 10;
 const SAVE_EVERY_MS = 15_000;
-const CONTROLS_MS = 4000;
+/** "Ends at" moves on while the film is paused. */
+const ENDS_AT_MS = 10_000;
 /** Watching together: rapid Left/Right presses become one seek command, sent once they settle. */
 const PARTY_SEEK_SETTLE_MS = 400;
 /** Until this TV has measured its own. */
@@ -66,7 +68,7 @@ interface Props {
   countdown?: Countdown;
   /** Settings › Playback "Skip intros and recaps by themselves" (lib/skip.ts). */
   autoSkip?: boolean;
-  /** Settings › Playback "Pause panel" (lib/pausepanel.ts). */
+  /** Settings › Playback "Pause panel" (ui/PauseMenu.tsx); off, a pause shows the bar alone. */
   pausePanel?: boolean;
   onExit(): void;
   /** Called when playback pauses (false) or resumes (true) after it has started: the room's lights follow it. */
@@ -91,9 +93,9 @@ interface Props {
   audioLangs?: string[];
   /** Settings › Playback subtitle languages: listed first in the subtitle menu. */
   subLangs?: string[];
-  /** The room's lights and scenes, offered in the options menu when Nest gave this app a grant. */
+  /** The room's lights and scenes, offered under More when Nest gave this app a grant. */
   room?: PlayerRoom;
-  /** This title's or episode's sources, for the pause menu's Sources; without it (and onSwitchSource) there is none. */
+  /** This title's or episode's sources, for the bar's Sources; without it (and onSwitchSource) there is none. */
   findSources?(): Promise<Stream[]>;
   /**
    * A source picked in the player's sheet: this player has saved its place and stopped; the app opens a new one on
@@ -108,12 +110,6 @@ interface Props {
 
 /** The subtitles' state, and the first as the phone is told it. */
 const [OFF, ON, PLAIN_OFF] = ["Off [subtitles]", "On [subtitles]", "Off"];
-
-const clock = (sec: number) => {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  return `${h ? `${h}:` : ""}${String(Math.floor((s % 3600) / 60)).padStart(h ? 2 : 1, "0")}:${String(s % 60).padStart(2, "0")}`;
-};
 
 export function PlayerView({
   type,
@@ -164,9 +160,6 @@ export function PlayerView({
   const [segments, setSegments] = useState<Segment[]>([]);
   const askedSkip = useRef(false);
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
-  // The pause panel (lib/pausepanel.ts): when playback paused, the last key, and a half-second tick while paused.
-  const [pausedAt, setPausedAt] = useState<number | null>(null);
-  const lastKeyAt = useRef(0);
   const [, setPauseTick] = useState(0);
   const [logoReady, setLogoReady] = useState(false);
   const [status, setStatus] = useState(() => tr("Spreading wings…"));
@@ -182,8 +175,12 @@ export function PlayerView({
     playStateSeen.current = true;
   }, [playing]);
   const [buffering, setBuffering] = useState(false);
+  // The bar (ui/PlayerBar.tsx, lib/playerbar.ts): whether it shows over a film that plays, and where the remote is on it.
   const [controls, setControls] = useState(false);
   const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [focus, setFocus] = useState<BarFocus>(ON_TIMELINE);
+  /** Repeats of a held Left or Right: it goes further the longer it is held. */
+  const held = useRef(0);
   const lastSecond = useRef(-1);
   // Watching together: the player as the room's follower sees it (lib/partyplay.ts).
   const partyView = usePartyView(party ?? null);
@@ -192,17 +189,16 @@ export function PlayerView({
   const togetherNow = useRef(false);
   togetherNow.current = together;
   const [panelOpen, setPanelOpen] = useState(false);
-  // The options menu (ui/PlayerMenu.tsx): Up opens it; its rows are rebuilt from the player on every render.
+  // The list over a button (ui/PlayerMenu.tsx); its rows are rebuilt from the player on every render.
   const [menuOpen, setMenuOpen] = useState(false);
-  /** The page the options menu opens on: its top, or Subtitles or Audio from the pause menu. */
-  const [menuStart, setMenuStart] = useState("top");
-  const openMenu = (page = "top") => {
+  const [menuStart, setMenuStart] = useState("subs");
+  const openMenu = (page: string) => {
     setMenuStart(page);
     setMenuOpen(true);
   };
-  /** The pause menu's focused button. */
-  const [pauseAt, setPauseAt] = useState(0);
-  // The sources sheet (ui/PlayerSources.tsx), from the pause menu: the list, null while it is looked up.
+  /** Where the list stands: its button's left edge. */
+  const [menuX, setMenuX] = useState(0);
+  // The sources sheet (ui/PlayerSources.tsx), from the bar: the list, null while it is looked up.
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [sourceList, setSourceList] = useState<Stream[] | null | "error">(null);
   const [, setMenuTick] = useState(0);
@@ -238,11 +234,25 @@ export function PlayerView({
   );
   const badges = streams[activeIdx]?.name === ROOM_SOURCE ? [] : (activeStreamInfo?.badges ?? []);
 
-  const flashControls = () => {
-    setControls(true);
+  /** The bar goes, and the remote with it back to the timeline. */
+  const hideBar = () => {
     if (controlsTimer.current) clearTimeout(controlsTimer.current);
-    controlsTimer.current = setTimeout(() => setControls(false), CONTROLS_MS);
+    setControls(false);
+    setFocus(ON_TIMELINE);
   };
+  /** The bar shows, for as long as there is to read on it from now. */
+  const showBar = (on: BarFocus = focus) => {
+    setControls(true);
+    setFocus(on);
+    if (controlsTimer.current) clearTimeout(controlsTimer.current);
+    controlsTimer.current = setTimeout(hideBar, on.area === "buttons" ? BUTTONS_MS : BAR_MS);
+  };
+  // A list or the sources over the bar hold it there; it starts its wait again once they close.
+  useEffect(() => {
+    if (menuOpen || sourcesOpen) {
+      if (controlsTimer.current) clearTimeout(controlsTimer.current);
+    } else if (controls) showBar();
+  }, [menuOpen, sourcesOpen]);
 
   // Where playback last was, for the watch trackers (MDBList) when the player closes.
   const lastPlayed = useRef<{ pos: number; dur: number } | null>(null);
@@ -473,40 +483,54 @@ export function PlayerView({
   }, [started, stableMs >= STABLE_MS]);
 
   useEffect(() => {
-    setPausedAt(started && !playing ? Date.now() : null);
     if (!started || playing || !pausePanel) return;
-    const t = setInterval(() => setPauseTick((n) => n + 1), 500);
+    const t = setInterval(() => setPauseTick((n) => n + 1), ENDS_AT_MS);
     return () => clearInterval(t);
   }, [started, playing, pausePanel]);
-  const panelShown = pausePanelShown({ enabled: pausePanel, playing, pausedAt, lastKeyAt: lastKeyAt.current, now: Date.now() });
-  // The pause menu (ui/PauseMenu.tsx) replaces the panel: it shows as soon as playback pauses, with the Pause panel on.
+  // The pause menu (ui/PauseMenu.tsx) shows as soon as playback pauses, with the Pause panel on: the bar without its box.
   const pauseShown = pauseMenuShown({ enabled: pausePanel, started, playing, together });
-  const pauseButtons: PauseAction[] = pauseActions({
+  const actions: BarAction[] = barActions({
     next: Boolean(next),
-    picture: Boolean(player.current?.setAspect),
+    // A child's profile only follows night mode, and has the fit alone.
+    picture: Boolean(player.current?.setAspect) || !kidsMode(),
     sources: Boolean(findSources && onSwitchSource),
+    room: Boolean(room && (room.lights || room.scenes)),
+    together,
   });
+  // A pause and a resume, by whoever made them, start on the timeline: OK plays, and Left and Right move through the film.
+  // In a party the room makes them, and the remote stays where it is.
   useEffect(() => {
-    if (pauseShown) setPauseAt(0);
-  }, [pauseShown]);
-  /** A pause menu button. Restart reopens at the start and stays paused, Play focused, so nothing starts unasked. */
-  const runPause = (a: PauseAction | undefined) => {
+    if (!together && !menuOpen) setFocus(ON_TIMELINE);
+  }, [playing]);
+  /** OK on the timeline, or the bar's first button. */
+  const togglePlay = () => {
+    const p = player.current;
+    if (!p) return;
+    p.toggle();
+    setPlaying(p.isPlaying());
+    if (p.isPlaying()) hideBar();
+    else persist();
+  };
+  /** A button of the bar. Restart keeps a paused film paused, so nothing starts unasked. */
+  const runButton = (a: BarAction | undefined) => {
     const p = player.current;
     if (!p || !a) return;
-    if (a === "play") {
-      p.toggle();
-      setPlaying(p.isPlaying());
-    } else if (a === "restart") {
+    if (a === "play") togglePlay();
+    else if (a === "restart") {
       p.seekBy(-p.position());
       setTime((t) => ({ ...t, pos: 0 }));
-      setPauseAt(0);
+      setFocus(ON_TIMELINE);
     } else if (a === "next") goNextRef.current();
-    else if (a === "subs") openMenu("subs");
-    else if (a === "audio") openMenu("audio");
     else if (a === "sources") openSources();
-    else if (a === "picture") menuPick("top", { id: "aspect", label: tr("Picture") }, 1);
+    else openMenu(a);
   };
-  /** Sources from the pause menu: the sheet opens at once and fills when the search answers (usually from its cache). */
+  /** Left and Right on the timeline, and the remote's own rewind keys. A held key goes further (lib/playerbar.ts). */
+  const seekStepOf = (e?: KeyboardEvent) => seekStep((held.current = e?.repeat ? held.current + 1 : 0));
+  // The list stands over its button, whose place is known once the bar has been drawn with it.
+  useLayoutEffect(() => {
+    if (menuOpen) setMenuX(buttonLeft(host.current, focus.i));
+  }, [menuOpen]);
+  /** Sources from the bar: the sheet opens at once and fills when the search answers (usually from its cache). */
   const openSources = () => {
     if (!findSources) return;
     mark("sources-open");
@@ -548,13 +572,14 @@ export function PlayerView({
   // The logo is decoded before it shows, so the panel never paints a half-loaded image over the video.
   const logo = logoUrl(title.id);
   useEffect(() => {
-    if (!(panelShown || pauseShown) || !logo || logoReady) return;
+    if (!pauseShown || !logo || logoReady) return;
     const img = new Image();
     img.src = logo;
     img.decode().then(() => setLogoReady(true), () => {});
-  }, [panelShown || pauseShown]);
+  }, [pauseShown]);
 
-  const pill = started ? pillAt(segments, time.pos, skipped) : null;
+  // Neither the pill nor the next episode's card while the film is paused: moving through it must not skip or end it.
+  const pill = started && playing ? pillAt(segments, time.pos, skipped) : null;
   /** One seek to the segment's end: AVPlay's seekTo blocks the page until it re-buffers, so never a series of them. */
   const skip = (s: Segment) => {
     setSkipped((done) => new Set(done).add(segmentKey(s)));
@@ -565,7 +590,7 @@ export function PlayerView({
   useEffect(() => {
     if (pill && autoSkip) skip(pill);
   }, [pill && segmentKey(pill), autoSkip]);
-  const cardShown = Boolean(!party && started && next && cardSec != null && time.pos >= cardSec && !cardHidden);
+  const cardShown = Boolean(!party && started && playing && next && cardSec != null && time.pos >= cardSec && !cardHidden);
   const cardCount = countdownSec(countdown);
 
   /** The next episode now: this one counts as watched, its player is released first (one decoder), then onNext. */
@@ -680,20 +705,39 @@ export function PlayerView({
     };
   }, [party, together]);
 
-  /** Keys while together: playback keys are commands to the room, Up opens the party panel. */
-  const partyKey = (key: string): boolean | void => {
+  /** The keys of the bar's buttons, and the way to them; false when the key is not theirs. */
+  const barKey = (key: string): boolean => {
+    const step = stepBar(focus, key, actions.length, playing || together);
+    if (!step) return false;
+    if ("hide" in step) hideBar();
+    else if ("run" in step) {
+      showBar();
+      runButton(actions[step.run]);
+    } else showBar(step.focus);
+    return true;
+  };
+  /** What plays, from its own key: the last button, with its list open. */
+  const showInfo = () => {
+    showBar({ area: "buttons", i: actions.length - 1 });
+    openMenu("info");
+  };
+
+  /** Keys while together: playback keys are commands to the room, Up opens the party panel, Down the buttons. */
+  const partyKey = (key: string, e?: KeyboardEvent): boolean | void => {
     if (!party || !together) return false;
     const tl = partyView?.tl;
-    if (key === "Back" || key === "Stop") {
+    const onButtons = focus.area === "buttons";
+    if (key === "Stop" || (key === "Back" && !onButtons)) {
       persist(true);
       party.leave();
       onExit();
       return;
     }
-    if (key === "Up" || key === "Blue") return void setPanelOpen(true);
-    if (key === "Info" && started) return void setMenuOpen(true);
+    if (key === "Blue" || (key === "Up" && !onButtons)) return void setPanelOpen(true);
+    if (key === "Info" && started) return showInfo();
+    if (started && barKey(key)) return;
     if (!tl) return false;
-    flashControls();
+    showBar();
     const moving = tl.state === "playing" || tl.state === "waiting";
     if (key === "Enter" || key === "PlayPause" || key === "Play" || key === "Pause") {
       const pause = key === "Pause" || (key !== "Play" && moving);
@@ -701,10 +745,10 @@ export function PlayerView({
       else if (!moving) party.command("play");
       return;
     }
-    const d = key === "Left" || key === "Rewind" ? -SEEK_SEC : key === "Right" || key === "FastForward" ? SEEK_SEC : 0;
-    if (!d) return false;
+    const way = key === "Left" || key === "Rewind" ? -1 : key === "Right" || key === "FastForward" ? 1 : 0;
+    if (!way) return false;
     if (!party.canControl()) return void party.command("seek");
-    seekWanted.current = Math.max(0, (seekWanted.current ?? target.current()) + d);
+    seekWanted.current = Math.max(0, (seekWanted.current ?? target.current()) + way * seekStepOf(e));
     setTime((t) => ({ ...t, pos: seekWanted.current! }));
     if (seekTimer.current) clearTimeout(seekTimer.current);
     seekTimer.current = setTimeout(() => {
@@ -715,67 +759,39 @@ export function PlayerView({
     }, PARTY_SEEK_SETTLE_MS);
   };
 
-  const onKey = (key: string): boolean | void => {
-    if (together) return partyKey(key);
+  const onKey = (key: string, e?: KeyboardEvent): boolean | void => {
+    // One press of OK is one press, however long it is held.
+    if (key === "Enter" && e?.repeat) return;
+    if (together) return partyKey(key, e);
     const p = player.current;
-    // Paused, the pause menu takes the keys: Left and Right along its buttons, OK runs one, Up the options.
-    if (pauseShown && p) {
-      lastKeyAt.current = Date.now();
-      if (key === "Back" || key === "Stop") {
-        persist(true);
-        onExit();
-        return;
+    const onButtons = focus.area === "buttons";
+    if (!onButtons) {
+      // While the skip pill shows, OK skips the segment.
+      if (pill && key === "Enter") return void skip(pill);
+      // While the Up next card shows: Left and Right between Play now and Cancel, OK runs one, Back cancels.
+      const card = cardShown ? stepCard(cardFocus, key) : null;
+      if (card) {
+        if ("at" in card) return void setCardFocus(card.at);
+        return void (card.run === "play" ? goNextRef.current() : cancelNext());
       }
-      if (key === "Up" || key === "Info") return void openMenu();
-      if (key === "PlayPause" || key === "Play") {
-        p.toggle();
-        setPlaying(p.isPlaying());
-        return;
-      }
-      if (key === "Rewind" || key === "FastForward") return void p.seekBy(key === "Rewind" ? -SEEK_SEC : SEEK_SEC);
-      const step = stepPause(pauseAt, pauseButtons.length, key);
-      if (!step) return false;
-      if ("at" in step) return void setPauseAt(step.at);
-      return void runPause(pauseButtons[step.run]);
     }
-    // Any key restarts the pause panel's wait; OK on the panel resumes.
-    const wasPanel = panelShown;
-    lastKeyAt.current = Date.now();
-    if (wasPanel && key === "Enter" && p) {
-      p.toggle();
-      setPlaying(p.isPlaying());
-      return;
-    }
-    // While the skip pill shows, OK skips the segment.
-    if (pill && key === "Enter") return void skip(pill);
-    // While the Up next card shows: Left and Right between Play now and Cancel, OK runs one, Back cancels.
-    const card = cardShown ? stepCard(cardFocus, key) : null;
-    if (card) {
-      if ("at" in card) return void setCardFocus(card.at);
-      return void (card.run === "play" ? goNextRef.current() : cancelNext());
-    }
-    if (key === "Back" || key === "Stop") {
+    if (key === "Stop" || (key === "Back" && !onButtons)) {
       persist(true);
       onExit();
       return;
     }
     if (!started || !p) return false;
-    if (key === "Up" || key === "Info") return void setMenuOpen(true);
-    flashControls();
-    if (key === "Enter" || key === "PlayPause") {
-      p.toggle();
-      setPlaying(p.isPlaying());
-      if (!p.isPlaying()) persist();
-    } else if (key === "Play" || key === "Pause") {
-      if (p.isPlaying() !== (key === "Play")) p.toggle();
-      setPlaying(p.isPlaying());
-    } else if (key === "Left" || key === "Rewind") p.seekBy(-SEEK_SEC);
-    else if (key === "Right" || key === "FastForward") p.seekBy(SEEK_SEC);
-    else return false;
+    if (key === "Info") return showInfo();
+    if (barKey(key)) return;
+    if (key === "Enter" || key === "PlayPause") return togglePlay();
+    if (key === "Play" || key === "Pause") return void (p.isPlaying() !== (key === "Play") && togglePlay());
+    const way = key === "Left" || key === "Rewind" ? -1 : key === "Right" || key === "FastForward" ? 1 : 0;
+    if (!way) return false;
+    showBar();
+    p.seekBy(way * seekStepOf(e));
   };
   useKeys(!panelOpen && !menuOpen && !sourcesOpen, onKey);
 
-  const pct = time.dur > 0 ? Math.min(1, time.pos / time.dur) : 0;
   // Audio: the language the viewer chose last (this session), then the Settings list, plays by itself once there is a
   // picture; a file with one track, or none listed, keeps its own.
   useEffect(() => {
@@ -848,22 +864,24 @@ export function PlayerView({
     const tracks = (p?.audioTracks?.() ?? []).map((t) => ({ ...t, said: trackLabel(t) }));
     const current = p?.audioIndex?.() ?? -1;
     const aspect = p?.aspect?.();
-    if (id === "top") {
+    if (id === "picture") {
       const rows: MenuRow[] = [];
-      rows.push({ id: "audio", label: tr("Audio"), go: "audio", value: tracks.find((t) => t.index === current)?.said.split(" · ")[0] ?? "" });
-      const shown = subPick ? groups.find((g) => g.lang === subPick.key || g.label === subPick.key) : undefined;
-      rows.push({ id: "subs", label: tr("Subtitles"), go: "subs", value: shown ? tr(shown.label) : tr(OFF) });
-      if (aspect) rows.push({ id: "aspect", label: tr("Picture"), cycles: true, value: tr(ASPECT_LABEL[aspect]) });
+      if (aspect) rows.push({ id: "aspect", label: tr("Format"), cycles: true, value: tr(ASPECT_LABEL[aspect]) });
       // Night mode, where a remote without CH+ has no control centre; a child's profile only follows it.
       if (!kidsMode()) rows.push(...nightLines(loadSettings().night, true).map((l) => ({ ...l, cycles: true, presses: l.meter != null })));
-      if (room && (room.lights || room.scenes)) rows.push({ id: "room", label: tr("Room"), go: "room" });
+      return { id, title: tr("Picture"), rows };
+    }
+    if (id === "more") {
+      const rows: MenuRow[] = [];
+      if (room?.lights) rows.push({ id: "dark", label: tr("Lights off") }, { id: "soft", label: tr("Lights soft") });
+      if (room?.scenes) rows.push({ id: "movie", label: tr("Movie scene") }, { id: "restore", label: tr("Back to normal") });
       rows.push({ id: "info", label: tr("Info"), go: "info" });
-      return { id, title: tr("Options"), rows };
+      return { id, title: tr("More [player]"), rows };
     }
     if (id === "audio") {
       return {
         id,
-        title: tr("Audio"),
+        title: tr("Sound"),
         rows: tracks.map((t) => ({ id: String(t.index), label: t.said, plain: t.label, checked: t.index === current })),
         empty: tr("This file lists no audio tracks to choose from."),
       };
@@ -881,12 +899,6 @@ export function PlayerView({
       }
       const empty = subList == null ? tr("Looking for subtitles…") : tr("No installed addon has subtitles for this title.");
       return { id, title: subState === "loading" ? tr("Subtitles · loading") : subState === "failed" ? tr("Subtitles · could not load") : tr("Subtitles"), rows: subList?.length || subPick ? rows : [], empty };
-    }
-    if (id === "room" && room) {
-      const rows: MenuRow[] = [];
-      if (room.lights) rows.push({ id: "dark", label: tr("Lights off") }, { id: "soft", label: tr("Lights soft") });
-      if (room.scenes) rows.push({ id: "movie", label: tr("Movie scene") }, { id: "restore", label: tr("Back to normal") });
-      return { id, title: tr("Room"), rows };
     }
     if (id === "info") {
       const s = streams[activeIdx];
@@ -919,12 +931,12 @@ export function PlayerView({
           rememberSubLang(g.lang || null);
         }
       }
-    } else if (page === "top" && row.id === "aspect" && p?.setAspect) {
+    } else if (page === "picture" && row.id === "aspect" && p?.setAspect) {
       const at = ASPECTS.indexOf(p.aspect?.() ?? "fit");
       p.setAspect(ASPECTS[(at + (dir || 1) + ASPECTS.length) % ASPECTS.length]);
-    } else if (page === "top" && row.id === "night.level") pressNight(dir, true);
-    else if (page === "top" && row.id === "night.mode") pressMode(dir || 1, true);
-    else if (page === "room" && room) {
+    } else if (page === "picture" && row.id === "night.level") pressNight(dir, true);
+    else if (page === "picture" && row.id === "night.mode") pressMode(dir || 1, true);
+    else if (page === "more" && room) {
       if (row.id === "dark") room.darkLights();
       else if (row.id === "soft") room.softLights();
       else if (row.id === "movie") room.movieScene();
@@ -933,7 +945,7 @@ export function PlayerView({
     setMenuTick((n) => n + 1);
   };
 
-  // The phone's controls (lib/playerremote.ts): what the keys and the options menu do, by name.
+  // The phone's controls (lib/playerremote.ts): what the keys and the bar's lists do, by name.
   const byPhone = (a: PlayerAct): boolean => {
     const p = player.current;
     if (a.act === "stop") return void onKey("Stop"), true;
@@ -945,8 +957,7 @@ export function PlayerView({
     }
     if (a.act === "seek") {
       const to = Math.max(0, Math.min(time.dur > 0 ? time.dur - 1 : a.to, a.to));
-      lastKeyAt.current = Date.now();
-      flashControls();
+      showBar();
       if (!together) p.seekBy(to - p.position());
       else if (!party?.canControl()) return false;
       else party.command("seek", { pos: to });
@@ -990,6 +1001,13 @@ export function PlayerView({
     lastPos.current = time.pos;
   }, [time.pos]);
 
+  /** The button whose list is open. */
+  const listOf = menuOpen ? focus.i : -1;
+  /** "Subtitles · English"; "On" for a file that does not say its language, whose name would push the last button out. */
+  const values = { subs: tr(!subPick ? OFF : (subPick.lang && groups.find((g) => g.lang === subPick.lang)?.label) || ON) };
+  const barShown = started && !pauseShown && !sourcesOpen && (controls || !playing || buffering);
+  /** What stands over the bar makes room for its buttons; the subtitles for the pause menu's words as well. */
+  const raised = barShown && focus.area === "buttons" ? " is-up" : "";
   return (
     <div class="player" ref={host}>
       {!started && (
@@ -1014,15 +1032,15 @@ export function PlayerView({
       )}
       {pill && !autoSkip && (
         // A focused glass pill over the video: OK skips. Smoked, no frost, like the controls.
-        <GlassRoot mode="flat" class="ply-skip-root">
-          <Glass x={1540} y={760} w={300} h={70} focused class="ply-skip">
+        <GlassRoot mode="flat" class={`ply-skip-root${raised}`}>
+          <Glass x={1540} y={760} w={300} h={70} focused={focus.area === "timeline"} class="ply-skip">
             <span>{pill.type === "recap" ? tr("Skip recap") : tr("Skip intro")} ›</span>
           </Glass>
         </GlassRoot>
       )}
       {cardShown && next && (
         // Over the video, like the controls: smoked glass, no frost. The countdown bar moves by transform.
-        <GlassRoot mode="flat" class="ply-next-root">
+        <GlassRoot mode="flat" class={`ply-next-root${raised}`}>
           <Glass x={1060} y={500} w={780} h={310} class="ply-next">
             {next.thumbnail && <img class="ply-next-art" src={next.thumbnail} alt="" />}
             <div class="ply-next-text">
@@ -1037,7 +1055,7 @@ export function PlayerView({
                   { id: "play", label: tr("Play now"), primary: true },
                   { id: "cancel", label: tr("Cancel") },
                 ]}
-                focusIndex={cardFocus}
+                focusIndex={focus.area === "timeline" ? cardFocus : -1}
               />
             </div>
           </Glass>
@@ -1045,55 +1063,43 @@ export function PlayerView({
       )}
       {started && pausePanel && !together && (
         <div class="ply-smoke-root">
-          <PauseSmoke on={pauseShown && !menuOpen && !sourcesOpen} />
+          <PauseSmoke on={pauseShown && !sourcesOpen} />
         </div>
       )}
-      {pauseShown && !menuOpen && !sourcesOpen && (
+      {pauseShown && !sourcesOpen && (
         <PauseMenu
-          smoke={false}
           logo={logo && logoReady ? logo : null}
           name={title.name}
           {...pauseFacts(title, episode, time.dur)}
           endsAt={endsAtLabel(time.pos, time.dur, new Date(), clockFormat === "12h")}
           pos={time.pos}
           dur={time.dur}
-          actions={pauseButtons}
-          at={pauseAt}
-          values={{
-            subs: tr(subPick ? (groups.find((g) => g.lang === subPick.key || g.label === subPick.key)?.label ?? ON) : OFF),
-            picture: player.current?.aspect ? tr(ASPECT_LABEL[player.current.aspect()]) : undefined,
-          }}
+          actions={actions}
+          focus={focus}
+          open={listOf}
+          noTitle={menuOpen && Boolean(cap)}
+          values={values}
           badges={badges}
         />
       )}
-      {started && !pauseShown && !panelShown && (controls || !playing || buffering) && (
-        // Over the video: the video is a plane behind a transparent page, so this glass has no frost, only a smoked fill.
-        <GlassRoot mode="flat" class="ply-osd">
-          <Glass x={80} y={850} w={1760} h={182} class="ply-controls">
-            <div class="ply-row">
-              <span class="ply-title">{heading}</span>
-              <span class="ply-state">{party && partyView ? partyLine(partyView) : buffering ? tr("Buffering…") : playing ? tr("Playing") : tr("Paused")}</span>
-            </div>
-            <Progress at={pct} />
-            <div class="ply-row">
-              <div class="ply-badges">
-                {badges.map((b) => (
-                  <span key={b} class="ply-badge">
-                    {b}
-                  </span>
-                ))}
-              </div>
-              <span class="ply-time">
-                {!together && <span class="ply-hint">{tr("Up · Options")}</span>}
-                {clock(time.pos)} / {clock(time.dur)}
-              </span>
-            </div>
-          </Glass>
-        </GlassRoot>
+      {barShown && (
+        <PlayerBar
+          heading={heading}
+          state={party && partyView ? partyLine(partyView) : buffering ? tr("Buffering…") : playing ? tr("Playing") : tr("Paused")}
+          pos={time.pos}
+          dur={time.dur}
+          badges={badges}
+          actions={actions}
+          focus={focus}
+          away={cardShown}
+          open={listOf}
+          playing={playing}
+          values={values}
+        />
       )}
-      {cap && (
+      {cap && !sourcesOpen && (
         // The line for this moment, drawn by the page over the video (lib/subtitles.ts): a flat plate, no shadow.
-        <div class="ply-cap" style={{ fontSize: `${Math.round(38 * SUB_SIZES[subSize] / 100)}px` }}>
+        <div class={`ply-cap${menuOpen ? " is-over-list" : pauseShown ? " is-over-pause" : raised}`} style={{ fontSize: `${Math.round(38 * SUB_SIZES[subSize] / 100)}px` }}>
           {cap}
         </div>
       )}
@@ -1109,7 +1115,7 @@ export function PlayerView({
         />
       )}
       {started && (
-        <PlayerMenu open={menuOpen} start={menuStart} pageOf={menuPage} heading={heading} onPick={menuPick} onClose={() => setMenuOpen(false)} />
+        <PlayerMenu open={menuOpen} start={menuStart} x={menuX} bottom={pauseShown ? PAUSE_LIST_BOTTOM : BAR.bottom - BAR.full - 16} pageOf={menuPage} onPick={menuPick} onClose={() => setMenuOpen(false)} />
       )}
       {party && partyView && together && (
         <PartyOverlay

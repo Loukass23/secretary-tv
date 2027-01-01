@@ -30,9 +30,20 @@ html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 .ply-title { font-size: var(--sg-t-m); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ply-state { font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sg-accent); }
 .ply-time { font-size: var(--sg-t-s); font-weight: 600; color: var(--sg-ink-dim); }
+.ply-time b { color: var(--sg-ink); font-weight: 700; }
+/* The timeline (PlayerBar.tsx): the mark is on a span as wide as the bar, which moves by a share of its own width. */
+.ply-line { position: relative; display: block; width: 100%; }
+.ply-line > span:last-child { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.ply-line > span:last-child > i { position: absolute; left: -11px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: var(--sg-focus); opacity: 0; transition: opacity var(--sg-fade) var(--sg-ease); }
+.ply-line.is-on > span:last-child > i { opacity: 1; }
+/* Eight buttons on one line, in French, at the Large size and in the widest type too. */
+.ply-btns .sg-btn-row { margin-top: 0; gap: 10px; }
+.ply-btns .sg-btn { padding: 0 20px; }
 
 /* The Up next card (PlayerView.tsx): over the video like the controls, with a countdown bar moved by transform. */
 .sg-root.ply-next-root { z-index: 3; background: transparent; }
+/* The bar with its buttons is taller (PlayerBar.tsx BAR): what stands over it goes up by as much. */
+.ply-next-root.is-up, .ply-skip-root.is-up { transform: translateY(-86px); }
 .ply-next { padding: 22px; display: flex; gap: 22px; align-items: stretch; }
 .ply-next::after { background: var(--ply-smoke); }
 .ply-next-art { width: 300px; height: 206px; object-fit: cover; border-radius: 14px; flex: none; position: relative; z-index: 2; }
@@ -66,10 +77,10 @@ html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 .ply-pf-ep { font-size: var(--sg-t-xl); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 1200px; }
 .ply-pf-facts { font-size: var(--sg-t-s); font-weight: 600; color: var(--sg-ink-dim); white-space: nowrap; }
 .ply-pf-plot { margin: 0; max-width: 1100px; font-size: var(--sg-t-s); line-height: 1.4; color: var(--sg-ink-dim); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ply-pf-info .sg-bar { margin-top: 10px; }
+.ply-pf-info .ply-line { margin-top: 10px; }
 .ply-pm-time { display: flex; align-items: center; gap: 18px; font-family: var(--sg-font-num); font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
 .ply-pm-time b { color: var(--sg-ink); font-weight: 600; }
-.ply-pf-info .sg-btn-row { margin-top: 14px; }
+.ply-pf-info .ply-btns { margin-top: 14px; }
 
 /* The sources sheet in the player (PlayerSources.tsx): the title page's sheet on the player's smoked glass. */
 .sg-root.ply-src-root { z-index: 4; background: transparent; }
@@ -84,20 +95,21 @@ html.avplay .cc-root, html.avplay .cc-root * { visibility: visible; }
 .ply-src .sg-card-row { font-size: var(--sg-t-m); }
 .ply-src .sg-card small { font-size: var(--sg-t-xs); margin-left: 26px; }
 
-/* The options menu (PlayerMenu.tsx): the control centre's smoked glass, a column on the right that grows by transform.
+/* The list over a button (PlayerMenu.tsx): the control centre's smoked glass, just above the bar, coming up by transform.
    The rows are flat fills; the focused row takes the glass focus colours, as everywhere in Secretary. */
 .sg-root.pm-root { z-index: 4; background: transparent; pointer-events: none; }
-.pm { transform-origin: right center; transform: translateX(40px); opacity: 0; transition: transform var(--sg-open) var(--sg-ease), opacity var(--sg-fade) var(--sg-ease); will-change: transform, opacity; }
-.pm.is-open { transform: translateX(0); opacity: 1; }
+.pm { transform: translateY(24px); opacity: 0; transition: transform var(--sg-open) var(--sg-ease), opacity var(--sg-fade) var(--sg-ease); will-change: transform, opacity; }
+.pm.is-open { transform: translateY(0); opacity: 1; }
 .pm::after { background: var(--ply-smoke); }
-/* `.sg-glass > :not(.sg-frost)` (glass.css) makes every child relative, which would beat a lone class: the head, rows and
+/* `.sg-glass > :not(.sg-frost)` (glass.css) makes every child relative, which would beat a lone class: the title, rows and
    empty line need the parent in the selector to stay absolute, or the rows stack in flow and run off the panel. */
-.pm > .pm-head { position: absolute; left: 30px; right: 30px; top: 22px; display: flex; flex-direction: column; gap: 8px; }
-.pm-title { font-family: var(--sg-font-title); font-size: var(--sg-t-xl); font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
-.pm-sub { font-size: var(--sg-t-s); color: var(--sg-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.pm > .pm-empty { position: absolute; left: 30px; right: 30px; top: 118px; font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
+.pm > .pm-title { position: absolute; left: 34px; right: 34px; top: 28px; font-family: var(--sg-font-title); font-size: var(--sg-t-xl); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm > .pm-empty { position: absolute; left: 34px; right: 34px; top: 96px; font-size: var(--sg-t-s); color: var(--sg-ink-dim); }
 .ply-hint { margin-right: 22px; font-size: var(--sg-t-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
 
 /* Captions from addons (PlayerView.tsx): a flat plate over the video, above the controls. */
 .ply-cap { position: absolute; left: 50%; bottom: 240px; max-width: 1500px; padding: 8px 24px; transform: translateX(-50%); border-radius: var(--sg-r-chip); background: rgba(10, 11, 14, 0.62); color: #fff; font-weight: 600; line-height: 1.25; text-align: center; white-space: pre-line; z-index: 2; }
+.ply-cap.is-up { transform: translate(-50%, -86px); }
+.ply-cap.is-over-pause { transform: translate(-50%, -260px); z-index: 3; }
+/* A list is open: over it, where a change of their size or delay is seen. */
+.ply-cap.is-over-list { bottom: auto; top: 40px; z-index: 3; }

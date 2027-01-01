@@ -1,18 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { endsAtLabel, logoUrl, pauseFacts, pausePanelShown, shortSynopsis } from "../src/lib/pausepanel.ts";
+import { endsAtLabel, logoUrl, pauseFacts, shortSynopsis } from "../src/lib/pausepanel.ts";
 import type { Title, Video } from "../src/lib/types.ts";
-
-test("pause panel: after 4 s paused with no key; a key restarts the wait; never while playing or switched off", () => {
-  const base = { enabled: true, playing: false, pausedAt: 1000, lastKeyAt: 0, now: 4999 };
-  assert.equal(pausePanelShown(base), false);
-  assert.equal(pausePanelShown({ ...base, now: 5000 }), true);
-  assert.equal(pausePanelShown({ ...base, now: 5000, lastKeyAt: 3000 }), false, "a key at 3 s");
-  assert.equal(pausePanelShown({ ...base, now: 7000, lastKeyAt: 3000 }), true);
-  assert.equal(pausePanelShown({ ...base, now: 9000, playing: true }), false);
-  assert.equal(pausePanelShown({ ...base, now: 9000, pausedAt: null }), false);
-  assert.equal(pausePanelShown({ ...base, now: 9000, enabled: false }), false);
-});
 
 test("pause panel facts: episode line, year · runtime · rating, the episode's synopsis first", () => {
   const title = { id: "tt3032476", name: "Better Call Saul", year: "2015", rating: "9.0", runtime: "50 min", description: "Show." } as Title;

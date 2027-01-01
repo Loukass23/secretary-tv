@@ -186,3 +186,6 @@ code, kbd { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 }
 /* The preview specimen's mock (pages/components.tsx LookPreview). */
 .sg-glass > .dz-look { position: absolute; inset: 0; }
+/* A film that plays hides every other screen of the app (catalog-kit ui/player.css). Here the player is inside the workbench, which
+   stays, with the picture behind it. */
+html.avplay #root > .dz, html.avplay #root > .dz * { visibility: visible; }

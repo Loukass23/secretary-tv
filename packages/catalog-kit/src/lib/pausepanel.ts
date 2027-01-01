@@ -1,31 +1,8 @@
+// What the pause menu (ui/PauseMenu.tsx) says about what is playing.
 import { tr } from "@secretary/tv-kit/src/i18n.ts";
 import { ratingLabel } from "./cinemeta.ts";
 import { episodeLabel, episodeName } from "./episodes.ts";
 import type { Title, Video } from "./types.ts";
-
-/**
- * The pause panel: paused and left alone for 4 s, the screen says what is playing. Any key counts as activity and
- * restarts the wait, so pausing to change the volume or seek never brings it up.
- */
-export const PAUSE_PANEL_MS = 4000;
-
-export function pausePanelShown({
-  enabled,
-  playing,
-  pausedAt,
-  lastKeyAt,
-  now,
-}: {
-  enabled: boolean;
-  playing: boolean;
-  /** When playback paused; null while playing. */
-  pausedAt: number | null;
-  lastKeyAt: number;
-  now: number;
-}): boolean {
-  if (!enabled || playing || pausedAt == null) return false;
-  return now - Math.max(pausedAt, lastKeyAt) >= PAUSE_PANEL_MS;
-}
 
 /** The IMDb-id artwork service's logo for a title; anime (Kitsu ids) has none and shows its name. */
 export const logoUrl = (id: string) =>

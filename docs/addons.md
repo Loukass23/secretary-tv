@@ -96,7 +96,7 @@ asks for, and it matches Nuvio, but it loses the TMDB collection link on the det
 `addons.subtitles(type, id)` asks every enabled addon that serves subtitles for the id, in parallel. It merges their
 answers in install order, keeps each link once, skips addons that fail, and returns `{id, url, lang, addon}[]`.
 
-**In the player:** the options menu (Up) lists them by language, with a size and a delay. AVPlay cannot take an external
+**In the player:** Subtitles, on the bar (Down), lists them by language, with a size and a delay. AVPlay cannot take an external
 subtitle (`setExternalSubtitlePath` is refused with every path form on the reference TV, `docs/lessons.md`), so the page
 fetches the file, reads SubRip or WebVTT into cues (`lib/subtitles.ts`) and draws the cue for the player's position four
 times a second over the video. Measured on the TV (2026-11-24, a 400-cue file): the caption matches the position, a seek
