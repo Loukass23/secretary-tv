@@ -15,7 +15,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- The remote's microphone button, while Secretary is on the screen (MicButton.kt). Never asked for, and nobody can
          give it on the device itself: `android.mjs mic on` does, from a computer, and `home on`, for the Home button to come
-         back after a bad start (HomeState.kt, swap). Those two settings are all that is changed with it. -->
+         back after a bad start (HomeState.kt, swap). On a Shield the device's assistant is connected anew with it after a
+         start (VoiceRepair.kt). Those three settings are all that is changed with it. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -133,6 +134,11 @@
         </receiver>
         <service
             android:name=".HomeRepair"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":home" />
+        <service
+            android:name=".VoiceRepair"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:process=":home" />

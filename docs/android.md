@@ -17,7 +17,7 @@ ExoPlayer on a surface behind it, as AVPlay does on a Samsung TV. There is no se
 | Earphone buttons | `Buttons.kt` |
 | YouTube's player, in a WebView without the bridge | `YoutubeView.kt`, and `launcher/src/youtube/player.ts` on the page's side (`docs/youtube.md`) |
 | Other apps | `Apps.kt`, read by `launcher/src/apps.ts` |
-| The Home button | `HomeService.kt`, `HomeState.kt`, `HomeRepair.kt`, and `launcher/src/home-button.ts` on the page's side |
+| The Home button | `HomeService.kt`, `HomeState.kt`, `HomeRepair.kt`, `VoiceRepair.kt`, and `launcher/src/home-button.ts` on the page's side |
 | The mic button, and what is said into the remote | `MicButton.kt`, `Speech.kt`, and `launcher/src/speech.ts` on the page's side |
 | Continue watching from other apps | `WatchNext.kt`, read by `launcher/src/other-apps.ts` |
 | Screensaver | `Screensaver.kt`; `launcher/src/saver.ts` says what it shows |
@@ -119,6 +119,15 @@ Where Home was switched on by hand, Secretary has no such permission. Settings t
 name and opens Accessibility, where Secretary is to be switched on once more. After an update from a version before this, run
 `home on` once to give it.
 
+**Google's voice service** misses its ten seconds on a Shield as well, at every restart seen so far. The mic button then opens
+Google's assistant, which hears nothing. Android binds that service again only when the setting that names it changes, on any
+version up to the newest. So on a Shield, and with `WRITE_SECURE_SETTINGS`, Secretary empties `voice_interaction_service` once after
+each start, for 3 s, and writes the same name back (`VoiceRepair.kt`).
+
+- No app can see whether the service is bound, so this is done without looking. That is why it is for a Shield alone.
+- It waits 30 s from the message that the device is up. Google's process is running by then, for something else.
+- The name waits in a file meanwhile. If the device is switched off in those 3 s, the next start writes it back.
+
 **Going back to a build from before this** can leave Home with the device: it has no second service, and the first may be the
 disabled one. Only a newer build enables it again.
 
@@ -147,7 +156,8 @@ node ../tv-kit/scripts/android.mjs mic on --on shield    # and mic off, which gi
   that setting when it comes on the screen and puts back what was there when it leaves. Changing it once from a computer
   would not last: Android writes Google's assistant back into it at every start.
 - **`mic on` gives two permissions:** the microphone, and `WRITE_SECURE_SETTINGS`, which lets an app change any protected
-  setting. Secretary changes `assistant` with it, and the name of its own Home service (above), nothing else. Only a computer
+  setting. Secretary changes `assistant` with it, the name of its own Home service, and on a Shield the device's voice service, to
+  the same name again ("When the device starts too slowly", above). Nothing else. Only a computer
   can give it, so an installed release leaves the button alone. `home on` alone gives it too, with a mark
   (`secretary_mic_button`) that the mic button stays the device's. Talking still works there: OK on the assistant listens, and
   Android asks about the microphone once.
@@ -326,7 +336,11 @@ service's process back until Android gave up on it, in a debuggable build of the
 | An update with the second name in use | Android leaves the service out; bound again after 7 to 11 s |
 | Two restarts | the fault did not strike: bound at once, Secretary up by itself, the Home key opens it |
 
-Both restarts did strike Google's voice service (`am_process_start_timeout`). A first form of the repair, with broadcasts and
+Google's voice service was struck by all five restarts of that day (`am_process_start_timeout`, then `mService=null` in
+`dumpsys voiceinteraction`). Secretary bound it again in the two that it was left to do so, 101 and 106 s after the start,
+nobody touching it. What happens when it is interrupted was only tried in a test on a computer (`VoiceRepairTest.kt`).
+
+A first form of the repair, with broadcasts and
 both names in the setting, had passed on an Android 14 TV emulator, its restarts and screensaver too, and failed on the Shield.
 A Home switched on by hand was tried on that emulator only: Settings said that it was not running, and OK, then the switch in
 Accessibility, brought it back.
@@ -368,9 +382,8 @@ The mic button on the same Shield (2027-01-01), with a small app made for it, in
 | OK instead of the button | the same |
 | Google's assistant, the setting put back | hears and answers as before |
 
-**After a restart this Shield drops services.** Google's voice service misses its ten seconds to start (three restarts of three
-on 2027-01-01) just as `HomeService` may ("When the device starts too slowly", above). Google's assistant then opens and hears
-nothing. Secretary repairs its own service, not that one.
+**After a restart this Shield drops services**, Google's voice service among them: its assistant then opens and hears nothing.
+Secretary binds both its own and that one again ("When the device starts too slowly", above).
 
 Secretary itself there the same night, with the real remote: the home twice in a row, the search, and a film that waited and
 went on after Back. The setting was Secretary's on its screen and Google's again in the YouTube app. The first build had the

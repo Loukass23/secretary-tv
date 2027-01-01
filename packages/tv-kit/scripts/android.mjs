@@ -162,7 +162,8 @@ const put = (target, table, name, value) => {
   adb("-s", target, "shell", value ? `settings put ${table} ${name} '${value}'` : `settings delete ${table} ${name}`);
 };
 
-/** To change protected settings, which only a computer can give: for the mic button, and to put Home back after a bad start. */
+/** To change protected settings, which only a computer can give: for the mic button, and to put Home back after a bad start
+ *  (and a Shield's assistant, VoiceRepair.kt). */
 const PROTECTED = "android.permission.WRITE_SECURE_SETTINGS";
 const holds = (target, ...permissions) => {
   const held = adb("-s", target, "shell", `dumpsys package ${PACKAGE}`);

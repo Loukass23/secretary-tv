@@ -82,5 +82,8 @@ class HomeRepair : JobService() {
  * with it.
  */
 class HomeStart : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = HomeRepair.check(context)
+    override fun onReceive(context: Context, intent: Intent) {
+        HomeRepair.check(context)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) VoiceRepair.start(context)
+    }
 }
