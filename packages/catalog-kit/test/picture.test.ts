@@ -95,6 +95,8 @@ test("the choices are the TV's: every profile has them, and a build from before 
 test("a choice that makes no sense is Automatic, and the TV's abilities are named", () => {
   assert.deepEqual(pictureOf({ hdr: "sometimes", quality: "8k", sound: 3, matchFrameRate: "x" }), DEFAULT_PICTURE);
   assert.deepEqual(pictureOf(null), DEFAULT_PICTURE);
+  assert.deepEqual(pictureOf({ voices: "loudest", softer: "yes" }), DEFAULT_PICTURE);
+  assert.deepEqual(pictureOf({ voices: "strong", softer: true }), { ...DEFAULT_PICTURE, voices: "strong", softer: true });
   assert.deepEqual(abilities(SHIELD.caps).filter((x) => x.has).map((x) => x.name), ["4K", "HDR10", "HDR10+", "Dolby Vision", "Dolby Atmos", "DTS"]);
   assert.deepEqual(abilities(SAMSUNG.caps).filter((x) => !x.has).map((x) => x.name), ["Dolby Vision", "DTS"]);
 });

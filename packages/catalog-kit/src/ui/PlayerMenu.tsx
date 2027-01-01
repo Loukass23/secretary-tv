@@ -5,6 +5,8 @@ import { type MenuKey, menuAt, type MenuPage, type MenuRow, type MenuState, step
 
 const W = 620;
 const HEAD_H = 88;
+/** Two lines of a note, where a page has any: the panel keeps its size as the remote moves. */
+const NOTE_H = 84;
 /** Six, so that the subtitles have their place over the list, whatever their size (player.css `.ply-cap`). */
 const SHOWN = 6;
 /** As far from the screen's edges as the bar. */
@@ -67,7 +69,9 @@ export function PlayerMenu({
   const page = pageOf(nav.stack[nav.stack.length - 1]);
   const rows = page?.rows ?? [];
   const win = windowRows(rows, nav.row, SHOWN);
-  const h = HEAD_H + Math.max(1, win.rows.length) * MENU.step + MENU.pad;
+  const noted = rows.some((r) => r.note);
+  const linesEnd = HEAD_H + Math.max(1, win.rows.length) * MENU.step;
+  const h = linesEnd + (noted ? NOTE_H : 0) + MENU.pad;
   return (
     <GlassRoot mode="flat" class="pm-root">
       <Glass x={Math.max(EDGE, Math.min(1920 - EDGE - W, x))} y={bottom - h} w={W} h={h} frost={false} class={`pm${open ? " is-open" : ""}`}>
@@ -77,6 +81,11 @@ export function PlayerMenu({
           lines={win.rows.map((row) => ({ id: row.id, label: row.label, picked: row.checked, meter: row.meter, value: row.go ? `${row.value ?? ""} ›` : row.value }))}
           at={open ? nav.row - win.from : -1}
         />
+        {noted && (
+          <div class="pm-note" style={{ top: `${linesEnd + 8}px` }}>
+            {rows[nav.row]?.note}
+          </div>
+        )}
         {!rows.length && <div class="pm-empty">{page?.empty ?? tr("Nothing here")}</div>}
       </Glass>
     </GlassRoot>

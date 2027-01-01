@@ -37,7 +37,8 @@ import {
 import { tr } from "@secretary/tv-kit";
 import { NestError } from "./brain.ts";
 import { effective, lightFx } from "./light-fx.ts";
-import { currentPicture, parsePictureSet, type PictureSet, readTvPicture, setTvPicture } from "./picture-mode.ts";
+import { readTvPicture, setTvPicture } from "@secretary/catalog-kit/src/lib/tvpicture.ts";
+import { currentPicture, parsePictureSet, type PictureSet } from "./picture-mode.ts";
 import { MOOD_TIMING, ST_CLIENT_ID, ST_CLIENT_SECRET, ST_TOKEN } from "./config.ts";
 
 /** Where the setup script (tv-kit/scripts/smartthings.mjs authorize) writes the first token pair. */
@@ -147,7 +148,7 @@ export function lastPicture(): PictureSet | undefined {
 }
 
 /**
- * The picture mode the TV is in now: its own reading (picture-mode.ts readTvPicture) when there is one, else the newer of
+ * The picture mode the TV is in now: its own reading (tvpicture.ts readTvPicture) when there is one, else the newer of
  * SmartThings' report and Secretary's last set.
  */
 export function pictureNow(devices: readonly StDevice[], onDevice: string | undefined): string | undefined {
@@ -156,7 +157,7 @@ export function pictureNow(devices: readonly StDevice[], onDevice: string | unde
 }
 
 /**
- * Sets the TV's picture mode: on the TV itself when it has the settings API (picture-mode.ts), else the scene named for
+ * Sets the TV's picture mode: on the TV itself when it has the settings API (tvpicture.ts), else the scene named for
  * the mode ("TV Eco", made in the SmartThings app), because this TV ignores the picture-mode command from the cloud API
  * but obeys a scene; without one it sends the command anyway.
  */

@@ -32,6 +32,8 @@ export interface TvPlayer {
   selectAudio?(index: number): void;
   /** The page draws the captions: the firmware must not draw its own text track too. Kept across reopens. */
   silentSubtitles?(on: boolean): void;
+  /** Louder voices or softer loud scenes were changed in the settings (lib/picture.ts); only where Secretary can do them. */
+  soundChanged?(): void;
   aspect?(): AspectMode;
   setAspect?(mode: AspectMode): void;
   /**

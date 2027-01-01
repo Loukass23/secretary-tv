@@ -1,4 +1,5 @@
 import { type AndroidEvent, onAndroid, postAndroid } from "@secretary/tv-kit";
+import { VOICES } from "../lib/picture.ts";
 import { loadSettings } from "../lib/settings.ts";
 import { noteSpeed } from "../lib/speed.ts";
 import { PREPARE_ADAPTIVE_TIMEOUT_MS, PREPARE_TIMEOUT_MS } from "./avplay.ts";
@@ -142,6 +143,12 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
   };
   let off = onAndroid("player", onEvent);
 
+  /** What the viewer wants of the sound, for the shell to do (Voices.kt). */
+  const wanted = () => {
+    const { voices, softer } = loadSettings().picture;
+    return { voices: VOICES.indexOf(voices), softer };
+  };
+
   const setPlaying = (on: boolean) => {
     playing = on;
     // The shell gives the screen the film's rate as it starts, unless Settings › Picture and sound says not to.
@@ -167,7 +174,7 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
       const adaptive = /\.(m3u8|mpd)$/i.test(url.split("?")[0]);
       const done = waiting(adaptive ? PREPARE_ADAPTIVE_TIMEOUT_MS : PREPARE_TIMEOUT_MS, "prepare timed out", (w) => (loading = w));
       const langs = sound && [...new Set([...(sound.chosen ? [sound.chosen.lang] : []), ...sound.langs])];
-      op("open", { url, at: Math.round(startSec * 1000), ...(langs?.length ? { langs } : {}) });
+      op("open", { url, at: Math.round(startSec * 1000), ...(langs?.length ? { langs } : {}), ...wanted() });
       return done;
     },
     async start() {
@@ -198,6 +205,7 @@ export function createAndroidPlayer(events: PlayerEvents): TvPlayer {
     // The shell's own word first: with other earphones the track picked may not be the one that plays.
     audioIndex: () => tracks.find((t) => t.on)?.index ?? pick ?? tracks[0]?.index ?? -1,
     selectAudio: select,
+    soundChanged: () => op("sound", wanted()),
     aspect: () => aspect,
     setAspect(mode) {
       aspect = mode;

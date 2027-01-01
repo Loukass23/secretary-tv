@@ -10,7 +10,7 @@ import { SagaTimeline } from "@secretary/catalog-kit/src/ui/SagaTimeline.tsx";
 import { PlayerView } from "@secretary/catalog-kit/src/ui/PlayerView.tsx";
 import { CURATED_SAGAS } from "@secretary/catalog-kit/src/lib/sagas.ts";
 import { addons } from "@secretary/catalog-kit/src/lib/plugins.ts";
-import { captionsAnswer, episodes, failOne, fakeParty, fakeTv, HEAVY, keepSegments, press, showTitle, slowLink, SOURCES, SUBTITLES, videoAnswer } from "../player.ts";
+import { captionsAnswer, episodes, failOne, fakeParty, fakeShell, fakeTv, HEAVY, keepSegments, press, showTitle, slowLink, SOURCES, SUBTITLES, videoAnswer } from "../player.ts";
 import { NuvioFolder } from "@secretary/catalog-kit/src/ui/NuvioFolder.tsx";
 import { Profiles, SignIn } from "@secretary/launcher/src/account.tsx";
 import { ProfilePage } from "@secretary/launcher/src/profile.tsx";
@@ -40,7 +40,7 @@ import { smartThingsPart } from "@secretary/launcher/src/smartthings-settings.ts
 import type { HostHeader } from "@secretary/catalog-kit/src/host.ts";
 
 
-import { fakeShell, SENTENCE, speakSlowly, TITLE_SAID } from "../speech.ts";
+import { fakeSpeech, SENTENCE, speakSlowly, TITLE_SAID } from "../speech.ts";
 import { type ConversationFocus, dockItemCount, stepConversation } from "@secretary/launcher/src/conversation-nav.ts";
 import { AssistantDock, ConversationOverlay } from "@secretary/launcher/src/conversation.tsx";
 import { statusForInteraction, tailorAssistant } from "@secretary/launcher/src/assistant-context.ts";
@@ -97,6 +97,7 @@ export const SCREENS = [
   "Settings · automation",
   "Player · paused",
   "Player · paused, sound",
+  "Player · picture",
   "YouTube",
   "YouTube · new",
   "YouTube · search",
@@ -547,7 +548,8 @@ function OverVideo({ art }: { art: Art }) {
 /** The presses that bring up what a player screen is there to show, once the film plays. */
 const PRESSES: Record<string, string[]> = {
   "Player · paused": ["PlayPause"],
-  "Player · paused, sound": ["PlayPause", "Down", "Right", "Right", "Right", "Right", "Enter"],
+  "Player · paused, sound": ["PlayPause", "Down", "Right", "Right", "Right", "Right", "Enter", "Down", "Down", "Down", "Right"],
+  "Player · picture": ["Down", "Right", "Right", "Right", "Right", "Right", "Enter", "Down"],
   "Player · buttons": ["Down"],
   "Player · subtitles": ["Down", "Right", "Right", "Right", "Enter"],
 };
@@ -569,12 +571,15 @@ function Playing({ art, name, onVoice, talking }: { art: Art; name: string; onVo
     const asked = addons.subtitles;
     window.fetch = (async (url: unknown) => (String(url).endsWith(".srt") ? captionsAnswer() : videoAnswer())) as typeof fetch;
     addons.subtitles = async () => SUBTITLES;
-    w.webapis = fakeTv();
+    // The sound's own settings are an Android box's; the picture's modes a Samsung TV's.
+    const unplug = name === "Player · paused, sound" ? fakeShell() : undefined;
+    if (!unplug) w.webapis = fakeTv();
     keepSegments();
     setReady(true);
     const stop = press(PRESSES[name] ?? []);
     return () => {
       stop();
+      unplug?.();
       window.fetch = real;
       addons.subtitles = asked;
       delete w.webapis;
@@ -773,7 +778,7 @@ function SearchPage({ mode, theme, backdrop, art, results, offline, phone, speak
   useEffect(() => {
     localStorage.setItem("sectv:recent-searches:v1", JSON.stringify(RECENT_SEARCHES));
     phoneFixture(phone);
-    const away = speaking ? fakeShell(() => TITLE_SAID[currentLang()]) : undefined;
+    const away = speaking ? fakeSpeech(() => TITLE_SAID[currentLang()]) : undefined;
     setReady(true);
     return away;
   }, []);

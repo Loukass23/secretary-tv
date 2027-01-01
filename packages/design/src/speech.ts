@@ -22,7 +22,7 @@ export function speakSlowly(sentence: string, tell: (on: "ready" | "level" | "wo
 }
 
 /** Puts an Android shell there that hears `sentence` whenever it is asked to listen; returns the way to take it away. */
-export function fakeShell(sentence: () => string): () => void {
+export function fakeSpeech(sentence: () => string): () => void {
   const w = window as { SecretaryAndroid?: unknown; __secretaryAndroid?: (e: object) => void };
   let stop = () => {};
   w.SecretaryAndroid = {

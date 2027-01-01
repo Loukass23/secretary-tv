@@ -161,7 +161,7 @@ import { effective, type LightFx, lightFx, onLightFx, setLightFx } from "./light
 import { lightCount, lightsOnLabel } from "./light-count.ts";
 import { MoodPanel } from "./mood.tsx";
 import { activeMood, allMoods, mainMoods, type Mood, setActiveMood } from "./moods.ts";
-import { readTvPicture } from "./picture-mode.ts";
+import { readTvPicture } from "@secretary/catalog-kit/src/lib/tvpicture.ts";
 import { accountsPart, simkl, startTrackers } from "./accounts-settings.tsx";
 import { connectMdblist } from "./mdblist-account.tsx";
 import { settled, smartThingsPart } from "./smartthings-settings.tsx";
@@ -524,7 +524,7 @@ export function App() {
   const [soundSet, setSoundSet] = useState<boolean | null>(null);
   const soundTimer = useRef<ReturnType<typeof setTimeout>>();
   /**
-   * The picture mode as the TV itself reads it (picture-mode.ts), read again on load, when Secretary comes back to the
+   * The picture mode as the TV itself reads it (catalog-kit lib/tvpicture.ts), read again on load, when Secretary comes back to the
    * screen, every half minute and after each change; undefined on a TV without the settings API. SmartThings' own
    * status for it is stale on this TV.
    */
@@ -882,7 +882,7 @@ export function App() {
     if (act) {
       flash(act.reply);
       showLocal(brain.note(prompt, act.reply, "domotics_updated"));
-      // A picture mode is set on the TV itself where it can be (picture-mode.ts), else by the scene or command.
+      // A picture mode is set on the TV itself where it can be (tvpicture.ts), else by the scene or command.
       if (act.picture) {
         const want = act.picture;
         return void setPictureMode(want, devices, scenes).then(

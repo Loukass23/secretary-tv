@@ -1,4 +1,4 @@
-import { mark, measure, tr, useKeys, useLanguage } from "@secretary/tv-kit";
+import { isAndroid, mark, measure, tr, useKeys, useLanguage } from "@secretary/tv-kit";
 import { ButtonRow, Glass, GlassRoot, Progress } from "@secretary/tv-kit/src/glass/index.ts";
 import { LoadingScreen } from "./Loading.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -36,6 +36,8 @@ import { pauseMenuShown } from "../lib/pausemenu.ts";
 import { BAR_MS, type BarAction, barActions, type BarFocus, BUTTONS_MS, ON_TIMELINE, seekStep, stepBar } from "../lib/playerbar.ts";
 import { type MenuPage, type MenuRow, type PlayerRoom } from "../lib/playermenu.ts";
 import { nightLines, pressMode, pressNight } from "../lib/nightswitch.ts";
+import { pressSound, soundLines } from "../lib/soundswitch.ts";
+import { setTvPicture, tvPictures } from "../lib/tvpicture.ts";
 import { loadSettings } from "../lib/settings.ts";
 import { kidsMode } from "../lib/profilemode.ts";
 import type { Subtitle } from "../lib/addons.ts";
@@ -200,7 +202,10 @@ export function PlayerView({
   // The list over a button (ui/PlayerMenu.tsx); its rows are rebuilt from the player on every render.
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuStart, setMenuStart] = useState("subs");
+  /** A Samsung TV's own picture modes, read as Picture opens: each reading holds the page for some 30 ms. */
+  const [styles, setStyles] = useState<ReturnType<typeof tvPictures>>(null);
   const openMenu = (page: string) => {
+    if (!isAndroid() && page === "picture") setStyles(kidsMode() ? null : tvPictures());
     setMenuStart(page);
     setMenuOpen(true);
   };
@@ -895,6 +900,8 @@ export function PlayerView({
     if (id === "picture") {
       const rows: MenuRow[] = [];
       if (aspect) rows.push({ id: "aspect", label: tr("Format"), cycles: true, value: tr(ASPECT_LABEL[aspect]) });
+      // The whole TV's, and it stays after the film, as from the TV's own menu; in the TV's words.
+      if (styles) rows.push({ id: "style", label: tr("Colour style"), cycles: true, value: styles.now });
       // Night mode, where a remote without CH+ has no control centre; a child's profile only follows it.
       if (!kidsMode()) rows.push(...nightLines(loadSettings().night, true).map((l) => ({ ...l, cycles: true, presses: l.meter != null })));
       return { id, title: tr("Picture"), rows };
@@ -910,7 +917,11 @@ export function PlayerView({
       return {
         id,
         title: tr("Sound"),
-        rows: tracks.map((t) => ({ id: String(t.index), label: t.said, plain: t.label, checked: t.index === current })),
+        // The voices and the loud scenes under them, where the player can do it; a child's profile only follows them.
+        rows: [
+          ...tracks.map((t) => ({ id: String(t.index), label: t.said, plain: t.label, checked: t.index === current })),
+          ...(isAndroid() && p?.soundChanged && !kidsMode() ? soundLines() : []),
+        ],
         empty: tr("This file lists no audio tracks to choose from."),
       };
     }
@@ -942,7 +953,8 @@ export function PlayerView({
 
   const menuPick = (page: string, row: MenuRow, dir: -1 | 0 | 1) => {
     const p = player.current;
-    if (page === "audio" && p?.selectAudio) {
+    if (isAndroid() && page === "audio" && pressSound(row.id, dir || 1)) p?.soundChanged?.();
+    else if (page === "audio" && p?.selectAudio) {
       p.selectAudio(Number(row.id));
       rememberAudio(title.id, p.audioTracks?.().find((t) => t.index === Number(row.id)));
     } else if (page === "subs") {
@@ -962,6 +974,9 @@ export function PlayerView({
     } else if (page === "picture" && row.id === "aspect" && p?.setAspect) {
       const at = ASPECTS.indexOf(p.aspect?.() ?? "fit");
       p.setAspect(ASPECTS[(at + (dir || 1) + ASPECTS.length) % ASPECTS.length]);
+    } else if (!isAndroid() && page === "picture" && row.id === "style" && styles) {
+      setTvPicture(styles.all[(styles.all.indexOf(styles.now) + (dir || 1) + styles.all.length) % styles.all.length]);
+      setStyles(tvPictures());
     } else if (page === "picture" && row.id === "night.level") pressNight(dir, true);
     else if (page === "picture" && row.id === "night.mode") pressMode(dir || 1, true);
     else if (page === "more" && room) {
