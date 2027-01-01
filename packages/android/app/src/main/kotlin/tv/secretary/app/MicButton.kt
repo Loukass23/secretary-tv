@@ -1,6 +1,5 @@
 package tv.secretary.app
 
-import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
@@ -21,9 +20,11 @@ object MicButton {
     /** The device's voice assistant: what the button is given back to when nothing was kept. */
     private const val DEVICE = "voice_interaction_service"
     private const val KEPT = "before"
+    /** "0" where the permission was given for the Home button alone (`android.mjs home on`). */
+    private const val WANTED = "secretary_mic_button"
 
     fun may(context: Context) =
-        context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+        HomeState.may(context) && Settings.Global.getString(context.contentResolver, WANTED) != "0"
 
     /** Secretary is on the screen. */
     fun take(context: Context) {

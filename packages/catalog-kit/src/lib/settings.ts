@@ -549,6 +549,30 @@ const SOUND_ITEMS: readonly SettingItemDef[] = !maybeAndroid ? [] : [
   },
 ];
 
+/** Android's Home button; a Samsung TV's package leaves it out (docs/android.md). */
+const HOME_BUTTON: readonly SettingItemDef[] = !maybeAndroid ? [] : [
+  {
+    id: "home.button",
+    only: "android",
+    section: "Home screen",
+    group: "Home button",
+    label: "Home button",
+    description: "Opens Secretary; hold it for the device's own home. OK opens the switch: Accessibility, Secretary",
+    getValue: () => {
+      const device = androidInfo();
+      return !device?.home ? "The device's own home" : device.homeStuck ? "On, but not running · OK, then switch it on" : "Secretary";
+    },
+    on: () => {
+      const device = androidInfo();
+      return device?.home === true && !device.homeStuck;
+    },
+    cycle: (s) => {
+      void askAndroid("accessibility").catch(() => {});
+      return s;
+    },
+  },
+];
+
 export const SETTING_ITEMS: readonly SettingItemDef[] = [
   {
     id: "playback.resumeAtOnce",
@@ -799,20 +823,7 @@ export const SETTING_ITEMS: readonly SettingItemDef[] = [
     on: (s) => s.home.listenOnFocus,
     cycle: (s) => ({ ...s, home: { ...s.home, listenOnFocus: !s.home.listenOnFocus } }),
   },
-  {
-    id: "home.button",
-    only: "android",
-    section: "Home screen",
-    group: "Home button",
-    label: "Home button",
-    description: "Opens Secretary; hold it for the device's own home. OK opens the switch: Accessibility, Secretary",
-    getValue: () => (androidInfo()?.home ? "Secretary" : "The device's own home"),
-    on: () => androidInfo()?.home === true,
-    cycle: (s) => {
-      void askAndroid("accessibility").catch(() => {});
-      return s;
-    },
-  },
+  ...HOME_BUTTON,
   {
     id: "home.mic",
     only: "android",

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEFAULT_SETTINGS, settingItems, settingNote } from "@secretary/catalog-kit/src/lib/settings.ts";
 import { exitApp } from "@secretary/tv-kit";
+import { FR } from "@secretary/tv-kit/src/texts/fr.ts";
 import { tizenHtml } from "../../tv-kit/src/vite.ts";
 import { launchApp, listApps, openYoutube, visibleApps } from "../src/apps.ts";
 import { ANDROID_SETTINGS } from "../src/config.ts";
@@ -12,10 +13,10 @@ const g = globalThis as { SecretaryAndroid?: unknown; __secretaryAndroid?: (e: u
 afterEach(() => void delete g.SecretaryAndroid);
 
 type Msg = { m: string; id?: number; app?: string; video?: string };
-function shell(answer: (m: Msg) => object) {
+function shell(answer: (m: Msg) => object, info: object = {}) {
   const sent: Msg[] = [];
   g.SecretaryAndroid = {
-    info: () => "{}",
+    info: () => JSON.stringify(info),
     post(raw: string) {
       const m = JSON.parse(raw) as Msg;
       sent.push(m);
@@ -70,6 +71,21 @@ test("android: voice settings say when a key is missing, and the picture button 
   assert.ok(headerItems(true).includes(HEADER_PICTURE));
   assert.deepEqual(headerItems(false).filter((i) => !headerItems(true, false).includes(i)), [HEADER_PICTURE]);
   assert.ok(!headerItems(false, false).includes(HEADER_PARTY));
+});
+
+test("android: the Home button says when its service is switched on but not running", () => {
+  const says = (info: object) => {
+    shell(() => ({ value: [] }), info);
+    const item = settingItems("Home screen").find((i) => i.id === "home.button")!;
+    return [item.getValue(DEFAULT_SETTINGS), item.on!(DEFAULT_SETTINGS)];
+  };
+  assert.deepEqual(says({ home: false }), ["The device's own home", false]);
+  assert.deepEqual(says({ home: true }), ["Secretary", true]);
+  assert.deepEqual(says({ home: true, homeStuck: false }), ["Secretary", true]);
+  const [stuck, on] = says({ home: true, homeStuck: true });
+  assert.match(String(stuck), /not running/);
+  assert.equal(on, false);
+  assert.ok(String(stuck) in FR);
 });
 
 test("the page is built for each device: Samsung's script and the screen's own width, or neither", () => {

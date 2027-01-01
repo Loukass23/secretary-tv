@@ -81,6 +81,7 @@ class Screensaver : DreamService() {
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        HomeRepair.check(this)
         items = load(this).shuffled()
         next()
     }

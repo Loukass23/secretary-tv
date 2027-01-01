@@ -147,9 +147,11 @@ function test() {
 const install = () => run(adbPath(), ["-s", serial(), "install", "-r", APK]);
 const launch = () => run(adbPath(), ["-s", serial(), "shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`]);
 
-const SERVICE = `${PACKAGE}/.HomeService`;
 const LONG = `${PACKAGE}/${PACKAGE}.HomeService`;
-const ours = (s) => s === SERVICE || s === LONG;
+/** The same service under a second name: one of the two is on at a time (HomeState.kt, swap). */
+const AGAIN = `${LONG}Again`;
+/** Android writes them shortened or not. */
+const ours = (s) => [LONG, AGAIN].includes(s.replace("/.", `/${PACKAGE}.`));
 const get = (target, table, name) => {
   const v = adb("-s", target, "shell", `settings get ${table} ${name}`).trim();
   return v === "null" ? "" : v;
@@ -160,22 +162,33 @@ const put = (target, table, name, value) => {
   adb("-s", target, "shell", value ? `settings put ${table} ${name} '${value}'` : `settings delete ${table} ${name}`);
 };
 
+/** To change protected settings, which only a computer can give: for the mic button, and to put Home back after a bad start. */
+const PROTECTED = "android.permission.WRITE_SECURE_SETTINGS";
+const holds = (target, ...permissions) => {
+  const held = adb("-s", target, "shell", `dumpsys package ${PACKAGE}`);
+  return permissions.every((p) => held.includes(`${p}: granted=true`));
+};
+/** "0" while only Home needs that permission: the mic button then stays the device's (MicButton.kt). */
+const MIC_BUTTON = "secretary_mic_button";
+
 /** Where the device keeps the screensaver it had, while Secretary's is on. */
 const SAVER_BEFORE = "secretary_screensaver_before";
 const SAVER = `${PACKAGE}/${PACKAGE}.Screensaver`;
 
+const homeOn = (target) => get(target, "secure", "enabled_accessibility_services").split(":").some(ours);
+
 /**
- * `home on`: the Home button opens Secretary (HomeService.kt), by adding its service to the accessibility services that
- * are on; its screensaver is the device's; and it may read what other apps left halfway (WatchNext.kt). `home off` takes
- * the service out, puts the screensaver back and takes the permission away. Every other service, and every app of the
- * device, stays as it is.
+ * `home on`: the Home button opens Secretary (HomeService.kt), by adding its service, under both its names, to the
+ * accessibility services that are on; its screensaver is the device's; it may read what other apps left halfway
+ * (WatchNext.kt); and it may switch that service on again itself (HomeState.kt, swap). `home off` takes the service out, puts
+ * the screensaver back and takes the permissions away. Every other service, and every app of the device, stays as it is.
  */
 function home(how) {
   if (how !== "on" && how !== "off") throw new Error("home on, or home off");
   const target = serial();
   if (how === "on" && !adb("-s", target, "shell", `pm list packages ${PACKAGE}`).includes(PACKAGE)) throw new Error("Secretary is not installed there; run deploy first");
   const others = get(target, "secure", "enabled_accessibility_services").split(":").filter((s) => s && !ours(s));
-  const next = how === "on" ? [...others, LONG] : others;
+  const next = how === "on" ? [...others, LONG, AGAIN] : others;
   put(target, "secure", "enabled_accessibility_services", next.join(":"));
   put(target, "secure", "accessibility_enabled", next.length ? "1" : "0");
   const saver = get(target, "secure", "screensaver_components");
@@ -185,41 +198,53 @@ function home(how) {
       put(target, "secure", "screensaver_components", SAVER);
     }
     adb("-s", target, "shell", `pm grant ${PACKAGE} android.permission.READ_TV_LISTINGS`);
+    if (!holds(target, PROTECTED)) {
+      put(target, "global", MIC_BUTTON, "0");
+      adb("-s", target, "shell", `pm grant ${PACKAGE} ${PROTECTED}`);
+    }
   } else {
     // Only when it is still Secretary's: one picked since then stays.
     if (saver === SAVER) put(target, "secure", "screensaver_components", get(target, "global", SAVER_BEFORE));
     put(target, "global", SAVER_BEFORE, "");
     adb("-s", target, "shell", `pm revoke ${PACKAGE} android.permission.READ_TV_LISTINGS`);
+    // The mic button may still need it.
+    if (get(target, "global", MIC_BUTTON) === "0") {
+      adb("-s", target, "shell", `pm revoke ${PACKAGE} ${PROTECTED}`);
+      put(target, "global", MIC_BUTTON, "");
+    }
   }
-  const on = get(target, "secure", "enabled_accessibility_services").split(":").some(ours);
+  const on = homeOn(target);
   if (on !== (how === "on")) throw new Error("the device did not keep the change");
   console.log(on ? "Home opens Secretary. Hold it for the device's own home." : "Home is the device's own again.");
 }
 
 const MIC = `${PACKAGE}/.MicActivity`;
-const MAY_MIC = ["android.permission.RECORD_AUDIO", "android.permission.WRITE_SECURE_SETTINGS"];
+const MAY_MIC = ["android.permission.RECORD_AUDIO", PROTECTED];
 
 /**
  * `mic on`: the remote's microphone button talks to Secretary while it is on the screen (MicButton.kt), and to the device's
  * own assistant at any other time. It gives Secretary two permissions: the microphone, and the one to change protected
- * settings, which only a computer can give and Secretary uses for that button alone. `mic off` takes both away and gives
- * the button back.
+ * settings, which only a computer can give and Secretary uses for that button and for Home. `mic off` takes both away, the
+ * second only when Home does not need it, and gives the button back.
  */
 function mic(how) {
   if (how !== "on" && how !== "off") throw new Error("mic on, or mic off");
   const target = serial();
   if (!adb("-s", target, "shell", `pm list packages ${PACKAGE}`).includes(PACKAGE)) throw new Error("Secretary is not installed there; run deploy first");
-  if (how === "on") for (const p of MAY_MIC) adb("-s", target, "shell", `pm grant ${PACKAGE} ${p}`);
-  else {
+  if (how === "on") {
+    for (const p of MAY_MIC) adb("-s", target, "shell", `pm grant ${PACKAGE} ${p}`);
+    put(target, "global", MIC_BUTTON, "");
+  } else {
+    const keep = homeOn(target);
+    put(target, "global", MIC_BUTTON, keep ? "0" : "");
     // The settings first: taking the microphone away closes Secretary.
     for (const p of [...MAY_MIC].reverse()) {
-      adb("-s", target, "shell", `pm revoke ${PACKAGE} ${p}`);
+      if (p !== PROTECTED || !keep) adb("-s", target, "shell", `pm revoke ${PACKAGE} ${p}`);
       const now = get(target, "secure", "assistant");
       if (now === MIC || now === `${PACKAGE}/${PACKAGE}.MicActivity`) put(target, "secure", "assistant", get(target, "secure", "voice_interaction_service"));
     }
   }
-  const held = adb("-s", target, "shell", `dumpsys package ${PACKAGE}`);
-  const on = MAY_MIC.every((p) => held.includes(`${p}: granted=true`));
+  const on = holds(target, ...MAY_MIC) && get(target, "global", MIC_BUTTON) !== "0";
   if (on !== (how === "on")) throw new Error("the device did not keep the change");
   console.log(on ? "The microphone button is Secretary's while it is on the screen, from the next time it is opened." : "The microphone button is the device's own again.");
 }
